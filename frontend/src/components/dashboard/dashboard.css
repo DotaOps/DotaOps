@@ -1,0 +1,226 @@
+/*
+ * Player + organizer dashboard.
+ * Flat surfaces, one accent (the next-step CTA), sentence-case labels.
+ * The admin view still uses the role-* styles in globals.css.
+ */
+
+.dash {
+  min-height: 100vh;
+  background: var(--ops-bg);
+  color: var(--ops-text);
+}
+
+.dash-inner {
+  display: grid;
+  gap: 32px;
+  width: min(960px, 100%);
+  padding: 56px 48px 80px;
+}
+
+/* Header: deliberately quiet, so the next step is the loudest thing on the page. */
+.dash-header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.dash-header h1 {
+  margin: 0;
+  color: var(--ops-muted);
+  font-size: 0.95rem;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+
+.dash-header-links {
+  display: flex;
+  gap: 20px;
+}
+
+.dash-header-links a {
+  color: var(--ops-muted);
+  font-size: 0.875rem;
+  text-decoration: none;
+  transition: color 120ms ease;
+}
+
+.dash-header-links a:hover,
+.dash-header-links a:focus-visible {
+  color: var(--ops-text);
+}
+
+.dash-header-links a:focus-visible {
+  outline: 2px solid var(--ops-primary);
+  outline-offset: 2px;
+}
+
+/* Next step */
+.dash-lead {
+  display: grid;
+  gap: 12px;
+  padding: 36px 40px;
+  border: 1px solid var(--ops-line-soft);
+  border-left: 3px solid var(--ops-primary);
+  border-radius: 8px;
+  background: var(--ops-surface);
+}
+
+.dash-lead-title {
+  margin: 0;
+  font-size: clamp(1.5rem, 1.1rem + 1.2vw, 2rem);
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+}
+
+.dash-lead-detail {
+  max-width: 56ch;
+  margin: 0;
+  color: var(--ops-muted);
+  font-size: 1rem;
+  line-height: 1.5;
+}
+
+.dash-lead-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 12px;
+}
+
+/* Cards */
+.dash-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  gap: 16px;
+}
+
+.dash-grid-even {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.dash-stat-value {
+  font-size: 2.5rem;
+  font-weight: 700;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Team card */
+.dash-team-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.dash-team-name {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 4px 0 0;
+  font-size: 1.25rem;
+  font-weight: 700;
+}
+
+.dash-team-tag {
+  color: var(--ops-muted);
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+
+.dash-team-roster {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.dash-avatars {
+  display: flex;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.dash-avatars li {
+  display: grid;
+  width: 34px;
+  height: 34px;
+  place-items: center;
+  margin-left: -6px;
+  border: 2px solid var(--ops-surface);
+  border-radius: 50%;
+  background: var(--ops-surface-elevated);
+  color: var(--ops-text);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.dash-avatars li:first-child {
+  margin-left: 0;
+}
+
+.dash-avatars-more {
+  color: var(--ops-muted);
+}
+
+.dash-meter {
+  height: 4px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: var(--ops-line-soft);
+}
+
+.dash-meter span {
+  display: block;
+  height: 100%;
+  background: var(--ops-muted);
+}
+
+.dash-card-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--ops-muted);
+  font-size: 0.875rem;
+  transition: color 120ms ease;
+}
+
+a.ui-card:hover .dash-card-link {
+  color: var(--ops-text);
+}
+
+/* Skeleton sizes (base .ui-bone lives in ui.css) */
+.dash-bone-h1 { width: 96px; height: 16px; }
+.dash-bone-label { width: 88px; height: 14px; }
+.dash-bone-title { width: min(420px, 80%); height: 32px; }
+.dash-bone-line { width: min(360px, 70%); height: 16px; }
+.dash-bone-button { width: 168px; height: 42px; margin-top: 12px; border-radius: 6px; }
+.dash-bone-value { width: 64px; height: 40px; }
+.dash-bone-card { min-height: 120px; }
+
+@media (max-width: 860px) {
+  .dash-inner {
+    gap: 24px;
+    padding: 24px 20px 48px;
+  }
+
+  .dash-lead {
+    padding: 24px;
+  }
+
+  .dash-grid,
+  .dash-grid-even {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dash-card-link,
+  .dash-header-links a {
+    transition: none;
+  }
+}

@@ -1,0 +1,615 @@
+/* Organizer: tournament list, create form, and one tournament's four tabs. */
+.org-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  width: fit-content;
+  font-size: 0.875rem;
+}
+
+.org-title-row {
+  gap: 12px;
+}
+
+.org-sub {
+  display: block;
+  margin-top: 2px;
+  font-size: 0.8125rem;
+}
+
+.org-stack-lg {
+  gap: 32px;
+}
+
+.org-count {
+  margin-left: 4px;
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+
+.org-danger-text {
+  color: var(--ops-primary);
+}
+
+.org-danger-text:hover:not(:disabled) {
+  color: #ff8a85;
+}
+
+/* Skeletons */
+.org-title-bone {
+  width: 220px;
+  height: 32px;
+}
+
+.org-row-bone {
+  height: 64px;
+  border-radius: 0;
+}
+
+.org-row-bone + .org-row-bone {
+  border-top: 1px solid var(--ops-line-soft);
+}
+
+.org-block-bone {
+  height: 180px;
+  border-radius: 8px;
+}
+
+/* Tournament list */
+.org-list {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.org-list > li + li {
+  border-top: 1px solid var(--ops-line-soft);
+}
+
+.org-list-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 72px minmax(120px, auto);
+  align-items: center;
+  gap: 16px;
+  min-height: 64px;
+  padding: 12px 24px;
+  color: var(--ops-text);
+  text-decoration: none;
+  transition: background 120ms ease;
+}
+
+.org-list-row:hover {
+  background: var(--ops-surface-low);
+}
+
+.org-list-row:focus-visible {
+  outline: 2px solid var(--ops-primary);
+  outline-offset: -2px;
+}
+
+.org-list-main {
+  min-width: 0;
+}
+
+.org-list-title {
+  display: block;
+  overflow: hidden;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.org-list-teams {
+  font-size: 0.875rem;
+  text-align: right;
+}
+
+.org-list-status {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+/* Detail tabs */
+.org-tabs {
+  margin-top: 4px;
+}
+
+.org-tab-badge {
+  display: inline-grid;
+  place-items: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 9px;
+  background: var(--ops-secondary);
+  color: #1a1400;
+  font-size: 0.6875rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Registrations */
+.org-rows {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.org-row {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-height: 64px;
+  padding: 12px 24px;
+}
+
+.org-row + .org-row {
+  border-top: 1px solid var(--ops-line-soft);
+}
+
+.org-seed {
+  width: 24px;
+  flex: none;
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.org-reg-team {
+  flex: 1;
+  min-width: 0;
+}
+
+.org-reg-name {
+  display: block;
+  overflow: hidden;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.org-reg-message {
+  display: block;
+  max-width: 70ch;
+  margin-top: 6px;
+  color: var(--ops-muted-strong);
+  font-size: 0.875rem;
+  font-style: italic;
+}
+
+.org-row-actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+}
+
+.org-fold > summary {
+  width: fit-content;
+  color: var(--ops-muted);
+  font-size: 0.875rem;
+  cursor: pointer;
+}
+
+.org-fold > summary:hover {
+  color: var(--ops-text);
+}
+
+.org-fold[open] > summary {
+  margin-bottom: 12px;
+}
+
+/* Groups */
+.org-groups {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 16px;
+}
+
+.org-group-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 20px;
+  border-bottom: 1px solid var(--ops-line-soft);
+}
+
+.org-group-name {
+  margin: 0;
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+
+.org-group-teams {
+  display: grid;
+  margin: 0;
+  padding: 4px 20px;
+  list-style: none;
+  font-size: 0.875rem;
+}
+
+.org-group-teams > li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 40px;
+}
+
+.org-group-teams > li + li {
+  border-top: 1px solid var(--ops-line-soft);
+}
+
+.org-group-team {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.org-points {
+  color: var(--ops-text);
+}
+
+.org-group-add {
+  display: flex;
+  gap: 8px;
+  padding: 12px 20px 16px;
+  border-top: 1px solid var(--ops-line-soft);
+}
+
+.org-group-add .ui-input,
+.org-schedule .ui-input {
+  min-height: 34px;
+  padding: 5px 10px;
+  font-size: 0.875rem;
+}
+
+.org-group-new {
+  display: flex;
+  gap: 8px;
+  max-width: 420px;
+}
+
+/* Matches */
+.org-matches {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.org-match + .org-match {
+  border-top: 1px solid var(--ops-line-soft);
+}
+
+.org-match-summary {
+  display: grid;
+  grid-template-columns: 112px minmax(0, 1fr) minmax(120px, auto) 16px;
+  align-items: center;
+  gap: 16px;
+  width: 100%;
+  min-height: 60px;
+  padding: 10px 24px;
+  border: 0;
+  background: transparent;
+  color: var(--ops-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.org-match-summary:hover,
+.org-match.is-open .org-match-summary {
+  background: var(--ops-surface-low);
+}
+
+.org-match-summary:focus-visible {
+  outline: 2px solid var(--ops-primary);
+  outline-offset: -2px;
+}
+
+.org-match-round {
+  font-size: 0.8125rem;
+}
+
+.org-match-teams {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 64px minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+}
+
+.org-match-team {
+  overflow: hidden;
+  font-size: 0.9375rem;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.org-match-team:first-child {
+  text-align: right;
+}
+
+.org-match-team.is-winner {
+  font-weight: 700;
+}
+
+.org-match-team.is-tbd {
+  color: var(--ops-muted);
+  font-style: italic;
+}
+
+.org-match-score {
+  font-size: 0.9375rem;
+  font-weight: 600;
+  text-align: center;
+}
+
+.org-match-meta {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  font-size: 0.8125rem;
+  white-space: nowrap;
+}
+
+.org-match-chevron {
+  color: var(--ops-muted);
+  transition: transform 150ms ease;
+}
+
+.org-match.is-open .org-match-chevron {
+  transform: rotate(180deg);
+}
+
+.org-match-panel {
+  display: grid;
+  gap: 16px;
+  padding: 16px 24px 20px 152px;
+  background: var(--ops-surface-low);
+}
+
+.org-match-panel > p {
+  margin: 0;
+}
+
+.org-result {
+  display: grid;
+  gap: 8px;
+}
+
+.org-result-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.org-result-team {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 0.875rem;
+}
+
+.ui-input.org-score-input {
+  width: 64px;
+  min-height: 34px;
+  padding: 5px 8px;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.org-match-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-top: 16px;
+  border-top: 1px solid var(--ops-line-soft);
+}
+
+.org-schedule {
+  display: flex;
+  gap: 8px;
+}
+
+.org-match-buttons {
+  gap: 8px;
+}
+
+.org-cancel {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+}
+
+.org-cancel .ui-input {
+  flex: 1;
+  min-width: 220px;
+  min-height: 34px;
+  padding: 5px 10px;
+  font-size: 0.875rem;
+}
+
+/* Import */
+.org-import {
+  padding-top: 24px;
+  border-top: 1px solid var(--ops-line-soft);
+}
+
+.org-import-form {
+  display: flex;
+  gap: 8px;
+  max-width: 480px;
+}
+
+.org-import-job {
+  display: grid;
+  gap: 12px;
+  max-width: 640px;
+}
+
+.org-import-job-head {
+  gap: 12px;
+}
+
+.org-import-job p {
+  margin: 0;
+}
+
+.org-import-events {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 12px 0 0;
+  border-top: 1px solid var(--ops-line-soft);
+  list-style: none;
+  font-size: 0.875rem;
+}
+
+.org-import-events li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+/* Form */
+.org-form {
+  display: grid;
+  gap: 28px;
+  max-width: 760px;
+}
+
+.org-fieldset {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.org-fieldset .ui-field {
+  align-content: start;
+}
+
+.org-fieldset > legend {
+  margin-bottom: 16px;
+  padding: 0;
+}
+
+.org-fieldset:disabled {
+  opacity: 0.6;
+}
+
+.org-check {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 0.875rem;
+  cursor: pointer;
+}
+
+.org-check input {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--ops-primary);
+}
+
+.org-more > summary {
+  width: fit-content;
+  color: var(--ops-muted);
+  font-size: 0.875rem;
+  cursor: pointer;
+}
+
+.org-more > summary:hover {
+  color: var(--ops-text);
+}
+
+.org-more[open] > summary {
+  margin-bottom: 16px;
+}
+
+.ui-field > .org-field-error,
+.org-field-error {
+  margin: 0;
+  color: #ff8a85;
+  font-size: 0.8125rem;
+}
+
+.org-error-list {
+  margin: 0;
+  padding-left: 32px;
+}
+
+/* Settings: danger zone */
+.org-danger {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  max-width: 760px;
+  padding: 20px 24px;
+  border: 1px solid rgba(255, 84, 78, 0.3);
+  border-radius: 8px;
+}
+
+@media (max-width: 760px) {
+  .org-list-row,
+  .org-row,
+  .org-match-summary {
+    padding-inline: 16px;
+  }
+
+  .org-list-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .org-list-teams {
+    display: none;
+  }
+
+  .org-row {
+    flex-wrap: wrap;
+  }
+
+  .org-match-summary {
+    grid-template-columns: minmax(0, 1fr) 16px;
+  }
+
+  .org-match-round,
+  .org-match-meta {
+    display: none;
+  }
+
+  .org-match-panel {
+    padding: 16px;
+  }
+
+  .org-danger {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .org-list-row,
+  .org-match-chevron {
+    transition: none;
+  }
+}

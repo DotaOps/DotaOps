@@ -5,22 +5,31 @@ import type { ReactNode } from "react";
 
 import type { CurrentUserProfile } from "@/lib/auth";
 
-const CurrentUserProfileContext = createContext<CurrentUserProfile | null | undefined>(undefined);
+interface CurrentUserProfileState {
+  profile: CurrentUserProfile | null;
+  refreshProfile: () => Promise<CurrentUserProfile | null>;
+}
+
+const CurrentUserProfileContext = createContext<CurrentUserProfileState | undefined>(undefined);
 
 export function CurrentUserProfileProvider({
   children,
-  profile
-}: {
-  children: ReactNode;
-  profile: CurrentUserProfile | null;
-}) {
+  profile,
+  refreshProfile
+}: CurrentUserProfileState & { children: ReactNode }) {
   return (
-    <CurrentUserProfileContext.Provider value={profile}>
+    <CurrentUserProfileContext.Provider value={{ profile, refreshProfile }}>
       {children}
     </CurrentUserProfileContext.Provider>
   );
 }
 
+/** The signed-in profile kept by the app shell; undefined outside the shell, null when signed out. */
 export function useCurrentUserProfile() {
-  return useContext(CurrentUserProfileContext);
+  return useContext(CurrentUserProfileContext)?.profile;
+}
+
+/** Re-reads the profile (e.g. after editing it) so the sidebar and other readers update. */
+export function useRefreshCurrentUserProfile() {
+  return useContext(CurrentUserProfileContext)?.refreshProfile;
 }

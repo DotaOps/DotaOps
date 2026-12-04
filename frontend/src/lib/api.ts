@@ -102,9 +102,26 @@ function debugAuthFailure(path: string, response: Response, accessToken: string)
   });
 }
 
+type ServerAccessTokenReader = () => Promise<string | null>;
+
+let serverAccessTokenReader: ServerAccessTokenReader | null = null;
+
+/** Called once by lib/server-session on the server; the reader resolves the token per request via cookies(). */
+export function registerServerAccessTokenReader(reader: ServerAccessTokenReader) {
+  serverAccessTokenReader = reader;
+}
+
 async function freshAccessToken() {
   if (typeof window === "undefined") {
-    throw new ApiRequestError("Login session expired. Please log in again.", 401);
+    // Server components: lib/server-session registers a reader for this request's auth cookies.
+    // api.ts can't import it directly because this module is also bundled for the browser.
+    const token = await serverAccessTokenReader?.();
+
+    if (!token) {
+      throw new ApiRequestError("Login session expired. Please log in again.", 401);
+    }
+
+    return token;
   }
 
   const { getSupabaseBrowserClient } = await import("@/lib/supabase");
@@ -125,6 +142,11 @@ async function freshAccessToken() {
   }
 
   return data.session.access_token;
+}
+
+/** The signed-in user's access token: the browser session, or the request's cookies on the server. */
+export function getAccessToken() {
+  return freshAccessToken();
 }
 
 async function resolveAccessToken(accessToken?: string) {

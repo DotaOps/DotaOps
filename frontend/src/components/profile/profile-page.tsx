@@ -1,24 +1,14 @@
 "use client";
 
-import {
-  Camera,
-  Gamepad2,
-  Info,
-  LogOut,
-  RefreshCw,
-  RotateCcw,
-  Save,
-  ShieldCheck,
-  UserRound
-} from "lucide-react";
+import { Camera, ExternalLink, UserRound } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 
-import { RouteLoadingSkeleton } from "@/components/route-loading-skeleton";
+import { useCurrentUserProfile, useRefreshCurrentUserProfile } from "@/components/current-user-profile-context";
+import { PageHeader, Section } from "@/components/ui/ui";
 import {
-  getCurrentUserProfile,
   signOutCurrentUser,
   startSteamProfileLink,
   updateCurrentUserProfile,
@@ -26,7 +16,8 @@ import {
   type CurrentUserProfile,
   type ProfileRole
 } from "@/lib/auth";
-import { classNames } from "@/lib/utils";
+
+import "./profile.css";
 
 interface ProfileFormState {
   bio: string;
@@ -35,38 +26,19 @@ interface ProfileFormState {
   nickname: string;
 }
 
-const roleStats: Record<
-  "player" | "organizer",
-  Array<{ label: string; value: string; accent?: boolean }>
-> = {
-  organizer: [
-    { label: "Hosted tournaments", value: "14" },
-    { label: "Registered teams", value: "96" },
-    { label: "Live matches", value: "07" },
-    { accent: true, label: "Analytics ready", value: "99.9%" }
-  ],
-  player: [
-    { label: "Matches tracked", value: "1,248" },
-    { label: "Teams joined", value: "14" },
-    { label: "Tournaments played", value: "03" },
-    { accent: true, label: "Analytics ready", value: "99.9%" }
-  ]
-};
-
-function normalizeRole(role?: ProfileRole | null): "player" | "organizer" {
-  return role === "organizer" || role === "admin" ? "organizer" : "player";
-}
+const MAX_AVATAR_BYTES = 5 * 1024 * 1024;
 
 function roleLabel(role: ProfileRole) {
-  if (role === "organizer") {
-    return "Organizer";
+  switch (role) {
+    case "admin":
+      return "Admin";
+    case "organizer":
+      return "Organizer";
+    case "player":
+      return "Player";
+    case "visitor":
+      return "Visitor";
   }
-
-  if (role === "admin") {
-    return "Admin";
-  }
-
-  return "Player";
 }
 
 function formStateFromProfile(profile: CurrentUserProfile): ProfileFormState {
@@ -78,82 +50,57 @@ function formStateFromProfile(profile: CurrentUserProfile): ProfileFormState {
   };
 }
 
-function formatRegion(countryCode: string | null) {
-  if (!countryCode) {
-    return "EU WEST";
-  }
-
-  return countryCode.toUpperCase();
+function isSameForm(a: ProfileFormState, b: ProfileFormState | null) {
+  return Boolean(b)
+    && a.bio === b?.bio
+    && a.countryCode === b.countryCode
+    && a.displayName === b.displayName
+    && a.nickname === b.nickname;
 }
 
-function formatLastUpdate(value: string | null) {
-  if (!value) {
-    return "Not synced yet";
-  }
-
-  return new Intl.DateTimeFormat("en", {
-    day: "2-digit",
-    month: "short",
-    year: "numeric"
-  }).format(new Date(value));
+function formatDate(value: string) {
+  return new Intl.DateTimeFormat("en", { day: "numeric", month: "short", year: "numeric" }).format(new Date(value));
 }
 
+/** The app shell already has the profile (server-rendered), so the page renders without a fetch of its own. */
 export function ProfilePage() {
+  const shellProfile = useCurrentUserProfile();
+
+  if (!shellProfile) {
+    return (
+      <div className="ui-page">
+        <PageHeader subtitle="Sign in to view and edit your profile." title="Profile" />
+        <div>
+          <Link className="ui-button ui-button-primary" href="/login?next=%2Fprofile">
+            Sign in
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
+  return <ProfileEditor initialProfile={shellProfile} key={shellProfile.profileId ?? shellProfile.nickname} />;
+}
+
+function ProfileEditor({ initialProfile }: { initialProfile: CurrentUserProfile }) {
   const router = useRouter();
-  const [profile, setProfile] = useState<CurrentUserProfile | null>(null);
-  const [form, setForm] = useState<ProfileFormState>({
-    bio: "",
-    countryCode: "",
-    displayName: "",
-    nickname: ""
-  });
-  const [initialForm, setInitialForm] = useState<ProfileFormState | null>(null);
+  const refreshShellProfile = useRefreshCurrentUserProfile();
+  const [profile, setProfile] = useState<CurrentUserProfile>(initialProfile);
+  const [form, setForm] = useState<ProfileFormState>(() => formStateFromProfile(initialProfile));
+  const [initialForm, setInitialForm] = useState<ProfileFormState | null>(() => formStateFromProfile(initialProfile));
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
   const [isSigningOut, setIsSigningOut] = useState(false);
   const [isLinkingSteam, setIsLinkingSteam] = useState(false);
   const [isUploadingAvatar, setIsUploadingAvatar] = useState(false);
   const [avatarPreviewUrl, setAvatarPreviewUrl] = useState<string | null>(null);
-  const [avatarStatus, setAvatarStatus] = useState<string | null>(null);
   const avatarInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
-    let isMounted = true;
-
-    getCurrentUserProfile()
-      .then((loadedProfile) => {
-        if (!isMounted) {
-          return;
-        }
-
-        setProfile(loadedProfile);
-
-        if (loadedProfile) {
-          const nextForm = formStateFromProfile(loadedProfile);
-          setForm(nextForm);
-          setInitialForm(nextForm);
-
-          if (new URLSearchParams(window.location.search).get("steamLogin") === "success") {
-            setNotice("Steam account connected successfully.");
-          }
-        }
-      })
-      .catch((caught) => {
-        if (isMounted) {
-          setError(caught instanceof Error ? caught.message : "Profile could not be loaded.");
-        }
-      })
-      .finally(() => {
-        if (isMounted) {
-          setIsLoading(false);
-        }
-      });
-
-    return () => {
-      isMounted = false;
-    };
+    if (new URLSearchParams(window.location.search).get("steamLogin") === "success") {
+      Promise.resolve().then(() => setNotice("Steam account connected."));
+    }
   }, []);
 
   useEffect(() => {
@@ -164,15 +111,12 @@ export function ProfilePage() {
     };
   }, [avatarPreviewUrl]);
 
-  const normalizedRole = normalizeRole(profile?.role);
-  const stats = useMemo(() => roleStats[normalizedRole], [normalizedRole]);
-  const steamConnected = Boolean(profile?.steamId);
-  const opendotaStatus = profile?.opendotaProfileSyncedAt
-    ? "Ready"
-    : profile?.opendotaAccountId
-      ? "Pending"
-      : "Pending";
-  const displayedAvatarUrl = avatarPreviewUrl ?? profile?.avatarUrl ?? null;
+  const isDirty = !isSameForm(form, initialForm);
+
+  function updateField(field: keyof ProfileFormState, value: string) {
+    setNotice(null);
+    setForm((current) => ({ ...current, [field]: value }));
+  }
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -182,16 +126,16 @@ export function ProfilePage() {
 
     try {
       const result = await updateCurrentUserProfile(form);
-      const updatedProfile = result.profile;
 
-      if (updatedProfile) {
-        setProfile(updatedProfile);
-        const nextForm = formStateFromProfile(updatedProfile);
+      if (result.profile) {
+        setProfile(result.profile);
+        const nextForm = formStateFromProfile(result.profile);
         setForm(nextForm);
         setInitialForm(nextForm);
+        void refreshShellProfile?.();
       }
 
-      setNotice(result.message ?? "Profile saved successfully.");
+      setNotice(result.message ?? "Profile saved.");
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Profile update failed.");
     } finally {
@@ -199,30 +143,28 @@ export function ProfilePage() {
     }
   }
 
-  function resetProfile() {
+  function discardChanges() {
     if (initialForm) {
       setForm(initialForm);
-      resetAvatarPreview();
-      setNotice("Profile form reset.");
       setError(null);
+      setNotice(null);
     }
   }
 
   async function signOut() {
     setError(null);
-    setNotice(null);
     setIsSigningOut(true);
 
     try {
       await signOutCurrentUser();
       router.push("/login");
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Logout failed.");
+      setError(caught instanceof Error ? caught.message : "Sign out failed.");
       setIsSigningOut(false);
     }
   }
 
-  async function reconnectSteam() {
+  async function connectSteam() {
     setError(null);
     setNotice(null);
     setIsLinkingSteam(true);
@@ -235,12 +177,6 @@ export function ProfilePage() {
     }
   }
 
-  function openAvatarPicker() {
-    setError(null);
-    setNotice(null);
-    avatarInputRef.current?.click();
-  }
-
   async function handleAvatarFile(file: File | undefined) {
     if (!file) {
       return;
@@ -250,14 +186,12 @@ export function ProfilePage() {
     setNotice(null);
 
     if (!file.type.startsWith("image/")) {
-      setError("Avatar file must be an image.");
+      setError("Avatar must be an image.");
       return;
     }
 
-    const maxSize = 5 * 1024 * 1024;
-
-    if (file.size > maxSize) {
-      setError("Avatar image must be 5MB or smaller.");
+    if (file.size > MAX_AVATAR_BYTES) {
+      setError("Avatar must be 5 MB or smaller.");
       return;
     }
 
@@ -269,14 +203,14 @@ export function ProfilePage() {
 
       return localPreviewUrl;
     });
-    setAvatarStatus("Uploading avatar preview...");
     setIsUploadingAvatar(true);
 
     try {
       const result = await uploadCurrentUserAvatar(file);
 
       if (result.avatarUrl) {
-        setProfile((current) => (current ? { ...current, avatarUrl: result.avatarUrl } : current));
+        setProfile((current) => ({ ...current, avatarUrl: result.avatarUrl }));
+        void refreshShellProfile?.();
         setAvatarPreviewUrl((current) => {
           if (current?.startsWith("blob:")) {
             URL.revokeObjectURL(current);
@@ -286,10 +220,8 @@ export function ProfilePage() {
         });
       }
 
-      setAvatarStatus(result.persisted ? "Avatar uploaded." : "Local avatar preview active.");
-      setNotice(result.message);
+      setNotice(result.persisted ? "Avatar updated." : result.message);
     } catch (caught) {
-      setAvatarStatus("Local avatar preview active.");
       setError(caught instanceof Error ? caught.message : "Avatar upload failed.");
     } finally {
       setIsUploadingAvatar(false);
@@ -300,244 +232,184 @@ export function ProfilePage() {
     }
   }
 
-  function resetAvatarPreview() {
-    setAvatarPreviewUrl((current) => {
-      if (current?.startsWith("blob:")) {
-        URL.revokeObjectURL(current);
-      }
 
-      return null;
-    });
-    setAvatarStatus(null);
-  }
-
-  function handleOpenDotaSync() {
-    setError(null);
-    setNotice("OpenDota sync endpoint is not available yet.");
-  }
-
-  if (isLoading) {
-    return <RouteLoadingSkeleton />;
-  }
-
-  if (!profile) {
-    return (
-      <section className="profile-state-card ops-panel">
-        <h1>Login required</h1>
-        <p>Profile access requires an active DotaOps account session.</p>
-        <Link className="button button-primary ops-button-primary" href="/login">
-          Login
-        </Link>
-      </section>
-    );
-  }
+  const avatarUrl = avatarPreviewUrl ?? profile.avatarUrl;
+  const steamConnected = Boolean(profile.steamId);
 
   return (
-    <div className="profile-page">
-      <section className="profile-hero ops-panel">
-        <div className="profile-avatar-block">
-          <div className="profile-avatar-frame">
-            {displayedAvatarUrl ? (
-              <div
-                aria-label={`${profile.nickname} avatar`}
-                className="profile-avatar-image"
-                role="img"
-                style={{ backgroundImage: `url(${displayedAvatarUrl})` }}
-              />
-            ) : (
-              <div className="profile-avatar-placeholder">
-                <UserRound size={78} />
-              </div>
-            )}
-            <button
-              aria-label="Change profile image"
-              disabled={isUploadingAvatar}
-              onClick={openAvatarPicker}
-              title="Upload avatar image"
-              type="button"
-            >
-              <Camera size={18} />
-            </button>
-            <input
-              accept="image/*"
-              hidden
-              onChange={(event) => handleAvatarFile(event.target.files?.[0])}
-              ref={avatarInputRef}
-              type="file"
+    <div className="ui-page profile">
+      <header className="profile-identity">
+        <div className="profile-avatar">
+          {avatarUrl ? (
+            <div
+              aria-label={`${profile.nickname} avatar`}
+              className="ui-avatar profile-avatar-image"
+              role="img"
+              style={{ backgroundImage: `url(${avatarUrl})` }}
             />
-          </div>
-          {avatarStatus ? <p className="profile-avatar-status">{avatarStatus}</p> : null}
+          ) : (
+            <div className="ui-avatar profile-avatar-image" aria-hidden="true">
+              <UserRound size={32} />
+            </div>
+          )}
+          <button
+            aria-label="Change avatar"
+            className="profile-avatar-button"
+            disabled={isUploadingAvatar}
+            onClick={() => avatarInputRef.current?.click()}
+            title="Change avatar"
+            type="button"
+          >
+            <Camera size={14} />
+          </button>
+          <input
+            accept="image/*"
+            hidden
+            onChange={(event) => handleAvatarFile(event.target.files?.[0])}
+            ref={avatarInputRef}
+            type="file"
+          />
         </div>
-
-        <div className="profile-hero-copy">
-          <div className="profile-identity-line">
-            <h1>{profile.nickname}</h1>
-            <span className="profile-active-badge">
-              <i />
-              Profile active
-            </span>
-          </div>
-          <div className="profile-hero-meta">
-            <div>
-              <span>Display Name</span>
-              <strong>{profile.displayName || profile.nickname}</strong>
-            </div>
-            <div>
-              <span>Region</span>
-              <strong>{formatRegion(profile.countryCode)}</strong>
-            </div>
-            <div>
-              <span>Operational Role</span>
-              <strong className="profile-role-accent">{roleLabel(profile.role)}</strong>
-            </div>
+        <div>
+          <h1 className="ui-page-title">{profile.displayName || profile.nickname}</h1>
+          <div className="profile-identity-meta">
+            {profile.displayName && profile.displayName !== profile.nickname ? (
+              <span className="ui-muted">@{profile.nickname}</span>
+            ) : null}
+            <span className="ui-pill">{roleLabel(profile.role)}</span>
+            {isUploadingAvatar ? <span className="ui-muted">Uploading avatar…</span> : null}
           </div>
         </div>
-      </section>
+      </header>
 
-      <section className="profile-stat-grid" aria-label="Profile statistics">
-        {stats.map((stat) => (
-          <article className={classNames("profile-stat-card ops-panel", stat.accent && "is-accent")} key={stat.label}>
-            <span>{stat.label}</span>
-            <strong>{stat.value}</strong>
-          </article>
-        ))}
-      </section>
+      {error ? <p className="ui-alert ui-alert-error" role="alert">{error}</p> : null}
+      {notice && !isDirty ? <p className="ui-alert ui-alert-success" role="status">{notice}</p> : null}
 
-      <div className="profile-content-grid">
-        <form className="profile-details-card ops-panel" id="profile-details-form" onSubmit={onSubmit}>
-          <div className="profile-section-heading">
-            <h2>Account Details</h2>
-            <p>Manage your terminal identity and operational metadata.</p>
-          </div>
-
-          <div className="profile-form-grid">
-            <label>
+      <form className="ui-section" onSubmit={onSubmit}>
+        <div className="ui-section-head">
+          <h2 className="ui-section-title">Details</h2>
+        </div>
+        <div className="ui-card">
+          <div className="ui-form-grid">
+            <label className="ui-field">
               <span>Nickname</span>
               <input
-                onChange={(event) => setForm((current) => ({ ...current, nickname: event.target.value }))}
+                className="ui-input"
+                maxLength={40}
+                minLength={2}
+                onChange={(event) => updateField("nickname", event.target.value)}
                 required
                 value={form.nickname}
               />
             </label>
-            <label>
-              <span>Display Name</span>
+            <label className="ui-field">
+              <span>Display name</span>
               <input
-                onChange={(event) => setForm((current) => ({ ...current, displayName: event.target.value }))}
+                className="ui-input"
+                onChange={(event) => updateField("displayName", event.target.value)}
+                placeholder={form.nickname}
                 value={form.displayName}
               />
             </label>
-            <label>
-              <span>Email Address (Read-only)</span>
-              <input readOnly value={profile.email ?? "No email attached"} />
-            </label>
-            <label>
-              <span>Country / Region</span>
+            <label className="ui-field">
+              <span>Country or region</span>
               <input
+                className="ui-input"
                 maxLength={24}
-                onChange={(event) => setForm((current) => ({ ...current, countryCode: event.target.value }))}
-                placeholder="EU"
+                onChange={(event) => updateField("countryCode", event.target.value)}
+                placeholder="e.g. SI"
                 value={form.countryCode}
               />
             </label>
-            <label className="profile-form-wide">
-              <span>Steam Profile Link / Steam ID</span>
-              <input
-                readOnly
-                value={
-                  profile.steamId
-                    ? `https://steamcommunity.com/profiles/${profile.steamId}`
-                    : "Steam identity is not connected"
-                }
-              />
+            <label className="ui-field">
+              <span>Email</span>
+              <input className="ui-input" readOnly value={profile.email ?? "—"} />
             </label>
-            <label className="profile-form-wide">
-              <span>Short Bio</span>
+            <label className="ui-field ui-field-wide">
+              <span>Bio</span>
               <textarea
-                onChange={(event) => setForm((current) => ({ ...current, bio: event.target.value }))}
-                rows={5}
+                className="ui-input"
+                onChange={(event) => updateField("bio", event.target.value)}
+                placeholder="A line or two about you and your role in the team."
+                rows={4}
                 value={form.bio}
               />
             </label>
           </div>
+          <p className="ui-field-hint">
+            Your role ({roleLabel(profile.role)}) can only be changed by an admin.
+          </p>
+        </div>
 
-          <div className="profile-role-note">
-            <Info size={20} />
-            <p>
-              <strong>Operational role: {roleLabel(profile.role)}</strong>
-              <span>Role changes require administrative approval and are not editable from this profile screen.</span>
-            </p>
-          </div>
-
-          {error ? <p className="profile-message profile-error">{error}</p> : null}
-          {notice ? <p className="profile-message profile-success">{notice}</p> : null}
-
-          <div className="profile-mobile-actions">
-            <button className="button button-primary ops-button-primary" disabled={isSaving} type="submit">
-              <Save size={18} />
-              {isSaving ? "Saving..." : "Save Changes"}
-            </button>
-            <button className="button button-secondary" onClick={resetProfile} type="button">
-              <RotateCcw size={18} />
-              Reset Profile
-            </button>
-          </div>
-        </form>
-
-        <aside className="profile-side-rail">
-          <section className="profile-rail-card ops-panel profile-connected-accounts-card">
-            <h2>Connected Accounts</h2>
-            <article className="profile-connected-card">
-              <Gamepad2 size={30} />
-              <div>
-                <strong>Steam Profile: {steamConnected ? "Connected" : "Not Connected"}</strong>
-                <span>{steamConnected ? profile.steamId : "No SteamID64 linked"}</span>
-              </div>
-              <button disabled={isLinkingSteam} onClick={reconnectSteam} type="button">
-                {isLinkingSteam ? "Connecting..." : steamConnected ? "Reconnect Steam" : "Connect Steam"}
+        {isDirty || isSaving ? (
+          <div className="ui-savebar">
+            <span className="ui-muted">Unsaved changes</span>
+            <div className="ui-row">
+              <button className="ui-button ui-button-quiet" disabled={isSaving} onClick={discardChanges} type="button">
+                Discard
               </button>
-            </article>
-            <article className="profile-connected-card">
-              <RefreshCw size={28} />
-              <div>
-                <strong>OpenDota Sync: {opendotaStatus}</strong>
-                <span>{profile.opendotaAccountId ? `Synced ID: ${profile.opendotaAccountId}` : "Waiting for Steam link"}</span>
-              </div>
+              <button className="ui-button ui-button-primary" disabled={isSaving} type="submit">
+                {isSaving ? "Saving…" : "Save changes"}
+              </button>
+            </div>
+          </div>
+        ) : null}
+      </form>
+
+      <Section title="Connections">
+        <ul className="ui-card ui-card-flush ui-list">
+          <li>
+            <div className="profile-connection">
+              <strong>Steam</strong>
+              {steamConnected ? (
+                <a
+                  className="ui-link ui-mono"
+                  href={`https://steamcommunity.com/profiles/${profile.steamId}`}
+                  rel="noreferrer"
+                  target="_blank"
+                >
+                  {profile.steamId} <ExternalLink aria-hidden="true" size={12} />
+                </a>
+              ) : (
+                <span className="ui-muted">Connect Steam to import your matches.</span>
+              )}
+            </div>
+            <div className="ui-row">
+              <span className={steamConnected ? "ui-pill ui-pill-ok" : "ui-pill"}>
+                {steamConnected ? "Connected" : "Not connected"}
+              </span>
               <button
-                onClick={handleOpenDotaSync}
+                className={steamConnected ? "ui-button ui-button-ghost ui-button-sm" : "ui-button ui-button-primary ui-button-sm"}
+                disabled={isLinkingSteam}
+                onClick={connectSteam}
                 type="button"
               >
-                Sync now
+                {isLinkingSteam ? "Redirecting…" : steamConnected ? "Reconnect" : "Connect Steam"}
               </button>
-            </article>
-          </section>
-
-          <section className="profile-rail-card ops-panel profile-actions-card">
-            <h2>Profile Actions</h2>
-            <button className="profile-save-button" disabled={isSaving} form="profile-details-form" type="submit">
-              <Save size={18} />
-              {isSaving ? "Saving..." : "Save Changes"}
-            </button>
-            <button onClick={resetProfile} type="button">
-              <RotateCcw size={18} />
-              Reset Profile
-            </button>
-            <button className="profile-logout-button" disabled={isSigningOut} onClick={signOut} type="button">
-              <LogOut size={18} />
-              {isSigningOut ? "Terminating..." : "Terminate Session / Log Out"}
-            </button>
-          </section>
-
-          <section className="profile-security-card ops-panel">
-            <ShieldCheck size={24} />
-            <div>
-              <h2>Security Status</h2>
-              <p>Account Status: Protected</p>
-              <p>Session: Active</p>
-              <p>Auth Type: Password Enabled</p>
-              <p>Last Update: {formatLastUpdate(profile.updatedAt)}</p>
             </div>
-          </section>
-        </aside>
+          </li>
+          <li>
+            <div className="profile-connection">
+              <strong>OpenDota</strong>
+              <span className="ui-muted">
+                {profile.opendotaProfileSyncedAt
+                  ? `Account ${profile.opendotaAccountId ?? ""} · synced ${formatDate(profile.opendotaProfileSyncedAt)}`
+                  : profile.opendotaAccountId
+                    ? `Account ${profile.opendotaAccountId} · waiting for first sync`
+                    : "Links automatically once Steam is connected."}
+              </span>
+            </div>
+            <span className={profile.opendotaProfileSyncedAt ? "ui-pill ui-pill-ok" : "ui-pill"}>
+              {profile.opendotaProfileSyncedAt ? "Synced" : "Pending"}
+            </span>
+          </li>
+        </ul>
+      </Section>
+
+      <div className="profile-signout">
+        <button className="ui-button ui-button-danger" disabled={isSigningOut} onClick={signOut} type="button">
+          {isSigningOut ? "Signing out…" : "Sign out"}
+        </button>
       </div>
     </div>
   );

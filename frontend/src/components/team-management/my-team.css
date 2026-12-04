@@ -1,0 +1,347 @@
+/* My team: header, what needs an answer, roster with inline invite, quiet team controls. */
+.mt-title-row {
+  gap: 12px;
+}
+
+.mt-description {
+  max-width: 60ch;
+  margin: 10px 0 0;
+  color: var(--ops-muted);
+  font-size: 0.9375rem;
+  line-height: 1.5;
+}
+
+.mt-sub {
+  display: block;
+  margin: 2px 0 0;
+  font-size: 0.8125rem;
+}
+
+.mt-alert-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+/* Roster */
+.mt-roster {
+  display: grid;
+  gap: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.mt-row {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr) minmax(150px, 190px) 88px;
+  align-items: center;
+  gap: 16px;
+  min-height: 72px;
+  padding: 12px 24px;
+}
+
+.mt-row + .mt-row,
+.mt-roster > li + li {
+  border-top: 1px solid var(--ops-line-soft);
+}
+
+.mt-row-main {
+  min-width: 0;
+}
+
+.mt-name {
+  display: block;
+  overflow: hidden;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mt-name-button {
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ops-text);
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+
+.mt-name-button:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.mt-name-button:focus-visible,
+.mt-event-link:focus-visible {
+  outline: 2px solid var(--ops-primary);
+  outline-offset: 2px;
+}
+
+.mt-row-role {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+.mt-role-select {
+  min-height: 36px;
+  padding: 6px 10px;
+  font-size: 0.875rem;
+}
+
+.mt-role-text {
+  font-size: 0.875rem;
+}
+
+.mt-saved {
+  position: absolute;
+  right: calc(100% + 8px);
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--ops-green);
+  font-size: 0.8125rem;
+  white-space: nowrap;
+  animation: mt-fade 1.8s ease forwards;
+}
+
+@keyframes mt-fade {
+  0%,
+  70% {
+    opacity: 1;
+  }
+
+  100% {
+    opacity: 0;
+  }
+}
+
+.mt-row-actions {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.mt-row-confirm {
+  display: flex;
+  justify-content: space-between;
+  background: var(--ops-primary-soft);
+}
+
+.mt-row-pending .mt-name {
+  color: var(--ops-muted);
+  font-weight: 500;
+}
+
+.mt-avatar-pending {
+  border: 1px dashed var(--ops-line-soft);
+  background: transparent;
+  color: var(--ops-muted);
+}
+
+/* Invite row, last line of the roster card */
+.mt-invite {
+  padding: 16px 24px;
+  background: var(--ops-surface-low);
+}
+
+.mt-invite-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(150px, 190px) auto;
+  gap: 12px;
+}
+
+/* Tournaments */
+.mt-event-link {
+  color: var(--ops-text);
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.mt-event-link:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* Team controls: quiet, at the end */
+.mt-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-top: 16px;
+  border-top: 1px solid var(--ops-line-soft);
+}
+
+.mt-danger-text {
+  color: var(--ops-primary);
+}
+
+.mt-danger-text:hover:not(:disabled) {
+  color: #ff8a85;
+}
+
+/* No team */
+.mt-choices {
+  align-items: start;
+}
+
+.mt-form-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+textarea.mt-short-textarea {
+  min-height: 72px;
+}
+
+.mt-requests {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 12px 0 0;
+  border-top: 1px solid var(--ops-line-soft);
+  list-style: none;
+  font-size: 0.875rem;
+}
+
+.mt-requests li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+/* Overlays */
+.mt-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  justify-content: flex-end;
+  background: rgba(0, 0, 0, 0.55);
+  animation: mt-in 120ms ease-out;
+}
+
+@keyframes mt-in {
+  from {
+    opacity: 0;
+  }
+}
+
+.mt-panel {
+  display: grid;
+  align-content: start;
+  gap: 24px;
+  width: min(420px, 100%);
+  height: 100%;
+  padding: 24px;
+  overflow-y: auto;
+  border-left: 1px solid var(--ops-line-soft);
+  background: var(--ops-surface);
+}
+
+.mt-panel-head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.mt-panel-head > div {
+  flex: 1;
+  min-width: 0;
+}
+
+.mt-panel-avatar {
+  width: 52px;
+  height: 52px;
+  font-size: 1rem;
+}
+
+.mt-panel-close {
+  align-self: flex-start;
+}
+
+.mt-panel-stats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+  margin: 0;
+}
+
+.mt-panel-stats dd {
+  margin: 0;
+}
+
+.mt-stat-value {
+  font-size: 1.375rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.mt-stat-bone {
+  height: 48px;
+}
+
+.mt-heroes {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.875rem;
+}
+
+.mt-heroes li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 0;
+}
+
+.mt-heroes li + li {
+  border-top: 1px solid var(--ops-line-soft);
+}
+
+@media (max-width: 760px) {
+  .mt-row {
+    grid-template-columns: 40px minmax(0, 1fr) auto;
+    padding: 12px 16px;
+  }
+
+  .mt-row-role {
+    grid-column: 2 / 3;
+    justify-content: flex-start;
+  }
+
+  .mt-row-actions {
+    grid-column: 3;
+    grid-row: 1;
+  }
+
+  .mt-saved {
+    position: static;
+  }
+
+  .mt-invite {
+    padding: 16px;
+  }
+
+  .mt-invite-form,
+  .mt-form-pair {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mt-backdrop,
+  .mt-saved {
+    animation: none;
+  }
+}

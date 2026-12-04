@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 
 import { useCurrentUserProfile } from "@/components/current-user-profile-context";
 import { AdminDashboardView } from "@/components/dashboard/admin-dashboard-view";
@@ -14,14 +14,30 @@ import { OrganizerDashboardView } from "@/components/dashboard/organizer-dashboa
 import { PlayerDashboardView } from "@/components/dashboard/player-dashboard-view";
 import { PublicDashboardGate } from "@/components/dashboard/public-dashboard-gate";
 import { ApiRequestError } from "@/lib/api";
-import { getCurrentUserProfile } from "@/lib/auth";
+import { getCurrentUserProfile, type CurrentUserProfile } from "@/lib/auth";
 import {
+  dashboardViewerKey,
   getMeDashboard,
+  readCachedMeDashboard,
+  writeCachedMeDashboard,
   type MeDashboard,
   type MeDashboardRole
 } from "@/lib/me-dashboard-data";
 
+import "./dashboard.css";
+
 type DashboardRoleHint = MeDashboardRole | "public";
+
+interface Viewer {
+  key: string | null;
+  role: DashboardRoleHint;
+}
+
+interface LoadResult {
+  dashboard: MeDashboard | null;
+  error: string | null;
+  viewerKey: string;
+}
 
 function roleFromProfile(role?: string | null): DashboardRoleHint {
   if (role === "admin") {
@@ -35,19 +51,31 @@ function roleFromProfile(role?: string | null): DashboardRoleHint {
   return role ? "player" : "public";
 }
 
+function viewerFromProfile(profile: CurrentUserProfile | null): Viewer {
+  return {
+    key: dashboardViewerKey(profile),
+    role: roleFromProfile(profile?.role)
+  };
+}
+
 function loadingRole(role?: DashboardRoleHint): DashboardLoadingRole {
   return role === "admin" || role === "organizer" ? "organizer" : "player";
 }
 
-export function RoleDashboard({ role }: { role?: DashboardRoleHint }) {
+export interface InitialDashboard {
+  dashboard: MeDashboard;
+  viewerKey: string;
+}
+
+/** `initial` is the server-rendered payload; the client only fetches again when the viewer changes or on retry. */
+export function RoleDashboard({ initial, role }: { initial?: InitialDashboard | null; role?: DashboardRoleHint }) {
   const shellProfile = useCurrentUserProfile();
   const router = useRouter();
-  const [loadedViewerRole, setLoadedViewerRole] = useState<DashboardRoleHint | null>(null);
-  const [dashboard, setDashboard] = useState<MeDashboard | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [isLoading, setIsLoading] = useState(false);
-  const requestId = useRef(0);
-  const viewerRole = shellProfile !== undefined ? roleFromProfile(shellProfile?.role) : loadedViewerRole;
+  const [loadedViewer, setLoadedViewer] = useState<Viewer | null>(null);
+  const [result, setResult] = useState<LoadResult | null>(null);
+  const [reloadToken, setReloadToken] = useState(0);
+  const viewer = shellProfile !== undefined ? viewerFromProfile(shellProfile) : loadedViewer;
+  const viewerKey = viewer?.key ?? null;
 
   useEffect(() => {
     if (shellProfile !== undefined) {
@@ -59,12 +87,12 @@ export function RoleDashboard({ role }: { role?: DashboardRoleHint }) {
     getCurrentUserProfile()
       .then((profile) => {
         if (isMounted) {
-          setLoadedViewerRole(roleFromProfile(profile?.role));
+          setLoadedViewer(viewerFromProfile(profile));
         }
       })
       .catch(() => {
         if (isMounted) {
-          setLoadedViewerRole("public");
+          setLoadedViewer({ key: null, role: "public" });
         }
       });
 
@@ -73,79 +101,74 @@ export function RoleDashboard({ role }: { role?: DashboardRoleHint }) {
     };
   }, [shellProfile]);
 
-  const loadDashboard = useCallback(async () => {
-    const nextRequestId = requestId.current + 1;
+  useEffect(() => {
+    if (!viewerKey || (reloadToken === 0 && initial?.viewerKey === viewerKey)) {
+      return;
+    }
 
-    requestId.current = nextRequestId;
-    setIsLoading(true);
-    setError(null);
+    let isCurrent = true;
 
-    try {
-      const nextDashboard = await getMeDashboard();
+    getMeDashboard()
+      .then((dashboard) => {
+        if (!isCurrent) {
+          return;
+        }
 
-      if (requestId.current === nextRequestId) {
-        setDashboard(nextDashboard);
-      }
-    } catch (caught) {
-      if (requestId.current === nextRequestId) {
+        writeCachedMeDashboard(viewerKey, dashboard);
+        setResult({ dashboard, error: null, viewerKey });
+      })
+      .catch((caught: unknown) => {
+        if (!isCurrent) {
+          return;
+        }
+
         if (caught instanceof ApiRequestError && caught.status === 401) {
           router.replace("/login?next=%2Fdashboard");
           return;
         }
 
-        setDashboard(null);
-        setError(caught instanceof Error ? caught.message : "Dashboard data could not be loaded.");
-      }
-    } finally {
-      if (requestId.current === nextRequestId) {
-        setIsLoading(false);
-      }
-    }
-  }, [router]);
-
-  useEffect(() => {
-    if (!viewerRole || viewerRole === "public") {
-      return;
-    }
-
-    const timeout = window.setTimeout(() => {
-      void loadDashboard();
-    }, 0);
+        setResult({
+          dashboard: null,
+          error: caught instanceof Error ? caught.message : "Dashboard data could not be loaded.",
+          viewerKey
+        });
+      });
 
     return () => {
-      window.clearTimeout(timeout);
+      isCurrent = false;
     };
-  }, [loadDashboard, viewerRole]);
+  }, [initial?.viewerKey, reloadToken, router, viewerKey]);
 
-  if (!viewerRole || isLoading) {
-    return <DashboardLoadingSkeleton role={loadingRole(dashboard?.role ?? role ?? viewerRole ?? undefined)} />;
+  const serverResult =
+    reloadToken === 0 && initial?.viewerKey === viewerKey ? { ...initial, error: null } : null;
+  const currentResult = result?.viewerKey === viewerKey ? result : serverResult;
+  // Stale-while-revalidate: show the freshest payload we have for this viewer.
+  const dashboard = currentResult?.dashboard ?? readCachedMeDashboard(viewerKey);
+  const error = currentResult?.error ?? null;
+
+  function retry() {
+    setResult(null);
+    setReloadToken((token) => token + 1);
   }
 
-  if (viewerRole === "public") {
+  if (viewer?.role === "public") {
     return <PublicDashboardGate />;
   }
 
+  if (dashboard) {
+    return <DashboardView dashboard={dashboard} onRetry={retry} />;
+  }
+
   if (error) {
-    return <DashboardState detail={error} onRetry={loadDashboard} title="Dashboard unavailable" />;
+    return <DashboardState detail={error} onRetry={retry} title="Dashboard unavailable" />;
   }
 
-  if (!dashboard) {
-    return (
-      <DashboardState
-        detail="The backend did not return a dashboard payload for this account."
-        onRetry={loadDashboard}
-        title="No dashboard data available"
-      />
-    );
-  }
+  return <DashboardLoadingSkeleton role={loadingRole(role ?? viewer?.role)} />;
+}
 
+function DashboardView({ dashboard, onRetry }: { dashboard: MeDashboard; onRetry: () => void }) {
   if (dashboard.role === "player" && dashboard.player) {
-    return (
-      <PlayerDashboardView
-        capabilities={dashboard.capabilities}
-        dashboard={dashboard.player}
-      />
-    );
+    return <PlayerDashboardView capabilities={dashboard.capabilities} dashboard={dashboard.player} />;
   }
 
   if (dashboard.role === "organizer" && dashboard.organizer) {
@@ -158,9 +181,9 @@ export function RoleDashboard({ role }: { role?: DashboardRoleHint }) {
 
   return (
     <DashboardState
-      detail={`The backend returned role "${dashboard.role}" without its expected dashboard payload.`}
-      onRetry={loadDashboard}
-      title="Dashboard payload incomplete"
+      detail="Some dashboard data is missing for this account."
+      onRetry={onRetry}
+      title="Dashboard incomplete"
     />
   );
 }
@@ -175,18 +198,17 @@ function DashboardState({
   title: string;
 }) {
   return (
-    <div className="role-dashboard role-dashboard-public">
-      <div className="role-public-shell">
-        <section className="role-public-card">
-          <p className="role-hero-kicker">Dashboard data</p>
-          <h1>{title}</h1>
-          <p>{detail}</p>
-          <div className="role-public-actions">
-            <button className="role-action-button role-action-primary" onClick={onRetry} type="button">
-              Retry
+    <div className="dash">
+      <div className="dash-inner">
+        <section className="dash-lead">
+          <h1 className="dash-lead-title">{title}</h1>
+          <p className="dash-lead-detail">{detail}</p>
+          <div className="dash-lead-actions">
+            <button className="ui-button ui-button-primary" onClick={onRetry} type="button">
+              Try again
             </button>
-            <Link className="role-action-button role-action-secondary" href="/profile">
-              Open Profile
+            <Link className="ui-button ui-button-ghost" href="/profile">
+              Open profile
             </Link>
           </div>
         </section>
