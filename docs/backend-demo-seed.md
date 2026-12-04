@@ -2,9 +2,11 @@
 
 ## Namen
 
-BE/DB-27 doda ponovljive realisticne mock podatke za lokalno, razvojno ali namensko demo bazo. Seed pokrije javni pregled turnirjev, organizer tokove, team management, bracket, standings, match import prikaz in analytics/comparison endpoint-e.
+BE/DB-27 doda ponovljive realisticne mock podatke za lokalno in razvojno bazo ter za teste. Seed pokrije javni pregled turnirjev, organizer tokove, team management, bracket, standings, match import prikaz in analytics/comparison endpoint-e.
 
 Seed ustvari tudi lokalne Supabase Auth email/password uporabnike za demo organizerja in vseh 30 demo igralcev. Auth uporabniki so povezani z obstojecimi deterministcnimi `public.profiles` zapisi prek `profiles.auth_user_id`, email identiteta pa ostane zapisana tudi v `profile_external_accounts`.
+
+> **Samo za lokalni razvoj in teste (dopolnitev 4. 12. 2026).** Gostovani demo za zagovor ne uporablja tega seeda, ampak replay pro sezone 2026 (`tools/replay/README.md`) in igre, ki jih uporabnik sam uvozi. Gostovani demo nima prijav s skupnim geslom iz tega dokumenta. Pravila: [release-baseline.md](release-baseline.md), poglavje 9.1; ozadje: [analytics-data-plan.md](analytics-data-plan.md).
 
 ## Kaj seed ustvari
 
@@ -29,7 +31,7 @@ Seed ustvari tudi lokalne Supabase Auth email/password uporabnike za demo organi
 
 ## Demo login racuni
 
-Skupno demo geslo za lokalno/dev/demo okolje je:
+Skupno demo geslo za lokalno/dev okolje (ne za gostovani demo) je:
 
 ```text
 DotaOpsDemo123!
@@ -214,7 +216,7 @@ Player vs player comparison
 
 - Ne poganjaj na produkciji brez eksplicitne potrditve.
 - Ne vsebuje realnih emailov, osebnih podatkov ali skrivnosti.
-- Skupno demo geslo je namenjeno samo lokalnemu/dev/demo okolju.
+- Skupno demo geslo je namenjeno samo lokalnemu/dev okolju in testom; gostovani demo ga ne sme uporabljati.
 - Ne vsebuje Supabase service role keyjev, JWT skrivnosti ali connection stringov.
 - Wrapper ne bere ali zapisuje `.env`; connection string mora biti podan iz okolja ali parametra.
 

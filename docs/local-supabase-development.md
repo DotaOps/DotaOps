@@ -4,6 +4,19 @@ This project uses a remote Supabase project for local demo QA. Do not fall back
 to a local empty database when the task needs demo auth, profiles, heroes, or
 analytics data.
 
+## Local Stack for the Analytics Replay
+
+The analytics replay (the 2026 pro season) and the integration tests use a
+local Supabase stack in Docker instead of the remote project, so wiping and
+reloading data never touches a hosted database. The replay command refuses a
+non-local database unless that is overridden on purpose.
+
+- Start and stop the stack: [`supabase/README.md`](../supabase/README.md),
+  "Local Stack (Docker)".
+- Load, verify and reset the replayed season:
+  [`tools/replay/README.md`](../tools/replay/README.md), the replay dataset
+  guide.
+
 ## Required Environment Variables
 
 Backend database:

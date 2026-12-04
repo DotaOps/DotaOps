@@ -7,6 +7,22 @@ standard library (3.11 or newer).
 Run them with `python -I` from the repository root. `-I` keeps the interpreter from loading modules from the
 current folder or the user's site packages, which matters because the cache holds downloaded data.
 
+This README is the replay dataset guide. End to end: start the local stack (below), build the manifest, fetch,
+derive rosters and replay (Steps), verify (Verify), and reset (Reset). The rules the replay applies are under
+Roster rules and The `replay-bot` actor.
+
+## Local stack
+
+The replay writes only to the local Supabase stack (Docker and Node.js needed). From the repository root:
+
+```powershell
+npx --yes supabase@2.122.1 start -x edge-runtime,realtime,imgproxy,vector,logflare,supavisor,postgres-meta,studio,mailpit,inbucket
+```
+
+The database listens on `127.0.0.1:54322` with the stack's default local credentials. Flyway creates the schema when
+the backend (or the replay command) starts against it; then apply `supabase/post_flyway_hardening.sql` once. Details
+and the stop command: [`supabase/README.md`](../../supabase/README.md), "Local Stack (Docker)".
+
 ## Steps
 
 ```powershell
@@ -76,7 +92,61 @@ $env:DOTAOPS_REPLAY_LEAGUES = "19719"   # optional; empty loads every event of t
 
 `seasons/<season>.json` lists the events and, per event, optional stage calendars: inclusive UTC date ranges
 (`{"name": "Group stage", "from": "2026-08-01", "to": "2026-08-04"}`). A series outside every range gets the stage
-"Main event". OpenDota has no stage data, so the calendars are filled in by hand from the event's schedule.
+"Main event". OpenDota has no stage data, so the calendars are filled in by hand from the event's schedule
+(`stage_sources` records where each calendar came from).
+
+## Verify
+
+Three independent checks, each with exit code 0 when every value matches:
+
+| Script | Compares | Needs |
+| --- | --- | --- |
+| `recompute.py` | manifest and raw cache against the public (and optionally organizer) API | running backend (step 5) |
+| `recompute_db.py` | base tables and manifest against the `mv_*` analytics views | local database, read-only |
+| `recompute_advanced.py` | raw cache against the #170 advanced metric columns | local database, read-only |
+
+```powershell
+python -I tools/replay/recompute_db.py --season 2026
+```
+
+`recompute_db.py` takes `--league` to check one event and `--json <file>` for the full mismatch list; the rules are
+in its docstring. A game without a known winner is left out of games, wins and losses, and a missing value is never
+read as zero. The unit tests of the scripts run with
+`python -I -m unittest discover -s tools/replay -p "test_*.py" -v` (database tests skip without the local stack).
+
+## Reset
+
+There is no script that removes only the replayed dataset yet. Tournaments carry `settings.dataset`
+(`replay:<season>:v<n>`) so one can be written later. Today:
+
+- **Reload after a manifest or code change:** run the replay command again. It updates rows in place, deletes series
+  that the manifest no longer lists, and with `DOTAOPS_REPLAY_REIMPORT=true` reprocesses every game from the cache.
+- **Start from an empty database:** stop the stack with `npx supabase@2.122.1 stop --no-backup` (drops the local
+  data volume), start it again, apply the schema and the hardening SQL, and run the replay command.
+
+## Roster rules
+
+`manifest.py rosters` derives rosters from who actually played; nothing comes from a roster API. These are derived
+values, not facts from the organizers:
+
+- **Per event:** every player who played for a team is on its roster snapshot. A player with under 20% of the team's
+  games in that event is a `substitute`, everyone else a `starter`.
+- **Membership stints:** a stint covers a player's games for one team across consecutive events of that team.
+  `joined_at` is the first game of the stint and `left_at` the last one.
+- **Active lineup:** a stint stays open (`is_active = true`, `left_at = null`) only when it reaches the team's most
+  recent replayed event, the player was a starter there, and the player did not play for another team afterwards.
+  Without this rule no membership would be active at the end of the season.
+- **Credit per game:** a player row counts for the team the player played for in that game, so a later transfer does
+  not move earlier games.
+- **Captain:** the active player with the most games (ties: lower account id). This is arbitrary.
+
+## The `replay-bot` actor
+
+The replay command creates one profile, `replay-bot` (role `admin`, no `auth.users` account, so nobody can log in as
+it). It owns every replayed tournament and is the actor of every row the replay writes (`requested_by`,
+`created_by`, audit entries), so the audit trail shows what was machine-loaded. Pro players get placeholder `player`
+profiles without a login, keyed by their OpenDota account id. The demo organizer gets organizer analytics through
+`DOTAOPS_REPLAY_ORGANIZER_PROFILE_ID`, which adds it as tournament staff on each replayed tournament.
 
 ## Advanced metrics check
 
