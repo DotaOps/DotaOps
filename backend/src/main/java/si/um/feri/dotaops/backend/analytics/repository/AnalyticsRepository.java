@@ -36,7 +36,7 @@ public class AnalyticsRepository {
      * team. {@code outcome.won} is null when the game has no winner; aggregates leave such rows out of games, wins,
      * losses and totals (analytics plan, section 7, "Unknown winner"), and listings show them with an unknown result.
      */
-    private static final String ROW_OUTCOME_JOIN = """
+    static final String ROW_OUTCOME_JOIN = """
             cross join lateral (
               select case
                 when mg.id is null then mp.is_winner
@@ -336,73 +336,6 @@ public class AnalyticsRepository {
         return findHeroMetrics(filters, false);
     }
 
-    public List<HeroMetrics> findHeroMetricsForTeams(
-            UUID firstTeamId,
-            UUID secondTeamId,
-            AnalyticsFilters filters,
-            boolean publicOnly
-    ) {
-        AnalyticsFilters scopedFilters = new AnalyticsFilters(
-                filters.tournamentId(),
-                null,
-                filters.profileId(),
-                filters.heroId(),
-                filters.from(),
-                filters.to(),
-                filters.limit());
-        QueryParts queryParts = filteredWhere(scopedFilters, "mp", "m");
-        List<Object> parameters = new ArrayList<>();
-        parameters.add(firstTeamId);
-        parameters.add(secondTeamId);
-        parameters.addAll(queryParts.parameters());
-        parameters.add(scopedFilters.limit());
-
-        return jdbcTemplate.query(
-                """
-                select
-                  h.id as hero_id,
-                  h.dota_hero_id,
-                  h.name,
-                  h.localized_name,
-                  h.image_url,
-                  h.icon_url,
-                  m.tournament_id,
-                  t.title as tournament_name,
-                  count(*)::integer as games_played,
-                  count(*) filter (where outcome.won is true)::integer as wins,
-                  count(*) filter (where outcome.won is false)::integer as losses,
-                  round(((count(*) filter (where outcome.won is true))::numeric / greatest(count(*), 1)) * 100, 2)
-                    as win_rate,
-                  coalesce(sum(mp.kills), 0)::integer as total_kills,
-                  coalesce(sum(mp.deaths), 0)::integer as total_deaths,
-                  coalesce(sum(mp.assists), 0)::integer as total_assists,
-                  round(avg(mp.kills), 2) as avg_kills,
-                  round(avg(mp.deaths), 2) as avg_deaths,
-                  round(avg(mp.assists), 2) as avg_assists,
-                  round((coalesce(sum(mp.kills), 0) + coalesce(sum(mp.assists), 0))::numeric
-                    / greatest(coalesce(sum(mp.deaths), 0), 1), 2) as kda,
-                  round(avg(mp.gold_per_min), 2) as avg_gpm,
-                  round(avg(mp.xp_per_min), 2) as avg_xpm,
-                  round(avg(mp.hero_damage), 2) as avg_hero_damage
-                from public.match_players mp
-                left join public.match_games mg on mg.id = mp.match_game_id
-                """ + ROW_OUTCOME_JOIN + """
-                join public.matches m on m.id = coalesce(mg.match_id, mp.match_id)
-                join public.tournaments t on t.id = m.tournament_id
-                join public.heroes h on h.id = mp.hero_id
-                where """ + tournamentVisibilityCondition(publicOnly) + """
-                  and outcome.won is not null
-                  and mp.team_id in (?, ?)
-                  and mp.hero_id is not null
-                """ + queryParts.sql() + """
-                group by h.id, h.dota_hero_id, h.name, h.localized_name, h.image_url, h.icon_url, m.tournament_id, t.title
-                order by games_played desc, win_rate desc, h.localized_name asc
-                limit ?
-                """,
-                this::mapHeroMetrics,
-                parameters.toArray());
-    }
-
     private List<HeroMetrics> findHeroMetrics(AnalyticsFilters filters, boolean publicOnly) {
         QueryParts queryParts = filteredWhere(filters, "mp", "m");
         List<Object> parameters = new ArrayList<>(queryParts.parameters());
@@ -622,92 +555,6 @@ public class AnalyticsRepository {
 
     public List<TournamentMetrics> findProtectedTournamentMetrics(AnalyticsFilters filters) {
         return findTournamentMetrics(filters, false);
-    }
-
-    public List<HeroMetrics> findSharedHeroesForPlayers(
-            UUID firstProfileId,
-            UUID secondProfileId,
-            AnalyticsFilters filters,
-            boolean publicOnly
-    ) {
-        AnalyticsFilters scopedFilters = new AnalyticsFilters(
-                filters.tournamentId(),
-                filters.teamId(),
-                null,
-                filters.heroId(),
-                filters.from(),
-                filters.to(),
-                filters.limit());
-        QueryParts queryParts = filteredWhere(scopedFilters, "mp", "m");
-        List<Object> parameters = new ArrayList<>();
-        parameters.add(firstProfileId);
-        parameters.add(secondProfileId);
-        parameters.addAll(queryParts.parameters());
-        parameters.add(scopedFilters.limit());
-
-        return jdbcTemplate.query(
-                """
-                with filtered_players as (
-                  select
-                    h.id as hero_id,
-                    h.dota_hero_id,
-                    h.name,
-                    h.localized_name,
-                    h.image_url,
-                    h.icon_url,
-                    mp.profile_id,
-                    outcome.won as is_winner,
-                    mp.kills,
-                    mp.deaths,
-                    mp.assists,
-                    mp.gold_per_min,
-                    mp.xp_per_min,
-                    mp.hero_damage
-                  from public.match_players mp
-                  left join public.match_games mg on mg.id = mp.match_game_id
-                  """ + ROW_OUTCOME_JOIN + """
-                  join public.matches m on m.id = coalesce(mg.match_id, mp.match_id)
-                  join public.tournaments t on t.id = m.tournament_id
-                  join public.heroes h on h.id = mp.hero_id
-                  where """ + tournamentVisibilityCondition(publicOnly) + """
-                    and outcome.won is not null
-                    and mp.profile_id in (?, ?)
-                    and mp.hero_id is not null
-                """ + queryParts.sql() + """
-                )
-                select
-                  hero_id,
-                  dota_hero_id,
-                  name,
-                  localized_name,
-                  image_url,
-                  icon_url,
-                  null::uuid as tournament_id,
-                  null::text as tournament_name,
-                  count(*)::integer as games_played,
-                  count(*) filter (where is_winner is true)::integer as wins,
-                  count(*) filter (where is_winner is false)::integer as losses,
-                  round(((count(*) filter (where is_winner is true))::numeric / greatest(count(*), 1)) * 100, 2)
-                    as win_rate,
-                  coalesce(sum(kills), 0)::integer as total_kills,
-                  coalesce(sum(deaths), 0)::integer as total_deaths,
-                  coalesce(sum(assists), 0)::integer as total_assists,
-                  round(avg(kills), 2) as avg_kills,
-                  round(avg(deaths), 2) as avg_deaths,
-                  round(avg(assists), 2) as avg_assists,
-                  round((coalesce(sum(kills), 0) + coalesce(sum(assists), 0))::numeric
-                    / greatest(coalesce(sum(deaths), 0), 1), 2) as kda,
-                  round(avg(gold_per_min), 2) as avg_gpm,
-                  round(avg(xp_per_min), 2) as avg_xpm,
-                  round(avg(hero_damage), 2) as avg_hero_damage
-                from filtered_players
-                group by hero_id, dota_hero_id, name, localized_name, image_url, icon_url
-                having count(distinct profile_id) = 2
-                order by games_played desc, win_rate desc, localized_name asc
-                limit ?
-                """,
-                this::mapHeroMetrics,
-                parameters.toArray());
     }
 
     public List<AnalyticsMatchHistory> findRecentMatchesForPlayers(
@@ -1261,7 +1108,7 @@ public class AnalyticsRepository {
                 """;
     }
 
-    private QueryParts filteredWhere(AnalyticsFilters filters, String playerAlias, String matchAlias) {
+    static QueryParts filteredWhere(AnalyticsFilters filters, String playerAlias, String matchAlias) {
         List<String> clauses = new ArrayList<>();
         List<Object> parameters = new ArrayList<>();
         String analyticsTimestamp = analyticsTimestampExpression("mg", matchAlias);
@@ -1298,7 +1145,7 @@ public class AnalyticsRepository {
         return new QueryParts(" and " + String.join(" and ", clauses) + "\n", parameters);
     }
 
-    private String analyticsTimestampExpression(String matchGameAlias, String matchAlias) {
+    static String analyticsTimestampExpression(String matchGameAlias, String matchAlias) {
         return "coalesce("
                 + matchGameAlias + ".started_at, "
                 + matchGameAlias + ".finished_at, "
@@ -1309,7 +1156,7 @@ public class AnalyticsRepository {
                 + matchAlias + ".created_at)";
     }
 
-    private String tournamentVisibilityCondition(boolean publicOnly) {
+    static String tournamentVisibilityCondition(boolean publicOnly) {
         return publicOnly ? " t.is_public = true" : " true";
     }
 
@@ -1587,6 +1434,6 @@ public class AnalyticsRepository {
         return value == null ? BigDecimal.ZERO : value;
     }
 
-    private record QueryParts(String sql, List<Object> parameters) {
+    record QueryParts(String sql, List<Object> parameters) {
     }
 }

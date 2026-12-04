@@ -1,9 +1,6 @@
-import { HeroMatrix } from "@/components/analytics/analytics-tables";
 import { safeMetricNumber } from "@/components/analytics/analytics-formatters";
-import {
-  type HeroAnalyticsMetric,
-  type PlayerComparisonSharedHero
-} from "@/lib/analytics-data";
+import { SeriesMark, leadClass } from "@/components/analytics/comparison/comparison-summary";
+import { type PlayerComparisonSharedHero } from "@/lib/analytics-data";
 import { formatPercent } from "@/lib/utils";
 
 function heroStatsSummary(stats: PlayerComparisonSharedHero["profileA"]) {
@@ -36,25 +33,37 @@ function signedMetric(value: number | null | undefined, digits = 1, suffix = "")
 }
 
 export function SharedHeroComparisonTable({
-  fallbackHeroes,
-  heroes
+  heroes,
+  nameA,
+  nameB
 }: Readonly<{
-  fallbackHeroes: HeroAnalyticsMetric[];
   heroes: PlayerComparisonSharedHero[];
+  nameA: string;
+  nameB: string;
 }>) {
   if (heroes.length === 0) {
-    return <HeroMatrix heroes={fallbackHeroes} />;
+    return <p className="ui-muted">The two players have no hero in common in this scope.</p>;
   }
 
   return (
     <div className="analytics-real-table-wrap">
-      <table className="analytics-real-table">
+      <table className="analytics-real-table cmp-table">
         <thead>
           <tr>
             <th>Hero</th>
-            <th>Profile A</th>
-            <th>Profile B</th>
-            <th>Delta</th>
+            <th className="cmp-a">
+              <span className="cmp-th">
+                <SeriesMark series="A" />
+                {nameA}
+              </span>
+            </th>
+            <th className="cmp-b">
+              <span className="cmp-th">
+                <SeriesMark series="B" />
+                {nameB}
+              </span>
+            </th>
+            <th>A − B</th>
           </tr>
         </thead>
         <tbody>
@@ -73,7 +82,7 @@ export function SharedHeroComparisonTable({
                 <td>{heroStatsSummary(hero.profileA)}</td>
                 <td>{heroStatsSummary(hero.profileB)}</td>
                 <td>
-                  <strong>WR {signedMetric(hero.delta?.winRate, 1, "%")}</strong>
+                  <strong className={leadClass(hero.delta?.winRate)}>WR {signedMetric(hero.delta?.winRate, 1, "%")}</strong>
                   <span>KDA {signedMetric(hero.delta?.kda, 2)}</span>
                   <span>GPM/XPM {signedMetric(hero.delta?.avgGpm)} / {signedMetric(hero.delta?.avgXpm)}</span>
                   <span>Damage {signedMetric(hero.delta?.avgHeroDamage)}</span>

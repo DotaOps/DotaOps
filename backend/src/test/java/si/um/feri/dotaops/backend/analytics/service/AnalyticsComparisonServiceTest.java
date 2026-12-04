@@ -6,13 +6,16 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.security.access.AccessDeniedException;
 
 import si.um.feri.dotaops.backend.analytics.domain.AnalyticsFilters;
+import si.um.feri.dotaops.backend.analytics.domain.ComparisonSideCoverage;
+import si.um.feri.dotaops.backend.analytics.domain.TeamHeroMetrics;
+import si.um.feri.dotaops.backend.analytics.repository.AnalyticsComparisonRepository;
 import si.um.feri.dotaops.backend.analytics.repository.AnalyticsLookupRepository;
-import si.um.feri.dotaops.backend.analytics.web.HeroMetricsResponse;
 import si.um.feri.dotaops.backend.analytics.web.PlayerComparisonMatchPlayerResponse;
 import si.um.feri.dotaops.backend.analytics.web.PlayerComparisonMatchResponse;
 import si.um.feri.dotaops.backend.analytics.web.PlayerComparisonMetricResponse;
@@ -21,16 +24,17 @@ import si.um.feri.dotaops.backend.auth.domain.AuthenticatedActor;
 import si.um.feri.dotaops.backend.auth.domain.ProfileRole;
 import si.um.feri.dotaops.backend.auth.service.CurrentUserProvider;
 import si.um.feri.dotaops.backend.common.error.BadRequestException;
+import si.um.feri.dotaops.backend.common.error.ResourceNotFoundException;
 import si.um.feri.dotaops.backend.tournament.repository.TournamentRepository;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -47,21 +51,29 @@ class AnalyticsComparisonServiceTest {
     private static final UUID MATCH_ID = UUID.fromString("99999999-9999-4999-8999-999999999999");
 
     private final AnalyticsQueryService analyticsQueryService = mock(AnalyticsQueryService.class);
+    private final AnalyticsComparisonRepository comparisonRepository = mock(AnalyticsComparisonRepository.class);
     private final AnalyticsLookupRepository lookupRepository = mock(AnalyticsLookupRepository.class);
     private final TournamentRepository tournamentRepository = mock(TournamentRepository.class);
     private final CurrentUserProvider currentUserProvider = mock(CurrentUserProvider.class);
     private final AnalyticsComparisonService service = new AnalyticsComparisonService(
             analyticsQueryService,
+            comparisonRepository,
             lookupRepository,
             tournamentRepository,
             currentUserProvider);
+
+    @BeforeEach
+    void defaultCoverage() {
+        when(comparisonRepository.findPlayerCoverage(any(), any(), anyBoolean())).thenAnswer(invocation ->
+                Optional.of(new ComparisonSideCoverage(invocation.getArgument(0), "Player", 10, 0, 0)));
+        when(comparisonRepository.findTeamCoverage(any(), any(), anyBoolean())).thenAnswer(invocation ->
+                Optional.of(new ComparisonSideCoverage(invocation.getArgument(0), "Team", 10, 0, 0)));
+    }
 
     @Test
     void playerCanCompareSelfWithAnotherPlayerUsingPublicScopeWhenNotSameTeam() {
         when(currentUserProvider.requireActor()).thenReturn(actor(ProfileRole.PLAYER));
         when(lookupRepository.findSharedActiveTeamIds(CURRENT_PROFILE_ID, CURRENT_PROFILE_ID, OTHER_PROFILE_ID))
-                .thenReturn(List.of());
-        when(analyticsQueryService.sharedHeroesForPlayers(eq(CURRENT_PROFILE_ID), eq(OTHER_PROFILE_ID), any(), eq(true)))
                 .thenReturn(List.of());
         when(analyticsQueryService.recentMatchesForPlayers(eq(CURRENT_PROFILE_ID), eq(OTHER_PROFILE_ID), any(), eq(true)))
                 .thenReturn(List.of());
@@ -74,7 +86,10 @@ class AnalyticsComparisonServiceTest {
         assertThat(response.filters().accessScope()).isEqualTo("public");
         verify(analyticsQueryService).playerAggregateMetrics(eq(CURRENT_PROFILE_ID), any(), eq(true));
         verify(analyticsQueryService).playerAggregateMetrics(eq(OTHER_PROFILE_ID), any(), eq(true));
-        verify(analyticsQueryService, times(2)).heroMetrics(any());
+        verify(comparisonRepository).findPlayerCoverage(eq(CURRENT_PROFILE_ID), any(), eq(true));
+        verify(comparisonRepository).findPlayerCoverage(eq(OTHER_PROFILE_ID), any(), eq(true));
+        assertThat(response.summary().scope().kind()).isEqualTo("PUBLIC");
+        assertThat(response.summary().status()).isEqualTo("COMPARABLE");
     }
 
     @Test
@@ -102,8 +117,10 @@ class AnalyticsComparisonServiceTest {
                 eq(OTHER_PROFILE_ID), eq(THIRD_PROFILE_ID), argThat(f -> TEAM_A_ID.equals(f.teamId())), eq(false));
         verify(analyticsQueryService).recentMatchesForPlayers(
                 eq(OTHER_PROFILE_ID), eq(THIRD_PROFILE_ID), argThat(f -> TEAM_A_ID.equals(f.teamId())), eq(false));
-        verify(analyticsQueryService).sharedHeroesForPlayers(
-                eq(OTHER_PROFILE_ID), eq(THIRD_PROFILE_ID), argThat(f -> TEAM_A_ID.equals(f.teamId())), eq(false));
+        verify(comparisonRepository).findPlayerCoverage(
+                eq(THIRD_PROFILE_ID), argThat(f -> TEAM_A_ID.equals(f.teamId())), eq(false));
+        assertThat(response.summary().scope().kind()).isEqualTo("SHARED_TEAM");
+        assertThat(response.summary().scope().teamId()).isEqualTo(TEAM_A_ID);
     }
 
     @Test
@@ -427,11 +444,8 @@ class AnalyticsComparisonServiceTest {
 
     @Test
     void organizerCanCompareTeamsInsideManagedTournamentUsingProtectedScope() {
-        HeroMetricsResponse heroMetrics = heroMetricsResponse();
         when(currentUserProvider.requireActor()).thenReturn(actor(ProfileRole.ORGANIZER));
         when(tournamentRepository.canManage(TOURNAMENT_ID, CURRENT_PROFILE_ID, false)).thenReturn(true);
-        when(analyticsQueryService.heroMetricsForTeams(eq(TEAM_A_ID), eq(TEAM_B_ID), any(), eq(false)))
-                .thenReturn(List.of(heroMetrics));
         when(analyticsQueryService.recentMatchesForTeams(eq(TEAM_A_ID), eq(TEAM_B_ID), any(), eq(false)))
                 .thenReturn(List.of());
 
@@ -441,40 +455,139 @@ class AnalyticsComparisonServiceTest {
                 new AnalyticsFilters(TOURNAMENT_ID, null, null, null, 10));
 
         assertThat(response.filters().accessScope()).isEqualTo("protected");
-        assertThat(response.heroMetrics()).containsExactly(heroMetrics);
+        assertThat(response.summary().scope().kind()).isEqualTo("MANAGED_TOURNAMENT");
+        assertThat(response.summary().scope().tournamentId()).isEqualTo(TOURNAMENT_ID);
         verify(analyticsQueryService).teamAggregateMetrics(eq(TEAM_A_ID), any(), eq(false));
         verify(analyticsQueryService).teamAggregateMetrics(eq(TEAM_B_ID), any(), eq(false));
-        verify(analyticsQueryService).heroMetricsForTeams(eq(TEAM_A_ID), eq(TEAM_B_ID), any(), eq(false));
+        verify(comparisonRepository).findTeamHeroMetrics(
+                eq(TEAM_A_ID), eq(TEAM_B_ID), argThat(f -> TOURNAMENT_ID.equals(f.tournamentId())), eq(false));
+    }
+
+    @Test
+    void teamComparisonKeepsEachTeamsHeroMetricsAndDenominatorSeparate() {
+        when(currentUserProvider.requireActor()).thenReturn(actor(ProfileRole.ADMIN));
+        UUID otherHero = UUID.fromString("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa");
+        when(comparisonRepository.findTeamHeroMetrics(eq(TEAM_A_ID), eq(TEAM_B_ID), any(), eq(false)))
+                .thenReturn(List.of(
+                        teamHero(TEAM_A_ID, HERO_ID, 4, 6, "75.00", "66.67"),
+                        teamHero(TEAM_A_ID, otherHero, 1, 6, "0.00", "16.67"),
+                        teamHero(TEAM_B_ID, HERO_ID, 2, 8, "50.00", "25.00")));
+
+        var response = service.compareTeams(TEAM_A_ID, TEAM_B_ID, new AnalyticsFilters(null, null, null, null, 10));
+
+        assertThat(response.summary().scope().kind()).isEqualTo("ADMIN");
+        assertThat(response.teamAHeroes()).extracting("teamId").containsOnly(TEAM_A_ID);
+        assertThat(response.teamAHeroes()).extracting("teamGames").containsOnly(6);
+        assertThat(response.teamBHeroes()).extracting("teamId").containsOnly(TEAM_B_ID);
+        assertThat(response.teamBHeroes()).extracting("teamGames").containsOnly(8);
+        assertThat(response.heroComparisons()).hasSize(1);
+        var hero = response.heroComparisons().getFirst();
+        assertThat(hero.teamA().gamesPlayed()).isEqualTo(4);
+        assertThat(hero.teamB().gamesPlayed()).isEqualTo(2);
+        assertThat(hero.delta().winRate()).isEqualByComparingTo("25.00");
+        assertThat(hero.delta().pickRate()).isEqualByComparingTo("41.67");
+        assertThat(hero.delta().avgGpm()).isNull(); // a missing value is never treated as zero
+        assertThat(hero.sufficientSample()).isFalse(); // team B has 2 games, below the 3-game minimum
+    }
+
+    @Test
+    void teamComparisonUsesTheSameFiltersForBothTeams() {
+        when(currentUserProvider.requireActor()).thenReturn(actor(ProfileRole.ADMIN));
+        OffsetDateTime from = OffsetDateTime.parse("2026-01-01T00:00:00Z");
+        OffsetDateTime to = OffsetDateTime.parse("2026-06-01T00:00:00Z");
+
+        service.compareTeams(TEAM_A_ID, TEAM_B_ID, new AnalyticsFilters(TOURNAMENT_ID, null, null, HERO_ID, from, to, 10));
+
+        ArgumentCaptor<AnalyticsFilters> filtersA = ArgumentCaptor.forClass(AnalyticsFilters.class);
+        ArgumentCaptor<AnalyticsFilters> filtersB = ArgumentCaptor.forClass(AnalyticsFilters.class);
+        verify(comparisonRepository).findTeamCoverage(eq(TEAM_A_ID), filtersA.capture(), eq(false));
+        verify(comparisonRepository).findTeamCoverage(eq(TEAM_B_ID), filtersB.capture(), eq(false));
+        assertThat(filtersA.getValue()).isEqualTo(filtersB.getValue());
+        assertThat(filtersA.getValue().teamId()).isNull();
+        assertThat(filtersA.getValue().heroId()).isEqualTo(HERO_ID);
+        assertThat(filtersA.getValue().from()).isEqualTo(from);
+        assertThat(filtersA.getValue().to()).isEqualTo(to);
+    }
+
+    @Test
+    void teamComparisonRejectsAProfileFilter() {
+        assertThatThrownBy(() -> service.compareTeams(
+                TEAM_A_ID,
+                TEAM_B_ID,
+                new AnalyticsFilters(null, null, OTHER_PROFILE_ID, null, 10)))
+                .isInstanceOf(BadRequestException.class);
+        verify(comparisonRepository, never()).findTeamCoverage(any(), any(), anyBoolean());
+    }
+
+    @Test
+    void teamMemberComparesTeamsOnlyInPublicScope() {
+        when(currentUserProvider.requireActor()).thenReturn(actor(ProfileRole.PLAYER));
+        when(lookupRepository.isActiveTeamMember(TEAM_A_ID, CURRENT_PROFILE_ID)).thenReturn(true);
+
+        var response = service.compareTeams(TEAM_A_ID, TEAM_B_ID, new AnalyticsFilters(null, null, null, null, 10));
+
+        assertThat(response.summary().scope().kind()).isEqualTo("PUBLIC");
+        verify(comparisonRepository).findTeamHeroMetrics(eq(TEAM_A_ID), eq(TEAM_B_ID), any(), eq(true));
+        verify(analyticsQueryService, never()).teamAggregateMetrics(any(), any(), eq(false));
+    }
+
+    @Test
+    void playerOutsideBothTeamsCannotCompareThem() {
+        when(currentUserProvider.requireActor()).thenReturn(actor(ProfileRole.PLAYER));
+
+        assertThatThrownBy(() -> service.compareTeams(
+                TEAM_A_ID,
+                TEAM_B_ID,
+                new AnalyticsFilters(null, null, null, null, 10)))
+                .isInstanceOf(AccessDeniedException.class);
+        verify(comparisonRepository, never()).findTeamCoverage(any(), any(), anyBoolean());
+    }
+
+    @Test
+    void comparisonWithAnEmptySideIsNotComparableAndWarnsAboutTheSample() {
+        when(currentUserProvider.requireActor()).thenReturn(actor(ProfileRole.ADMIN));
+        when(comparisonRepository.findPlayerCoverage(eq(OTHER_PROFILE_ID), any(), anyBoolean()))
+                .thenReturn(Optional.of(new ComparisonSideCoverage(OTHER_PROFILE_ID, "Bench", 0, 1, 0)));
+
+        var response = service.comparePlayers(
+                CURRENT_PROFILE_ID, OTHER_PROFILE_ID, new AnalyticsFilters(null, null, null, null, 10));
+
+        assertThat(response.summary().status()).isEqualTo("NOT_COMPARABLE");
+        assertThat(response.summary().sideB().state()).isEqualTo("EMPTY");
+        assertThat(response.summary().sideB().unknownOutcomeGames()).isEqualTo(1);
+        assertThat(response.warnings())
+                .filteredOn(warning -> "LOW_PLAYER_SAMPLE".equals(warning.code()))
+                .extracting("profileId")
+                .containsExactly(OTHER_PROFILE_ID);
+    }
+
+    @Test
+    void comparisonOfAnUnknownProfileIsNotFound() {
+        when(currentUserProvider.requireActor()).thenReturn(actor(ProfileRole.ADMIN));
+        when(comparisonRepository.findPlayerCoverage(eq(OTHER_PROFILE_ID), any(), anyBoolean()))
+                .thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> service.comparePlayers(
+                CURRENT_PROFILE_ID, OTHER_PROFILE_ID, new AnalyticsFilters(null, null, null, null, 10)))
+                .isInstanceOf(ResourceNotFoundException.class);
+    }
+
+    private TeamHeroMetrics teamHero(
+            UUID teamId,
+            UUID heroId,
+            int games,
+            int teamGames,
+            String winRate,
+            String pickRate
+    ) {
+        return new TeamHeroMetrics(
+                teamId, heroId, 1, "antimage", "Anti-Mage", null, teamGames, games, games / 2, games - games / 2,
+                new BigDecimal(winRate), new BigDecimal(pickRate), new BigDecimal("3.00"),
+                null, null, null, teamId.equals(TEAM_A_ID) ? null : new BigDecimal("600.00"), null, null);
     }
 
     private AuthenticatedActor actor(ProfileRole role) {
         return new AuthenticatedActor(AUTH_USER_ID, CURRENT_PROFILE_ID, "profile@example.test", null, role);
-    }
-
-    private HeroMetricsResponse heroMetricsResponse() {
-        return new HeroMetricsResponse(
-                HERO_ID,
-                1,
-                "antimage",
-                "Anti-Mage",
-                null,
-                null,
-                TOURNAMENT_ID,
-                "International Test Cup",
-                4,
-                3,
-                1,
-                BigDecimal.valueOf(75),
-                32,
-                12,
-                40,
-                BigDecimal.valueOf(8),
-                BigDecimal.valueOf(3),
-                BigDecimal.valueOf(10),
-                BigDecimal.valueOf(6),
-                BigDecimal.valueOf(610),
-                BigDecimal.valueOf(720),
-                BigDecimal.valueOf(22000));
     }
 
     private PlayerComparisonMetricResponse comparisonMetric(
