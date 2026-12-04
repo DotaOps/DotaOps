@@ -6,9 +6,9 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 
+import { useCurrentUserProfile, useRefreshCurrentUserProfile } from "@/components/current-user-profile-context";
 import { PageHeader, Section } from "@/components/ui/ui";
 import {
-  getCurrentUserProfile,
   signOutCurrentUser,
   startSteamProfileLink,
   updateCurrentUserProfile,
@@ -62,14 +62,34 @@ function formatDate(value: string) {
   return new Intl.DateTimeFormat("en", { day: "numeric", month: "short", year: "numeric" }).format(new Date(value));
 }
 
+/** The app shell already has the profile (server-rendered), so the page renders without a fetch of its own. */
 export function ProfilePage() {
+  const shellProfile = useCurrentUserProfile();
+
+  if (!shellProfile) {
+    return (
+      <div className="ui-page">
+        <PageHeader subtitle="Sign in to view and edit your profile." title="Profile" />
+        <div>
+          <Link className="ui-button ui-button-primary" href="/login?next=%2Fprofile">
+            Sign in
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
+  return <ProfileEditor initialProfile={shellProfile} key={shellProfile.profileId ?? shellProfile.nickname} />;
+}
+
+function ProfileEditor({ initialProfile }: { initialProfile: CurrentUserProfile }) {
   const router = useRouter();
-  const [profile, setProfile] = useState<CurrentUserProfile | null>(null);
-  const [form, setForm] = useState<ProfileFormState>({ bio: "", countryCode: "", displayName: "", nickname: "" });
-  const [initialForm, setInitialForm] = useState<ProfileFormState | null>(null);
+  const refreshShellProfile = useRefreshCurrentUserProfile();
+  const [profile, setProfile] = useState<CurrentUserProfile>(initialProfile);
+  const [form, setForm] = useState<ProfileFormState>(() => formStateFromProfile(initialProfile));
+  const [initialForm, setInitialForm] = useState<ProfileFormState | null>(() => formStateFromProfile(initialProfile));
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
   const [isSigningOut, setIsSigningOut] = useState(false);
   const [isLinkingSteam, setIsLinkingSteam] = useState(false);
@@ -78,40 +98,9 @@ export function ProfilePage() {
   const avatarInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
-    let isMounted = true;
-
-    getCurrentUserProfile()
-      .then((loadedProfile) => {
-        if (!isMounted) {
-          return;
-        }
-
-        setProfile(loadedProfile);
-
-        if (loadedProfile) {
-          const nextForm = formStateFromProfile(loadedProfile);
-          setForm(nextForm);
-          setInitialForm(nextForm);
-
-          if (new URLSearchParams(window.location.search).get("steamLogin") === "success") {
-            setNotice("Steam account connected.");
-          }
-        }
-      })
-      .catch((caught) => {
-        if (isMounted) {
-          setError(caught instanceof Error ? caught.message : "Profile could not be loaded.");
-        }
-      })
-      .finally(() => {
-        if (isMounted) {
-          setIsLoading(false);
-        }
-      });
-
-    return () => {
-      isMounted = false;
-    };
+    if (new URLSearchParams(window.location.search).get("steamLogin") === "success") {
+      Promise.resolve().then(() => setNotice("Steam account connected."));
+    }
   }, []);
 
   useEffect(() => {
@@ -143,6 +132,7 @@ export function ProfilePage() {
         const nextForm = formStateFromProfile(result.profile);
         setForm(nextForm);
         setInitialForm(nextForm);
+        void refreshShellProfile?.();
       }
 
       setNotice(result.message ?? "Profile saved.");
@@ -219,7 +209,8 @@ export function ProfilePage() {
       const result = await uploadCurrentUserAvatar(file);
 
       if (result.avatarUrl) {
-        setProfile((current) => (current ? { ...current, avatarUrl: result.avatarUrl } : current));
+        setProfile((current) => ({ ...current, avatarUrl: result.avatarUrl }));
+        void refreshShellProfile?.();
         setAvatarPreviewUrl((current) => {
           if (current?.startsWith("blob:")) {
             URL.revokeObjectURL(current);
@@ -241,22 +232,6 @@ export function ProfilePage() {
     }
   }
 
-  if (isLoading) {
-    return <ProfileSkeleton />;
-  }
-
-  if (!profile) {
-    return (
-      <div className="ui-page">
-        <PageHeader subtitle={error ?? "Sign in to view and edit your profile."} title="Profile" />
-        <div>
-          <Link className="ui-button ui-button-primary" href="/login?next=%2Fprofile">
-            Sign in
-          </Link>
-        </div>
-      </div>
-    );
-  }
 
   const avatarUrl = avatarPreviewUrl ?? profile.avatarUrl;
   const steamConnected = Boolean(profile.steamId);
@@ -435,27 +410,6 @@ export function ProfilePage() {
         <button className="ui-button ui-button-danger" disabled={isSigningOut} onClick={signOut} type="button">
           {isSigningOut ? "Signing out…" : "Sign out"}
         </button>
-      </div>
-    </div>
-  );
-}
-
-function ProfileSkeleton() {
-  return (
-    <div aria-busy="true" aria-label="Loading profile" className="ui-page profile" role="status">
-      <div aria-hidden="true" className="profile-identity">
-        <span className="ui-bone profile-bone-avatar" />
-        <div className="ui-stack">
-          <span className="ui-bone profile-bone-title" />
-          <span className="ui-bone profile-bone-pill" />
-        </div>
-      </div>
-      <div aria-hidden="true" className="ui-card">
-        <div className="ui-form-grid">
-          {["a", "b", "c", "d"].map((key) => (
-            <span className="ui-bone profile-bone-field" key={key} />
-          ))}
-        </div>
       </div>
     </div>
   );

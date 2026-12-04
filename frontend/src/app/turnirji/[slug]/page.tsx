@@ -7,6 +7,8 @@ import { getPublicGroupsStandingsData, type PublicGroupsStandingsData } from "@/
 import { getPublicTournamentBracket, type TournamentBracket } from "@/lib/tournament-bracket-data";
 import { getPublicTournamentMatches, type TournamentMatch } from "@/lib/tournament-match-data";
 import { tournamentReferenceTime } from "@/lib/tournament-phase";
+import { loadTournamentRegistrationContext } from "@/lib/tournament-registration-context";
+import { getServerProfile } from "@/lib/server-session";
 
 interface TournamentDetailPageProps {
   params: Promise<{
@@ -18,18 +20,30 @@ export const dynamic = "force-dynamic";
 
 export default async function TournamentDetailPage({ params }: TournamentDetailPageProps) {
   const { slug } = await params;
-  const tournament = await getTournamentBySlug(slug);
+  const tournamentPromise = getTournamentBySlug(slug);
+  // The viewer's team and registrations don't need the tournament row, so they start right away.
+  const registrationPromise = getServerProfile().then((profile) =>
+    profile
+      ? loadTournamentRegistrationContext(
+          tournamentPromise.then((found) => found ?? { id: "", slug }),
+          profile
+        )
+      : null
+  );
+  registrationPromise.catch(() => undefined);
+  const tournament = await tournamentPromise;
 
   if (!tournament) {
     notFound();
   }
 
   // Fetch everything in parallel; a failing source hides its tab instead of failing the page.
-  const [groupsResult, bracketResult, matchesResult, analyticsResult] = await Promise.allSettled([
+  const [groupsResult, bracketResult, matchesResult, analyticsResult, registrationResult] = await Promise.allSettled([
     getPublicGroupsStandingsData(tournament.id),
     getPublicTournamentBracket(tournament.id),
     getPublicTournamentMatches(tournament.id),
-    getPublicTournamentAnalytics(tournament.id)
+    getPublicTournamentAnalytics(tournament.id),
+    registrationPromise
   ]);
 
   const groups: PublicGroupsStandingsData = groupsResult.status === "fulfilled"
@@ -50,6 +64,7 @@ export default async function TournamentDetailPage({ params }: TournamentDetailP
       initialBracket={bracket}
       initialGroups={groups}
       initialMatches={matches}
+      initialRegistration={registrationResult.status === "fulfilled" ? registrationResult.value : undefined}
       loadErrors={loadErrors}
       referenceTime={tournamentReferenceTime()}
       tournament={tournament}

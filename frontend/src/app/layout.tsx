@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 
 import { AppShell } from "@/components/app-shell";
+import { getServerProfile } from "@/lib/server-session";
 
 import "./globals.css";
 import "../styles/ui.css";
@@ -10,15 +11,18 @@ export const metadata: Metadata = {
   description: "Frontend for organizing Dota 2 tournaments and match analytics."
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  // Read once per full page load; client-side navigation keeps the layout and this profile.
+  const profile = await getServerProfile();
+
   return (
     <html lang="en">
       <body>
-        <AppShell>{children}</AppShell>
+        <AppShell initialProfile={profile}>{children}</AppShell>
       </body>
     </html>
   );

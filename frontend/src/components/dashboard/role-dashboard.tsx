@@ -16,6 +16,7 @@ import { PublicDashboardGate } from "@/components/dashboard/public-dashboard-gat
 import { ApiRequestError } from "@/lib/api";
 import { getCurrentUserProfile, type CurrentUserProfile } from "@/lib/auth";
 import {
+  dashboardViewerKey,
   getMeDashboard,
   readCachedMeDashboard,
   writeCachedMeDashboard,
@@ -52,7 +53,7 @@ function roleFromProfile(role?: string | null): DashboardRoleHint {
 
 function viewerFromProfile(profile: CurrentUserProfile | null): Viewer {
   return {
-    key: profile ? profile.profileId ?? profile.email ?? profile.nickname : null,
+    key: dashboardViewerKey(profile),
     role: roleFromProfile(profile?.role)
   };
 }
@@ -61,7 +62,13 @@ function loadingRole(role?: DashboardRoleHint): DashboardLoadingRole {
   return role === "admin" || role === "organizer" ? "organizer" : "player";
 }
 
-export function RoleDashboard({ role }: { role?: DashboardRoleHint }) {
+export interface InitialDashboard {
+  dashboard: MeDashboard;
+  viewerKey: string;
+}
+
+/** `initial` is the server-rendered payload; the client only fetches again when the viewer changes or on retry. */
+export function RoleDashboard({ initial, role }: { initial?: InitialDashboard | null; role?: DashboardRoleHint }) {
   const shellProfile = useCurrentUserProfile();
   const router = useRouter();
   const [loadedViewer, setLoadedViewer] = useState<Viewer | null>(null);
@@ -95,7 +102,7 @@ export function RoleDashboard({ role }: { role?: DashboardRoleHint }) {
   }, [shellProfile]);
 
   useEffect(() => {
-    if (!viewerKey) {
+    if (!viewerKey || (reloadToken === 0 && initial?.viewerKey === viewerKey)) {
       return;
     }
 
@@ -130,9 +137,11 @@ export function RoleDashboard({ role }: { role?: DashboardRoleHint }) {
     return () => {
       isCurrent = false;
     };
-  }, [reloadToken, router, viewerKey]);
+  }, [initial?.viewerKey, reloadToken, router, viewerKey]);
 
-  const currentResult = result?.viewerKey === viewerKey ? result : null;
+  const serverResult =
+    reloadToken === 0 && initial?.viewerKey === viewerKey ? { ...initial, error: null } : null;
+  const currentResult = result?.viewerKey === viewerKey ? result : serverResult;
   // Stale-while-revalidate: show the freshest payload we have for this viewer.
   const dashboard = currentResult?.dashboard ?? readCachedMeDashboard(viewerKey);
   const error = currentResult?.error ?? null;

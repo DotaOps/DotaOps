@@ -27,7 +27,7 @@ interface DraftModelMetadata {
   version: number;
 }
 
-interface DraftHeroesResponse {
+export interface DraftHeroesResponse {
   heroes: DraftHero[];
   model: DraftModelMetadata;
 }
@@ -53,6 +53,8 @@ interface PredictionOutcome {
 }
 
 const TEAM_SIZE = 5;
+// Roughly the first screen of the hero grid: these icons load right away, the rest as you scroll.
+const EAGER_ICON_COUNT = 48;
 
 const sideOptions: Array<{ id: DraftTeamSide; label: string; title: string }> = [
   { id: "radiant", label: "Radiant", title: "Team A plays Radiant" },
@@ -94,9 +96,13 @@ async function readResponseMessage(response: Response, fallback: string) {
   }
 }
 
-export function DraftSimulationPage() {
+/** `initialData` is rendered on the server; without it (or on retry) the page asks the API. */
+export function DraftSimulationPage({ initialData }: { initialData?: DraftHeroesResponse | null }) {
   const [activeTeam, setActiveTeam] = useState<DraftTeam>("teamA");
-  const [heroesState, setHeroesState] = useState<HeroesState>({ status: "loading" });
+  const [heroesState, setHeroesState] = useState<HeroesState>(() =>
+    initialData ? { heroes: initialData.heroes, model: initialData.model, status: "ready" } : { status: "loading" }
+  );
+  const [hasServerData] = useState(Boolean(initialData));
   const [heroesToken, setHeroesToken] = useState(0);
   const [outcome, setOutcome] = useState<PredictionOutcome | null>(null);
   const [predictToken, setPredictToken] = useState(0);
@@ -106,6 +112,10 @@ export function DraftSimulationPage() {
   const [teamB, setTeamB] = useState<number[]>([]);
 
   useEffect(() => {
+    if (hasServerData && heroesToken === 0) {
+      return;
+    }
+
     const controller = new AbortController();
 
     fetch("/api/draft-simulation/heroes", { cache: "no-store", signal: controller.signal })
@@ -127,7 +137,7 @@ export function DraftSimulationPage() {
       });
 
     return () => controller.abort();
-  }, [heroesToken]);
+  }, [hasServerData, heroesToken]);
 
   // The draft identity: a prediction runs automatically whenever both teams are full and this changes.
   const draftKey = teamA.length === TEAM_SIZE && teamB.length === TEAM_SIZE
@@ -276,7 +286,8 @@ export function DraftSimulationPage() {
           <PredictionResult
             isPredicting={isPredicting}
             onRetry={() => setPredictToken((token) => token + 1)}
-            outcome={current}
+            // While a changed draft recalculates, keep showing the last result (dimmed) so the panel doesn't jump.
+            outcome={current ?? (isPredicting && outcome?.prediction ? outcome : null)}
             picksLeft={picksLeft}
             teamASide={teamASide}
             teamBSide={teamBSide}
@@ -343,7 +354,7 @@ export function DraftSimulationPage() {
 
         {filteredHeroes.length > 0 ? (
           <div className="ds-grid">
-            {filteredHeroes.map((hero) => {
+            {filteredHeroes.map((hero, index) => {
               const pickedBy = teamOf.get(hero.id);
 
               return (
@@ -355,7 +366,7 @@ export function DraftSimulationPage() {
                   title={pickedBy ? `${hero.name} · ${teamLabel[pickedBy]}` : hero.name}
                   type="button"
                 >
-                  <HeroIcon hero={hero} />
+                  <HeroIcon eager={index < EAGER_ICON_COUNT} hero={hero} />
                   <span className="ds-tile-name">{hero.name}</span>
                   {pickedBy ? <span className="ds-tile-team">{pickedBy === "teamA" ? "A" : "B"}</span> : null}
                 </button>
@@ -432,11 +443,11 @@ function TeamDraft({
   );
 }
 
-function HeroIcon({ hero }: { hero: DraftHero }) {
+function HeroIcon({ eager = false, hero }: { eager?: boolean; hero: DraftHero }) {
   return (
     <span className="ds-icon">
       {hero.iconUrl ? (
-        <Image alt="" height={32} sizes="32px" src={hero.iconUrl} width={32} />
+        <Image alt="" height={32} loading={eager ? "eager" : "lazy"} sizes="32px" src={hero.iconUrl} width={32} />
       ) : (
         <span aria-hidden="true">{hero.name.slice(0, 2).toUpperCase()}</span>
       )}
@@ -489,7 +500,7 @@ function PredictionResult({
 
       <div
         aria-label={a !== null ? `Team A ${a}% win estimate` : "No estimate yet"}
-        className={classNames("ds-split", prediction && !isPredicting && "is-live")}
+        className={classNames("ds-split", prediction && "is-live")}
         role="img"
       >
         <span className={`is-${teamASide}`} style={{ width: `${a ?? 50}%` }} />
@@ -497,13 +508,11 @@ function PredictionResult({
       </div>
 
       <p className="ds-result-note">
-        {isPredicting
-          ? "Calculating…"
-          : prediction
-            ? favored
-              ? `${teamLabel[favored]} favored`
-              : "Even draft"
-            : `${picksLeft} ${picksLeft === 1 ? "pick" : "picks"} left`}
+        {prediction
+          ? favored
+            ? `${teamLabel[favored]} favored`
+            : "Even draft"
+          : `${picksLeft} ${picksLeft === 1 ? "pick" : "picks"} left`}
       </p>
     </div>
   );

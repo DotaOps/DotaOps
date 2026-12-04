@@ -1,5 +1,3 @@
-"use client";
-
 import { getApiAuthenticated } from "@/lib/api";
 
 export type MeDashboardRole = "admin" | "organizer" | "player";
@@ -282,6 +280,13 @@ function mapMeDashboard(value: unknown): MeDashboard {
 
 export async function getMeDashboard() {
   return mapMeDashboard(await getApiAuthenticated<unknown>("/me/dashboard"));
+}
+
+/** Identifies whose dashboard a payload is, so one account never sees another's cached data. */
+export function dashboardViewerKey(
+  profile: { email?: string | null; nickname: string; profileId?: string | null } | null
+) {
+  return profile ? profile.profileId ?? profile.email ?? profile.nickname : null;
 }
 
 // In-memory cache so revisiting /dashboard renders instantly, then refreshes.

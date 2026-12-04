@@ -2,9 +2,11 @@
 
 import { Check } from "lucide-react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { FormEvent, ReactNode } from "react";
 
+import { useCurrentUserProfile } from "@/components/current-user-profile-context";
 import { TeamMemberPanel } from "@/components/team-management/team-member-panel";
 import { TeamNoTeam } from "@/components/team-management/team-no-team";
 import {
@@ -48,10 +50,15 @@ type TeamDialog = "disband" | "leave" | "transfer";
 
 const CORE_ROLES: TeamMemberRole[] = ["carry", "mid", "offlane", "support", "roamer"];
 
-export function TeamManagementPage() {
-  const [viewModel, setViewModel] = useState<TeamManagementViewModel | null>(null);
-  const [loadState, setLoadState] = useState<LoadState>({ status: "loading" });
-  const [error, setError] = useState<string | null>(null);
+/** `initialData` is the server-rendered view model; undefined means the server couldn't load it and the client tries. */
+export function TeamManagementPage({ initialData }: { initialData?: TeamManagementViewModel | null }) {
+  const shellProfile = useCurrentUserProfile();
+  const router = useRouter();
+  const [viewModel, setViewModel] = useState<TeamManagementViewModel | null>(initialData ?? null);
+  const [loadState, setLoadState] = useState<LoadState>(
+    initialData === undefined ? { status: "loading" } : { status: "ready" }
+  );
+  const [error, setError] = useState<string | null>(initialData?.protectedDataError ?? null);
   const [notice, setNotice] = useState<string | null>(null);
   const [isMutating, setIsMutating] = useState(false);
   const [invitee, setInvitee] = useState("");
@@ -65,13 +72,13 @@ export function TeamManagementPage() {
   const inviteInputRef = useRef<HTMLInputElement>(null);
 
   const refresh = useCallback(async () => {
-    const data = await loadTeamManagementData();
+    const data = await loadTeamManagementData(shellProfile);
     setViewModel(data);
 
     if (data?.protectedDataError) {
       setError(data.protectedDataError);
     }
-  }, []);
+  }, [shellProfile]);
 
   const loadPage = useCallback(() => {
     Promise.resolve()
@@ -80,9 +87,13 @@ export function TeamManagementPage() {
       .catch((caught: unknown) => setLoadState({ message: readableError(caught, "Your team couldn't be loaded."), status: "error" }));
   }, [refresh]);
 
+  const needsClientLoad = initialData === undefined;
+
   useEffect(() => {
-    loadPage();
-  }, [loadPage]);
+    if (needsClientLoad) {
+      loadPage();
+    }
+  }, [loadPage, needsClientLoad]);
 
   /** Runs one mutation, then reloads quietly; returns whether it succeeded. */
   async function run(action: () => Promise<unknown>, success: string, fallback: string) {
@@ -93,6 +104,8 @@ export function TeamManagementPage() {
     try {
       await action();
       await refresh();
+      // Cached server-rendered pages (this one, the dashboard, tournaments) predate the change.
+      router.refresh();
       setNotice(success);
       return true;
     } catch (caught) {

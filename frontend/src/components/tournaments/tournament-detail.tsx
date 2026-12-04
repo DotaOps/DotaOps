@@ -17,6 +17,7 @@ import {
 } from "@/components/tournaments/use-tournament-registration";
 import { EmptyState } from "@/components/ui/ui";
 import { useTournamentLiveRefresh } from "@/hooks/use-tournament-live-refresh";
+import type { TournamentRegistrationContext } from "@/lib/tournament-registration-context";
 import type { TournamentAnalyticsMetric } from "@/lib/analytics-data";
 import {
   getPublicGroupsStandingsData,
@@ -44,6 +45,7 @@ interface TournamentDetailProps {
   initialBracket: TournamentBracket | null;
   initialGroups: PublicGroupsStandingsData;
   initialMatches: TournamentMatch[];
+  initialRegistration?: TournamentRegistrationContext | null;
   loadErrors: string[];
   referenceTime: number;
   tournament: Tournament;
@@ -54,16 +56,13 @@ export function TournamentDetail({
   initialBracket,
   initialGroups,
   initialMatches,
+  initialRegistration,
   loadErrors,
   referenceTime,
   tournament
 }: TournamentDetailProps) {
   const shellProfile = useCurrentUserProfile();
-  const registration = useTournamentRegistration(
-    tournament,
-    referenceTime,
-    shellProfile === undefined ? undefined : Boolean(shellProfile)
-  );
+  const registration = useTournamentRegistration(tournament, referenceTime, shellProfile, initialRegistration);
   const [groups, setGroups] = useState(initialGroups);
   const [bracket, setBracket] = useState(initialBracket);
   const [matches, setMatches] = useState(initialMatches);

@@ -2,7 +2,7 @@
 
 import { ArrowLeft } from "lucide-react";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import type { MouseEvent } from "react";
 
@@ -40,11 +40,13 @@ function go(href: string) {
   window.scrollTo({ top: 0 });
 }
 
-export function OrganizerPage() {
+/** `initialTournaments` comes from the server render; undefined means the client loads the list itself. */
+export function OrganizerPage({ initialTournaments }: { initialTournaments?: OrganizerTournament[] }) {
   const params = useSearchParams();
+  const router = useRouter();
   const profile = useCurrentUserProfile();
-  const [loadState, setLoadState] = useState<LoadState>("loading");
-  const [tournaments, setTournaments] = useState<OrganizerTournament[]>([]);
+  const [loadState, setLoadState] = useState<LoadState>(initialTournaments ? "ready" : "loading");
+  const [tournaments, setTournaments] = useState<OrganizerTournament[]>(initialTournaments ?? []);
   const [pendingById, setPendingById] = useState<Record<string, number>>({});
 
   const tournamentId = params.get("tournamentId");
@@ -52,32 +54,37 @@ export function OrganizerPage() {
   const isCreating = params.get("new") === "1";
   const tab = tabFromParam(params.get("view"));
 
+  // Pending counts aren't on the list endpoint; fetch them per active tournament in the background.
+  const loadPendingCounts = useCallback(async (list: OrganizerTournament[]) => {
+    const active = list.filter((tournament) => isActiveStatus(tournament.status));
+    const results = await Promise.allSettled(active.map((tournament) => listOrganizerTournamentRegistrations(tournament.id)));
+    const counts: Record<string, number> = {};
+    results.forEach((result, index) => {
+      if (result.status === "fulfilled") {
+        counts[active[index].id] = result.value.filter((registration) => registration.status === "pending").length;
+      }
+    });
+    setPendingById(counts);
+  }, []);
+
   const loadList = useCallback(async () => {
     try {
       const next = await listOrganizerTournaments();
       setTournaments(next);
       setLoadState("ready");
-
-      // Pending counts aren't on the list endpoint; fetch them per active tournament in the background.
-      const active = next.filter((tournament) => isActiveStatus(tournament.status));
-      const results = await Promise.allSettled(active.map((tournament) => listOrganizerTournamentRegistrations(tournament.id)));
-      const counts: Record<string, number> = {};
-      results.forEach((result, index) => {
-        if (result.status === "fulfilled") {
-          counts[active[index].id] = result.value.filter((registration) => registration.status === "pending").length;
-        }
-      });
-      setPendingById(counts);
+      await loadPendingCounts(next);
     } catch (caught) {
       if (caught instanceof ApiRequestError && caught.status === 401) setLoadState("login");
       else if (caught instanceof ApiRequestError && caught.status === 403) setLoadState("permission");
       else setLoadState("error");
     }
-  }, []);
+  }, [loadPendingCounts]);
+
+  const [serverList] = useState(initialTournaments);
 
   useEffect(() => {
-    Promise.resolve().then(loadList);
-  }, [loadList]);
+    Promise.resolve().then(() => (serverList ? loadPendingCounts(serverList) : loadList()));
+  }, [loadList, loadPendingCounts, serverList]);
 
   const back = (event: MouseEvent<HTMLAnchorElement>) => {
     event.preventDefault();
@@ -98,6 +105,7 @@ export function OrganizerPage() {
         onBack={back}
         onCreated={(created) => {
           void loadList();
+          router.refresh();
           go(organizerHref(created, "settings"));
         }}
       />

@@ -1,15 +1,19 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { ApiRequestError } from "@/lib/api";
-import { listOrganizerTournaments } from "@/lib/organizer-tournament-data";
+import type { CurrentUserProfile } from "@/lib/auth";
 import { isOrganizerRole } from "@/lib/route-access";
-import { loadTeamManagementData, type TeamManagementViewModel } from "@/lib/team-data";
+import type { TeamManagementViewModel } from "@/lib/team-data";
+import {
+  loadTournamentRegistrationContext,
+  type TournamentRegistrationContext
+} from "@/lib/tournament-registration-context";
 import { formatShortDate } from "@/lib/tournament-phase";
 import {
   checkInTournamentRegistration,
-  listTeamTournamentRegistrations,
   submitTeamTournamentRegistration,
   type TournamentRegistration
 } from "@/lib/tournament-registration-data";
@@ -42,56 +46,43 @@ function requestErrorMessage(error: unknown) {
   return error instanceof Error ? error.message : "Registration request failed.";
 }
 
-function findRegistration(registrations: TournamentRegistration[], tournament: Tournament) {
-  return registrations.find(
-    (registration) => registration.tournamentId === tournament.id || registration.tournamentSlug === tournament.slug
-  ) ?? null;
-}
-
 /** Team, registration and organizer context for one tournament, shared by the header CTA and the registration panel. */
 export function useTournamentRegistration(
   tournament: Tournament,
   referenceTime: number,
-  /** From the app shell: false skips the team lookup for signed-out visitors, undefined means unknown. */
-  isSignedIn?: boolean
+  /** From the app shell: null skips the team lookup for signed-out visitors, undefined means unknown. */
+  profile?: CurrentUserProfile | null,
+  /** Server-rendered context: null means signed out, undefined means the client loads it. */
+  initial?: TournamentRegistrationContext | null
 ) {
-  const [data, setData] = useState<TeamManagementViewModel | null>(null);
+  const [data, setData] = useState<TeamManagementViewModel | null>(initial?.data ?? null);
   const [error, setError] = useState<string | null>(null);
   const [isMutating, setIsMutating] = useState(false);
-  const [manageableTournamentId, setManageableTournamentId] = useState<string | null>(null);
+  const [manageableTournamentId, setManageableTournamentId] = useState<string | null>(
+    initial?.manageableTournamentId ?? null
+  );
   const [notice, setNotice] = useState<string | null>(null);
-  const [registration, setRegistration] = useState<TournamentRegistration | null>(null);
-  const [state, setState] = useState<RegistrationLoadState>("loading");
+  const [registration, setRegistration] = useState<TournamentRegistration | null>(initial?.registration ?? null);
+  const [state, setState] = useState<RegistrationLoadState>(
+    initial === undefined ? "loading" : initial ? "ready" : "anonymous"
+  );
+  const [hasServerContext] = useState(initial !== undefined);
+  const router = useRouter();
 
   const load = useCallback(async () => {
     try {
-      const nextData = await loadTeamManagementData();
+      const next = await loadTournamentRegistrationContext(tournament, profile);
 
-      if (!nextData) {
+      if (!next) {
         setData(null);
         setRegistration(null);
         setState("anonymous");
         return;
       }
 
-      setData(nextData);
-      setRegistration(
-        nextData.team
-          ? findRegistration(await listTeamTournamentRegistrations(nextData.team.id), tournament)
-          : null
-      );
-
-      if (isOrganizerRole(nextData.currentProfile.role)) {
-        try {
-          const managed = (await listOrganizerTournaments()).find(
-            (item) => item.id === tournament.id || item.slug === tournament.slug
-          );
-          setManageableTournamentId(managed?.id ?? null);
-        } catch {
-          setManageableTournamentId(null);
-        }
-      }
-
+      setData(next.data);
+      setRegistration(next.registration);
+      setManageableTournamentId(next.manageableTournamentId);
       setError(null);
       setState("ready");
     } catch (caught) {
@@ -99,16 +90,16 @@ export function useTournamentRegistration(
       setState((current) => (current === "ready" ? current : "error"));
       throw caught;
     }
-  }, [tournament]);
+  }, [profile, tournament]);
 
   useEffect(() => {
-    if (isSignedIn === false) {
+    if (profile === null || hasServerContext) {
       return;
     }
 
     // Microtask, not a timer: starts immediately but outside the effect body.
     Promise.resolve().then(load).catch(() => undefined);
-  }, [isSignedIn, load]);
+  }, [hasServerContext, load, profile]);
 
   const activeMembers = useMemo(() => data?.members.filter((member) => member.active) ?? [], [data?.members]);
   const rosterCount = activeMembers.length + (data?.manualPlayers.length ?? 0);
@@ -166,6 +157,8 @@ export function useTournamentRegistration(
     try {
       setRegistration(await submitTeamTournamentRegistration(tournament.id, { ...input, teamId: data.team.id }));
       setNotice("Registration sent. The organizer will review it.");
+      // Cached pages (this one, My Team, the dashboard) were rendered before the change.
+      router.refresh();
       return true;
     } catch (caught) {
       setError(requestErrorMessage(caught));
@@ -187,6 +180,7 @@ export function useTournamentRegistration(
     try {
       setRegistration(await checkInTournamentRegistration(tournament.id, registration.id));
       setNotice("Checked in.");
+      router.refresh();
     } catch (caught) {
       setError(requestErrorMessage(caught));
     } finally {
@@ -213,7 +207,7 @@ export function useTournamentRegistration(
     reload: load,
     requiredTeamSize,
     rosterCount,
-    state: isSignedIn === false ? ("anonymous" as const) : state,
+    state: profile === null ? ("anonymous" as const) : state,
     submit,
     warnings
   };

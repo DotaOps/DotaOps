@@ -2,6 +2,7 @@
 
 import { ArrowLeft } from "lucide-react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import type { MouseEvent } from "react";
 
@@ -61,6 +62,7 @@ export function OrganizerDetail({
   tab: DetailTab | null;
   tournament: OrganizerTournament;
 }) {
+  const router = useRouter();
   const [tournament, setTournament] = useState(initialTournament);
   const [registrations, setRegistrations] = useState<TournamentRegistration[] | null>(null);
   const [problem, setProblem] = useState<ApiProblem | null>(null);
@@ -103,6 +105,7 @@ export function OrganizerDetail({
       await action();
       await reload();
       onListChanged();
+      router.refresh();
       setNotice(success);
       return true;
     } catch (caught) {
@@ -198,9 +201,9 @@ export function OrganizerDetail({
           )
         ) : null}
         {activeTab === "bracket" ? (
-          <OrganizerBracket onChanged={() => void reload()} registrations={registrations ?? []} tournament={tournament} />
+          <OrganizerBracket onChanged={() => void reload().then(() => router.refresh())} registrations={registrations ?? []} tournament={tournament} />
         ) : null}
-        {activeTab === "matches" ? <OrganizerMatches onChanged={() => void reload()} tournament={tournament} /> : null}
+        {activeTab === "matches" ? <OrganizerMatches onChanged={() => void reload().then(() => router.refresh())} tournament={tournament} /> : null}
         {activeTab === "settings" ? (
           <SettingsTab
             isMutating={isMutating}
