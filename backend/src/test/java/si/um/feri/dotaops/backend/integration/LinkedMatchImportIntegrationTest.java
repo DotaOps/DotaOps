@@ -213,6 +213,77 @@ class LinkedMatchImportIntegrationTest extends PostgresIntegrationTestSupport {
         assertThat(matchImportRepository.findByDotaMatchId(second)).isEmpty();
     }
 
+    /**
+     * Analytics plan, section 7, "The same game imported standalone, then linked": counted once, as the linked game.
+     * The player's slot also carries a hero the catalog does not know, which keeps its provider id.
+     */
+    @Test
+    void gameImportedStandaloneThenLinkedIsCountedOnceAsTheLinkedGame() throws Exception {
+        UUID playerAuth = UUID.randomUUID();
+        UUID player = upsertProfile(playerAuth, "player");
+        long accountId = ThreadLocalRandom.current().nextLong(1_000_000L, 4_000_000_000L);
+        jdbcTemplate.update("update public.profiles set opendota_account_id = ? where id = ?", accountId, player);
+        String dotaMatchId = randomDotaMatchId();
+        payloads.put(dotaMatchId, payload(dotaMatchId, teamAOpenDotaId, teamBOpenDotaId, true, accountId, 9_999));
+
+        matchImportRepository.createQueued(dotaMatchId, player);
+        process(dotaMatchId);
+        mockMvc.perform(get("/api/me/analytics/snapshot").header("Authorization", bearer(playerAuth)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.coverage.eligibleGames").value(1))
+                .andExpect(jsonPath("$.data.coverage.standaloneGames").value(1));
+
+        mockMvc.perform(post("/api/organizer/matches/" + matchId + "/games")
+                        .header("Authorization", bearer(ORGANIZER_AUTH_USER_ID))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"dotaMatchId\":\"" + dotaMatchId + "\"}"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.data.gameNumber").value(1));
+        process(dotaMatchId);
+
+        assertThat(jdbcTemplate.queryForList(
+                "select match_id from public.match_games where dota_match_id = ?", UUID.class, dotaMatchId))
+                .containsExactly(matchId);
+        assertThat(jdbcTemplate.queryForObject(
+                "select count(*) from public.match_imports where dota_match_id = ?", Integer.class, dotaMatchId))
+                .isEqualTo(1);
+        assertThat(jdbcTemplate.queryForList(
+                """
+                select distinct mp.team_id
+                from public.match_players mp
+                join public.match_games mg on mg.id = mp.match_game_id
+                where mg.dota_match_id = ?
+                """,
+                UUID.class,
+                dotaMatchId)).containsExactlyInAnyOrder(teamA, teamB);
+        assertThat(jdbcTemplate.queryForMap(
+                """
+                select count(*) as rows, count(*) filter (where mp.match_id = ?) as linked_rows,
+                       max(mp.dota_hero_id) filter (where mp.profile_id = ?) as provider_hero,
+                       count(*) filter (where mp.profile_id = ? and mp.hero_id is null) as without_hero
+                from public.match_players mp
+                join public.match_games mg on mg.id = mp.match_game_id
+                where mg.dota_match_id = ?
+                """,
+                matchId,
+                player,
+                player,
+                dotaMatchId))
+                .containsEntry("rows", 10L)
+                .containsEntry("linked_rows", 10L)
+                .containsEntry("provider_hero", 9_999)
+                .containsEntry("without_hero", 1L);
+
+        mockMvc.perform(get("/api/me/analytics/snapshot").header("Authorization", bearer(playerAuth)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.coverage.eligibleGames").value(1))
+                .andExpect(jsonPath("$.data.coverage.applicationLinkedGames").value(1))
+                .andExpect(jsonPath("$.data.coverage.standaloneGames").value(0))
+                .andExpect(jsonPath("$.data.coverage.excluded.missingHero").value(1))
+                .andExpect(jsonPath("$.data.recentMatches[0].context").value("application"))
+                .andExpect(jsonPath("$.data.heroes.length()").value(0));
+    }
+
     @Test
     void onlyManagersOfTheTournamentCanLinkGames() throws Exception {
         String body = "{\"dotaMatchId\":\"" + randomDotaMatchId() + "\"}";
@@ -249,6 +320,18 @@ class LinkedMatchImportIntegrationTest extends PostgresIntegrationTestSupport {
     }
 
     private String payload(String dotaMatchId, Long radiantTeamId, Long direTeamId, boolean radiantWin) {
+        return payload(dotaMatchId, radiantTeamId, direTeamId, radiantWin, null, null);
+    }
+
+    /** {@code firstAccountId} and {@code firstHeroId}, when given, go to the Radiant slot 0. */
+    private String payload(
+            String dotaMatchId,
+            Long radiantTeamId,
+            Long direTeamId,
+            boolean radiantWin,
+            Long firstAccountId,
+            Integer firstHeroId
+    ) {
         StringBuilder players = new StringBuilder();
         for (int slot = 0; slot < 10; slot++) {
             int playerSlot = slot < 5 ? slot : 128 + slot - 5;
@@ -256,9 +339,13 @@ class LinkedMatchImportIntegrationTest extends PostgresIntegrationTestSupport {
                 players.append(',');
             }
 
+            long accountId = slot == 0 && firstAccountId != null
+                    ? firstAccountId
+                    : ThreadLocalRandom.current().nextLong(1_000_000L, 4_000_000_000L);
+            int heroId = slot == 0 && firstHeroId != null ? firstHeroId : slot + 1;
             players.append("""
                     {"account_id": %d, "player_slot": %d, "hero_id": %d, "kills": 3, "deaths": 2, "assists": 5}
-                    """.formatted(ThreadLocalRandom.current().nextLong(1_000_000L, 4_000_000_000L), playerSlot, slot + 1));
+                    """.formatted(accountId, playerSlot, heroId));
         }
 
         return """
