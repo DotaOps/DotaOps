@@ -1,0 +1,125 @@
+"use client";
+
+import Link from "next/link";
+import { useMemo, useState } from "react";
+
+import { EmptyState } from "@/components/ui/ui";
+import {
+  compareTournaments,
+  formatShortDate,
+  formatTournamentFormat,
+  hasAnnouncedPrize,
+  tournamentPhase,
+  tournamentPhaseLabel,
+  type TournamentFilter
+} from "@/lib/tournament-phase";
+import type { Tournament } from "@/lib/types";
+import { classNames } from "@/lib/utils";
+
+const filters: Array<{ label: string; value: TournamentFilter }> = [
+  { label: "All", value: "all" },
+  { label: "Open", value: "registration" },
+  { label: "Upcoming", value: "upcoming" },
+  { label: "Live", value: "live" },
+  { label: "Finished", value: "finished" }
+];
+
+const pillClass: Record<Exclude<TournamentFilter, "all">, string> = {
+  finished: "ui-pill",
+  live: "ui-pill ui-pill-accent",
+  registration: "ui-pill ui-pill-ok",
+  upcoming: "ui-pill"
+};
+
+export function TournamentList({ referenceTime, tournaments }: { referenceTime: number; tournaments: Tournament[] }) {
+  const [filter, setFilter] = useState<TournamentFilter>("all");
+
+  const sorted = useMemo(
+    () => [...tournaments].sort(compareTournaments(referenceTime)),
+    [referenceTime, tournaments]
+  );
+  const counts = useMemo(() => {
+    const next: Record<TournamentFilter, number> = { all: 0, finished: 0, live: 0, registration: 0, upcoming: 0 };
+
+    for (const tournament of tournaments) {
+      next.all += 1;
+      next[tournamentPhase(tournament)] += 1;
+    }
+
+    return next;
+  }, [tournaments]);
+  const visible = filter === "all" ? sorted : sorted.filter((tournament) => tournamentPhase(tournament) === filter);
+
+  return (
+    <div className="ui-stack tl">
+      <div aria-label="Filter tournaments" className="tl-filters" role="group">
+        {filters.map((option) => (
+          <button
+            aria-pressed={filter === option.value}
+            className={classNames("tl-filter", filter === option.value && "is-active")}
+            disabled={option.value !== "all" && counts[option.value] === 0}
+            key={option.value}
+            onClick={() => setFilter(option.value)}
+            type="button"
+          >
+            {option.label}
+            <span>{counts[option.value]}</span>
+          </button>
+        ))}
+      </div>
+
+      {visible.length === 0 ? (
+        <EmptyState title="No tournaments in this view." />
+      ) : (
+        <ul aria-live="polite" className="ui-card ui-card-flush tl-rows">
+          <li aria-hidden="true" className="tl-row tl-row-head">
+            <span>Tournament</span>
+            <span>Starts</span>
+            <span>Teams</span>
+            <span>Status</span>
+          </li>
+          {visible.map((tournament) => {
+            const phase = tournamentPhase(tournament);
+            const fill = tournament.teamsCount > 0
+              ? Math.min(100, Math.round((tournament.registrationsCount / tournament.teamsCount) * 100))
+              : 0;
+
+            return (
+              <li key={tournament.id}>
+                <Link className="tl-row" href={`/turnirji/${tournament.slug}`}>
+                  <span className="tl-title">
+                    <strong>{tournament.title}</strong>
+                    <span className="ui-muted">
+                      {formatTournamentFormat(tournament.format)}
+                      {tournament.teamSize ? ` · ${tournament.teamSize}v${tournament.teamSize}` : ""}
+                      {hasAnnouncedPrize(tournament.prizePool) ? ` · ${tournament.prizePool}` : ""}
+                    </span>
+                  </span>
+                  <span className="tl-cell">
+                    <span className="tl-cell-label">Starts</span>
+                    {formatShortDate(tournament.startsAt)}
+                  </span>
+                  <span className="tl-cell tl-teams">
+                    <span className="tl-cell-label">Teams</span>
+                    <span className="tl-teams-count">
+                      {tournament.registrationsCount}
+                      {tournament.teamsCount > 0 ? <span className="ui-muted"> / {tournament.teamsCount}</span> : null}
+                    </span>
+                    {tournament.teamsCount > 0 ? (
+                      <span aria-hidden="true" className="tl-meter">
+                        <span style={{ width: `${fill}%` }} />
+                      </span>
+                    ) : null}
+                  </span>
+                  <span className="tl-cell">
+                    <span className={pillClass[phase]}>{tournamentPhaseLabel(tournament, referenceTime)}</span>
+                  </span>
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </div>
+  );
+}

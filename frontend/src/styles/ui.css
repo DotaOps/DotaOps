@@ -460,7 +460,8 @@ textarea.ui-input {
   background: var(--ops-surface-low);
 }
 
-.ui-num {
+.ui-num,
+.ui-table .ui-num {
   font-variant-numeric: tabular-nums;
   text-align: right;
 }
