@@ -158,7 +158,7 @@ export function PlayerAnalytics({
     load: () => getMyTeamAnalytics()
   });
   const lookups = useAnalyticsResource({
-    enabled: tab === "me" || tab === "heroes",
+    enabled: tab === "me" || tab === "heroes" || tab === "team",
     errorMessage: () => "",
     key: "filter-lookups",
     load: loadFilterLookups
@@ -221,6 +221,14 @@ export function PlayerAnalytics({
       <div className="an-toolbar">
         <AnalyticsTabs active={tab} onChange={(next) => navigate({ tab: next })} tabs={PLAYER_TABS} />
         {tab === "heroes" ? filterBar : null}
+        {tab === "team" ? (
+          <AnalyticsFilterBar
+            filters={filters}
+            key={filtersKey}
+            onChange={(next) => navigate({ filters: next })}
+            tournaments={lookups.data?.tournaments ?? []}
+          />
+        ) : null}
       </div>
 
       <div className="an-tabpanel" role="tabpanel">
@@ -244,7 +252,7 @@ export function PlayerAnalytics({
             selectedHeroId={heroId}
           />
         ) : null}
-        {tab === "team" ? <TeamTab resource={team} /> : null}
+        {tab === "team" ? <TeamTab filters={resolvedFilters} resource={team} /> : null}
         {tab === "compare" ? (
           <div className="an-legacy">
             <PlayerComparisonPanel

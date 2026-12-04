@@ -369,9 +369,9 @@ describe("player personal analytics", () => {
     cy.get('[data-testid="analytics-filter-bar"]').contains("button", "Reset").click();
     cy.location("search").should("eq", "");
 
-    // The filter bar shows only on Me and Heroes.
+    // Team has its own filter bar (time and tournament), without the team filter.
     cy.contains(TABS, /^Team$/).click();
-    cy.get('[data-testid="analytics-filter-bar"]').should("not.exist");
+    cy.get('[data-testid="analytics-filter-bar"]').should("exist").and("not.contain", "All teams");
   });
 
   it("notes that own imports are hidden while a tournament is selected", () => {

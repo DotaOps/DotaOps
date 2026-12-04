@@ -473,3 +473,21 @@
     grid-column: 1 / -1;
   }
 }
+
+/* Team analytics inside the organizer's tournament drilldown (#169). */
+.an-team-drilldown {
+  display: grid;
+  gap: 16px;
+}
+
+.an-team-drilldown-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.an-team-drilldown-head p {
+  margin: 4px 0 0;
+}

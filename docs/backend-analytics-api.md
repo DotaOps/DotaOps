@@ -172,6 +172,20 @@ Response:
 - `rosterPerformance`
 - `recentTeamMatches`
 
+Frontend ta endpoint uporablja samo za to, katera je trenutna ekipa; stevilke na zavihku Team pridejo iz
+Team Analytics V1 (spodaj).
+
+### Team Analytics V1
+
+`GET /api/teams/{teamId}/analytics` (#169) vraca povzetek ekipe, formo, serije, hero pool, prispevke
+igralcev in delitev po turnirjih. Steje samo application-linked igre (nikoli standalone), igralca pa
+za ekipo, za katero je igral v tisti igri, zato sprememba rosterja ne prepise zgodovine.
+
+Dostop: `ROLE_PLAYER` samo za aktivnega clana ali kapetana te ekipe; `ROLE_ORGANIZER` in `ROLE_ADMIN`
+samo z obveznim `tournamentId` turnirja, ki ga upravljata (brez njega `400`, tuj turnir `403`).
+Filtri: `from`, `to`, `tournamentId`, `heroId`. Polna pogodba je v
+[team-analytics-api.md](team-analytics-api.md).
+
 ### Organizer overview
 
 `GET /api/organizer/analytics`

@@ -95,6 +95,8 @@ public class SecurityConfig {
                                 "/api/me/team/analytics",
                                 "/api/me/match-imports").hasRole("PLAYER")
                         .requestMatchers(HttpMethod.POST, "/api/me/match-imports/recent").hasRole("PLAYER")
+                        .requestMatchers(HttpMethod.GET, "/api/teams/*/analytics")
+                                .hasAnyRole("PLAYER", "ORGANIZER", "ADMIN")
                         .requestMatchers(HttpMethod.GET,
                                 "/api/organizer/analytics",
                                 "/api/organizer/tournaments/*/analytics").hasAnyRole("ORGANIZER", "ADMIN")

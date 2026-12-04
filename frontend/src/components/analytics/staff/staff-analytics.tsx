@@ -21,6 +21,7 @@ import { AnalyticsFilterBar, AnalyticsTabs, type AnalyticsTabItem } from "@/comp
 import { HeroMatrix, MatchHistoryList } from "@/components/analytics/analytics-tables";
 import { ComparisonCards } from "@/components/analytics/comparison/comparison-cards";
 import { PanelError, PanelLoading } from "@/components/analytics/personal/personal-panel-states";
+import { OrganizerTeamAnalytics } from "@/components/analytics/team/organizer-team-analytics";
 import { SectionHeader } from "@/components/section-header";
 import { TelemetryCard } from "@/components/telemetry-card";
 import { PageHeader } from "@/components/ui/ui";
@@ -612,6 +613,8 @@ function OrganizerTournamentAnalyticsView({
           <HeroMatrix heroes={analytics.heroMetrics} />
         </div>
       </section>
+
+      <OrganizerTeamAnalytics analytics={analytics} appliedFilters={appliedFilters} />
 
       <TeamComparisonPanel analytics={analytics} appliedFilters={appliedFilters} />
 
