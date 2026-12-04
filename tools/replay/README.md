@@ -78,6 +78,19 @@ $env:DOTAOPS_REPLAY_LEAGUES = "19719"   # optional; empty loads every event of t
 (`{"name": "Group stage", "from": "2026-08-01", "to": "2026-08-04"}`). A series outside every range gets the stage
 "Main event". OpenDota has no stage data, so the calendars are filled in by hand from the event's schedule.
 
+## Advanced metrics check
+
+`recompute_advanced.py` checks the advanced metrics of #170 (positions, laning, vision, fights, draft and objectives;
+`docs/analytics-metric-dictionary.md`) after a load or reprocess. It recomputes every value from the raw cache with
+its own implementation of the position rules and compares it with the database (read-only, local database only):
+
+```powershell
+python -I tools/replay/recompute_advanced.py --season 2026
+```
+
+To reprocess the replayed games after a normalizer change, run the replay command with
+`DOTAOPS_REPLAY_REIMPORT=true`.
+
 ## Test fixtures
 
 `backend/src/test/resources/opendota/replay-fixtures/` is a miniature raw cache of nine real games from the 2026

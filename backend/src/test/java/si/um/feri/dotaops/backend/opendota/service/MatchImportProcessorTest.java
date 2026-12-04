@@ -20,6 +20,7 @@ import si.um.feri.dotaops.backend.opendota.domain.FetchedMatchPayload;
 import si.um.feri.dotaops.backend.opendota.domain.PayloadProvenance;
 import si.um.feri.dotaops.backend.opendota.domain.MatchImport;
 import si.um.feri.dotaops.backend.opendota.domain.MatchImportStatus;
+import si.um.feri.dotaops.backend.opendota.domain.MatchParseState;
 import si.um.feri.dotaops.backend.opendota.domain.NormalizedMatchImport;
 import si.um.feri.dotaops.backend.opendota.domain.OpenDotaErrorCode;
 import si.um.feri.dotaops.backend.opendota.domain.OpenDotaRawMatchResponse;
@@ -68,6 +69,17 @@ class MatchImportProcessorTest {
             new RawRetentionPolicy(false),
             analyticsRefreshService,
             properties);
+    private final MatchParseRequester parseRequester = mock(MatchParseRequester.class);
+    private final MatchImportProcessor parsingProcessor = new MatchImportProcessor(
+            repository,
+            linkedGameRepository,
+            payloadSource,
+            new OpenDotaMatchNormalizationService(objectMapper),
+            new GameSideResolver(),
+            new RawRetentionPolicy(false),
+            analyticsRefreshService,
+            properties,
+            parseRequester);
 
     @Test
     void standaloneImportIsNormalizedAndStoredWithoutSides() throws Exception {
@@ -200,6 +212,112 @@ class MatchImportProcessorTest {
 
         assertThat(processor.processDueImports(5)).isEqualTo(2);
         verify(repository, times(1)).completeClaim(any(), any(), any(), any(), any());
+    }
+
+    @Test
+    void unparsedRecentGameRequestsAParseAndWaitsInsteadOfStoring() throws Exception {
+        FetchedMatchPayload fetched = fetched(rawMatch(null, null));
+        enableParsing(MatchParseState.none());
+        when(payloadSource.fetch(Long.parseLong(DOTA_MATCH_ID))).thenReturn(fetched);
+        when(parseRequester.worthRequesting(fetched)).thenReturn(true);
+        when(repository.waitForParse(eq(IMPORT_ID), eq(CLAIM), eq(Duration.ofMinutes(1)), eq(0), anyString()))
+                .thenReturn(Optional.of(matchImport(MatchImportStatus.QUEUED, null, null)));
+
+        assertThat(parsingProcessor.process(claimed(null, null, 1)))
+                .get()
+                .extracting(MatchImport::status)
+                .isEqualTo(MatchImportStatus.QUEUED);
+
+        verify(parseRequester).request(Long.parseLong(DOTA_MATCH_ID));
+        verify(repository, never()).completeClaim(any(), any(), any(), any(), any());
+        verify(analyticsRefreshService, never()).requestRefreshAfterSuccessfulImport(anyString());
+    }
+
+    @Test
+    void requestedParseThatIsStillPendingIsCheckedAgainLater() throws Exception {
+        enableParsing(new MatchParseState("2026-12-04T10:00:00Z", 3, null));
+        when(payloadSource.fetch(Long.parseLong(DOTA_MATCH_ID))).thenReturn(fetched(rawMatch(null, null)));
+
+        parsingProcessor.process(claimed(null, null, 1));
+
+        verify(repository).waitForParse(eq(IMPORT_ID), eq(CLAIM), eq(Duration.ofMinutes(1)), eq(4), anyString());
+        verify(parseRequester, never()).request(any(Long.class));
+        verify(repository, never()).completeClaim(any(), any(), any(), any(), any());
+    }
+
+    @Test
+    void parsedPayloadAfterARequestIsStoredWithTheParsedOutcome() throws Exception {
+        enableParsing(new MatchParseState("2026-12-04T10:00:00Z", 2, null));
+        OpenDotaRawMatchResponse parsed = rawMatch(null, null);
+        ((com.fasterxml.jackson.databind.node.ObjectNode) parsed.rawPayload()).put("version", 22);
+        when(payloadSource.fetch(Long.parseLong(DOTA_MATCH_ID))).thenReturn(fetched(parsed));
+        when(repository.completeClaim(any(), any(), any(), any(), any()))
+                .thenReturn(Optional.of(matchImport(MatchImportStatus.READY, null, null)));
+
+        parsingProcessor.process(claimed(null, null, 1));
+
+        JsonNode parse = storedMetadata().path("parse");
+        assertThat(parse.path("outcome").asText()).isEqualTo("parsed");
+        assertThat(parse.path("requestedAt").asText()).isEqualTo("2026-12-04T10:00:00Z");
+        assertThat(parse.path("checks").asInt()).isEqualTo(2);
+        assertThat(storedMetadata().path("payloadVersion").asInt()).isEqualTo(22);
+    }
+
+    @Test
+    void lastCheckStoresTheBasicDataAndLabelsTheWaitATimeout() throws Exception {
+        enableParsing(new MatchParseState("2026-12-04T10:00:00Z", 10, null));
+        when(payloadSource.fetch(Long.parseLong(DOTA_MATCH_ID))).thenReturn(fetched(rawMatch(null, null)));
+        when(repository.completeClaim(any(), any(), any(), any(), any()))
+                .thenReturn(Optional.of(matchImport(MatchImportStatus.READY, null, null)));
+
+        parsingProcessor.process(claimed(null, null, 1));
+
+        assertThat(storedMetadata().path("parse").path("outcome").asText()).isEqualTo("timeout");
+        verify(repository, never()).waitForParse(any(), any(), any(), any(Integer.class), anyString());
+    }
+
+    @Test
+    void refusedParseRequestStoresTheBasicDataRightAway() throws Exception {
+        FetchedMatchPayload fetched = fetched(rawMatch(null, null));
+        enableParsing(MatchParseState.none());
+        when(payloadSource.fetch(Long.parseLong(DOTA_MATCH_ID))).thenReturn(fetched);
+        when(parseRequester.worthRequesting(fetched)).thenReturn(true);
+        doThrow(new OpenDotaClientException(OpenDotaErrorCode.RATE_LIMITED, "OpenDota rate limit exceeded."))
+                .when(parseRequester)
+                .request(Long.parseLong(DOTA_MATCH_ID));
+        when(repository.completeClaim(any(), any(), any(), any(), any()))
+                .thenReturn(Optional.of(matchImport(MatchImportStatus.READY, null, null)));
+
+        parsingProcessor.process(claimed(null, null, 1));
+
+        assertThat(storedMetadata().path("parse").path("outcome").asText()).isEqualTo("request_failed");
+        verify(repository, never()).waitForParse(any(), any(), any(), any(Integer.class), anyString());
+    }
+
+    @Test
+    void gameNotWorthAParseIsStoredWithoutParseMetadata() throws Exception {
+        enableParsing(MatchParseState.none());
+        when(payloadSource.fetch(Long.parseLong(DOTA_MATCH_ID))).thenReturn(fetched(rawMatch(null, null)));
+        when(repository.completeClaim(any(), any(), any(), any(), any()))
+                .thenReturn(Optional.of(matchImport(MatchImportStatus.READY, null, null)));
+
+        parsingProcessor.process(claimed(null, null, 1));
+
+        assertThat(storedMetadata().has("parse")).isFalse();
+        verify(parseRequester, never()).request(any(Long.class));
+    }
+
+    private void enableParsing(MatchParseState state) {
+        when(parseRequester.enabled()).thenReturn(true);
+        when(parseRequester.maxChecks()).thenReturn(10);
+        when(parseRequester.checkInterval()).thenReturn(Duration.ofMinutes(1));
+        when(repository.parseState(IMPORT_ID)).thenReturn(state);
+    }
+
+    private JsonNode storedMetadata() throws Exception {
+        ArgumentCaptor<String> metadata = ArgumentCaptor.forClass(String.class);
+        verify(repository).completeClaim(eq(IMPORT_ID), eq(CLAIM), any(), any(), metadata.capture());
+        return objectMapper.readTree(metadata.getValue());
     }
 
     private static FetchedMatchPayload fetched(OpenDotaRawMatchResponse match) {

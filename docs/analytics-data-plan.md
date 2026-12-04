@@ -30,7 +30,7 @@ Agreed in a planning session on 4 December 2026. This document records the decis
 | 16 | Dates | Keep real dates; replay the most recent events | Time filters default to the data's own range rather than "last 30 days". |
 | 17 | #170 metric groups | Positions, benchmarks, draft, laning, vision and support, fights and objectives | Typed columns or child fact tables; all fields are `null` for unparsed games. |
 | 18 | Validation | Independent recompute from the raw cache, plus a hand-built edge-case fixture | Also provides the evidence for the thesis evaluation chapter. |
-| 19 | User study | Undecided | Revisit at the end of phase 2, once the own-match import works (section 10). |
+| 19 | User study | No; technical evaluation only (decided 4 December 2026) | The thesis evaluation is the recompute match rate, the root cause of every mismatch, and endpoint latency on the full replay (section 7). No participants, so no consent forms or personal data to delete. |
 
 Defaults chosen without a separate decision, open to change:
 
@@ -140,6 +140,8 @@ Agreed in a second planning session on 4 December 2026.
 
 **Phase 1 order:** local stack → migrations → #159 worker → #157 linked-import API → payload source and raw retention → manifest and fetcher (run the TI fetch early, it can take more than a day) → replay command → first local load (TI 2026) → recompute → organizer import UI → remaining seven events.
 
+**Phase 2 progress (4 December 2026):** #170 advanced metrics done. V39 adds typed, nullable per-player columns (position and confidence, lane and lane role, laning at minute 10, lane efficiency, wards placed and killed, camps stacked, stun seconds, teamfight participation, tower and Roshan kills, first blood), `match_games.opendota_parse_version`, `analytics_normalizer_version` and `first_blood_seconds`, and the child tables `match_game_draft` and `match_game_objectives`, with the `match_games` read rule. Definitions, units and null rules are in `docs/analytics-metric-dictionary.md`. The importer (normalizer version 2) fills them idempotently; values outside their valid range and every advanced value of an unparsed game are `null`. The season was reprocessed from the cache: all 905 games parsed, all 9,050 player rows positioned (57% `high`, 40% `medium`, 3% `low` confidence), 21,672 draft rows and 22,902 objectives. `tools/replay/recompute_advanced.py` recomputes every value from the cache with its own position code: 185,525 of 185,525 match. Own-match import (section 3.2) done: "Import my recent matches" on the player's analytics overview calls `POST /api/me/match-imports/recent`, which queues the last 50 public games of the player's linked account (failed ones are queued again, known ones skipped). For an unparsed game fetched live within the replay window (default 7 days), the worker asks OpenDota to parse it and checks again every minute, up to 10 times, without using the import's attempt budget; then it stores the game with or without the parse. The outcome (`parsed`, `timeout`, `request_failed`) is kept in `match_imports.metadata.parse`, and `GET /api/me/match-imports` shows each game as full, basic or waiting. Settings: `DOTAOPS_IMPORT_PARSE_*`. A player with no public games gets an empty state that explains the Dota client setting. The "last 50 games" criterion was checked with a local test player linked to a public pro account, because the author's Steam account has no Dota games; the defense login is settled in phase 5. Decision 19: technical evaluation only. Phase 2 is complete; next is phase 3.
+
 ## 5. Positions and benchmarks
 
 **Position inference**, per team per game:
@@ -225,7 +227,6 @@ Tests compare these with the API: counts must match exactly, and means must matc
 
 | Decision | When |
 | --- | --- |
-| User study with 5–10 players (SUS questionnaire, written consent, data deleted afterwards), technical evaluation only, or an expert review | End of phase 2 |
 | Percentile method and minimum samples | #165 design, before implementation |
 
 ## 11. Risks

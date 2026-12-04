@@ -287,6 +287,18 @@ class SecurityConfigTest {
     }
 
     @Test
+    void ownMatchImportsArePlayerOnly() throws Exception {
+        mockMvc.perform(post("/api/me/match-imports/recent")
+                        .header("Authorization", bearerToken(ORGANIZER_AUTH_USER_ID)))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("FORBIDDEN"));
+        mockMvc.perform(get("/api/me/match-imports")
+                        .header("Authorization", bearerToken(ADMIN_AUTH_USER_ID)))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("FORBIDDEN"));
+    }
+
+    @Test
     void organizerCannotUsePlayerProgressAnalyticsEndpoint() throws Exception {
         mockMvc.perform(get("/api/me/analytics/progress")
                         .header("Authorization", bearerToken(ORGANIZER_AUTH_USER_ID)))

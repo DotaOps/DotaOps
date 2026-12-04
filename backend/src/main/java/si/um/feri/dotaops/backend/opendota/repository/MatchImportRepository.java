@@ -18,17 +18,21 @@ import si.um.feri.dotaops.backend.opendota.domain.MatchImportEvent;
 import si.um.feri.dotaops.backend.opendota.domain.MatchGameImport;
 import si.um.feri.dotaops.backend.opendota.domain.MatchPlayerImport;
 import si.um.feri.dotaops.backend.opendota.domain.MatchImportStatus;
+import si.um.feri.dotaops.backend.opendota.domain.MatchParseState;
 import si.um.feri.dotaops.backend.opendota.domain.NormalizedMatchImport;
 import si.um.feri.dotaops.backend.opendota.domain.OpenDotaErrorCode;
+import si.um.feri.dotaops.backend.opendota.domain.OwnMatchImport;
 import si.um.feri.dotaops.backend.opendota.domain.ResolvedSides;
 
 @Repository
 public class MatchImportRepository {
 
     private final JdbcTemplate jdbcTemplate;
+    private final AdvancedMetricsRepository advancedMetricsRepository;
 
-    public MatchImportRepository(JdbcTemplate jdbcTemplate) {
+    public MatchImportRepository(JdbcTemplate jdbcTemplate, AdvancedMetricsRepository advancedMetricsRepository) {
         this.jdbcTemplate = jdbcTemplate;
+        this.advancedMetricsRepository = advancedMetricsRepository;
     }
 
     public Optional<MatchImport> findByDotaMatchId(String dotaMatchId) {
@@ -256,6 +260,7 @@ public class MatchImportRepository {
         UUID matchGameId = ensureMatchGameForImport(importId, MatchImportStatus.PROCESSING);
         updateMatchGame(matchGameId, normalizedMatch.matchGame());
         upsertPlayers(importId, normalizedMatch.players());
+        advancedMetricsRepository.write(matchGameId, normalizedMatch.advanced());
 
         return jdbcTemplate.query(
                         """
@@ -577,6 +582,132 @@ public class MatchImportRepository {
                             null);
                     return matchImport;
                 });
+    }
+
+    /** The import's parse request, from {@code metadata.parse}; {@link MatchParseState#none()} if it has none. */
+    @Transactional(readOnly = true)
+    public MatchParseState parseState(UUID importId) {
+        return jdbcTemplate.query(
+                        """
+                        select
+                          metadata->'parse'->>'requestedAt' as requested_at,
+                          case
+                            when jsonb_typeof(metadata->'parse'->'checks') = 'number'
+                              then (metadata->'parse'->>'checks')::int
+                            else 0
+                          end as checks,
+                          metadata->'parse'->>'outcome' as outcome
+                        from public.match_imports
+                        where id = ?
+                        """,
+                        (resultSet, rowNumber) -> new MatchParseState(
+                                resultSet.getString("requested_at"),
+                                resultSet.getInt("checks"),
+                                resultSet.getString("outcome")),
+                        importId)
+                .stream()
+                .findFirst()
+                .orElse(MatchParseState.none());
+    }
+
+    /**
+     * Returns the import to the queue while OpenDota parses its game, but only while {@code claimToken} still
+     * holds it. Waiting does not use up the attempt budget, and the first call records when the parse was
+     * requested.
+     */
+    @Transactional
+    public Optional<MatchImport> waitForParse(
+            UUID importId,
+            UUID claimToken,
+            Duration delay,
+            int checks,
+            String message
+    ) {
+        if (!holdsClaim(importId, claimToken)) {
+            return Optional.empty();
+        }
+
+        return jdbcTemplate.query(
+                        """
+                        update public.match_imports
+                        set
+                          status = 'queued',
+                          next_attempt_at = now() + make_interval(secs => ?),
+                          attempt_count = greatest(attempt_count - 1, 0),
+                          error_code = null,
+                          error_message = null,
+                          locked_at = null,
+                          lease_expires_at = null,
+                          claim_token = null,
+                          metadata = metadata || jsonb_build_object(
+                            'parse',
+                            jsonb_build_object(
+                              'requestedAt', coalesce(metadata->'parse'->'requestedAt', to_jsonb(now())),
+                              'checks', cast(? as integer)
+                            )
+                          ),
+                          updated_at = now()
+                        where id = ?
+                        """ + returningSql(),
+                        this::mapMatchImport,
+                        delay.toMillis() / 1000.0,
+                        checks,
+                        importId)
+                .stream()
+                .findFirst()
+                .map(matchImport -> {
+                    appendEvent(importId, MatchImportStatus.QUEUED, message, null, null);
+                    return matchImport;
+                });
+    }
+
+    /**
+     * The player's own imports, newest game first: imports they requested, and imports whose game has a player
+     * row linked to their profile (the same rule that lets them read an import).
+     */
+    @Transactional(readOnly = true)
+    public List<OwnMatchImport> findOwn(UUID profileId, int limit) {
+        return jdbcTemplate.query(
+                """
+                select
+                  mi.id,
+                  mi.dota_match_id,
+                  mi.status::text as status,
+                  mi.error_code,
+                  mg.started_at as game_started_at,
+                  mg.opendota_parse_version,
+                  mi.metadata->'parse'->>'outcome' as parse_outcome,
+                  mi.status in ('queued', 'processing')
+                    and (mi.metadata->'parse'->'requestedAt') is not null
+                    and (mi.metadata->'parse'->'outcome') is null as parse_waiting,
+                  mi.created_at,
+                  mi.completed_at
+                from public.match_imports mi
+                left join public.match_games mg on mg.id = mi.match_game_id
+                where mi.requested_by = ?
+                   or exists (
+                     select 1
+                     from public.match_players mp
+                     where mp.match_import_id = mi.id
+                       and mp.profile_id = ?
+                   )
+                order by coalesce(mg.started_at, mi.created_at) desc, mi.id
+                limit ?
+                """,
+                (resultSet, rowNumber) -> new OwnMatchImport(
+                        resultSet.getObject("id", UUID.class),
+                        resultSet.getString("dota_match_id"),
+                        MatchImportStatus.fromDatabaseValue(resultSet.getString("status")),
+                        errorCode(resultSet.getString("error_code")),
+                        resultSet.getObject("game_started_at", OffsetDateTime.class),
+                        resultSet.getObject("opendota_parse_version", Integer.class),
+                        resultSet.getString("parse_outcome"),
+                        resultSet.getBoolean("parse_waiting"),
+                        resultSet.getObject("created_at", OffsetDateTime.class),
+                        resultSet.getObject("completed_at", OffsetDateTime.class)),
+                profileId,
+                profileId,
+                limit);
     }
 
     private boolean holdsClaim(UUID importId, UUID claimToken) {

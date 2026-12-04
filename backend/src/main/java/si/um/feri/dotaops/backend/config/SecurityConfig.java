@@ -90,7 +90,9 @@ public class SecurityConfig {
                                 "/api/me/analytics/heroes/*/mastery",
                                 "/api/me/analytics/insights",
                                 "/api/me/analytics/progress",
-                                "/api/me/team/analytics").hasRole("PLAYER")
+                                "/api/me/team/analytics",
+                                "/api/me/match-imports").hasRole("PLAYER")
+                        .requestMatchers(HttpMethod.POST, "/api/me/match-imports/recent").hasRole("PLAYER")
                         .requestMatchers(HttpMethod.GET,
                                 "/api/organizer/analytics",
                                 "/api/organizer/tournaments/*/analytics").hasAnyRole("ORGANIZER", "ADMIN")

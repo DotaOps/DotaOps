@@ -6,6 +6,7 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.scheduling.annotation.EnableScheduling;
 
 import si.um.feri.dotaops.backend.config.properties.MatchImportWorkerProperties;
+import si.um.feri.dotaops.backend.config.properties.MatchParseProperties;
 import si.um.feri.dotaops.backend.config.properties.MatchPayloadProperties;
 import si.um.feri.dotaops.backend.config.properties.OpenDotaProperties;
 import si.um.feri.dotaops.backend.config.properties.ReplayProperties;
@@ -15,6 +16,7 @@ import si.um.feri.dotaops.backend.config.properties.ReplayProperties;
         OpenDotaProperties.class,
         MatchImportWorkerProperties.class,
         MatchPayloadProperties.class,
+        MatchParseProperties.class,
         ReplayProperties.class
 })
 public class OpenDotaConfig {

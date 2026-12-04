@@ -1,0 +1,150 @@
+package si.um.feri.dotaops.backend.integration;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.UncheckedIOException;
+import java.nio.charset.StandardCharsets;
+import java.util.Map;
+import java.util.Objects;
+import java.util.UUID;
+import java.util.zip.GZIPInputStream;
+
+import com.fasterxml.jackson.databind.node.ObjectNode;
+
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.test.context.ActiveProfiles;
+
+import si.um.feri.dotaops.backend.opendota.domain.NormalizedMatchImport;
+import si.um.feri.dotaops.backend.opendota.domain.OpenDotaRawMatchResponse;
+import si.um.feri.dotaops.backend.opendota.repository.MatchImportRepository;
+import si.um.feri.dotaops.backend.opendota.service.OpenDotaClient;
+import si.um.feri.dotaops.backend.opendota.service.OpenDotaMatchNormalizationService;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+/** V39 advanced metrics (#170): stored from a real parsed payload, idempotent on reimport, cleared when unparsed. */
+@SpringBootTest
+@ActiveProfiles("integration")
+@EnabledIfEnvironmentVariable(named = "SUPABASE_DB_URL", matches = ".+")
+class AdvancedMetricsIntegrationTest extends PostgresIntegrationTestSupport {
+
+    private static final long TI_GRAND_FINAL_GAME = 8960991322L;
+
+    @Autowired
+    private MatchImportRepository matchImportRepository;
+
+    @Autowired
+    private OpenDotaMatchNormalizationService normalizer;
+
+    @Autowired
+    private OpenDotaClient client;
+
+    @Test
+    void parsedGameStoresAdvancedMetricsAndReimportReplacesInsteadOfDuplicating() {
+        inRolledBackTransaction(() -> {
+            UUID requestedBy = upsertProfile(UUID.randomUUID(), "admin");
+            UUID importId = matchImportRepository.createQueued(numericDotaMatchId(), requestedBy).id();
+            NormalizedMatchImport parsed = normalize(fixture());
+
+            matchImportRepository.markReady(importId, parsed).orElseThrow();
+            Map<String, Object> first = snapshot(importId);
+            matchImportRepository.markReady(importId, parsed).orElseThrow();
+            Map<String, Object> second = snapshot(importId);
+
+            assertThat(first.get("parse_version")).isEqualTo(22);
+            assertThat(first.get("normalizer_version")).isEqualTo(2);
+            assertThat(first.get("first_blood")).isEqualTo(79);
+            assertThat(first.get("positioned")).isEqualTo(10L);
+            assertThat(first.get("positions")).isEqualTo(15L);
+            assertThat(first.get("with_laning")).isEqualTo(10L);
+            assertThat(first.get("with_benchmarks")).isEqualTo(10L);
+            assertThat(first.get("draft")).isEqualTo((long) parsed.advanced().draft().size());
+            assertThat(first.get("picks")).isEqualTo(10L);
+            assertThat(first.get("objectives")).isEqualTo((long) parsed.advanced().objectives().size());
+            assertThat(second).as("reimport gives the same rows").isEqualTo(first);
+            return null;
+        });
+    }
+
+    @Test
+    void unparsedReimportClearsAdvancedValuesInsteadOfLeavingStaleOnes() {
+        inRolledBackTransaction(() -> {
+            UUID requestedBy = upsertProfile(UUID.randomUUID(), "admin");
+            UUID importId = matchImportRepository.createQueued(numericDotaMatchId(), requestedBy).id();
+            OpenDotaRawMatchResponse match = fixture();
+            matchImportRepository.markReady(importId, normalize(match)).orElseThrow();
+
+            ObjectNode unparsed = match.rawPayload().deepCopy();
+            unparsed.remove("version");
+            matchImportRepository.markReady(
+                    importId,
+                    normalize(client.parseMatch(TI_GRAND_FINAL_GAME, unparsed.toString()))).orElseThrow();
+            Map<String, Object> after = snapshot(importId);
+
+            assertThat(after.get("parse_version")).isNull();
+            assertThat(after.get("first_blood")).isNull();
+            assertThat(after.get("positioned")).isEqualTo(0L);
+            assertThat(after.get("with_laning")).isEqualTo(0L);
+            assertThat(after.get("draft")).isEqualTo(0L);
+            assertThat(after.get("objectives")).isEqualTo(0L);
+            assertThat(after.get("with_benchmarks")).as("benchmarks come from basic stats").isEqualTo(10L);
+            return null;
+        });
+    }
+
+    private Map<String, Object> snapshot(UUID importId) {
+        return jdbcTemplate.queryForMap(
+                """
+                select mg.opendota_parse_version as parse_version,
+                       mg.analytics_normalizer_version::int as normalizer_version,
+                       mg.first_blood_seconds as first_blood,
+                       (select count(*) from public.match_players mp
+                         where mp.match_game_id = mg.id and mp.position is not null) as positioned,
+                       (select coalesce(sum(mp.position), 0) from public.match_players mp
+                         where mp.match_game_id = mg.id and mp.is_radiant) as positions,
+                       (select count(*) from public.match_players mp
+                         where mp.match_game_id = mg.id and mp.gold_10 is not null
+                           and mp.observers_placed is not null and mp.teamfight_participation is not null)
+                         as with_laning,
+                       (select count(*) from public.match_players mp
+                         where mp.match_game_id = mg.id and mp.benchmarks <> '{}'::jsonb) as with_benchmarks,
+                       (select count(*) from public.match_game_draft d where d.match_game_id = mg.id) as draft,
+                       (select count(*) from public.match_game_draft d
+                         where d.match_game_id = mg.id and d.is_pick) as picks,
+                       (select count(*) from public.match_game_objectives o
+                         where o.match_game_id = mg.id) as objectives,
+                       (select string_agg(mp.player_slot || ':' || coalesce(mp.position::text, '-')
+                                          || ':' || coalesce(mp.stun_seconds::text, '-'), ',' order by mp.player_slot)
+                          from public.match_players mp where mp.match_game_id = mg.id) as player_values
+                from public.match_imports mi
+                join public.match_games mg on mg.id = mi.match_game_id
+                where mi.id = ?
+                """,
+                importId);
+    }
+
+    private NormalizedMatchImport normalize(OpenDotaRawMatchResponse match) {
+        try {
+            return normalizer.normalize(Long.toString(TI_GRAND_FINAL_GAME), match);
+        } catch (Exception exception) {
+            throw new IllegalStateException(exception);
+        }
+    }
+
+    private OpenDotaRawMatchResponse fixture() {
+        try (InputStream gzip = new GZIPInputStream(Objects.requireNonNull(getClass().getResourceAsStream(
+                "/opendota/replay-fixtures/matches/" + TI_GRAND_FINAL_GAME + ".json.gz")))) {
+            return client.parseMatch(TI_GRAND_FINAL_GAME, new String(gzip.readAllBytes(), StandardCharsets.UTF_8));
+        } catch (IOException exception) {
+            throw new UncheckedIOException(exception);
+        }
+    }
+
+    private static String numericDotaMatchId() {
+        long value = Math.floorMod(UUID.randomUUID().getLeastSignificantBits(), 1_000_000_000_000_000_000L);
+        return Long.toString(value + 1_000_000_000L);
+    }
+}

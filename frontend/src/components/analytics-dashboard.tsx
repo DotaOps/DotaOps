@@ -31,6 +31,7 @@ import {
 } from "@/components/analytics/analytics-tables";
 import { ComparisonCards } from "@/components/analytics/comparison/comparison-cards";
 import { PlayerComparisonPanel } from "@/components/analytics/comparison/player-comparison-panel";
+import { OwnMatchImportsPanel } from "@/components/analytics/personal/own-match-imports-panel";
 import { PersonalAnalyticsPanel } from "@/components/analytics/personal/personal-analytics-panel";
 import { SectionHeader } from "@/components/section-header";
 import { TelemetryCard } from "@/components/telemetry-card";
@@ -997,10 +998,11 @@ function PlayerRoleAnalyticsPanel({
           {!primaryMetric && !teamMetric ? (
             <AnalyticsEmptyBlock
               title="No player analytics yet."
-              detail="Import OpenDota matches connected to your profile or team to populate this overview."
+              detail="Import your recent matches below to populate this overview."
             />
           ) : null}
         </section>
+        <OwnMatchImportsPanel />
       </>
     );
   }

@@ -62,7 +62,8 @@ public class RawRetentionPolicy {
                 stubbedGame,
                 normalized.players().stream()
                         .map(player -> stubPlayer(player, provenance))
-                        .toList());
+                        .toList(),
+                normalized.advanced());
     }
 
     /** Provenance as stored in {@code match_imports.metadata} and, with stub retention, in place of the raw payload. */
