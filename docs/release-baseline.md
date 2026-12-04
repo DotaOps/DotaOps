@@ -159,7 +159,7 @@ Dosegljivost URL-ja je verificirana; identiteta kode in usklajenost komponent ni
 | Okolje | Namen in pravilo |
 | --- | --- |
 | Development | Integracija roadmap sprememb. Lahko uporablja lokalne ali izolirane generated/test podatke; ne predstavlja javnega production stanja. |
-| Demo | Ponovljiv prikaz s čistim, sintetičnim demo datasetom. Ne vsebuje integracijskih testnih artefaktov ali production osebnih podatkov. |
+| Demo | Ponovljiv prikaz z dokumentiranim datasetom (glej poglavje 9.1). Ne vsebuje integracijskih testnih artefaktov ali production osebnih podatkov. |
 | Staging | Izolirano, production-like preverjanje konkretnega release SHA z ločenimi secrets, storageom in podatki. Ne piše v production podatke. |
 | Production | Javno, nadzorovano okolje iz preverjenega `main` commita/release taga. Ne sprejema demo ali integration-test seeda in mora imeti deployment, backup/restore ter rollback evidence. |
 
@@ -174,11 +174,23 @@ Ob ponovnem read-only preverjanju 17. avgusta 2026 je javni `/turnirji` prikazal
 Pravila:
 
 - integration testi uporabljajo lokalno ali namensko izolirano testno okolje in po izvedbi očistijo lastne podatke;
-- demo uporablja samo dokumentiran sintetični dataset in ponovljiv reset/verify postopek;
+- demo uporablja samo dokumentiran dataset (sintetični seed lokalno, replay pro sezone v gostovanem demu, glej 9.1) in ponovljiv reset/verify postopek;
 - staging uporablja ločen, nadzorovan testni dataset brez production osebnih podatkov;
 - production ne uporablja demo seeda, testnih računov ali generated/integration-test artefaktov;
 - pred Demo, Beta ali Production releasom se izvede evidence-backed pregled in odobreno čiščenje oziroma izolacija podatkov;
 - cleanup gostovanih podatkov se ne izvaja brez točno določenega targeta, backup/restore načrta in izrecne odobritve.
+
+### 9.1 Analytics demo: javni pro podatki pod pravimi imeni
+
+Dopolnitev 4. decembra 2026 po [analytics-data-plan.md](analytics-data-plan.md) (odločitvi 4 in 8, poglavje 11). Velja za gostovani demo projekt za zagovor diplome; ostala pravila tega poglavja ostanejo.
+
+- **Dovoljeni podatki.** Demo baza sme vsebovati (1) javne OpenDota podatke pro sezone 2026 (replay iz `tools/replay/`) pod pravimi pro vzdevki in imeni ekip ter (2) podatke, ki jih je uporabnik dema sam izbral za uvoz (»Import my recent matches«, `POST /api/me/match-imports/recent`). Drugih osebnih podatkov ne vsebuje.
+- **Ni sintetičnega seeda.** Stari demo seed iz [backend-demo-seed.md](backend-demo-seed.md) je samo za lokalni razvoj in teste; v gostovani demo se ne nalaga.
+- **Pro igralci nimajo prijave.** Replay ustvari profile pro igralcev brez `auth.users` računa; vse zapise replaya pripiše profilu `replay-bot` (vloga `admin`, brez prijave), zato je v audit sledi vidno, kaj je naložil stroj.
+- **Brez prijav z deljenim geslom.** Gostovani demo nima računov z geslom, ki je zapisan v repozitoriju (npr. računi lokalnega seeda). Prijava organizatorja ima geslo, ki ni v repozitoriju; igralec se prijavi s svojim Steam računom.
+- **Account ID-ji se ne prikazujejo.** OpenDota/Steam account ID-ji pro igralcev se v demo vmesniku ne prikazujejo; javno so vidni samo vzdevki in imena ekip. Utemeljitev za objavo pravih imen v diplomi je ta dopolnitev (tveganje »Real names« v poglavju 11 plana).
+
+Stanje 4. decembra 2026: gostovani demo projekt je v pripravi (faza 5). Pravilo o account ID-jih še ni v celoti izpolnjeno, glej known gap v poglavju 11.
 
 Repozitorij že vsebuje lokalne demo/reset pripomočke, opisane v [backend-demo-seed.md](backend-demo-seed.md), vendar njihov obstoj ni dokaz, da je javno okolje čisto. Operativna ločitev in čiščenje sta del taska 47 / [#30](https://github.com/DotaOps/DotaOps/issues/30) ter release nalog 49 / [#185](https://github.com/DotaOps/DotaOps/issues/185), 50 / [#186](https://github.com/DotaOps/DotaOps/issues/186) in 51 / [#187](https://github.com/DotaOps/DotaOps/issues/187).
 
@@ -210,4 +222,5 @@ Pred production deploymentom so dodatno potrebni staging dokaz za isti SHA, odob
 | Cypress scenariji obstajajo, vendar jih trenutni frontend CI ne izvaja. | E2E release gate trenutno nima avtomatskega dokaza. | 45 / [#28](https://github.com/DotaOps/DotaOps/issues/28) |
 | Workflow README in konceptualni deployment diagram ne opisujeta zanesljivo trenutnih CI/deployment dokazov. | Operativna dokumentacija lahko ustvari napačen vtis o CD in okolju. | 48 / [#32](https://github.com/DotaOps/DotaOps/issues/32) |
 | Analytics source/scope še ni canonical zamrznjen. | Analytics correctness še ni potrjen release input. | 03 / [#142](https://github.com/DotaOps/DotaOps/issues/142) |
+| Javni `GET /api/profiles` in `/api/profiles/{id}` vračata `steamId`, `steamId64` in `opendotaAccountId`, `GET /api/analytics/compare/players/candidates` pa `opendotaAccountId`. Za replayane pro profile to pomeni javne account ID-je. | Pravilo »account ID-ji se ne prikazujejo« (9.1) v API-ju še ne velja; vmesnik ID prikaže samo na lastnem profilu. | [analytics-data-plan.md](analytics-data-plan.md), faza 5 (gostovani demo) |
 | Demo, Beta in Production release še nimajo končnega evidence paketa. | DotaOps 1.0 še ni production release. | 49 / [#185](https://github.com/DotaOps/DotaOps/issues/185), 50 / [#186](https://github.com/DotaOps/DotaOps/issues/186), 51 / [#187](https://github.com/DotaOps/DotaOps/issues/187) |
