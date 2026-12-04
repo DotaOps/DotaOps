@@ -258,6 +258,26 @@ Dostop: public.
 
 Vrne referencne hero podatke iz `public.heroes`.
 
+## Skupni `summary` v primerjavah (Compare V2)
+
+Oba compare endpointa vrneta `summary`, da UI ve, ali sta strani sploh primerljivi:
+
+- `summary.status`:
+  - `EMPTY`: nobena stran nima iger v scope-u,
+  - `NOT_COMPARABLE`: ena stran nima iger v scope-u (ni skupnega scope-a),
+  - `INSUFFICIENT_DATA`: vsaj ena stran ima manj kot `minimumGames` iger (5),
+  - `COMPARABLE`: obe strani dosezeta minimum.
+- `summary.message`: kratek opis stanja (angleski UI tekst).
+- `summary.scope`: `kind` (`ADMIN`, `MANAGED_TOURNAMENT`, `SHARED_TEAM`, `PUBLIC`),
+  `accessScope`, `teamId`, `tournamentId`, `description`.
+- `summary.sideA` / `summary.sideB`: `series` (`A`/`B`), `id`, `name`, `state`
+  (`EMPTY`, `INSUFFICIENT_DATA`, `OK`), `eligibleGames`, `minimumGames`,
+  `unknownOutcomeGames` (igre brez znanega zmagovalca, izlocene iz agregatov),
+  `missingHeroRows`.
+
+Razlike (`delta`) so vedno `A - B`. Ce ena stran vrednosti nima, je razlika `null`,
+nikoli `0`.
+
 ## Team vs Team comparison
 
 `GET /api/analytics/compare/teams`
@@ -267,21 +287,41 @@ Query parametri:
 - `teamAId` required
 - `teamBId` required
 - `tournamentId` ali `tournament_id`
-- `profileId` ali `profile_id`
 - `heroId` ali `hero_id`
 - `from`
 - `to`
-- `limit`
+- `limit` (dolzina hero seznamov na ekipo)
+
+`profileId` in `teamId` nista dovoljena (`400`), ker bi pomenila drugacen filter za
+vsako stran. Oba filtra (`tournamentId`, `heroId`, `from`, `to`) veljata enako za obe
+ekipi.
+
+Vir: samo igre, povezane z aplikacijo (`match_players -> match_games -> matches ->
+tournaments`). Standalone igre niso vkljucene.
 
 Dostop:
 
 - admin: protected agregati,
 - organizer: zahteva `tournamentId` in `canManage(tournamentId)`,
-- player: dovoljena public-safe primerjava, ce je clan ene od primerjanih ekip.
+- player: public-safe primerjava (`t.is_public`), ce je clan ene od primerjanih ekip,
+  sicer `403`.
 
-Response vsebuje `teamA`, `teamB`, `teams`, `recentMatches` in `filters.accessScope`.
-`heroMetrics` je trenutno prazen seznam, ker ni locenega realnega queryja za multi-team
-hero comparison.
+Response vsebuje:
+
+- `summary` (glej zgoraj)
+- `teamA`, `teamB`, `teams`
+- `delta`: `gamesPlayed`, `wins`, `losses`, `winRate`, `avgKda`, `avgKills`,
+  `avgDeaths`, `avgAssists`, `avgGpm`, `avgXpm`, `avgHeroDamage` (A - B)
+- `teamAHeroes`, `teamBHeroes`: hero metrike vsake ekipe posebej. Vsak agregat je
+  grupiran po `teamId`; `teamGames` je imenovalec te ekipe, `pickRate =
+  gamesPlayed / teamGames * 100`. Ekipi se nikoli ne sestejeta.
+- `heroComparisons`: heroji, ki sta jih igrali obe ekipi: `teamA`, `teamB`, `delta`
+  (`gamesPlayed`, `winRate`, `pickRate`, `kda`, `avgDeaths`, `avgGpm`, `avgXpm`,
+  `avgHeroDamage`), `sufficientSample` (vsaj `minimumGames` = 3 iger na vsaki strani).
+- `recentMatches`: medsebojne tekme
+- `filters.accessScope`
+
+Odstranjeno v V2: `heroMetrics` (prej prazen ali zdruzen A+B seznam).
 
 ## Player vs Player comparison
 
@@ -314,16 +354,24 @@ KDA se racuna iz normaliziranih `match_players` vrstic:
 (sum(kills) + sum(assists)) / greatest(sum(deaths), 1)
 ```
 
+Vir: samo dovoljeni skupni aplikacijski scope (igre, povezane z aplikacijo). Standalone
+igre ali sirsa zasebna zgodovina drugega profila se nikoli ne uporabijo.
+
 Response vsebuje:
 
+- `summary` (glej zgoraj; `EMPTY` / `NOT_COMPARABLE`, ce ni skupnega scope-a)
 - `playerA`
 - `playerB`
 - `players`
-- `profileAHeroPerformance`
-- `profileBHeroPerformance`
-- `sharedHeroes`
+- `headlineComparison`
+- `profileAHeroDetails`, `profileBHeroDetails`: hero pool vsakega igralca posebej
+- `sharedHeroComparisons`: heroji, ki sta jih igrala oba (iz celotnih poolov)
+- `enrichedMatchHistory`
 - `recentMatches`
+- `warnings` (npr. `LOW_PLAYER_SAMPLE`)
 - `filters.accessScope`
+
+Odstranjeno v V2: `profileAHeroPerformance`, `profileBHeroPerformance`, `sharedHeroes`.
 
 `recentMatches` vrne samo tekme/igre, kjer sta oba primerjana igralca prisotna v
 normaliziranih match player podatkih.
@@ -333,7 +381,9 @@ normaliziranih match player podatkih.
 - `401 UNAUTHORIZED`: manjkajoc ali neveljaven JWT/Steam session za protected route.
 - `403 FORBIDDEN`: uporabnik nima role ali scope pravic.
 - `400 BAD_REQUEST`: `from > to`, enaka primerjana igralca/ekipi, manjkajoc
-  organizer `tournamentId` pri primerjavi ali neskladen path/query `tournamentId`.
+  organizer `tournamentId` pri primerjavi, neskladen path/query `tournamentId` ali
+  `profileId`/`teamId` pri team primerjavi.
+- `404 NOT_FOUND`: primerjana ekipa ali profil ne obstaja.
 
 ## Migracija in indeksi
 
@@ -349,8 +399,6 @@ import filtre in active roster lookup:
 
 - Match history v role-based `/api/me/...` endpointih ostaja empty-state, dokler ni
   locen produktni dogovor za prikaz osebne zgodovine tekem.
-- Team comparison `heroMetrics` je prazen seznam, ker trenutni repository nima realnega
-  multi-team hero comparison queryja.
 - Organizer comparison brez `tournamentId` je zavrnjen, da ne bi endpoint po nesreci
   agregiral podatkov iz turnirjev, ki niso v organizerjevem scope-u.
 - Podatki so odvisni od normaliziranih `match_players`, `match_games`, `matches` in
@@ -366,6 +414,9 @@ Relevantni testi:
 - `RoleBasedAnalyticsServiceTest`
 - `AnalyticsLookupServiceTest`
 - `AnalyticsComparisonServiceTest`
+- `AnalyticsComparisonControllerTest`
+- `ComparisonSummaryResponseTest`
+- `AnalyticsComparisonIntegrationTest` (lokalna baza)
 - `PublicAnalyticsControllerTest`
 - `SecurityConfigTest`
 
