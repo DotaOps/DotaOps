@@ -16,6 +16,7 @@ import {
   roleLabel,
   roleOptions
 } from "@/components/team-management/team-shared";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { EmptyState, PageHeader, initials } from "@/components/ui/ui";
 import {
   acceptTeamInvitation,
@@ -597,8 +598,8 @@ export function TeamManagementPage() {
         <ConfirmDialog
           confirmLabel={dialog === "transfer" ? "Transfer" : dialog === "leave" ? "Leave team" : "Disband team"}
           danger={dialog !== "transfer"}
-          isMutating={isMutating}
-          onCancel={() => !isMutating && setDialog(null)}
+          isWorking={isMutating}
+          onCancel={() => setDialog(null)}
           onConfirm={() => void confirmDialog()}
           title={dialog === "transfer" ? "Transfer ownership" : dialog === "leave" ? `Leave ${team.name}?` : `Disband ${team.name}?`}
         >
@@ -635,62 +636,6 @@ export function TeamManagementPage() {
           teamId={team.id}
         />
       ) : null}
-    </div>
-  );
-}
-
-function ConfirmDialog({
-  children,
-  confirmLabel,
-  danger,
-  isMutating,
-  onCancel,
-  onConfirm,
-  title
-}: {
-  children: ReactNode;
-  confirmLabel: string;
-  danger: boolean;
-  isMutating: boolean;
-  onCancel: () => void;
-  onConfirm: () => void;
-  title: string;
-}) {
-  useEffect(() => {
-    function onKey(event: KeyboardEvent) {
-      if (event.key === "Escape") onCancel();
-    }
-
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onCancel]);
-
-  return (
-    <div className="mt-backdrop mt-backdrop-center" onClick={onCancel}>
-      <section
-        aria-labelledby="mt-dialog-title"
-        aria-modal="true"
-        className="ui-card mt-dialog"
-        onClick={(event) => event.stopPropagation()}
-        role="dialog"
-      >
-        <h2 className="ui-section-title" id="mt-dialog-title">{title}</h2>
-        {children}
-        <div className="ui-row mt-dialog-actions">
-          <button className="ui-button ui-button-quiet" disabled={isMutating} onClick={onCancel} type="button">
-            Cancel
-          </button>
-          <button
-            autoFocus
-            className={danger ? "ui-button ui-button-danger" : "ui-button ui-button-primary"}
-            disabled={isMutating}
-            onClick={onConfirm}
-            type="button"
-          >
-            {isMutating ? "Working…" : confirmLabel}
-          </button>
-        </div>
-      </section>
     </div>
   );
 }

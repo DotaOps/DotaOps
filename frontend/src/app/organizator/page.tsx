@@ -1,25 +1,11 @@
-import { OrganizerCommandPage } from "@/components/organizer-command-page";
+import { Suspense } from "react";
 
-interface OrganizerPageProps {
-  searchParams?: Promise<{
-    slug?: string | string[];
-    tournamentId?: string | string[];
-    view?: string | string[];
-  }>;
-}
+import { OrganizerLoading, OrganizerPage } from "@/components/organizer/organizer-page";
 
-function firstParam(value?: string | string[]) {
-  return Array.isArray(value) ? value[0] : value;
-}
-
-export default async function OrganizerPage({ searchParams }: OrganizerPageProps) {
-  const params = await searchParams;
-
+export default function OrganizerRoute() {
   return (
-    <OrganizerCommandPage
-      initialSlug={firstParam(params?.slug)}
-      initialTournamentId={firstParam(params?.tournamentId)}
-      initialView={firstParam(params?.view)}
-    />
+    <Suspense fallback={<OrganizerLoading />}>
+      <OrganizerPage />
+    </Suspense>
   );
 }

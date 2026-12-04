@@ -230,12 +230,6 @@ textarea.mt-short-textarea {
   animation: mt-in 120ms ease-out;
 }
 
-.mt-backdrop-center {
-  align-items: center;
-  justify-content: center;
-  padding: 24px;
-}
-
 @keyframes mt-in {
   from {
     opacity: 0;
@@ -313,16 +307,6 @@ textarea.mt-short-textarea {
 
 .mt-heroes li + li {
   border-top: 1px solid var(--ops-line-soft);
-}
-
-.mt-dialog {
-  width: min(440px, 100%);
-  background: var(--ops-surface-elevated);
-  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.5);
-}
-
-.mt-dialog-actions {
-  justify-content: flex-end;
 }
 
 @media (max-width: 760px) {
