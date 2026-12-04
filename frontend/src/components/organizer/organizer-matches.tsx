@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import type { FormEvent } from "react";
 
 import { OrganizerImport } from "@/components/organizer/organizer-import";
+import { OrganizerMatchGames } from "@/components/organizer/organizer-match-games";
 import { apiProblem, formatWhen, fromLocalInput, toLocalInput } from "@/components/organizer/organizer-shared";
 import { EmptyState } from "@/components/ui/ui";
 import type { OrganizerTournament } from "@/lib/organizer-tournament-data";
@@ -240,6 +241,7 @@ function MatchActions({ match, onChanged }: { match: TournamentMatch; onChanged:
               : "This match was cancelled."
             : `${match.winnerTeamName ?? "The winner"} won ${Math.max(match.scoreA, match.scoreB)}–${Math.min(match.scoreA, match.scoreB)}.`}
         </p>
+        {status === "finished" && ready ? <OrganizerMatchGames match={match} /> : null}
       </div>
     );
   }
@@ -290,8 +292,10 @@ function MatchActions({ match, onChanged }: { match: TournamentMatch; onChanged:
           </span>
         </form>
       ) : (
-        <p className="ui-muted">Results open once both teams are known.</p>
+        <p className="ui-muted">Results and game imports open once both teams are known.</p>
       )}
+
+      {ready ? <OrganizerMatchGames match={match} /> : null}
 
       <div className="org-match-tools">
         <form className="org-schedule" onSubmit={saveSchedule}>

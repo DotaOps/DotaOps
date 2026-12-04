@@ -204,7 +204,7 @@ Pravila:
 6. Organizer primerjava zahteva konkreten managed `tournamentId`; admin uporabi namenski auditiran scope.
 7. Vsaka metrika vrne sample size. Trenutna opozorilna minimuma petih iger na igralca in treh iger na igralca za shared hero sta začetna interpretacijska praga, ne dovoljenje za primerjavo neprimerljivih cohortov.
 
-Trenutna možnost protected all-history primerjave zaradi teammate relacije je **KNOWN GAP → task 07 / #146 in task 28 / #167**.
+Protected all-history primerjava zaradi teammate relacije je odpravljena v tasku 07 / #146: teammate primerjava je omejena na igre, odigrane za skupno aktivno ekipo. Ločene A/B metrike in preostanek Compare V2 ostajajo **KNOWN GAP → task 28 / #167**.
 
 ## 8. Team Compare scope
 
@@ -558,7 +558,7 @@ Trenutni Java API uporablja live SQL. Konkretni tournament hero N+1 in širši q
 | Main dashboard eager nalaga sibling endpointe in nima splošne stale-response zaščite | starejši request lahko prepiše novega; ena napaka skrije veljavne podatke | task 23 / [#162](https://github.com/DotaOps/DotaOps/issues/162) |
 | Public analytics uporablja predvsem `is_public`, ne celotnega public tournament lifecycle-a | draft/archived ali neeligible podatki lahko preidejo v public aggregate | tasks 06, 07, 32 / [#145](https://github.com/DotaOps/DotaOps/issues/145), [#146](https://github.com/DotaOps/DotaOps/issues/146), [#171](https://github.com/DotaOps/DotaOps/issues/171) |
 | Outcome-null, unfinished/cancelled in incomplete normalizacija niso enotno izključeni | `gamesPlayed != wins + losses`, lažni denominatorji in zavajajoči zero/empty rezultati | tasks 07, 24–35 / [#146](https://github.com/DotaOps/DotaOps/issues/146), [#163](https://github.com/DotaOps/DotaOps/issues/163)–[#174](https://github.com/DotaOps/DotaOps/issues/174) |
-| Teammate relacija lahko odpre protected all-history Player Compare | preširok privacy/object scope | tasks 07, 28 / [#146](https://github.com/DotaOps/DotaOps/issues/146), [#167](https://github.com/DotaOps/DotaOps/issues/167) |
+| ~~Teammate relacija lahko odpre protected all-history Player Compare~~ — odpravljeno: teammate scope je omejen na skupno ekipo | — | task 07 / [#146](https://github.com/DotaOps/DotaOps/issues/146) |
 | Team Compare združi hero metrike ekip A in B | rezultat ni dejanska primerjava | task 28 / [#167](https://github.com/DotaOps/DotaOps/issues/167) |
 | En `limit` pomeni recent window, hero rows, leaderboard size in druge stvari | API client ne more nedvoumno izraziti namena; pagination ni stabilna | tasks 22, 24–34 / [#161](https://github.com/DotaOps/DotaOps/issues/161), [#163](https://github.com/DotaOps/DotaOps/issues/163)–[#173](https://github.com/DotaOps/DotaOps/issues/173) |
 | Tournament analytics izvaja N+1 za hero metrike; legacy MV refresh še obstaja brez API potrebe | connection-pool/latency tveganje brez meritvene odločitve | task 29 / [#168](https://github.com/DotaOps/DotaOps/issues/168) |

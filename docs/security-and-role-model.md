@@ -239,7 +239,7 @@ V36 in pripadajoča Spring authorization pravila uveljavijo naslednjo mejo:
 - Admin override je povsod izrecen; globalni `is_organizer_or_admin` shortcut ni del aktivnega policy modela.
 - Neposredne captain politike ne izražajo pravice do transferja lastništva, protected membership mutacij ali organizerjevega registration statusa. Ti prehodi ostanejo Spring Boot workflowi.
 - Implicitni profilni provisioning in frontend fallback ignorirata role metadata ter uporabita PLAYER. Izrecna PLAYER/ORGANIZER izbira ostane validiran onboarding request v avtenticirani seji; email-confirmation varianta brez takojšnje seje potrebuje še varen post-confirm UX korak in do takrat ostane PLAYER.
-- Dokler naloga 07 ne uvede requester/managed-match povezave, Spring dovoljuje create/retry importa samo eksplicitnemu ADMIN-u; RLS globalnega Organizer bypassa nima.
+- Samostojni import (`POST /api/match-imports`) Spring dovoljuje samo eksplicitnemu ADMIN-u. Povezan import (#157, `/api/organizer/matches/{matchId}/games`) in retry povezanega importa dovoljuje tudi globalnemu ORGANIZER-ju z manage capabilityjem za turnir tekme; drugim vrne retry 404. RLS globalnega Organizer bypassa nima.
 
 V36 ne vrne nobenega browser business DML granta. Vseh 23 poslovnih tabel ostane pod RLS, V35 `PUBLIC`/`anon`/`authenticated` DML invariant pa ostane avtoritativen.
 

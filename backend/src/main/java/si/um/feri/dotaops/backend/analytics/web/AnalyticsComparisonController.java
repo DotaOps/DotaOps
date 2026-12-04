@@ -15,7 +15,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-import si.um.feri.dotaops.backend.analytics.domain.AnalyticsFilters;
+import si.um.feri.dotaops.backend.analytics.domain.AnalyticsScopeRequest;
 import si.um.feri.dotaops.backend.analytics.service.AnalyticsComparisonService;
 import si.um.feri.dotaops.backend.common.api.ApiResponse;
 
@@ -49,14 +49,14 @@ public class AnalyticsComparisonController {
         return ApiResponse.of(analyticsComparisonService.compareTeams(
                 teamAId,
                 teamBId,
-                new AnalyticsFilters(
-                        firstNonNull(tournamentId, tournamentIdSnake),
+                new AnalyticsScopeRequest(
+                        AnalyticsScopeRequest.alias("profileId", profileId, profileIdSnake),
                         null,
-                        firstNonNull(profileId, profileIdSnake),
-                        firstNonNull(heroId, heroIdSnake),
+                        AnalyticsScopeRequest.alias("tournamentId", tournamentId, tournamentIdSnake),
+                        AnalyticsScopeRequest.alias("heroId", heroId, heroIdSnake),
                         from,
                         to,
-                        limit)));
+                        limit).toFilters()));
     }
 
     @GetMapping("/players")
@@ -78,14 +78,8 @@ public class AnalyticsComparisonController {
         return ApiResponse.of(analyticsComparisonService.comparePlayers(
                 profileAId,
                 profileBId,
-                new AnalyticsFilters(
-                        firstNonNull(tournamentId, tournamentIdSnake),
-                        firstNonNull(teamId, teamIdSnake),
-                        null,
-                        firstNonNull(heroId, heroIdSnake),
-                        from,
-                        to,
-                        limit)));
+                scopeRequest(tournamentId, tournamentIdSnake, teamId, teamIdSnake, heroId, heroIdSnake, from, to, limit)
+                        .toFilters()));
     }
 
     @GetMapping("/players/candidates")
@@ -107,18 +101,29 @@ public class AnalyticsComparisonController {
     ) {
         return ApiResponse.of(analyticsComparisonService.playerComparisonCandidates(
                 firstNonBlank(query, q, search),
-                new AnalyticsFilters(
-                        firstNonNull(tournamentId, tournamentIdSnake),
-                        firstNonNull(teamId, teamIdSnake),
-                        null,
-                        firstNonNull(heroId, heroIdSnake),
-                        from,
-                        to,
-                        limit)));
+                scopeRequest(tournamentId, tournamentIdSnake, teamId, teamIdSnake, heroId, heroIdSnake, from, to, limit)
+                        .toFilters()));
     }
 
-    private UUID firstNonNull(UUID primary, UUID secondary) {
-        return primary == null ? secondary : primary;
+    private AnalyticsScopeRequest scopeRequest(
+            UUID tournamentId,
+            UUID tournamentIdSnake,
+            UUID teamId,
+            UUID teamIdSnake,
+            UUID heroId,
+            UUID heroIdSnake,
+            OffsetDateTime from,
+            OffsetDateTime to,
+            int limit
+    ) {
+        return new AnalyticsScopeRequest(
+                null,
+                AnalyticsScopeRequest.alias("teamId", teamId, teamIdSnake),
+                AnalyticsScopeRequest.alias("tournamentId", tournamentId, tournamentIdSnake),
+                AnalyticsScopeRequest.alias("heroId", heroId, heroIdSnake),
+                from,
+                to,
+                limit);
     }
 
     private String firstNonBlank(String primary, String secondary, String tertiary) {

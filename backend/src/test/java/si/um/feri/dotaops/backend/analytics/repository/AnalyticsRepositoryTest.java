@@ -94,6 +94,27 @@ class AnalyticsRepositoryTest {
     }
 
     @Test
+    void aggregatesTakeTheOutcomeFromTheGameWinnerAndSkipUnknownOutcomes() {
+        AnalyticsFilters filters = new AnalyticsFilters(null, null, null, null, 10);
+
+        repository.findPlayerMetrics(filters);
+        assertKnownOutcomeAggregate();
+
+        repository.findTeamMetrics(filters);
+        assertKnownOutcomeAggregate();
+
+        repository.findHeroMetrics(filters);
+        assertKnownOutcomeAggregate();
+
+        repository.findPlayerHeroPerformance(PROFILE_ID, filters, true);
+        assertKnownOutcomeAggregate();
+
+        repository.findPlayerProgress(PROFILE_ID, filters, true);
+        assertThat(jdbcTemplate.sql).contains("outcome.won as won");
+        assertThat(jdbcTemplate.sql).doesNotContain("outcome.won is not null");
+    }
+
+    @Test
     void protectedRecentPlayerMatchesUseSingleProfileSubjectAndBoundFilters() {
         repository.findRecentMatchesForPlayer(
                 PROFILE_ID,
@@ -169,7 +190,7 @@ class AnalyticsRepositoryTest {
         assertThat(jdbcTemplate.sql).contains("mp.hero_healing");
         assertThat(jdbcTemplate.sql).contains("mp.last_hits");
         assertThat(jdbcTemplate.sql).contains("mp.denies");
-        assertThat(jdbcTemplate.sql).contains("mp.is_winner as won");
+        assertThat(jdbcTemplate.sql).contains("outcome.won as won");
         assertThat(jdbcTemplate.sql).contains("order by played_at desc nulls last");
         assertThat(jdbcTemplate.sql).contains("order by played_at asc nulls last");
         assertThat(jdbcTemplate.sql).doesNotContain("t.is_public = true", "raw_response", "normalized_payload", "raw_player");
@@ -282,6 +303,12 @@ class AnalyticsRepositoryTest {
                 "mv_team_metrics",
                 "mv_hero_metrics",
                 "mv_tournament_metrics");
+    }
+
+    private void assertKnownOutcomeAggregate() {
+        assertThat(jdbcTemplate.sql).contains("else mg.winner_team_id = mp.team_id");
+        assertThat(jdbcTemplate.sql).contains("and outcome.won is not null");
+        assertThat(jdbcTemplate.sql).doesNotContain("mp.is_winner is true", "mp.is_winner is false", "mp.is_winner as");
     }
 
     private static class CapturingJdbcTemplate extends JdbcTemplate {

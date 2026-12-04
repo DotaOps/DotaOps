@@ -444,6 +444,176 @@
   font-size: 0.875rem;
 }
 
+/* Series games linked to OpenDota */
+.org-games {
+  display: grid;
+  gap: 12px;
+  padding-top: 16px;
+  border-top: 1px solid var(--ops-line-soft);
+}
+
+.org-games-head {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  font-size: 0.8125rem;
+}
+
+.org-games-empty,
+.org-games p {
+  margin: 0;
+}
+
+.org-games-bone {
+  display: block;
+  height: 44px;
+  border-radius: 6px;
+}
+
+.org-games-list {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--ops-line-soft);
+  border-radius: 8px;
+  list-style: none;
+}
+
+.org-game {
+  display: grid;
+  gap: 6px;
+  padding: 10px 14px;
+}
+
+.org-game + .org-game {
+  border-top: 1px solid var(--ops-line-soft);
+}
+
+.org-game-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  font-size: 0.875rem;
+}
+
+.org-game-number {
+  min-width: 56px;
+  font-weight: 600;
+}
+
+.org-game-actions {
+  display: flex;
+  gap: 6px;
+  margin-left: auto;
+}
+
+.org-game-detail {
+  font-size: 0.8125rem;
+}
+
+.org-side {
+  font-weight: 600;
+}
+
+.org-side-radiant {
+  color: #7bd88f;
+}
+
+.org-side-dire {
+  color: #ff8a85;
+}
+
+.org-game-error {
+  color: #ffb4a9;
+  font-size: 0.8125rem;
+}
+
+.org-game-sides,
+.org-game-confirm {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.875rem;
+}
+
+.org-games-link {
+  display: grid;
+  gap: 10px;
+}
+
+.org-games-modes {
+  display: flex;
+  gap: 4px;
+}
+
+.org-games-mode {
+  padding: 4px 10px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: none;
+  color: var(--ops-muted);
+  font: inherit;
+  font-size: 0.8125rem;
+  cursor: pointer;
+}
+
+.org-games-mode[aria-selected="true"] {
+  border-color: var(--ops-line-soft);
+  color: var(--ops-text);
+}
+
+.org-games-mode:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+.org-games-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.org-games-form .ui-input {
+  min-height: 34px;
+  padding: 5px 10px;
+  font-size: 0.875rem;
+}
+
+.org-games-form .org-games-id {
+  flex: 1 1 220px;
+  max-width: 280px;
+}
+
+.org-games-form .org-games-select {
+  width: auto;
+}
+
+.org-games-hint {
+  flex-basis: 100%;
+}
+
+.org-games-form-series {
+  display: grid;
+  max-width: 560px;
+}
+
+.org-games-form .org-games-series {
+  min-height: 0;
+  font-family: var(--ops-font-mono, ui-monospace, monospace);
+  resize: vertical;
+}
+
+.org-games-series-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
 /* Import */
 .org-import {
   padding-top: 24px;

@@ -2,6 +2,7 @@ package si.um.feri.dotaops.backend.opendota.repository;
 
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.time.Duration;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Optional;
@@ -11,6 +12,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
 
+import si.um.feri.dotaops.backend.opendota.domain.ClaimedMatchImport;
 import si.um.feri.dotaops.backend.opendota.domain.MatchImport;
 import si.um.feri.dotaops.backend.opendota.domain.MatchImportEvent;
 import si.um.feri.dotaops.backend.opendota.domain.MatchGameImport;
@@ -18,6 +20,7 @@ import si.um.feri.dotaops.backend.opendota.domain.MatchPlayerImport;
 import si.um.feri.dotaops.backend.opendota.domain.MatchImportStatus;
 import si.um.feri.dotaops.backend.opendota.domain.NormalizedMatchImport;
 import si.um.feri.dotaops.backend.opendota.domain.OpenDotaErrorCode;
+import si.um.feri.dotaops.backend.opendota.domain.ResolvedSides;
 
 @Repository
 public class MatchImportRepository {
@@ -50,6 +53,94 @@ public class MatchImportRepository {
                         importId)
                 .stream()
                 .findFirst();
+    }
+
+    /**
+     * Object-level read check for a non-admin actor: the requester, a profile linked to a player row of the
+     * imported game, or (for a global ORGANIZER) a manager of the tournament the import is linked to.
+     */
+    public boolean canRead(UUID importId, UUID profileId, boolean organizer) {
+        Boolean readable = jdbcTemplate.queryForObject(
+                """
+                select exists (
+                  select 1
+                  from public.match_imports mi
+                  left join public.match_games mg on mg.id = mi.match_game_id
+                  left join public.matches m on m.id = coalesce(mi.match_id, mg.match_id)
+                  where mi.id = ?
+                    and (
+                      mi.requested_by = ?
+                      or exists (
+                        select 1
+                        from public.match_players mp
+                        where mp.match_import_id = mi.id
+                          and mp.profile_id = ?
+                      )
+                      or (
+                        ?
+                        and m.tournament_id is not null
+                        and exists (
+                          select 1
+                          from public.tournaments t
+                          where t.id = m.tournament_id
+                            and (
+                              t.organizer_profile_id = ?
+                              or exists (
+                                select 1
+                                from public.tournament_staff ts
+                                where ts.tournament_id = t.id
+                                  and ts.profile_id = ?
+                                  and ts.staff_role in ('owner', 'organizer')
+                              )
+                            )
+                        )
+                      )
+                    )
+                )
+                """,
+                Boolean.class,
+                importId,
+                profileId,
+                profileId,
+                organizer,
+                profileId,
+                profileId);
+
+        return Boolean.TRUE.equals(readable);
+    }
+
+    /**
+     * Whether the profile manages the tournament the import is linked to: its organizer, or an owner/organizer on
+     * its staff. Callers must also require the global ORGANIZER role (security model, manage capability).
+     */
+    public boolean isManagedBy(UUID importId, UUID profileId) {
+        Boolean managed = jdbcTemplate.queryForObject(
+                """
+                select exists (
+                  select 1
+                  from public.match_imports mi
+                  left join public.match_games mg on mg.id = mi.match_game_id
+                  join public.matches m on m.id = coalesce(mi.match_id, mg.match_id)
+                  join public.tournaments t on t.id = m.tournament_id
+                  where mi.id = ?
+                    and (
+                      t.organizer_profile_id = ?
+                      or exists (
+                        select 1
+                        from public.tournament_staff ts
+                        where ts.tournament_id = t.id
+                          and ts.profile_id = ?
+                          and ts.staff_role in ('owner', 'organizer')
+                      )
+                    )
+                )
+                """,
+                Boolean.class,
+                importId,
+                profileId,
+                profileId);
+
+        return Boolean.TRUE.equals(managed);
     }
 
     public List<MatchImportEvent> findEvents(UUID importId) {
@@ -197,6 +288,324 @@ public class MatchImportRepository {
                 });
     }
 
+    /**
+     * Puts an import (back) in the queue for the worker: a new request, a manual retry, or a re-run after the
+     * organizer picked sides. The automatic attempt budget starts over; the event log keeps the history.
+     * An import that is being processed right now is left alone.
+     */
+    @Transactional
+    public Optional<MatchImport> requeue(UUID importId, UUID requestedBy, String message) {
+        return jdbcTemplate.query(
+                        """
+                        update public.match_imports
+                        set
+                          status = 'queued',
+                          attempt_count = 0,
+                          next_attempt_at = now(),
+                          requested_at = now(),
+                          locked_at = null,
+                          lease_expires_at = null,
+                          claim_token = null,
+                          error_code = null,
+                          error_message = null,
+                          completed_at = null,
+                          updated_at = now()
+                        where id = ?
+                          and status in ('queued', 'ready', 'error')
+                        """ + returningSql(),
+                        this::mapMatchImport,
+                        importId)
+                .stream()
+                .findFirst()
+                .map(matchImport -> {
+                    appendEvent(importId, MatchImportStatus.QUEUED, message, null, requestedBy);
+                    return matchImport;
+                });
+    }
+
+    /**
+     * Claims the next import that is due: a queued import whose retry time has come, or a processing import
+     * whose lease expired (its worker died or hung). {@code FOR UPDATE SKIP LOCKED} lets several workers poll
+     * at once without taking the same row, and the new claim token fences off the previous holder.
+     */
+    @Transactional
+    public Optional<ClaimedMatchImport> claimNext(Duration lease) {
+        return jdbcTemplate.query(
+                        """
+                        with candidate as (
+                          select id
+                          from public.match_imports
+                          where ((status = 'queued' and next_attempt_at <= now())
+                             or (status = 'processing' and (lease_expires_at is null or lease_expires_at <= now())))
+                            and dota_match_id ~ '^[0-9]+$'
+                          order by next_attempt_at asc, requested_at asc, id asc
+                          limit 1
+                          for update skip locked
+                        )
+                        update public.match_imports mi
+                        set
+                          status = 'processing',
+                          attempt_count = mi.attempt_count + 1,
+                          started_at = now(),
+                          completed_at = null,
+                          locked_at = now(),
+                          lease_expires_at = now() + make_interval(secs => ?),
+                          claim_token = gen_random_uuid(),
+                          updated_at = now()
+                        from candidate
+                        where mi.id = candidate.id
+                        returning
+                          mi.id,
+                          mi.match_id,
+                          mi.match_game_id,
+                          mi.dota_match_id,
+                          mi.status::text as status,
+                          mi.requested_by,
+                          mi.error_code,
+                          mi.error_message,
+                          mi.started_at,
+                          mi.completed_at,
+                          mi.created_at,
+                          mi.updated_at,
+                          mi.claim_token,
+                          mi.attempt_count
+                        """,
+                        (resultSet, rowNumber) -> new ClaimedMatchImport(
+                                mapMatchImport(resultSet, rowNumber),
+                                resultSet.getObject("claim_token", UUID.class),
+                                resultSet.getInt("attempt_count")),
+                        lease.toMillis() / 1000.0)
+                .stream()
+                .findFirst()
+                .map(claimed -> {
+                    ensureMatchGameForImport(claimed.id(), MatchImportStatus.PROCESSING);
+                    appendEvent(
+                            claimed.id(),
+                            MatchImportStatus.PROCESSING,
+                            "Processing started (attempt %d).".formatted(claimed.attemptCount()),
+                            null,
+                            null);
+                    return claimed;
+                });
+    }
+
+    /**
+     * Fails imports whose claims kept expiring until the attempt cap was used up, so a payload that crashes
+     * the worker cannot be reclaimed forever.
+     */
+    @Transactional
+    public int failAbandoned(int maxAttempts) {
+        List<UUID> abandoned = jdbcTemplate.queryForList(
+                """
+                update public.match_imports
+                set
+                  status = 'error',
+                  error_code = 'PROCESSING_ABANDONED',
+                  error_message = 'Processing stopped responding too many times.',
+                  completed_at = now(),
+                  locked_at = null,
+                  lease_expires_at = null,
+                  claim_token = null,
+                  updated_at = now()
+                where status = 'processing'
+                  and (lease_expires_at is null or lease_expires_at <= now())
+                  and attempt_count >= ?
+                returning id
+                """,
+                UUID.class,
+                maxAttempts);
+        abandoned.forEach(importId -> appendEvent(
+                importId,
+                MatchImportStatus.ERROR,
+                "Processing stopped responding too many times.",
+                OpenDotaErrorCode.PROCESSING_ABANDONED,
+                null));
+        return abandoned.size();
+    }
+
+    /**
+     * Fails waiting imports whose Dota match id is not a number. The API never creates them, but a row written
+     * directly must not stay queued forever: the claim skips such ids, because their game cannot be stored.
+     */
+    @Transactional
+    public int failMalformed() {
+        List<UUID> malformed = jdbcTemplate.queryForList(
+                """
+                update public.match_imports
+                set
+                  status = 'error',
+                  error_code = 'MATCH_NOT_FOUND',
+                  error_message = 'The Dota match id is not a number.',
+                  completed_at = now(),
+                  locked_at = null,
+                  lease_expires_at = null,
+                  claim_token = null,
+                  updated_at = now()
+                where status in ('queued', 'processing')
+                  and dota_match_id !~ '^[0-9]+$'
+                returning id
+                """,
+                UUID.class);
+        malformed.forEach(importId -> appendEvent(
+                importId,
+                MatchImportStatus.ERROR,
+                "The Dota match id is not a number.",
+                OpenDotaErrorCode.MATCH_NOT_FOUND,
+                null));
+        return malformed.size();
+    }
+
+    /**
+     * Stores the normalized game, but only while {@code claimToken} still holds the import. Resolved sides of a
+     * linked game are written first, because player rows take their team from the game's Radiant and Dire teams.
+     * The payload's provenance (source, raw retention, cache key, SHA-256) is merged into {@code metadata}.
+     */
+    @Transactional
+    public Optional<MatchImport> completeClaim(
+            UUID importId,
+            UUID claimToken,
+            NormalizedMatchImport normalizedMatch,
+            ResolvedSides sides,
+            String provenanceJson
+    ) {
+        if (!holdsClaim(importId, claimToken)) {
+            return Optional.empty();
+        }
+
+        clearClaim(importId);
+        if (provenanceJson != null) {
+            jdbcTemplate.update(
+                    "update public.match_imports set metadata = metadata || cast(? as jsonb) where id = ?",
+                    provenanceJson,
+                    importId);
+        }
+
+        if (sides != null) {
+            UUID matchGameId = ensureMatchGameForImport(importId, MatchImportStatus.PROCESSING);
+            applySides(matchGameId, sides, normalizedMatch.matchGame().radiantWin());
+        }
+
+        return markReady(importId, normalizedMatch);
+    }
+
+    private void applySides(UUID matchGameId, ResolvedSides sides, Boolean radiantWin) {
+        jdbcTemplate.update(
+                """
+                update public.match_games
+                set
+                  radiant_team_id = ?,
+                  dire_team_id = ?,
+                  side_source = ?,
+                  winner_team_id = case
+                    when cast(? as boolean) is null then null
+                    when cast(? as boolean) then cast(? as uuid)
+                    else cast(? as uuid)
+                  end,
+                  status = 'finished',
+                  updated_at = now()
+                where id = ?
+                """,
+                sides.radiantTeamId(),
+                sides.direTeamId(),
+                sides.source().databaseValue(),
+                radiantWin,
+                radiantWin,
+                sides.radiantTeamId(),
+                sides.direTeamId(),
+                matchGameId);
+    }
+
+    /** Fails the import for good, but only while {@code claimToken} still holds it. */
+    @Transactional
+    public Optional<MatchImport> failClaim(
+            UUID importId,
+            UUID claimToken,
+            OpenDotaErrorCode errorCode,
+            String errorMessage
+    ) {
+        if (!holdsClaim(importId, claimToken)) {
+            return Optional.empty();
+        }
+
+        clearClaim(importId);
+        return markError(importId, errorCode, errorMessage);
+    }
+
+    /**
+     * Returns the import to the queue after a temporary provider failure. The last error stays visible until
+     * the next attempt finishes.
+     */
+    @Transactional
+    public Optional<MatchImport> retryClaimLater(
+            UUID importId,
+            UUID claimToken,
+            OpenDotaErrorCode errorCode,
+            String errorMessage,
+            Duration delay
+    ) {
+        if (!holdsClaim(importId, claimToken)) {
+            return Optional.empty();
+        }
+
+        return jdbcTemplate.query(
+                        """
+                        update public.match_imports
+                        set
+                          status = 'queued',
+                          next_attempt_at = now() + make_interval(secs => ?),
+                          error_code = ?,
+                          error_message = ?,
+                          locked_at = null,
+                          lease_expires_at = null,
+                          claim_token = null,
+                          updated_at = now()
+                        where id = ?
+                        """ + returningSql(),
+                        this::mapMatchImport,
+                        delay.toMillis() / 1000.0,
+                        errorCode == null ? null : errorCode.name(),
+                        errorMessage,
+                        importId)
+                .stream()
+                .findFirst()
+                .map(matchImport -> {
+                    appendEvent(
+                            importId,
+                            MatchImportStatus.QUEUED,
+                            "%s Retrying in %d s.".formatted(errorMessage, delay.toSeconds()),
+                            errorCode,
+                            null);
+                    return matchImport;
+                });
+    }
+
+    private boolean holdsClaim(UUID importId, UUID claimToken) {
+        return !jdbcTemplate.queryForList(
+                        """
+                        select id
+                        from public.match_imports
+                        where id = ?
+                          and claim_token = ?
+                          and status = 'processing'
+                        for update
+                        """,
+                        UUID.class,
+                        importId,
+                        claimToken)
+                .isEmpty();
+    }
+
+    private void clearClaim(UUID importId) {
+        jdbcTemplate.update(
+                """
+                update public.match_imports
+                set lease_expires_at = null,
+                    claim_token = null
+                where id = ?
+                """,
+                importId);
+    }
+
     private void appendEvent(
             UUID importId,
             MatchImportStatus status,
@@ -211,9 +620,10 @@ public class MatchImportRepository {
                   status,
                   message,
                   error_code,
-                  created_by
+                  created_by,
+                  created_at
                 )
-                values (?, cast(? as public.dotaops_import_status), ?, ?, ?)
+                values (?, cast(? as public.dotaops_import_status), ?, ?, ?, clock_timestamp())
                 """,
                 importId,
                 status.databaseValue(),

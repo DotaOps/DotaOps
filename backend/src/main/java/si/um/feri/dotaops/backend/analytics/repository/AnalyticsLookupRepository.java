@@ -298,10 +298,17 @@ public class AnalyticsLookupRepository {
     }
 
     public boolean teamsShareActiveMembership(UUID currentProfileId, UUID firstProfileId, UUID secondProfileId) {
-        Boolean exists = jdbcTemplate.queryForObject(
+        return !findSharedActiveTeamIds(currentProfileId, firstProfileId, secondProfileId).isEmpty();
+    }
+
+    /**
+     * Teams in which the current profile and both compared profiles are all active PLAYER members.
+     * A teammate comparison may only use data from games played for one of these teams.
+     */
+    public List<UUID> findSharedActiveTeamIds(UUID currentProfileId, UUID firstProfileId, UUID secondProfileId) {
+        return jdbcTemplate.query(
                 """
-                select exists (
-                  select 1
+                  select t.id
                   from public.teams t
                   where t.disbanded_at is null
                     and exists (
@@ -334,14 +341,12 @@ public class AnalyticsLookupRepository {
                         and second_member.left_at is null
                         and second_profile.role = 'player'::public.dotaops_user_role
                     )
-                )
+                  order by t.id
                 """,
-                Boolean.class,
+                (resultSet, rowNumber) -> resultSet.getObject("id", UUID.class),
                 currentProfileId,
                 firstProfileId,
                 secondProfileId);
-
-        return Boolean.TRUE.equals(exists);
     }
 
     public boolean teamAppearsInManageableTournament(UUID teamId, UUID profileId, boolean admin) {

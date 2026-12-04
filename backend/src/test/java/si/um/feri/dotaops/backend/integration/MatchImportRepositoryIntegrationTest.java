@@ -1,5 +1,6 @@
 package si.um.feri.dotaops.backend.integration;
 
+import java.time.Duration;
 import java.util.List;
 import java.util.UUID;
 
@@ -10,7 +11,10 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.test.context.ActiveProfiles;
 
+import si.um.feri.dotaops.backend.opendota.domain.ClaimedMatchImport;
+import si.um.feri.dotaops.backend.opendota.domain.MatchImport;
 import si.um.feri.dotaops.backend.opendota.domain.MatchImportStatus;
+import si.um.feri.dotaops.backend.opendota.domain.ResolvedSides;
 import si.um.feri.dotaops.backend.opendota.domain.MatchGameImport;
 import si.um.feri.dotaops.backend.opendota.domain.MatchPlayerImport;
 import si.um.feri.dotaops.backend.opendota.domain.NormalizedMatchImport;
@@ -43,6 +47,41 @@ class MatchImportRepositoryIntegrationTest extends PostgresIntegrationTestSuppor
                 dotaMatchId);
 
         assertThat(importCount).isOne();
+    }
+
+    @Test
+    void canReadAllowsRequesterAndLinkedTournamentManagerButNotUnrelatedProfiles() {
+        UUID manager = upsertProfile(UUID.randomUUID(), "organizer");
+        UUID requester = upsertProfile(UUID.randomUUID(), "admin");
+        UUID otherOrganizer = upsertProfile(UUID.randomUUID(), "organizer");
+        UUID stranger = upsertProfile(UUID.randomUUID(), "player");
+        String dotaMatchId = numericDotaMatchId();
+        insertMatchGame(manager, dotaMatchId);
+
+        var queued = matchImportRepository.createQueued(dotaMatchId, requester);
+
+        assertThat(matchImportRepository.canRead(queued.id(), requester, false)).isTrue();
+        assertThat(matchImportRepository.canRead(queued.id(), manager, true)).isTrue();
+        assertThat(matchImportRepository.canRead(queued.id(), manager, false))
+                .as("staff relation alone is not enough without the global ORGANIZER role")
+                .isFalse();
+        assertThat(matchImportRepository.canRead(queued.id(), otherOrganizer, true)).isFalse();
+        assertThat(matchImportRepository.canRead(queued.id(), stranger, false)).isFalse();
+    }
+
+    @Test
+    void canReadAllowsPlayerWhoseProfileIsInTheImportedGame() {
+        UUID requester = upsertProfile(UUID.randomUUID(), "admin");
+        UUID player = upsertProfile(UUID.randomUUID(), "player");
+        String dotaMatchId = numericDotaMatchId();
+        var queued = matchImportRepository.createQueued(dotaMatchId, requester);
+        matchImportRepository.markReady(queued.id(), "{}", "{}", players()).orElseThrow();
+        jdbcTemplate.update(
+                "update public.match_players set profile_id = ? where match_import_id = ?",
+                player,
+                queued.id());
+
+        assertThat(matchImportRepository.canRead(queued.id(), player, false)).isTrue();
     }
 
     @Test
@@ -210,6 +249,10 @@ class MatchImportRepositoryIntegrationTest extends PostgresIntegrationTestSuppor
         UUID requestedBy = upsertProfile(UUID.randomUUID(), "organizer");
         UUID playerProfileId = upsertProfile(UUID.randomUUID(), "player");
         String steamId = uniqueSteamId64();
+        // The fixture account id is unique per profile; release it from an earlier run against the same database.
+        jdbcTemplate.update(
+                "update public.profiles set opendota_account_id = null where opendota_account_id = ?",
+                39734273L);
         jdbcTemplate.update(
                 """
                 update public.profiles
@@ -236,6 +279,193 @@ class MatchImportRepositoryIntegrationTest extends PostgresIntegrationTestSuppor
         assertThat(row.get("profile_id")).isEqualTo(playerProfileId);
         assertThat(row.get("dota_account_id")).isEqualTo(39734273L);
         assertThat(row.get("steam_account_id")).isEqualTo(steamId);
+    }
+
+    @Test
+    void claimsAreExclusiveExpireAndFenceOffTheirPreviousHolder() {
+        inRolledBackTransaction(() -> {
+            UUID requester = upsertProfile(UUID.randomUUID(), "admin");
+            String dotaMatchId = numericDotaMatchId();
+            UUID importId = matchImportRepository.createQueued(dotaMatchId, requester).id();
+            parkOtherImports(importId);
+
+            ClaimedMatchImport first = matchImportRepository.claimNext(Duration.ofMinutes(5)).orElseThrow();
+            assertThat(first.id()).isEqualTo(importId);
+            assertThat(first.attemptCount()).isOne();
+            assertThat(first.matchImport().status()).isEqualTo(MatchImportStatus.PROCESSING);
+            assertThat(matchImportRepository.claimNext(Duration.ofMinutes(5))).as("lease still active").isEmpty();
+
+            jdbcTemplate.update(
+                    "update public.match_imports set lease_expires_at = now() - interval '1 second' where id = ?",
+                    importId);
+            ClaimedMatchImport second = matchImportRepository.claimNext(Duration.ofMinutes(5)).orElseThrow();
+
+            assertThat(second.attemptCount()).isEqualTo(2);
+            assertThat(second.claimToken()).isNotEqualTo(first.claimToken());
+            assertThat(matchImportRepository.completeClaim(importId, first.claimToken(), normalized(dotaMatchId, players()), null, null))
+                    .as("the expired holder can no longer store its result")
+                    .isEmpty();
+            assertThat(matchImportRepository.completeClaim(importId, second.claimToken(), normalized(dotaMatchId, players()), null, null))
+                    .get()
+                    .extracting(MatchImport::status)
+                    .isEqualTo(MatchImportStatus.READY);
+            assertThat(jdbcTemplate.queryForObject(
+                    "select claim_token is null and lease_expires_at is null from public.match_imports where id = ?",
+                    Boolean.class,
+                    importId)).isTrue();
+            return null;
+        });
+    }
+
+    @Test
+    void retryLaterWaitsForItsTimeAndRequeueStartsTheAttemptBudgetOver() {
+        inRolledBackTransaction(() -> {
+            UUID requester = upsertProfile(UUID.randomUUID(), "admin");
+            UUID importId = matchImportRepository.createQueued(numericDotaMatchId(), requester).id();
+            parkOtherImports(importId);
+            ClaimedMatchImport claimed = matchImportRepository.claimNext(Duration.ofMinutes(5)).orElseThrow();
+
+            MatchImport waiting = matchImportRepository.retryClaimLater(
+                            importId,
+                            claimed.claimToken(),
+                            OpenDotaErrorCode.RATE_LIMITED,
+                            "OpenDota rate limit exceeded.",
+                            Duration.ofSeconds(60))
+                    .orElseThrow();
+
+            assertThat(waiting.status()).isEqualTo(MatchImportStatus.QUEUED);
+            assertThat(waiting.errorCode()).isEqualTo(OpenDotaErrorCode.RATE_LIMITED);
+            assertThat(matchImportRepository.claimNext(Duration.ofMinutes(5))).as("not due yet").isEmpty();
+            assertThat(matchImportRepository.findEvents(importId).getLast().message())
+                    .isEqualTo("OpenDota rate limit exceeded. Retrying in 60 s.");
+
+            MatchImport requeued = matchImportRepository.requeue(importId, requester, "Retry requested; queued.").orElseThrow();
+            assertThat(requeued.errorCode()).isNull();
+            assertThat(matchImportRepository.claimNext(Duration.ofMinutes(5)).orElseThrow().attemptCount()).isOne();
+            return null;
+        });
+    }
+
+    @Test
+    void importsWhoseClaimsKeepExpiringFailAtTheAttemptCap() {
+        inRolledBackTransaction(() -> {
+            UUID requester = upsertProfile(UUID.randomUUID(), "admin");
+            UUID importId = matchImportRepository.createQueued(numericDotaMatchId(), requester).id();
+            parkOtherImports(importId);
+            matchImportRepository.claimNext(Duration.ofMinutes(5)).orElseThrow();
+            jdbcTemplate.update(
+                    """
+                    update public.match_imports
+                    set attempt_count = 3, lease_expires_at = now() - interval '1 second'
+                    where id = ?
+                    """,
+                    importId);
+
+            assertThat(matchImportRepository.failAbandoned(3)).isOne();
+
+            MatchImport failed = matchImportRepository.findById(importId).orElseThrow();
+            assertThat(failed.status()).isEqualTo(MatchImportStatus.ERROR);
+            assertThat(failed.errorCode()).isEqualTo(OpenDotaErrorCode.PROCESSING_ABANDONED);
+            assertThat(matchImportRepository.claimNext(Duration.ofMinutes(5))).isEmpty();
+            return null;
+        });
+    }
+
+    @Test
+    void importWithANonNumericMatchIdIsNeverClaimedAndFailsInsteadOfBlockingTheQueue() {
+        inRolledBackTransaction(() -> {
+            UUID requester = upsertProfile(UUID.randomUUID(), "admin");
+            UUID malformed = jdbcTemplate.queryForObject(
+                    "insert into public.match_imports (dota_match_id, requested_by) values (?, ?) returning id",
+                    UUID.class,
+                    UUID.randomUUID().toString(),
+                    requester);
+            UUID valid = matchImportRepository.createQueued(numericDotaMatchId(), requester).id();
+            parkOtherImports(valid);
+            jdbcTemplate.update("update public.match_imports set status = 'queued' where id = ?", malformed);
+
+            assertThat(matchImportRepository.claimNext(Duration.ofMinutes(5)).orElseThrow().id()).isEqualTo(valid);
+            assertThat(matchImportRepository.failMalformed()).as("rows left by other tests may be swept too").isPositive();
+
+            MatchImport failed = matchImportRepository.findById(malformed).orElseThrow();
+            assertThat(failed.status()).isEqualTo(MatchImportStatus.ERROR);
+            assertThat(failed.errorCode()).isEqualTo(OpenDotaErrorCode.MATCH_NOT_FOUND);
+            assertThat(matchImportRepository.findEvents(malformed).getLast().message())
+                    .isEqualTo("The Dota match id is not a number.");
+            return null;
+        });
+    }
+
+    @Test
+    void completingALinkedClaimStoresSidesWinnerAndPlayerTeams() {
+        inRolledBackTransaction(() -> {
+            UUID organizer = upsertProfile(UUID.randomUUID(), "organizer");
+            String dotaMatchId = numericDotaMatchId();
+            UUID matchGameId = insertMatchGame(organizer, dotaMatchId);
+            UUID matchId = jdbcTemplate.queryForObject(
+                    "select match_id from public.match_games where id = ?", UUID.class, matchGameId);
+            UUID radiant = insertTeam("Radiant Side");
+            UUID dire = insertTeam("Dire Side");
+            jdbcTemplate.update(
+                    "update public.matches set team_a_id = ?, team_b_id = ? where id = ?",
+                    dire,
+                    radiant,
+                    matchId);
+            UUID importId = matchImportRepository.createQueued(dotaMatchId, organizer).id();
+            parkOtherImports(importId);
+            ClaimedMatchImport claimed = matchImportRepository.claimNext(Duration.ofMinutes(5)).orElseThrow();
+
+            matchImportRepository.completeClaim(
+                    importId,
+                    claimed.claimToken(),
+                    normalized(dotaMatchId, players()),
+                    new ResolvedSides(radiant, dire, ResolvedSides.SideSource.ROSTER),
+                    "{\"payloadSource\":\"cache\",\"rawRetention\":\"stub\"}");
+
+            assertThat(jdbcTemplate.queryForMap(
+                    """
+                    select radiant_team_id, dire_team_id, winner_team_id, side_source, status::text as status
+                    from public.match_games
+                    where id = ?
+                    """,
+                    matchGameId))
+                    .containsEntry("radiant_team_id", radiant)
+                    .containsEntry("dire_team_id", dire)
+                    .containsEntry("winner_team_id", radiant)
+                    .containsEntry("side_source", "roster")
+                    .containsEntry("status", "finished");
+            assertThat(jdbcTemplate.queryForObject(
+                    "select metadata ->> 'rawRetention' from public.match_imports where id = ?",
+                    String.class,
+                    importId)).isEqualTo("stub");
+            assertThat(jdbcTemplate.queryForList(
+                    "select team_id from public.match_players where match_game_id = ?",
+                    UUID.class,
+                    matchGameId)).containsExactly(radiant);
+            return null;
+        });
+    }
+
+    /** Pushes every other due import out of reach, inside the test's rolled-back transaction. */
+    private void parkOtherImports(UUID keep) {
+        jdbcTemplate.update(
+                """
+                update public.match_imports
+                set next_attempt_at = now() + interval '1 day',
+                    lease_expires_at = case when status = 'processing' then now() + interval '1 day' end
+                where id <> ?
+                  and status in ('queued', 'processing')
+                """,
+                keep);
+    }
+
+    private UUID insertTeam(String name) {
+        String suffix = uniqueSuffix();
+        return jdbcTemplate.queryForObject(
+                "insert into public.teams (name, slug) values (?, ?) returning id",
+                UUID.class,
+                name + " " + suffix,
+                "side-team-" + suffix);
     }
 
     private UUID insertMatchGame(UUID organizerProfileId, String dotaMatchId) {

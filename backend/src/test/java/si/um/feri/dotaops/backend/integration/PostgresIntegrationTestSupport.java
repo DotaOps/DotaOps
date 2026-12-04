@@ -31,6 +31,17 @@ abstract class PostgresIntegrationTestSupport {
         return new TransactionTemplate(transactionManager).execute(status -> operation.get());
     }
 
+    /** Runs the operation in a transaction that is always rolled back, so nothing it writes stays in the database. */
+    protected <T> T inRolledBackTransaction(Supplier<T> operation) {
+        return new TransactionTemplate(transactionManager).execute(status -> {
+            try {
+                return operation.get();
+            } finally {
+                status.setRollbackOnly();
+            }
+        });
+    }
+
     protected <T> T asAuthenticatedWithTemporaryGrant(
             UUID authUserId,
             String grantSql,

@@ -2,6 +2,7 @@ package si.um.feri.dotaops.backend.opendota.service;
 
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
+import java.util.List;
 import java.util.Locale;
 
 import org.springframework.stereotype.Service;
@@ -31,11 +32,17 @@ public class HeroSyncService {
 
     @Transactional
     public HeroSyncResponse syncHeroes() {
+        return syncHeroes(openDotaClient.fetchHeroes());
+    }
+
+    /** Upserts the given heroes by {@code dota_hero_id}; the replay passes the hero list stored in its cache. */
+    @Transactional
+    public HeroSyncResponse syncHeroes(List<OpenDotaHeroResponse> heroes) {
         OffsetDateTime startedAt = OffsetDateTime.now(ZoneOffset.UTC);
         int insertedCount = 0;
         int updatedCount = 0;
 
-        for (OpenDotaHeroResponse hero : openDotaClient.fetchHeroes()) {
+        for (OpenDotaHeroResponse hero : heroes) {
             HeroUpsertCommand command = toCommand(hero);
             boolean existing = heroRepository.existsByDotaHeroId(command.dotaHeroId());
 

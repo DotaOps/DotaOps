@@ -118,7 +118,7 @@ public class AnalyticsComparisonService {
         ComparisonAccess access = playerComparisonAccess(actor, profileAId, profileBId, requestedFilters);
         AnalyticsFilters filters = new AnalyticsFilters(
                 requestedFilters.tournamentId(),
-                requestedFilters.teamId(),
+                access.scopedTeamId() != null ? access.scopedTeamId() : requestedFilters.teamId(),
                 null,
                 requestedFilters.heroId(),
                 requestedFilters.from(),
@@ -456,9 +456,15 @@ public class AnalyticsComparisonService {
             requireOrganizerTournamentScope(actor, filters.tournamentId());
             return ComparisonAccess.protectedScope();
         }
-        if (actor.role() == ProfileRole.PLAYER
-                && lookupRepository.teamsShareActiveMembership(profileId, profileAId, profileBId)) {
-            return ComparisonAccess.protectedScope();
+        if (actor.role() == ProfileRole.PLAYER) {
+            Optional<UUID> sharedTeam = sharedTeamScope(
+                    lookupRepository.findSharedActiveTeamIds(profileId, profileAId, profileBId),
+                    filters.teamId());
+            if (sharedTeam.isPresent()) {
+                // Teammates may see protected data only from games played for the shared team,
+                // never their wider private history (security model 9.4, analytics contract 7).
+                return ComparisonAccess.teamScope(sharedTeam.get());
+            }
         }
         if (actor.role() == ProfileRole.PLAYER
                 && (profileId.equals(profileAId) || profileId.equals(profileBId))) {
@@ -466,6 +472,18 @@ public class AnalyticsComparisonService {
         }
 
         throw new AccessDeniedException("You cannot compare these players.");
+    }
+
+    private Optional<UUID> sharedTeamScope(List<UUID> sharedTeamIds, UUID requestedTeamId) {
+        List<UUID> teams = safeList(sharedTeamIds);
+        if (requestedTeamId != null) {
+            return teams.contains(requestedTeamId) ? Optional.of(requestedTeamId) : Optional.empty();
+        }
+        if (teams.size() > 1) {
+            throw new BadRequestException("These players share more than one team; choose a teamId.");
+        }
+
+        return teams.stream().findFirst();
     }
 
     private CandidateSearch playerCandidateSearch(AuthenticatedActor actor, AnalyticsFilters requestedFilters) {
@@ -551,14 +569,18 @@ public class AnalyticsComparisonService {
         List<AnalyticsLookupRepository.PlayerComparisonCandidate> find(String query, boolean exact, int limit);
     }
 
-    private record ComparisonAccess(String scope, boolean publicOnly) {
+    private record ComparisonAccess(String scope, boolean publicOnly, UUID scopedTeamId) {
 
         static ComparisonAccess protectedScope() {
-            return new ComparisonAccess(ACCESS_SCOPE_PROTECTED, false);
+            return new ComparisonAccess(ACCESS_SCOPE_PROTECTED, false, null);
+        }
+
+        static ComparisonAccess teamScope(UUID teamId) {
+            return new ComparisonAccess(ACCESS_SCOPE_PROTECTED, false, teamId);
         }
 
         static ComparisonAccess publicScope() {
-            return new ComparisonAccess(ACCESS_SCOPE_PUBLIC, true);
+            return new ComparisonAccess(ACCESS_SCOPE_PUBLIC, true, null);
         }
     }
 }

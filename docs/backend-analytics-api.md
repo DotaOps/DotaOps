@@ -33,7 +33,11 @@ coalesce(
 )
 ```
 
-Semantika je `from <= timestamp < to`. `from > to` vrne `400 BAD_REQUEST`.
+Semantika je `from <= timestamp < to`. `from >= to` (tudi enaki meji) vrne `400 BAD_REQUEST`.
+Ce sta poslana camelCase in snake_case parameter (npr. `tournamentId` in `tournament_id`) z razlicnima
+vrednostma, backend vrne `400 BAD_REQUEST`, namesto da bi tiho izbral eno vrednost. Validacijo izvaja
+skupni `AnalyticsScopeRequest` (pogodba `AnalyticsScope`, poglavje 13 v
+[analytics-source-and-scope.md](analytics-source-and-scope.md)).
 Pri import summary podatkih se za import filtre uporablja
 `coalesce(match_imports.completed_at, match_imports.started_at, match_imports.requested_at, match_imports.created_at)`.
 
@@ -277,8 +281,10 @@ Dostop:
 - admin: protected agregati,
 - organizer: zahteva `tournamentId` in `canManage(tournamentId)`,
 - player: protected agregati samo, ce sta primerjana igralca v isti aktivni ekipi kot
-  trenutni igralec; sicer lahko igralec primerja sebe z drugim igralcem samo v
-  public-safe scope-u.
+  trenutni igralec, in samo iz iger, odigranih za to skupno ekipo (backend vsili
+  `teamId` skupne ekipe; tuja ekipa v `teamId` ne odpre protected scope-a). Ce si
+  igralci delijo vec ekip, je `teamId` obvezen (`400`). Sicer lahko igralec primerja
+  sebe z drugim igralcem samo v public-safe scope-u.
 
 KDA se racuna iz normaliziranih `match_players` vrstic:
 

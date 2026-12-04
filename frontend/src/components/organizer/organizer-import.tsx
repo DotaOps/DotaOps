@@ -5,6 +5,7 @@ import type { FormEvent } from "react";
 
 import { apiProblem, formatWhen } from "@/components/organizer/organizer-shared";
 import { useTournamentLiveRefresh } from "@/hooks/use-tournament-live-refresh";
+import { importErrorCode, importErrorText } from "@/lib/linked-match-game-data";
 import {
   createMatchImport,
   getMatchImportEvents,
@@ -37,8 +38,10 @@ function validate(value: string) {
   return null;
 }
 
-function readableCode(value: string | null) {
-  return value ? value.toLowerCase().replace(/[-_]/g, " ").replace(/^\w/, (letter) => letter.toUpperCase()) : null;
+/** Our own sentence per error code, so provider wording and raw codes never reach the page. */
+function jobErrorText(code: string | null) {
+  const known = importErrorCode(code);
+  return known ? importErrorText(known) : "OpenDota couldn't provide this match. Retry it, or check the match ID.";
 }
 
 /** Import one Dota game's stats from OpenDota by match ID, and follow the job until it finishes. */
@@ -141,10 +144,7 @@ export function OrganizerImport() {
             ) : null}
           </div>
           {job.status === "error" ? (
-            <p className="ui-muted">
-              {readableCode(job.errorCode) ? `${readableCode(job.errorCode)}: ` : ""}
-              {job.errorMessage ?? "OpenDota couldn't provide this match."}
-            </p>
+            <p className="ui-muted">{jobErrorText(job.errorCode)}</p>
           ) : null}
           {job.events.length > 0 ? (
             <ol className="org-import-events">

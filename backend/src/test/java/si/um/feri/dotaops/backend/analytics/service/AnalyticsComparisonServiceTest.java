@@ -7,6 +7,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.springframework.security.access.AccessDeniedException;
 
 import si.um.feri.dotaops.backend.analytics.domain.AnalyticsFilters;
@@ -25,8 +26,10 @@ import si.um.feri.dotaops.backend.tournament.repository.TournamentRepository;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -56,8 +59,8 @@ class AnalyticsComparisonServiceTest {
     @Test
     void playerCanCompareSelfWithAnotherPlayerUsingPublicScopeWhenNotSameTeam() {
         when(currentUserProvider.requireActor()).thenReturn(actor(ProfileRole.PLAYER));
-        when(lookupRepository.teamsShareActiveMembership(CURRENT_PROFILE_ID, CURRENT_PROFILE_ID, OTHER_PROFILE_ID))
-                .thenReturn(false);
+        when(lookupRepository.findSharedActiveTeamIds(CURRENT_PROFILE_ID, CURRENT_PROFILE_ID, OTHER_PROFILE_ID))
+                .thenReturn(List.of());
         when(analyticsQueryService.sharedHeroesForPlayers(eq(CURRENT_PROFILE_ID), eq(OTHER_PROFILE_ID), any(), eq(true)))
                 .thenReturn(List.of());
         when(analyticsQueryService.recentMatchesForPlayers(eq(CURRENT_PROFILE_ID), eq(OTHER_PROFILE_ID), any(), eq(true)))
@@ -72,6 +75,77 @@ class AnalyticsComparisonServiceTest {
         verify(analyticsQueryService).playerAggregateMetrics(eq(CURRENT_PROFILE_ID), any(), eq(true));
         verify(analyticsQueryService).playerAggregateMetrics(eq(OTHER_PROFILE_ID), any(), eq(true));
         verify(analyticsQueryService, times(2)).heroMetrics(any());
+    }
+
+    @Test
+    void teammateComparisonIsPinnedToTheSharedTeamEvenWithoutTeamFilter() {
+        when(currentUserProvider.requireActor()).thenReturn(actor(ProfileRole.PLAYER));
+        when(lookupRepository.findSharedActiveTeamIds(CURRENT_PROFILE_ID, OTHER_PROFILE_ID, THIRD_PROFILE_ID))
+                .thenReturn(List.of(TEAM_A_ID));
+
+        var response = service.comparePlayers(
+                OTHER_PROFILE_ID,
+                THIRD_PROFILE_ID,
+                new AnalyticsFilters(null, null, null, null, 10));
+
+        assertThat(response.filters().accessScope()).isEqualTo("protected");
+        ArgumentCaptor<AnalyticsFilters> filters = ArgumentCaptor.forClass(AnalyticsFilters.class);
+        verify(analyticsQueryService).playerAggregateMetrics(eq(OTHER_PROFILE_ID), filters.capture(), eq(false));
+        assertThat(filters.getValue().teamId()).isEqualTo(TEAM_A_ID);
+        verify(analyticsQueryService).playerAggregateMetrics(
+                eq(THIRD_PROFILE_ID), argThat(f -> TEAM_A_ID.equals(f.teamId())), eq(false));
+        verify(analyticsQueryService).playerComparisonHeadlineMetrics(
+                eq(OTHER_PROFILE_ID), argThat(f -> TEAM_A_ID.equals(f.teamId())), eq(false));
+        verify(analyticsQueryService).playerHeroPerformance(
+                eq(THIRD_PROFILE_ID), argThat(f -> TEAM_A_ID.equals(f.teamId())), eq(false));
+        verify(analyticsQueryService).playerComparisonMatches(
+                eq(OTHER_PROFILE_ID), eq(THIRD_PROFILE_ID), argThat(f -> TEAM_A_ID.equals(f.teamId())), eq(false));
+        verify(analyticsQueryService).recentMatchesForPlayers(
+                eq(OTHER_PROFILE_ID), eq(THIRD_PROFILE_ID), argThat(f -> TEAM_A_ID.equals(f.teamId())), eq(false));
+        verify(analyticsQueryService).sharedHeroesForPlayers(
+                eq(OTHER_PROFILE_ID), eq(THIRD_PROFILE_ID), argThat(f -> TEAM_A_ID.equals(f.teamId())), eq(false));
+    }
+
+    @Test
+    void teammateComparisonWithForeignTeamFilterIsDeniedForThirdParty() {
+        when(currentUserProvider.requireActor()).thenReturn(actor(ProfileRole.PLAYER));
+        when(lookupRepository.findSharedActiveTeamIds(CURRENT_PROFILE_ID, OTHER_PROFILE_ID, THIRD_PROFILE_ID))
+                .thenReturn(List.of(TEAM_A_ID));
+
+        assertThatThrownBy(() -> service.comparePlayers(
+                OTHER_PROFILE_ID,
+                THIRD_PROFILE_ID,
+                new AnalyticsFilters(null, TEAM_B_ID, null, null, 10)))
+                .isInstanceOf(AccessDeniedException.class);
+        verify(analyticsQueryService, never()).playerAggregateMetrics(any(), any(), eq(false));
+    }
+
+    @Test
+    void selfComparisonWithForeignTeamFilterFallsBackToPublicScope() {
+        when(currentUserProvider.requireActor()).thenReturn(actor(ProfileRole.PLAYER));
+        when(lookupRepository.findSharedActiveTeamIds(CURRENT_PROFILE_ID, CURRENT_PROFILE_ID, OTHER_PROFILE_ID))
+                .thenReturn(List.of(TEAM_A_ID));
+
+        var response = service.comparePlayers(
+                CURRENT_PROFILE_ID,
+                OTHER_PROFILE_ID,
+                new AnalyticsFilters(null, TEAM_B_ID, null, null, 10));
+
+        assertThat(response.filters().accessScope()).isEqualTo("public");
+        verify(analyticsQueryService, never()).playerAggregateMetrics(any(), any(), eq(false));
+    }
+
+    @Test
+    void teammateComparisonAcrossSeveralSharedTeamsRequiresTeamFilter() {
+        when(currentUserProvider.requireActor()).thenReturn(actor(ProfileRole.PLAYER));
+        when(lookupRepository.findSharedActiveTeamIds(CURRENT_PROFILE_ID, OTHER_PROFILE_ID, THIRD_PROFILE_ID))
+                .thenReturn(List.of(TEAM_A_ID, TEAM_B_ID));
+
+        assertThatThrownBy(() -> service.comparePlayers(
+                OTHER_PROFILE_ID,
+                THIRD_PROFILE_ID,
+                new AnalyticsFilters(null, null, null, null, 10)))
+                .isInstanceOf(BadRequestException.class);
     }
 
     @Test

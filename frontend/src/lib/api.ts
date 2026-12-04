@@ -289,6 +289,42 @@ export async function patchApiAuthenticated<T>(
   return unwrapBackendPayload(rawPayload) as T;
 }
 
+export async function putApiAuthenticated<T>(
+  path: string,
+  body: unknown,
+  accessToken?: string
+): Promise<T> {
+  const apiUrl = resolveApiUrl();
+
+  if (!apiUrl) {
+    throw new Error("Backend API URL is not configured.");
+  }
+
+  const resolvedToken = await resolveAccessToken(accessToken);
+  const response = await fetch(`${apiUrl}${path}`, {
+    body: JSON.stringify(body),
+    cache: "no-store",
+    credentials: "include",
+    headers: {
+      Authorization: `Bearer ${resolvedToken}`,
+      "Content-Type": "application/json"
+    },
+    method: "PUT"
+  });
+  const rawPayload = await readJson(response);
+
+  if (!response.ok) {
+    debugAuthFailure(path, response, resolvedToken);
+    throw new ApiRequestError(
+      apiErrorMessage(rawPayload) ?? "Authenticated backend request failed.",
+      response.status,
+      rawPayload
+    );
+  }
+
+  return unwrapBackendPayload(rawPayload) as T;
+}
+
 export async function getApiAuthenticated<T>(
   path: string,
   accessToken?: string,

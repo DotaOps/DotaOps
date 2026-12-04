@@ -30,6 +30,23 @@ public class AnalyticsRepository {
 
     private final JdbcTemplate jdbcTemplate;
 
+    /**
+     * The outcome of a player row, shared with the analytics views (V38): the game's winner against the player's team,
+     * falling back to the row's own {@code is_winner} only for a legacy row without a game or a player without a local
+     * team. {@code outcome.won} is null when the game has no winner; aggregates leave such rows out of games, wins,
+     * losses and totals (analytics plan, section 7, "Unknown winner"), and listings show them with an unknown result.
+     */
+    private static final String ROW_OUTCOME_JOIN = """
+            cross join lateral (
+              select case
+                when mg.id is null then mp.is_winner
+                when mg.winner_team_id is null then null
+                when mp.team_id is null then mp.is_winner
+                else mg.winner_team_id = mp.team_id
+              end as won
+            ) outcome
+            """;
+
     public AnalyticsRepository(JdbcTemplate jdbcTemplate) {
         this.jdbcTemplate = jdbcTemplate;
     }
@@ -61,9 +78,9 @@ public class AnalyticsRepository {
                           null::uuid as tournament_id,
                           null::text as tournament_name,
                           count(*)::integer as games_played,
-                          count(*) filter (where mp.is_winner is true)::integer as wins,
-                          count(*) filter (where mp.is_winner is false)::integer as losses,
-                          round(((count(*) filter (where mp.is_winner is true))::numeric / greatest(count(*), 1)) * 100, 2)
+                          count(*) filter (where outcome.won is true)::integer as wins,
+                          count(*) filter (where outcome.won is false)::integer as losses,
+                          round(((count(*) filter (where outcome.won is true))::numeric / greatest(count(*), 1)) * 100, 2)
                             as win_rate,
                           coalesce(sum(mp.kills), 0)::integer as kills,
                           coalesce(sum(mp.deaths), 0)::integer as deaths,
@@ -78,10 +95,12 @@ public class AnalyticsRepository {
                           round(avg(mp.hero_damage), 2) as avg_hero_damage
                         from public.match_players mp
                         left join public.match_games mg on mg.id = mp.match_game_id
+                        """ + ROW_OUTCOME_JOIN + """
                         join public.matches m on m.id = coalesce(mg.match_id, mp.match_id)
                         join public.tournaments t on t.id = m.tournament_id
                         join public.profiles p on p.id = mp.profile_id
                         where """ + tournamentVisibilityCondition(publicOnly) + """
+                          and outcome.won is not null
                           and mp.profile_id is not null
                         """ + queryParts.sql() + """
                         group by p.id, p.display_name, p.nickname
@@ -107,9 +126,9 @@ public class AnalyticsRepository {
                           p.id as profile_id,
                           coalesce(p.display_name, p.nickname, 'Unknown player') as display_name,
                           count(*)::integer as games_played,
-                          count(*) filter (where mp.is_winner is true)::integer as wins,
-                          count(*) filter (where mp.is_winner is false)::integer as losses,
-                          round(((count(*) filter (where mp.is_winner is true))::numeric / greatest(count(*), 1)) * 100, 2)
+                          count(*) filter (where outcome.won is true)::integer as wins,
+                          count(*) filter (where outcome.won is false)::integer as losses,
+                          round(((count(*) filter (where outcome.won is true))::numeric / greatest(count(*), 1)) * 100, 2)
                             as win_rate,
                           round((coalesce(sum(mp.kills), 0) + coalesce(sum(mp.assists), 0))::numeric
                             / greatest(coalesce(sum(mp.deaths), 0), 1), 2) as kda,
@@ -126,10 +145,12 @@ public class AnalyticsRepository {
                           round(avg(mp.hero_healing), 2) as avg_hero_healing
                         from public.match_players mp
                         left join public.match_games mg on mg.id = mp.match_game_id
+                        """ + ROW_OUTCOME_JOIN + """
                         join public.matches m on m.id = coalesce(mg.match_id, mp.match_id)
                         join public.tournaments t on t.id = m.tournament_id
                         join public.profiles p on p.id = mp.profile_id
                         where """ + tournamentVisibilityCondition(publicOnly) + """
+                          and outcome.won is not null
                           and mp.profile_id is not null
                         """ + queryParts.sql() + """
                         group by p.id, p.display_name, p.nickname
@@ -155,9 +176,9 @@ public class AnalyticsRepository {
                   m.tournament_id,
                   t.title as tournament_name,
                   count(*)::integer as games_played,
-                  count(*) filter (where mp.is_winner is true)::integer as wins,
-                  count(*) filter (where mp.is_winner is false)::integer as losses,
-                  round(((count(*) filter (where mp.is_winner is true))::numeric / greatest(count(*), 1)) * 100, 2)
+                  count(*) filter (where outcome.won is true)::integer as wins,
+                  count(*) filter (where outcome.won is false)::integer as losses,
+                  round(((count(*) filter (where outcome.won is true))::numeric / greatest(count(*), 1)) * 100, 2)
                     as win_rate,
                   coalesce(sum(mp.kills), 0)::integer as kills,
                   coalesce(sum(mp.deaths), 0)::integer as deaths,
@@ -172,11 +193,13 @@ public class AnalyticsRepository {
                   round(avg(mp.hero_damage), 2) as avg_hero_damage
                 from public.match_players mp
                 left join public.match_games mg on mg.id = mp.match_game_id
+                """ + ROW_OUTCOME_JOIN + """
                 join public.matches m on m.id = coalesce(mg.match_id, mp.match_id)
                 join public.tournaments t on t.id = m.tournament_id
                 join public.profiles p on p.id = mp.profile_id
                 left join public.teams tm on tm.id = mp.team_id
                 where """ + tournamentVisibilityCondition(publicOnly) + """
+                  and outcome.won is not null
                   and mp.profile_id is not null
                 """ + queryParts.sql() + """
                 group by p.id, p.display_name, p.nickname, mp.team_id, tm.name, m.tournament_id, t.title
@@ -213,11 +236,11 @@ public class AnalyticsRepository {
                           null::text as tournament_name,
                           count(distinct coalesce(mp.match_game_id::text, mp.match_id::text))::integer as games_played,
                           count(distinct coalesce(mp.match_game_id::text, mp.match_id::text))
-                            filter (where mp.is_winner is true)::integer as wins,
+                            filter (where outcome.won is true)::integer as wins,
                           count(distinct coalesce(mp.match_game_id::text, mp.match_id::text))
-                            filter (where mp.is_winner is false)::integer as losses,
+                            filter (where outcome.won is false)::integer as losses,
                           round(((count(distinct coalesce(mp.match_game_id::text, mp.match_id::text))
-                            filter (where mp.is_winner is true))::numeric
+                            filter (where outcome.won is true))::numeric
                             / greatest(count(distinct coalesce(mp.match_game_id::text, mp.match_id::text)), 1)) * 100, 2)
                             as win_rate,
                           coalesce(sum(mp.kills), 0)::integer as total_kills,
@@ -236,10 +259,12 @@ public class AnalyticsRepository {
                           round(avg(mp.hero_damage), 2) as avg_hero_damage
                         from public.match_players mp
                         left join public.match_games mg on mg.id = mp.match_game_id
+                        """ + ROW_OUTCOME_JOIN + """
                         join public.matches m on m.id = coalesce(mg.match_id, mp.match_id)
                         join public.tournaments t on t.id = m.tournament_id
                         join public.teams tm on tm.id = mp.team_id
                         where """ + tournamentVisibilityCondition(publicOnly) + """
+                          and outcome.won is not null
                           and mp.team_id is not null
                         """ + queryParts.sql() + """
                         group by tm.id, tm.name
@@ -264,11 +289,11 @@ public class AnalyticsRepository {
                   t.title as tournament_name,
                   count(distinct coalesce(mp.match_game_id::text, mp.match_id::text))::integer as games_played,
                   count(distinct coalesce(mp.match_game_id::text, mp.match_id::text))
-                    filter (where mp.is_winner is true)::integer as wins,
+                    filter (where outcome.won is true)::integer as wins,
                   count(distinct coalesce(mp.match_game_id::text, mp.match_id::text))
-                    filter (where mp.is_winner is false)::integer as losses,
+                    filter (where outcome.won is false)::integer as losses,
                   round(((count(distinct coalesce(mp.match_game_id::text, mp.match_id::text))
-                    filter (where mp.is_winner is true))::numeric
+                    filter (where outcome.won is true))::numeric
                     / greatest(count(distinct coalesce(mp.match_game_id::text, mp.match_id::text)), 1)) * 100, 2)
                     as win_rate,
                   coalesce(sum(mp.kills), 0)::integer as total_kills,
@@ -287,10 +312,12 @@ public class AnalyticsRepository {
                   round(avg(mp.hero_damage), 2) as avg_hero_damage
                 from public.match_players mp
                 left join public.match_games mg on mg.id = mp.match_game_id
+                """ + ROW_OUTCOME_JOIN + """
                 join public.matches m on m.id = coalesce(mg.match_id, mp.match_id)
                 join public.tournaments t on t.id = m.tournament_id
                 join public.teams tm on tm.id = mp.team_id
                 where """ + tournamentVisibilityCondition(publicOnly) + """
+                  and outcome.won is not null
                   and mp.team_id is not null
                 """ + queryParts.sql() + """
                 group by tm.id, tm.name, m.tournament_id, t.title
@@ -342,9 +369,9 @@ public class AnalyticsRepository {
                   m.tournament_id,
                   t.title as tournament_name,
                   count(*)::integer as games_played,
-                  count(*) filter (where mp.is_winner is true)::integer as wins,
-                  count(*) filter (where mp.is_winner is false)::integer as losses,
-                  round(((count(*) filter (where mp.is_winner is true))::numeric / greatest(count(*), 1)) * 100, 2)
+                  count(*) filter (where outcome.won is true)::integer as wins,
+                  count(*) filter (where outcome.won is false)::integer as losses,
+                  round(((count(*) filter (where outcome.won is true))::numeric / greatest(count(*), 1)) * 100, 2)
                     as win_rate,
                   coalesce(sum(mp.kills), 0)::integer as total_kills,
                   coalesce(sum(mp.deaths), 0)::integer as total_deaths,
@@ -359,10 +386,12 @@ public class AnalyticsRepository {
                   round(avg(mp.hero_damage), 2) as avg_hero_damage
                 from public.match_players mp
                 left join public.match_games mg on mg.id = mp.match_game_id
+                """ + ROW_OUTCOME_JOIN + """
                 join public.matches m on m.id = coalesce(mg.match_id, mp.match_id)
                 join public.tournaments t on t.id = m.tournament_id
                 join public.heroes h on h.id = mp.hero_id
                 where """ + tournamentVisibilityCondition(publicOnly) + """
+                  and outcome.won is not null
                   and mp.team_id in (?, ?)
                   and mp.hero_id is not null
                 """ + queryParts.sql() + """
@@ -391,9 +420,9 @@ public class AnalyticsRepository {
                   m.tournament_id,
                   t.title as tournament_name,
                   count(*)::integer as games_played,
-                  count(*) filter (where mp.is_winner is true)::integer as wins,
-                  count(*) filter (where mp.is_winner is false)::integer as losses,
-                  round(((count(*) filter (where mp.is_winner is true))::numeric / greatest(count(*), 1)) * 100, 2)
+                  count(*) filter (where outcome.won is true)::integer as wins,
+                  count(*) filter (where outcome.won is false)::integer as losses,
+                  round(((count(*) filter (where outcome.won is true))::numeric / greatest(count(*), 1)) * 100, 2)
                     as win_rate,
                   coalesce(sum(mp.kills), 0)::integer as total_kills,
                   coalesce(sum(mp.deaths), 0)::integer as total_deaths,
@@ -408,10 +437,12 @@ public class AnalyticsRepository {
                   round(avg(mp.hero_damage), 2) as avg_hero_damage
                 from public.match_players mp
                 left join public.match_games mg on mg.id = mp.match_game_id
+                """ + ROW_OUTCOME_JOIN + """
                 join public.matches m on m.id = coalesce(mg.match_id, mp.match_id)
                 join public.tournaments t on t.id = m.tournament_id
                 join public.heroes h on h.id = mp.hero_id
                 where """ + tournamentVisibilityCondition(publicOnly) + """
+                  and outcome.won is not null
                   and mp.hero_id is not null
                 """ + queryParts.sql() + """
                 group by h.id, h.dota_hero_id, h.name, h.localized_name, h.image_url, h.icon_url, m.tournament_id, t.title
@@ -444,7 +475,7 @@ public class AnalyticsRepository {
                     coalesce(mg.dota_match_id, m.dota_match_id) as dota_match_id,
                     """ + analyticsTimestampExpression("mg", "m") + """
                       as played_at,
-                    mp.is_winner as won,
+                    outcome.won as won,
                     coalesce(mp.kills, 0)::integer as kills,
                     coalesce(mp.deaths, 0)::integer as deaths,
                     coalesce(mp.assists, 0)::integer as assists,
@@ -459,10 +490,12 @@ public class AnalyticsRepository {
                     mp.denies
                   from public.match_players mp
                   left join public.match_games mg on mg.id = mp.match_game_id
+                  """ + ROW_OUTCOME_JOIN + """
                   join public.matches m on m.id = coalesce(mg.match_id, mp.match_id)
                   join public.tournaments t on t.id = m.tournament_id
                   join public.heroes h on h.id = mp.hero_id
                   where """ + tournamentVisibilityCondition(publicOnly) + """
+                    and outcome.won is not null
                     and mp.profile_id is not null
                     and mp.hero_id is not null
                 """ + queryParts.sql() + """
@@ -546,9 +579,9 @@ public class AnalyticsRepository {
                           h.id as hero_id,
                           coalesce(h.localized_name, h.name, 'Unknown hero') as hero_name,
                           count(*)::integer as games,
-                          count(*) filter (where mp.is_winner is true)::integer as wins,
-                          count(*) filter (where mp.is_winner is false)::integer as losses,
-                          round(((count(*) filter (where mp.is_winner is true))::numeric / greatest(count(*), 1)) * 100, 2)
+                          count(*) filter (where outcome.won is true)::integer as wins,
+                          count(*) filter (where outcome.won is false)::integer as losses,
+                          round(((count(*) filter (where outcome.won is true))::numeric / greatest(count(*), 1)) * 100, 2)
                             as win_rate,
                           round(avg(coalesce(mp.kills, 0)), 2) as avg_kills,
                           round(avg(coalesce(mp.deaths, 0)), 2) as avg_deaths,
@@ -566,10 +599,12 @@ public class AnalyticsRepository {
                           round(avg(mp.level), 2) as avg_level
                         from public.match_players mp
                         left join public.match_games mg on mg.id = mp.match_game_id
+                        """ + ROW_OUTCOME_JOIN + """
                         join public.matches m on m.id = coalesce(mg.match_id, mp.match_id)
                         join public.tournaments t on t.id = m.tournament_id
                         join public.heroes h on h.id = mp.hero_id
                         where """ + tournamentVisibilityCondition(publicOnly) + """
+                          and outcome.won is not null
                           and mp.profile_id is not null
                           and mp.hero_id is not null
                         """ + queryParts.sql() + """
@@ -621,7 +656,7 @@ public class AnalyticsRepository {
                     h.image_url,
                     h.icon_url,
                     mp.profile_id,
-                    mp.is_winner,
+                    outcome.won as is_winner,
                     mp.kills,
                     mp.deaths,
                     mp.assists,
@@ -630,10 +665,12 @@ public class AnalyticsRepository {
                     mp.hero_damage
                   from public.match_players mp
                   left join public.match_games mg on mg.id = mp.match_game_id
+                  """ + ROW_OUTCOME_JOIN + """
                   join public.matches m on m.id = coalesce(mg.match_id, mp.match_id)
                   join public.tournaments t on t.id = m.tournament_id
                   join public.heroes h on h.id = mp.hero_id
                   where """ + tournamentVisibilityCondition(publicOnly) + """
+                    and outcome.won is not null
                     and mp.profile_id in (?, ?)
                     and mp.hero_id is not null
                 """ + queryParts.sql() + """
@@ -754,7 +791,7 @@ public class AnalyticsRepository {
                     h.id as hero_id,
                     coalesce(mp.dota_hero_id, h.dota_hero_id) as dota_hero_id,
                     coalesce(h.localized_name, h.name) as hero_name,
-                    mp.is_winner as won,
+                    outcome.won as won,
                     coalesce(mp.kills, 0)::integer as kills,
                     coalesce(mp.deaths, 0)::integer as deaths,
                     coalesce(mp.assists, 0)::integer as assists,
@@ -772,6 +809,7 @@ public class AnalyticsRepository {
                       as team_side
                   from public.match_players mp
                   left join public.match_games mg on mg.id = mp.match_game_id
+                  """ + ROW_OUTCOME_JOIN + """
                   join public.matches m on m.id = coalesce(mg.match_id, mp.match_id)
                   join public.tournaments t on t.id = m.tournament_id
                   left join public.teams ta on ta.id = m.team_a_id
@@ -918,7 +956,7 @@ public class AnalyticsRepository {
                     mp.hero_healing,
                     mp.last_hits,
                     mp.denies,
-                    mp.is_winner as won,
+                    outcome.won as won,
                     mp.net_worth,
                     mp.level,
                     coalesce(mg.duration_seconds, mp.duration_seconds) as duration_seconds,
@@ -928,6 +966,7 @@ public class AnalyticsRepository {
                     mg.winner_side
                   from public.match_players mp
                   left join public.match_games mg on mg.id = mp.match_game_id
+                  """ + ROW_OUTCOME_JOIN + """
                   join public.matches m on m.id = coalesce(mg.match_id, mp.match_id)
                   join public.tournaments t on t.id = m.tournament_id
                   left join public.heroes h on h.id = mp.hero_id
