@@ -8,6 +8,7 @@ import {
   postApiAuthenticated,
   postFormApiAuthenticated
 } from "@/lib/api";
+import { clearCachedMeDashboard } from "@/lib/me-dashboard-data";
 
 export type RequestedAuthRole = "player" | "organizer";
 export type ProfileRole = RequestedAuthRole | "visitor" | "admin";
@@ -499,6 +500,7 @@ export async function signOutCurrentUser() {
   const supabase = requireSupabaseClient();
   const { error } = await supabase.auth.signOut();
   clearLoginPersistenceMode();
+  clearCachedMeDashboard();
 
   if (error) {
     throw error;
@@ -513,6 +515,7 @@ export async function enforceSessionOnlyPersistence() {
   const supabase = requireSupabaseClient();
   await supabase.auth.signOut();
   clearLoginPersistenceMode();
+  clearCachedMeDashboard();
 
   return true;
 }

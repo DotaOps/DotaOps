@@ -1,22 +1,18 @@
-import { Gamepad2 } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import Link from "next/link";
 
-import {
-  FormChips,
-  PlayerAvatar,
-  RoleActionButton,
-  RoleEmptyState,
-  RolePanel,
-  StatusChip
-} from "@/components/dashboard/role-dashboard-primitives";
+import { DashboardLead, DashboardStat, type DashboardNextStep } from "@/components/dashboard/dashboard-blocks";
 import type {
   MeDashboardCapabilities,
-  MeDashboardManualPlayer,
-  MeDashboardTeamMember,
+  MeDashboardCurrentTeam,
   MePlayerDashboard
 } from "@/lib/me-dashboard-data";
-import type { DashboardTone, RosterPlayer } from "@/lib/role-dashboard-data";
-import { classNames } from "@/lib/utils";
+
+const MAX_AVATARS = 6;
+
+function plural(count: number, one: string, many: string) {
+  return `${count} ${count === 1 ? one : many}`;
+}
 
 function initials(value: string) {
   return value
@@ -24,37 +20,68 @@ function initials(value: string) {
     .map((part) => part.charAt(0))
     .join("")
     .slice(0, 2)
-    .toUpperCase() || "PL";
+    .toUpperCase() || "?";
 }
 
-function rosterPlayer(member: MeDashboardTeamMember): RosterPlayer {
-  const name = member.displayName || member.nickname;
+function playerNextStep(
+  dashboard: MePlayerDashboard,
+  capabilities: MeDashboardCapabilities
+): DashboardNextStep {
+  const { currentTeam, pendingInvitations, tournamentRegistrations } = dashboard;
 
-  return {
-    avatarCode: initials(name),
-    hero: "",
-    id: member.id,
-    name,
-    role: member.teamOwner ? "Team owner" : member.role
-  };
-}
-
-function manualRosterPlayer(player: MeDashboardManualPlayer): RosterPlayer {
-  return {
-    avatarCode: initials(player.displayName),
-    hero: "",
-    id: player.id,
-    name: player.displayName,
-    role: "Manual roster slot"
-  };
-}
-
-function roleLabel(capabilities: MeDashboardCapabilities) {
-  if (capabilities.isTeamOwner) {
-    return "Team owner";
+  if (pendingInvitations > 0) {
+    return {
+      action: { href: "/ekipe", label: pendingInvitations === 1 ? "Review invitation" : "Review invitations" },
+      detail: "A captain wants you on their roster.",
+      title: `You have ${plural(pendingInvitations, "team invitation", "team invitations")}`
+    };
   }
 
-  return capabilities.currentUserTeamRole || "Player";
+  if (!currentTeam.team) {
+    return capabilities.canCreateTeam
+      ? {
+          action: { href: "/ekipe", label: "Create a team" },
+          detail: "Start your own roster, or wait for a captain to invite you.",
+          title: "You're not on a team yet"
+        }
+      : {
+          action: { href: "/ekipe", label: "Open teams" },
+          detail: "Ask a captain to send you an invitation.",
+          title: "You're not on a team yet"
+        };
+  }
+
+  if (capabilities.canInvitePlayers && currentTeam.capacity > 0 && currentTeam.slotsRemaining > 0) {
+    return {
+      action: { href: "/ekipe", label: "Invite players" },
+      detail: `${currentTeam.team.name} has ${currentTeam.slotsFilled} of ${currentTeam.capacity} players.`,
+      title: `${plural(currentTeam.slotsRemaining, "roster slot", "roster slots")} still open`
+    };
+  }
+
+  if (tournamentRegistrations === 0) {
+    return {
+      action: { href: "/turnirji", label: "Browse tournaments" },
+      detail: "Find an open tournament and register your team.",
+      title: "Your team isn't in a tournament yet"
+    };
+  }
+
+  return {
+    action: { href: "/turnirji", label: "View tournaments" },
+    detail: "Check schedules and brackets for your upcoming matches.",
+    title: `Registered for ${plural(tournamentRegistrations, "tournament", "tournaments")}`
+  };
+}
+
+function teamRoleLabel(capabilities: MeDashboardCapabilities) {
+  if (capabilities.isTeamOwner) {
+    return "Owner";
+  }
+
+  const role = capabilities.currentUserTeamRole;
+
+  return role ? role.charAt(0).toUpperCase() + role.slice(1) : "Member";
 }
 
 export function PlayerDashboardView({
@@ -64,156 +91,95 @@ export function PlayerDashboardView({
   capabilities: MeDashboardCapabilities;
   dashboard: MePlayerDashboard;
 }) {
-  const currentTeam = dashboard.currentTeam;
-  const team = currentTeam.team;
-  const roster = [
-    ...currentTeam.members.filter((member) => member.active).map(rosterPlayer),
-    ...currentTeam.manualPlayers.map(manualRosterPlayer)
-  ];
-  const teamRole = team ? roleLabel(capabilities) : "No active team";
-  const teamActionLabel = !team && capabilities.canCreateTeam ? "Create Team" : "Open My Team";
-  const summary: Array<{ detail: string; label: string; tone: DashboardTone; value: string }> = [
-    {
-      detail: currentTeam.capacity ? `${currentTeam.slotsRemaining} slots remaining` : "Backend roster count",
-      label: "Roster Participants",
-      tone: "cyan",
-      value: String(currentTeam.participantsCount)
-    },
-    {
-      detail: currentTeam.capacity ? `${currentTeam.slotsFilled}/${currentTeam.capacity} filled` : "No capacity configured",
-      label: "Roster Capacity",
-      tone: "gold",
-      value: currentTeam.capacity ? String(currentTeam.capacity) : "N/A"
-    },
-    {
-      detail: "Incoming captain invitations",
-      label: "Pending Invitations",
-      tone: "red",
-      value: String(dashboard.pendingInvitations)
-    },
-    {
-      detail: "Registrations for current team",
-      label: "Tournament Registrations",
-      tone: "green",
-      value: String(dashboard.tournamentRegistrations)
-    }
-  ];
+  const nextStep = playerNextStep(dashboard, capabilities);
 
   return (
-    <div className="role-dashboard role-dashboard-player">
-      <div className="role-dashboard-content">
-        <section className="role-hero role-player-hero">
-          <div className="role-player-hero-copy">
-            <div className="role-hero-label-row">
-              <span className="role-hero-kicker">Player workspace</span>
-              <StatusChip tone={capabilities.isTeamOwner ? "gold" : "cyan"}>{teamRole}</StatusChip>
-            </div>
-            <h1>{team?.name ?? "Player Hub"}</h1>
-            <p>
-              {team
-                ? "Review your active roster, tournament registrations, and team workspace."
-                : "Create a team or accept an invitation to unlock roster and tournament registration workflows."}
-            </p>
-            <div className="role-player-hero-actions">
-              <Link className="role-action-button role-action-primary" href="/ekipe">
-                <Gamepad2 size={18} />
-                <span>{teamActionLabel}</span>
-              </Link>
-              <Link className="role-action-button role-action-secondary" href="/turnirji">
-                Browse Tournaments
-              </Link>
-            </div>
-          </div>
+    <div className="dash">
+      <div className="dash-inner">
+        <header className="dash-header">
+          <h1>Dashboard</h1>
+        </header>
 
-          <div className="role-hero-form role-player-form">
-            <span>Recent Form</span>
-            <FormChips values={[]} />
-          </div>
-        </section>
+        <DashboardLead step={nextStep} />
 
-        <section className="role-player-grid">
-          <div className="role-player-main">
-            <div className="role-section-heading">
-              <h2>Team Workspace Summary</h2>
-              <span>Live backend data</span>
-            </div>
-
-            <div className="role-performance-grid">
-              {summary.map((metric) => (
-                <article
-                  className={classNames("role-performance-card", `role-tone-${metric.tone}`, "is-featured")}
-                  key={metric.label}
-                >
-                  <span>{metric.label}</span>
-                  <strong>{metric.value}</strong>
-                  <p>{metric.detail}</p>
-                </article>
-              ))}
-            </div>
-
-            <RolePanel title="Personal Performance">
-              <RoleEmptyState
-                detail="Personal KDA, win rate, rank, and recent form are not included in the dashboard endpoint yet."
-                title="Personal analytics unavailable."
-              />
-            </RolePanel>
-          </div>
-
-          <RolePanel title="Team Roster" className="role-player-roster-panel">
-            <div className="role-player-roster">
-              {roster.length === 0 ? (
-                <RoleEmptyState
-                  detail="Open My Team to create a roster or accept an invitation."
-                  title="No team roster to show yet."
-                />
-              ) : roster.map((player) => (
-                <article key={player.id}>
-                  <PlayerAvatar player={player} />
-                  <div>
-                    <strong>{player.name}</strong>
-                    <span>{player.role}</span>
-                  </div>
-                  <StatusChip tone={player.role === "Team owner" ? "gold" : "muted"}>
-                    {player.role === "Team owner" ? "Owner" : "Member"}
-                  </StatusChip>
-                </article>
-              ))}
-            </div>
-            <RoleActionButton
-              action={{ href: "/ekipe", icon: Gamepad2, label: "Open My Team" }}
-              variant="secondary"
+        {dashboard.currentTeam.team ? (
+          <div className="dash-grid">
+            <TeamCard capabilities={capabilities} currentTeam={dashboard.currentTeam} />
+            <DashboardStat
+              href="/turnirji"
+              label="Tournament registrations"
+              value={dashboard.tournamentRegistrations}
             />
-          </RolePanel>
-        </section>
-
-        <RolePanel title="Recent Match Log">
-          <div className="role-table-wrap">
-            <table className="role-data-table role-match-log-table">
-              <thead>
-                <tr>
-                  <th>Hero</th>
-                  <th>Result</th>
-                  <th>Type</th>
-                  <th>K / D / A</th>
-                  <th>Duration</th>
-                  <th>GPM/XPM</th>
-                  <th>Analyzed</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr>
-                  <td colSpan={7}>
-                    <RoleEmptyState
-                      detail="Imported player match analytics are not included in the dashboard endpoint yet."
-                      title="No analyzed matches available."
-                    />
-                  </td>
-                </tr>
-              </tbody>
-            </table>
           </div>
-        </RolePanel>
+        ) : null}
       </div>
     </div>
+  );
+}
+
+function TeamCard({
+  capabilities,
+  currentTeam
+}: {
+  capabilities: MeDashboardCapabilities;
+  currentTeam: MeDashboardCurrentTeam;
+}) {
+  const team = currentTeam.team;
+
+  if (!team) {
+    return null;
+  }
+
+  const people = [
+    ...currentTeam.members
+      .filter((member) => member.active)
+      .map((member) => ({ id: member.id, name: member.displayName || member.nickname })),
+    ...currentTeam.manualPlayers.map((player) => ({ id: player.id, name: player.displayName }))
+  ];
+  const visible = people.slice(0, MAX_AVATARS);
+  const overflow = people.length - visible.length;
+  const fill = currentTeam.capacity > 0
+    ? Math.min(100, Math.round((currentTeam.slotsFilled / currentTeam.capacity) * 100))
+    : null;
+
+  return (
+    <Link className="dash-card dash-team" href="/ekipe">
+      <div className="dash-team-head">
+        <div>
+          <span className="dash-label">Your team</span>
+          <h2 className="dash-team-name">
+            {team.name}
+            {team.tag ? <span className="dash-team-tag">{team.tag}</span> : null}
+          </h2>
+        </div>
+        <span className="dash-pill">{teamRoleLabel(capabilities)}</span>
+      </div>
+
+      <div className="dash-team-roster">
+        <ul aria-label="Roster" className="dash-avatars">
+          {visible.map((person) => (
+            <li key={person.id} title={person.name}>
+              {initials(person.name)}
+            </li>
+          ))}
+          {overflow > 0 ? <li className="dash-avatars-more">+{overflow}</li> : null}
+        </ul>
+        <span className="dash-muted">
+          {currentTeam.capacity > 0
+            ? `${currentTeam.slotsFilled} / ${currentTeam.capacity} players`
+            : plural(currentTeam.participantsCount, "player", "players")}
+        </span>
+      </div>
+
+      {fill !== null ? (
+        <div aria-hidden="true" className="dash-meter">
+          <span style={{ width: `${fill}%` }} />
+        </div>
+      ) : null}
+
+      <span className="dash-card-link">
+        Manage team <ArrowRight aria-hidden="true" size={16} />
+      </span>
+    </Link>
   );
 }

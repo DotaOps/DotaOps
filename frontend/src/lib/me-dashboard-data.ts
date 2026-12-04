@@ -283,3 +283,19 @@ function mapMeDashboard(value: unknown): MeDashboard {
 export async function getMeDashboard() {
   return mapMeDashboard(await getApiAuthenticated<unknown>("/me/dashboard"));
 }
+
+// In-memory cache so revisiting /dashboard renders instantly, then refreshes.
+// Keyed by viewer so a different signed-in user never sees stale data.
+let cachedDashboard: { dashboard: MeDashboard; viewerKey: string } | null = null;
+
+export function readCachedMeDashboard(viewerKey: string | null) {
+  return viewerKey && cachedDashboard?.viewerKey === viewerKey ? cachedDashboard.dashboard : null;
+}
+
+export function writeCachedMeDashboard(viewerKey: string, dashboard: MeDashboard) {
+  cachedDashboard = { dashboard, viewerKey };
+}
+
+export function clearCachedMeDashboard() {
+  cachedDashboard = null;
+}

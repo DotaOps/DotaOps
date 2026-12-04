@@ -1,118 +1,66 @@
-import {
-  BarChart3,
-  DatabaseZap,
-  FileInput,
-  Trophy,
-  UserRound,
-  UsersRound
-} from "lucide-react";
 import Link from "next/link";
 
-import {
-  AlertsPanel,
-  RoleActionButton,
-  RoleEmptyState,
-  RoleKpiGrid,
-  RolePanel
-} from "@/components/dashboard/role-dashboard-primitives";
+import { DashboardLead, DashboardStat, type DashboardNextStep } from "@/components/dashboard/dashboard-blocks";
 import type { MeOrganizerDashboard } from "@/lib/me-dashboard-data";
-import type { DashboardAction, DashboardKpi } from "@/lib/role-dashboard-data";
+
+function plural(count: number, one: string, many: string) {
+  return `${count} ${count === 1 ? one : many}`;
+}
+
+function organizerNextStep(dashboard: MeOrganizerDashboard): DashboardNextStep {
+  if (dashboard.pendingRegistrations > 0) {
+    return {
+      action: { href: "/organizator", label: "Review registrations" },
+      detail: "Teams are waiting for approval before they can be seeded.",
+      title: `${plural(dashboard.pendingRegistrations, "registration", "registrations")} waiting for review`
+    };
+  }
+
+  if (dashboard.tournaments === 0) {
+    return {
+      action: { href: "/organizator", label: "Create tournament" },
+      detail: "Set the format, dates and team limit, then open registration.",
+      title: "Create your first tournament"
+    };
+  }
+
+  if (dashboard.activePublishedTournaments === 0) {
+    return {
+      action: { href: "/organizator", label: "Manage tournaments" },
+      detail: "Publish a draft to open registration for teams.",
+      title: "None of your tournaments are live"
+    };
+  }
+
+  return {
+    action: { href: "/organizator", label: "Manage tournaments" },
+    detail: "No registrations are waiting. Brackets and results are in the organizer panel.",
+    title: "You're all caught up"
+  };
+}
 
 export function OrganizerDashboardView({ dashboard }: { dashboard: MeOrganizerDashboard }) {
-  const kpis: DashboardKpi[] = [
-    { detail: "Managed tournaments", icon: Trophy, label: "Tournaments", tone: "red", value: String(dashboard.tournaments) },
-    { detail: "Awaiting organizer review", icon: FileInput, label: "Pending Registrations", tone: "gold", value: String(dashboard.pendingRegistrations) },
-    { detail: "Registration, published, or live", icon: UsersRound, label: "Active / Published", tone: "cyan", value: String(dashboard.activePublishedTournaments) },
-    { detail: "Ready match game records", icon: DatabaseZap, label: "Match Data Ready", tone: "green", value: String(dashboard.processedMatchGames) },
-    { detail: "OpenDota import jobs", icon: BarChart3, label: "Import Jobs", tone: "red", value: String(dashboard.importJobs) }
-  ];
-  const quickActions: DashboardAction[] = [
-    { href: "/organizator", icon: Trophy, label: "Manage Tournaments", tone: "red" },
-    { href: "/turnirji", icon: UsersRound, label: "View Public Tournaments", tone: "gold" },
-    { href: "/analitika", icon: BarChart3, label: "Analytics", tone: "cyan" },
-    { href: "/profile", icon: UserRound, label: "Profile", tone: "muted" }
-  ];
-
   return (
-    <div className="role-dashboard role-dashboard-organizer">
-      <div className="role-dashboard-content">
-        <section className="role-hero role-organizer-hero">
-          <div className="role-organizer-hero-copy">
-            <div className="role-hero-label-row">
-              <span className="role-hero-kicker">Organizer workspace</span>
-              <span>Live backend summary</span>
-            </div>
-            <h1>Tournament Operations</h1>
-            <p>
-              Review managed tournament counts, pending registrations, and imported match data.
-              Detailed operational feeds will appear when the backend exposes those lists.
-            </p>
+    <div className="dash">
+      <div className="dash-inner">
+        <header className="dash-header">
+          <h1>Dashboard</h1>
+          <nav aria-label="Organizer shortcuts" className="dash-header-links">
+            <Link href="/turnirji">Public tournaments</Link>
+            <Link href="/analitika">Analytics</Link>
+          </nav>
+        </header>
 
-            <div className="role-organizer-signals">
-              <article>
-                <span>Managed Tournaments</span>
-                <strong>{dashboard.tournaments}</strong>
-              </article>
-              <article>
-                <span>Pending Registrations</span>
-                <strong>{dashboard.pendingRegistrations}</strong>
-              </article>
-              <article>
-                <span>Active / Published</span>
-                <strong>{dashboard.activePublishedTournaments}</strong>
-              </article>
-            </div>
+        <DashboardLead step={organizerNextStep(dashboard)} />
 
-            <div className="role-organizer-actions">
-              <Link className="role-action-button role-action-primary" href="/organizator">
-                Open Organizer Panel
-              </Link>
-              <Link className="role-action-button role-action-secondary" href="/turnirji">
-                View Tournaments
-              </Link>
-            </div>
-          </div>
-        </section>
-
-        <RoleKpiGrid columns="five" items={kpis} />
-
-        <section className="role-organizer-grid">
-          <div className="role-organizer-main">
-            <RolePanel title="Operational Matrix" eyebrow="Live telemetry and match control center.">
-              <RoleEmptyState
-                detail="The dashboard endpoint currently provides aggregate match counts, not live match rows."
-                title="No live match operations available."
-              />
-            </RolePanel>
-
-            <RolePanel title="Participating Squads">
-              <RoleEmptyState
-                className="role-empty-state-wide"
-                detail="The dashboard endpoint currently provides registration counts, not a team list."
-                title="No participating squad list available."
-              />
-            </RolePanel>
-          </div>
-
-          <aside className="role-side-stack">
-            <RolePanel title="Quick Actions">
-              <div className="role-quick-actions role-organizer-actions-list">
-                {quickActions.map((action) => (
-                  <RoleActionButton action={action} key={action.label} />
-                ))}
-              </div>
-            </RolePanel>
-
-            <AlertsPanel alerts={[]} />
-
-            <RolePanel title="Pipeline Status">
-              <RoleEmptyState
-                detail="Import job totals are available above. Per-job pipeline status is not included in this endpoint."
-                title="No pipeline event list available."
-              />
-            </RolePanel>
-          </aside>
-        </section>
+        <div className="dash-grid dash-grid-even">
+          <DashboardStat
+            href="/organizator"
+            label="Live or open tournaments"
+            value={dashboard.activePublishedTournaments}
+          />
+          <DashboardStat href="/organizator" label="Tournaments you manage" value={dashboard.tournaments} />
+        </div>
       </div>
     </div>
   );
