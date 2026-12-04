@@ -1,21 +1,13 @@
 "use client";
 
-import {
-  ArrowLeftRight,
-  BrainCircuit,
-  Loader2,
-  RotateCcw,
-  Search,
-  Shield,
-  Sparkles,
-  Swords,
-  X
-} from "lucide-react";
+import { ArrowLeftRight, RotateCcw, Search, X } from "lucide-react";
 import Image from "next/image";
 import { useEffect, useMemo, useState } from "react";
 
-import { SectionHeader } from "@/components/section-header";
+import { PageHeader } from "@/components/ui/ui";
 import { classNames } from "@/lib/utils";
+
+import "./draft-simulation.css";
 
 type DraftTeam = "teamA" | "teamB";
 type DraftTeamSide = "radiant" | "dire" | "neutral";
@@ -48,31 +40,27 @@ interface DraftPredictionResult {
   teamBWinProbability: number;
 }
 
-const teamOptions: Array<{ id: DraftTeam; label: string }> = [
-  { id: "teamA", label: "Team A" },
-  { id: "teamB", label: "Team B" }
-];
+type HeroesState =
+  | { status: "loading" }
+  | { message: string; status: "error" }
+  | { heroes: DraftHero[]; model: DraftModelMetadata; status: "ready" };
 
-const sideOptions: Array<{ id: DraftTeamSide; label: string; detail: string }> = [
-  { id: "radiant", label: "Radiant", detail: "Team A uses Radiant side bias" },
-  { id: "dire", label: "Dire", detail: "Team A uses Dire side bias" },
-  { id: "neutral", label: "Neutral", detail: "Removes learned side bias" }
-];
-
-function percent(value: number, digits = 1) {
-  return `${(value * 100).toFixed(digits)}%`;
+/** A prediction (or its failure) for one exact draft, so a stale response never shows for a changed draft. */
+interface PredictionOutcome {
+  error?: string;
+  key: string;
+  prediction?: DraftPredictionResult;
 }
 
-function modelDateLabel(value: string | null) {
-  if (!value) {
-    return "Unknown";
-  }
+const TEAM_SIZE = 5;
 
-  return new Intl.DateTimeFormat("en-US", {
-    dateStyle: "medium",
-    timeStyle: "short"
-  }).format(new Date(value));
-}
+const sideOptions: Array<{ id: DraftTeamSide; label: string; title: string }> = [
+  { id: "radiant", label: "Radiant", title: "Team A plays Radiant" },
+  { id: "dire", label: "Dire", title: "Team A plays Dire" },
+  { id: "neutral", label: "Neutral", title: "Ignore side advantage" }
+];
+
+const teamLabel: Record<DraftTeam, string> = { teamA: "Team A", teamB: "Team B" };
 
 function normalizeQuery(value: string) {
   return value.trim().toLowerCase().replace(/[^a-z0-9]/g, "");
@@ -83,15 +71,17 @@ function opposingSide(side: DraftTeamSide): DraftTeamSide {
     return "dire";
   }
 
-  if (side === "dire") {
-    return "radiant";
-  }
-
-  return "neutral";
+  return side === "dire" ? "radiant" : "neutral";
 }
 
 function sideLabel(side: DraftTeamSide) {
-  return side.charAt(0).toUpperCase() + side.slice(1);
+  return side === "neutral" ? null : side.charAt(0).toUpperCase() + side.slice(1);
+}
+
+function modelDate(value: string | null) {
+  return value
+    ? new Intl.DateTimeFormat("en-US", { dateStyle: "medium" }).format(new Date(value))
+    : null;
 }
 
 async function readResponseMessage(response: Response, fallback: string) {
@@ -106,448 +96,347 @@ async function readResponseMessage(response: Response, fallback: string) {
 
 export function DraftSimulationPage() {
   const [activeTeam, setActiveTeam] = useState<DraftTeam>("teamA");
-  const [error, setError] = useState<string | null>(null);
-  const [heroes, setHeroes] = useState<DraftHero[]>([]);
-  const [isLoadingHeroes, setIsLoadingHeroes] = useState(true);
-  const [isPredicting, setIsPredicting] = useState(false);
-  const [model, setModel] = useState<DraftModelMetadata | null>(null);
-  const [prediction, setPrediction] = useState<DraftPredictionResult | null>(null);
+  const [heroesState, setHeroesState] = useState<HeroesState>({ status: "loading" });
+  const [heroesToken, setHeroesToken] = useState(0);
+  const [outcome, setOutcome] = useState<PredictionOutcome | null>(null);
+  const [predictToken, setPredictToken] = useState(0);
   const [query, setQuery] = useState("");
   const [teamA, setTeamA] = useState<number[]>([]);
   const [teamASide, setTeamASide] = useState<DraftTeamSide>("radiant");
   const [teamB, setTeamB] = useState<number[]>([]);
 
   useEffect(() => {
-    let isMounted = true;
+    const controller = new AbortController();
 
-    async function loadHeroes() {
-      setIsLoadingHeroes(true);
-      setError(null);
-
-      try {
-        const response = await fetch("/api/draft-simulation/heroes", { cache: "no-store" });
-
+    fetch("/api/draft-simulation/heroes", { cache: "no-store", signal: controller.signal })
+      .then(async (response) => {
         if (!response.ok) {
-          throw new Error(await readResponseMessage(response, "Draft heroes are unavailable."));
+          throw new Error(await readResponseMessage(response, "Heroes couldn't be loaded."));
         }
 
         const payload = (await response.json()) as DraftHeroesResponse;
+        setHeroesState({ heroes: payload.heroes, model: payload.model, status: "ready" });
+      })
+      .catch((caught: unknown) => {
+        if (!controller.signal.aborted) {
+          setHeroesState({
+            message: caught instanceof Error ? caught.message : "Heroes couldn't be loaded.",
+            status: "error"
+          });
+        }
+      });
 
-        if (isMounted) {
-          setHeroes(payload.heroes);
-          setModel(payload.model);
-        }
-      } catch (caught) {
-        if (isMounted) {
-          setError(caught instanceof Error ? caught.message : "Draft heroes are unavailable.");
-        }
-      } finally {
-        if (isMounted) {
-          setIsLoadingHeroes(false);
-        }
-      }
+    return () => controller.abort();
+  }, [heroesToken]);
+
+  // The draft identity: a prediction runs automatically whenever both teams are full and this changes.
+  const draftKey = teamA.length === TEAM_SIZE && teamB.length === TEAM_SIZE
+    ? `${teamA.join(",")}|${teamB.join(",")}|${teamASide}|${predictToken}`
+    : null;
+
+  useEffect(() => {
+    if (!draftKey) {
+      return;
     }
 
-    void loadHeroes();
+    const controller = new AbortController();
 
-    return () => {
-      isMounted = false;
-    };
-  }, []);
+    fetch("/api/draft-simulation/predict", {
+      body: JSON.stringify({ teamAHeroIds: teamA, teamASide, teamBHeroIds: teamB }),
+      headers: { "Content-Type": "application/json" },
+      method: "POST",
+      signal: controller.signal
+    })
+      .then(async (response) => {
+        if (!response.ok) {
+          throw new Error(await readResponseMessage(response, "The prediction failed."));
+        }
 
-  const heroById = useMemo(
-    () => new Map(heroes.map((hero) => [hero.id, hero])),
-    [heroes]
-  );
+        setOutcome({ key: draftKey, prediction: (await response.json()) as DraftPredictionResult });
+      })
+      .catch((caught: unknown) => {
+        if (!controller.signal.aborted) {
+          setOutcome({ error: caught instanceof Error ? caught.message : "The prediction failed.", key: draftKey });
+        }
+      });
 
-  const selectedHeroIds = useMemo(
-    () => new Set([...teamA, ...teamB]),
-    [teamA, teamB]
-  );
+    return () => controller.abort();
+  }, [draftKey, teamA, teamASide, teamB]);
+
+  const heroes = useMemo(() => (heroesState.status === "ready" ? heroesState.heroes : []), [heroesState]);
+  const model = heroesState.status === "ready" ? heroesState.model : null;
+  const heroById = useMemo(() => new Map(heroes.map((hero) => [hero.id, hero])), [heroes]);
+  const teamOf = useMemo(() => {
+    const map = new Map<number, DraftTeam>();
+    teamA.forEach((id) => map.set(id, "teamA"));
+    teamB.forEach((id) => map.set(id, "teamB"));
+    return map;
+  }, [teamA, teamB]);
 
   const filteredHeroes = useMemo(() => {
-    const normalizedQuery = normalizeQuery(query);
+    const normalized = normalizeQuery(query);
 
-    if (!normalizedQuery) {
-      return heroes;
-    }
-
-    return heroes.filter(
-      (hero) =>
-        hero.normalizedName.includes(normalizedQuery) ||
-        hero.id.toString().includes(normalizedQuery)
-    );
+    return normalized ? heroes.filter((hero) => hero.normalizedName.includes(normalized)) : heroes;
   }, [heroes, query]);
 
-  const teamAHeroes = useMemo(
-    () => teamA.map((heroId) => heroById.get(heroId)).filter((hero): hero is DraftHero => Boolean(hero)),
-    [heroById, teamA]
-  );
-
-  const teamBHeroes = useMemo(
-    () => teamB.map((heroId) => heroById.get(heroId)).filter((hero): hero is DraftHero => Boolean(hero)),
-    [heroById, teamB]
-  );
-
-  const canPredict = teamA.length === 5 && teamB.length === 5 && !isPredicting;
-  const activeTeamCount = activeTeam === "teamA" ? teamA.length : teamB.length;
-  const activeTeamLabel = activeTeam === "teamA" ? "Team A" : "Team B";
-  const teamBSide = opposingSide(teamASide);
-
-  function resetPredictionState() {
-    setPrediction(null);
-    setError(null);
-  }
+  const current = outcome && outcome.key === draftKey ? outcome : null;
+  const isPredicting = draftKey !== null && current === null;
+  const picksLeft = TEAM_SIZE * 2 - teamA.length - teamB.length;
+  const isDraftEmpty = teamA.length === 0 && teamB.length === 0;
 
   function addHero(heroId: number) {
-    if (selectedHeroIds.has(heroId)) {
+    if (teamOf.has(heroId)) {
       return;
     }
 
-    const updateTeam = activeTeam === "teamA" ? setTeamA : setTeamB;
+    const other: DraftTeam = activeTeam === "teamA" ? "teamB" : "teamA";
+    const sizes = { teamA: teamA.length, teamB: teamB.length };
+    // Fill the targeted team; if it's already full, the pick goes to the other one.
+    const target = sizes[activeTeam] < TEAM_SIZE ? activeTeam : sizes[other] < TEAM_SIZE ? other : null;
 
-    if (activeTeamCount >= 5) {
-      setError(`${activeTeamLabel} already has 5 heroes.`);
+    if (!target) {
       return;
     }
 
-    updateTeam((current) => [...current, heroId]);
-    resetPredictionState();
+    (target === "teamA" ? setTeamA : setTeamB)((list) => [...list, heroId]);
 
-    if (activeTeam === "teamA" && teamA.length === 4 && teamB.length < 5) {
-      setActiveTeam("teamB");
-    }
+    const targetOther: DraftTeam = target === "teamA" ? "teamB" : "teamA";
 
-    if (activeTeam === "teamB" && teamB.length === 4 && teamA.length < 5) {
-      setActiveTeam("teamA");
+    if (sizes[target] + 1 === TEAM_SIZE && sizes[targetOther] < TEAM_SIZE) {
+      setActiveTeam(targetOther);
+    } else {
+      setActiveTeam(target);
     }
   }
 
   function removeHero(team: DraftTeam, heroId: number) {
-    const updateTeam = team === "teamA" ? setTeamA : setTeamB;
-
-    updateTeam((current) => current.filter((currentHeroId) => currentHeroId !== heroId));
+    (team === "teamA" ? setTeamA : setTeamB)((list) => list.filter((id) => id !== heroId));
     setActiveTeam(team);
-    resetPredictionState();
   }
 
   function clearDraft() {
     setTeamA([]);
     setTeamB([]);
     setActiveTeam("teamA");
-    resetPredictionState();
   }
 
   function swapTeams() {
     setTeamA(teamB);
     setTeamB(teamA);
-    setActiveTeam((current) => (current === "teamA" ? "teamB" : "teamA"));
-    resetPredictionState();
+    setActiveTeam((team) => (team === "teamA" ? "teamB" : "teamA"));
   }
 
-  async function runPrediction() {
-    if (!canPredict) {
-      setError("Select 5 unique heroes for each team before running the model.");
-      return;
-    }
-
-    setIsPredicting(true);
-    setError(null);
-
-    try {
-      const response = await fetch("/api/draft-simulation/predict", {
-        body: JSON.stringify({
-          teamAHeroIds: teamA,
-          teamASide,
-          teamBHeroIds: teamB
-        }),
-        headers: {
-          "Content-Type": "application/json"
-        },
-        method: "POST"
-      });
-
-      if (!response.ok) {
-        throw new Error(await readResponseMessage(response, "Draft prediction failed."));
-      }
-
-      setPrediction((await response.json()) as DraftPredictionResult);
-    } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Draft prediction failed.");
-    } finally {
-      setIsPredicting(false);
-    }
-  }
-
-  const favoriteTeam = prediction
-    ? prediction.teamAWinProbability >= prediction.teamBWinProbability
-      ? "Team A"
-      : "Team B"
-    : null;
+  const teamBSide = opposingSide(teamASide);
+  const version = model ? [model.version ? `Model v${model.version}` : "Model", modelDate(model.createdAt)].filter(Boolean).join(" · ") : null;
 
   return (
-    <div className="draft-sim-shell">
-      <section className="draft-sim-hero ops-panel ops-command-grid">
-        <div className="draft-sim-hero-copy">
-          <p className="ops-label">DotaOps prediction model</p>
-          <h1>Draft Simulation</h1>
-          <p>
-            Build two five-hero drafts and run the trained draft model for a Team A win-rate
-            estimate. The model accounts for hero strength, same-team pairs, counter matchups,
-            and side selection.
-          </p>
-        </div>
+    <div className="ui-page ui-page-wide ds">
+      <PageHeader
+        actions={
+          <>
+            <button className="ui-button ui-button-quiet ui-button-sm" disabled={isDraftEmpty} onClick={swapTeams} type="button">
+              <ArrowLeftRight aria-hidden="true" size={15} /> Swap
+            </button>
+            <button className="ui-button ui-button-quiet ui-button-sm" disabled={isDraftEmpty} onClick={clearDraft} type="button">
+              <RotateCcw aria-hidden="true" size={15} /> Clear
+            </button>
+          </>
+        }
+        subtitle="Pick five heroes per team to see who the model favors."
+        title="Draft simulation"
+      />
 
-        <div className="draft-sim-model-panel">
-          <div>
-            <BrainCircuit size={20} />
-            <span className="ops-label">Model</span>
-            <strong>DotaOps model</strong>
-          </div>
-          <div>
-            <Shield size={20} />
-            <span className="ops-label">Hero pool</span>
-            <strong>{model?.heroCount ?? (heroes.length > 0 ? heroes.length : "Loading")}</strong>
-          </div>
-          <div>
-            <Sparkles size={20} />
-            <span className="ops-label">Created</span>
-            <strong>{modelDateLabel(model?.createdAt ?? null)}</strong>
-          </div>
-        </div>
-      </section>
+      <section aria-label="Draft" className="ds-board">
+        <TeamDraft
+          heroById={heroById}
+          ids={teamA}
+          isActive={activeTeam === "teamA"}
+          onActivate={() => setActiveTeam("teamA")}
+          onRemove={(id) => removeHero("teamA", id)}
+          side={teamASide}
+          team="teamA"
+        />
 
-      <section className="draft-sim-toolbar ops-panel">
-        <div className="draft-sim-control-group">
-          <span className="ops-label">Picking for</span>
-          <div className="draft-sim-segmented" role="group" aria-label="Active draft team">
-            {teamOptions.map((option) => (
-              <button
-                className={classNames(activeTeam === option.id && "is-active")}
-                key={option.id}
-                onClick={() => setActiveTeam(option.id)}
-                type="button"
-              >
-                {option.label}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        <label className="draft-sim-search">
-          <Search size={17} />
-          <input
-            placeholder="Search heroes"
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-          />
-        </label>
-
-        <div className="draft-sim-control-group draft-sim-side-group">
-          <span className="ops-label">Team A side</span>
-          <div className="draft-sim-side-options" role="group" aria-label="Team A side">
+        <div className="ds-result" aria-live="polite">
+          <div aria-label="Team A side" className="ui-segmented" role="group">
             {sideOptions.map((option) => (
               <button
-                className={classNames(teamASide === option.id && "is-active")}
+                aria-pressed={teamASide === option.id}
+                className={classNames("ui-segment", teamASide === option.id && "is-active")}
                 key={option.id}
-                onClick={() => {
-                  setTeamASide(option.id);
-                  resetPredictionState();
-                }}
-                title={option.detail}
+                onClick={() => setTeamASide(option.id)}
+                title={option.title}
                 type="button"
               >
                 {option.label}
               </button>
             ))}
           </div>
+
+          <PredictionResult
+            isPredicting={isPredicting}
+            onRetry={() => setPredictToken((token) => token + 1)}
+            outcome={current}
+            picksLeft={picksLeft}
+            teamASide={teamASide}
+            teamBSide={teamBSide}
+          />
+
+          {version ? <p className="ds-model">{version}</p> : null}
         </div>
+
+        <TeamDraft
+          heroById={heroById}
+          ids={teamB}
+          isActive={activeTeam === "teamB"}
+          onActivate={() => setActiveTeam("teamB")}
+          onRemove={(id) => removeHero("teamB", id)}
+          side={teamBSide}
+          team="teamB"
+        />
       </section>
 
-      {error ? (
-        <section className="draft-sim-alert ops-panel">
-          <strong>Draft simulation unavailable.</strong>
-          <p>{error}</p>
-        </section>
-      ) : null}
+      <section className="ui-section">
+        <div className="ds-pool-head">
+          <h2 className="ui-section-title">
+            Heroes
+            {picksLeft > 0 ? (
+              <span className="ds-pool-target"> · picking for {teamLabel[activeTeam]}</span>
+            ) : null}
+          </h2>
+          <label className="ds-search">
+            <Search aria-hidden="true" size={16} />
+            <input
+              aria-label="Search heroes"
+              className="ui-input"
+              onChange={(event) => setQuery(event.target.value)}
+              placeholder="Search heroes"
+              type="search"
+              value={query}
+            />
+          </label>
+        </div>
 
-      <section className="draft-sim-layout">
-        <div className="draft-sim-team-stack">
-          <DraftTeamPanel
-            heroes={teamAHeroes}
-            isActive={activeTeam === "teamA"}
-            label="Team A"
-            onActivate={() => setActiveTeam("teamA")}
-            onRemove={(heroId) => removeHero("teamA", heroId)}
-            side={teamASide}
-          />
-          <DraftTeamPanel
-            heroes={teamBHeroes}
-            isActive={activeTeam === "teamB"}
-            label="Team B"
-            onActivate={() => setActiveTeam("teamB")}
-            onRemove={(heroId) => removeHero("teamB", heroId)}
-            side={teamBSide}
-          />
+        {heroesState.status === "loading" ? (
+          <div aria-hidden="true" className="ds-grid">
+            {Array.from({ length: 24 }, (_, index) => (
+              <span className="ui-bone ds-tile-bone" key={index} />
+            ))}
+          </div>
+        ) : null}
 
-          <div className="draft-sim-actions ops-panel">
-            <button
-              className="button ops-button-primary"
-              disabled={!canPredict}
-              onClick={() => void runPrediction()}
-              type="button"
-            >
-              {isPredicting ? <Loader2 className="draft-sim-spin" size={16} /> : <Swords size={16} />}
-              {isPredicting ? "Running..." : "Run Prediction"}
-            </button>
-            <button className="button ops-button-secondary" onClick={swapTeams} type="button">
-              <ArrowLeftRight size={16} />
-              Swap Teams
-            </button>
-            <button className="button draft-sim-ghost-button" onClick={clearDraft} type="button">
-              <RotateCcw size={16} />
-              Clear Draft
+        {heroesState.status === "error" ? (
+          <div className="ui-alert ui-alert-error ds-alert" role="alert">
+            <span>{heroesState.message}</span>
+            <button className="ui-button ui-button-ghost ui-button-sm" onClick={() => {
+              setHeroesState({ status: "loading" });
+              setHeroesToken((token) => token + 1);
+            }} type="button">
+              Try again
             </button>
           </div>
-        </div>
+        ) : null}
 
-        <div className="draft-sim-pool ops-panel">
-          <SectionHeader
-            eyebrow="Hero selection"
-            title="Hero Pool"
-            description={`Pick heroes for ${activeTeamLabel}. Selected heroes are locked out of the opposite draft.`}
-          />
+        {heroesState.status === "ready" && filteredHeroes.length === 0 ? (
+          <p className="ui-muted">No hero matches &ldquo;{query}&rdquo;.</p>
+        ) : null}
 
-          {isLoadingHeroes ? (
-            <div className="draft-sim-state">
-              <Loader2 className="draft-sim-spin" size={20} />
-              <strong>Loading model heroes...</strong>
-            </div>
-          ) : null}
+        {filteredHeroes.length > 0 ? (
+          <div className="ds-grid">
+            {filteredHeroes.map((hero) => {
+              const pickedBy = teamOf.get(hero.id);
 
-          {!isLoadingHeroes && filteredHeroes.length === 0 ? (
-            <div className="draft-sim-state">
-              <strong>No heroes match this search.</strong>
-              <p>Try another hero name or hero ID.</p>
-            </div>
-          ) : null}
-
-          {!isLoadingHeroes && filteredHeroes.length > 0 ? (
-            <div className="draft-sim-hero-grid">
-              {filteredHeroes.map((hero) => {
-                const isSelected = selectedHeroIds.has(hero.id);
-
-                return (
-                  <button
-                    className={classNames("draft-sim-hero-button", isSelected && "is-selected")}
-                    disabled={isSelected}
-                    key={hero.id}
-                    onClick={() => addHero(hero.id)}
-                    type="button"
-                  >
-                    <HeroIcon hero={hero} size="small" />
-                    <span className="draft-sim-hero-name">{hero.name}</span>
-                    <small className="ops-mono">#{hero.id}</small>
-                  </button>
-                );
-              })}
-            </div>
-          ) : null}
-        </div>
-
-        <PredictionPanel
-          favoriteTeam={favoriteTeam}
-          prediction={prediction}
-          teamAComplete={teamA.length === 5}
-          teamASide={teamASide}
-          teamBComplete={teamB.length === 5}
-        />
+              return (
+                <button
+                  className={classNames("ds-tile", pickedBy && "is-picked")}
+                  disabled={Boolean(pickedBy) || picksLeft === 0}
+                  key={hero.id}
+                  onClick={() => addHero(hero.id)}
+                  title={pickedBy ? `${hero.name} · ${teamLabel[pickedBy]}` : hero.name}
+                  type="button"
+                >
+                  <HeroIcon hero={hero} />
+                  <span className="ds-tile-name">{hero.name}</span>
+                  {pickedBy ? <span className="ds-tile-team">{pickedBy === "teamA" ? "A" : "B"}</span> : null}
+                </button>
+              );
+            })}
+          </div>
+        ) : null}
       </section>
     </div>
   );
 }
 
-function DraftTeamPanel({
-  heroes,
+function TeamDraft({
+  heroById,
+  ids,
   isActive,
-  label,
   onActivate,
   onRemove,
-  side
+  side,
+  team
 }: {
-  heroes: DraftHero[];
+  heroById: Map<number, DraftHero>;
+  ids: number[];
   isActive: boolean;
-  label: string;
   onActivate: () => void;
   onRemove: (heroId: number) => void;
   side: DraftTeamSide;
+  team: DraftTeam;
 }) {
-  const emptySlots = Math.max(0, 5 - heroes.length);
+  const sideName = sideLabel(side);
 
   return (
-    <section
-      className={classNames(
-        "draft-sim-team-panel ops-panel",
-        isActive && "is-active",
-        `is-${side}`
-      )}
-    >
-      <button className="draft-sim-team-header" onClick={onActivate} type="button">
-        <span>
-          <span className="ops-label">{isActive ? "Active draft" : "Draft squad"}</span>
-          <strong>{label}</strong>
-        </span>
-        <span className="draft-sim-team-header-meta">
-          <span className="draft-sim-side-badge">{sideLabel(side)}</span>
-          <span className="ops-mono">{heroes.length}/5</span>
-        </span>
+    <div className={classNames("ds-team", isActive && "is-active", `is-${side}`)}>
+      <button aria-pressed={isActive} className="ds-team-head" onClick={onActivate} type="button">
+        <span className="ds-team-name">{teamLabel[team]}</span>
+        {sideName ? <span className="ds-team-side">{sideName}</span> : null}
+        <span className="ds-team-count">{ids.length}/{TEAM_SIZE}</span>
       </button>
 
-      <div className="draft-sim-slots">
-        {heroes.map((hero) => (
-          <div className="draft-sim-slot is-filled" key={hero.id}>
-            <HeroIcon hero={hero} />
-            <span className="draft-sim-slot-copy">
-              <strong>{hero.name}</strong>
-              <small className="ops-mono">Hero #{hero.id}</small>
-            </span>
-            <button aria-label={`Remove ${hero.name}`} onClick={() => onRemove(hero.id)} type="button">
-              <X size={14} />
-            </button>
-          </div>
-        ))}
+      <ol className="ds-slots">
+        {Array.from({ length: TEAM_SIZE }, (_, index) => {
+          const hero = ids[index] !== undefined ? heroById.get(ids[index]) : undefined;
 
-        {Array.from({ length: emptySlots }, (_, index) => (
-          <div className="draft-sim-slot" key={`${label}-empty-${index}`}>
-            <span className="draft-sim-hero-icon is-empty" aria-hidden="true" />
-            <span className="draft-sim-slot-copy">
-              <strong>Empty pick</strong>
-              <small>Choose from hero pool</small>
-            </span>
-          </div>
-        ))}
-      </div>
-    </section>
+          if (!hero) {
+            return (
+              <li key={`empty-${index}`}>
+                <button className="ds-slot is-empty" onClick={onActivate} tabIndex={-1} type="button">
+                  <span aria-hidden="true" className="ds-icon is-empty" />
+                  <span>{index === ids.length && isActive ? "Next pick" : ""}</span>
+                </button>
+              </li>
+            );
+          }
+
+          return (
+            <li key={hero.id}>
+              <div className="ds-slot">
+                <HeroIcon hero={hero} />
+                <span className="ds-slot-name">{hero.name}</span>
+                <button
+                  aria-label={`Remove ${hero.name}`}
+                  className="ds-slot-remove"
+                  onClick={() => onRemove(hero.id)}
+                  type="button"
+                >
+                  <X aria-hidden="true" size={14} />
+                </button>
+              </div>
+            </li>
+          );
+        })}
+      </ol>
+    </div>
   );
 }
 
-function HeroIcon({
-  hero,
-  size = "default"
-}: {
-  hero: DraftHero;
-  size?: "default" | "small";
-}) {
+function HeroIcon({ hero }: { hero: DraftHero }) {
   return (
-    <span className={classNames("draft-sim-hero-icon", size === "small" && "is-small")}>
+    <span className="ds-icon">
       {hero.iconUrl ? (
-        <Image
-          alt={`${hero.name} icon`}
-          height={42}
-          sizes={size === "small" ? "34px" : "42px"}
-          src={hero.iconUrl}
-          width={42}
-        />
+        <Image alt="" height={32} sizes="32px" src={hero.iconUrl} width={32} />
       ) : (
         <span aria-hidden="true">{hero.name.slice(0, 2).toUpperCase()}</span>
       )}
@@ -555,70 +444,67 @@ function HeroIcon({
   );
 }
 
-function PredictionPanel({
-  favoriteTeam,
-  prediction,
-  teamAComplete,
+function PredictionResult({
+  isPredicting,
+  onRetry,
+  outcome,
+  picksLeft,
   teamASide,
-  teamBComplete
+  teamBSide
 }: {
-  favoriteTeam: string | null;
-  prediction: DraftPredictionResult | null;
-  teamAComplete: boolean;
+  isPredicting: boolean;
+  onRetry: () => void;
+  outcome: PredictionOutcome | null;
+  picksLeft: number;
   teamASide: DraftTeamSide;
-  teamBComplete: boolean;
+  teamBSide: DraftTeamSide;
 }) {
-  const ready = teamAComplete && teamBComplete;
-  const teamAWidth = prediction ? `${Math.round(prediction.teamAWinProbability * 1000) / 10}%` : "50%";
+  if (outcome?.error) {
+    return (
+      <div className="ds-result-body">
+        <p className="ui-alert ui-alert-error" role="alert">{outcome.error}</p>
+        <button className="ui-button ui-button-ghost ui-button-sm" onClick={onRetry} type="button">
+          Try again
+        </button>
+      </div>
+    );
+  }
+
+  const prediction = outcome?.prediction ?? null;
+  const a = prediction ? Math.round(prediction.teamAWinProbability * 1000) / 10 : null;
+  const b = prediction ? Math.round(prediction.teamBWinProbability * 1000) / 10 : null;
+  const favored = a !== null && b !== null ? (a === b ? null : a > b ? "teamA" : "teamB") : null;
 
   return (
-    <aside className="draft-sim-result-panel ops-panel">
-      <SectionHeader
-        eyebrow="Model output"
-        title="Win Rate"
-        description="The score is the model-estimated Team A win probability for the selected draft."
-      />
+    <div className={classNames("ds-result-body", isPredicting && "is-pending")}>
+      <div className="ds-odds">
+        <span className={classNames("ds-odd", favored === "teamA" && "is-favored")}>
+          {a !== null ? `${a.toFixed(1)}%` : "–"}
+        </span>
+        <span className="ds-vs">vs</span>
+        <span className={classNames("ds-odd", favored === "teamB" && "is-favored")}>
+          {b !== null ? `${b.toFixed(1)}%` : "–"}
+        </span>
+      </div>
 
-      {prediction ? (
-        <>
-          <div className="draft-sim-win-card">
-            <span className="ops-label">Team A win rate</span>
-            <strong>{percent(prediction.teamAWinProbability)}</strong>
-            <p>
-              Team B: {percent(prediction.teamBWinProbability)}. Favorite: {favoriteTeam}.
-            </p>
-          </div>
+      <div
+        aria-label={a !== null ? `Team A ${a}% win estimate` : "No estimate yet"}
+        className={classNames("ds-split", prediction && !isPredicting && "is-live")}
+        role="img"
+      >
+        <span className={`is-${teamASide}`} style={{ width: `${a ?? 50}%` }} />
+        <span className={`is-${teamBSide}`} />
+      </div>
 
-          <div className="draft-sim-win-meter" aria-label="Team A win-rate meter">
-            <span style={{ width: teamAWidth }} />
-          </div>
-
-          <div className="draft-sim-result-grid">
-            <article>
-              <span className="ops-label">Team A side</span>
-              <strong>{prediction.teamASide}</strong>
-            </article>
-            <article>
-              <span className="ops-label">Threshold</span>
-              <strong>{prediction.modelThreshold.toFixed(3)}</strong>
-            </article>
-            <article>
-              <span className="ops-label">Model date</span>
-              <strong>{modelDateLabel(prediction.modelCreatedAt)}</strong>
-            </article>
-          </div>
-        </>
-      ) : (
-        <div className="draft-sim-result-empty">
-          <Swords size={28} />
-          <strong>{ready ? "Draft ready." : "Complete both drafts."}</strong>
-          <p>
-            {ready
-              ? "Run the prediction model to calculate Team A's win-rate estimate."
-              : `Team A side is set to ${teamASide}. Fill all 10 hero slots before running the model.`}
-          </p>
-        </div>
-      )}
-    </aside>
+      <p className="ds-result-note">
+        {isPredicting
+          ? "Calculating…"
+          : prediction
+            ? favored
+              ? `${teamLabel[favored]} favored`
+              : "Even draft"
+            : `${picksLeft} ${picksLeft === 1 ? "pick" : "picks"} left`}
+      </p>
+    </div>
   );
 }
