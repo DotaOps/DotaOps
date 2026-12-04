@@ -1,0 +1,92 @@
+"use client";
+
+import { useEffect, useState } from "react";
+
+import { PanelLoading } from "@/components/analytics/personal/personal-panel-states";
+import { PlayerAnalytics, type PlayerAnalyticsInitial } from "@/components/analytics/player/player-analytics";
+import { StaffAnalytics } from "@/components/analytics/staff/staff-analytics";
+import { EmptyState, PageHeader } from "@/components/ui/ui";
+import { getCurrentUserProfile } from "@/lib/auth";
+import type { CurrentUserProfile } from "@/lib/profile-mapping";
+
+import "@/components/analytics/analytics.css";
+
+type ProfileState =
+  | { profile: CurrentUserProfile | null; status: "ready" }
+  | { status: "loading" }
+  | { status: "error" };
+
+/**
+ * /analitika. `initialProfile` and `initialMe` come from the server; when the server couldn't load the profile
+ * (undefined) the browser loads it.
+ */
+export function AnalyticsPage({
+  initialMe,
+  initialProfile
+}: Readonly<{
+  initialMe: PlayerAnalyticsInitial | null;
+  initialProfile: CurrentUserProfile | undefined;
+}>) {
+  const [state, setState] = useState<ProfileState>(
+    initialProfile === undefined ? { status: "loading" } : { profile: initialProfile, status: "ready" }
+  );
+
+  useEffect(() => {
+    if (initialProfile !== undefined) {
+      return;
+    }
+
+    let cancelled = false;
+    getCurrentUserProfile().then(
+      (profile) => {
+        if (!cancelled) {
+          setState({ profile, status: "ready" });
+        }
+      },
+      () => {
+        if (!cancelled) {
+          setState({ status: "error" });
+        }
+      }
+    );
+
+    return () => {
+      cancelled = true;
+    };
+  }, [initialProfile]);
+
+  if (state.status !== "ready") {
+    return (
+      <div className="ui-page ui-page-wide an-page">
+        <PageHeader title="Analytics" />
+        {state.status === "loading" ? (
+          <PanelLoading className="an-bone-stats" label="Loading analytics" />
+        ) : (
+          <p className="ui-alert ui-alert-error" role="alert">
+            Your profile couldn&apos;t be loaded. Refresh the page to try again.
+          </p>
+        )}
+      </div>
+    );
+  }
+
+  const role = state.profile?.role ?? "visitor";
+
+  switch (role) {
+    case "player":
+      return <PlayerAnalytics initialMe={initialMe} profile={state.profile} />;
+    case "organizer":
+    case "admin":
+      return <StaffAnalytics mode={role} />;
+    case "visitor":
+      return (
+        <div className="ui-page ui-page-wide an-page">
+          <PageHeader title="Analytics" />
+          <EmptyState
+            detail="Analytics are available for player, organizer and admin accounts."
+            title="Analytics aren't available for this account."
+          />
+        </div>
+      );
+  }
+}

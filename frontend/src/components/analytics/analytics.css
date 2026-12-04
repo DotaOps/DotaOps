@@ -1,0 +1,475 @@
+/* /analitika: page layout on top of the ui-* kit. */
+
+.an-page {
+  gap: 24px;
+}
+
+.an-toolbar {
+  display: grid;
+  gap: 12px;
+}
+
+.an-tabs {
+  max-width: 100%;
+}
+
+.an-tabpanel {
+  display: grid;
+  min-width: 0;
+  gap: 32px;
+}
+
+.an-tabpanel > * {
+  min-width: 0;
+}
+
+/* Filter bar */
+.an-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+}
+
+.an-filter-field {
+  display: grid;
+  gap: 6px;
+  min-width: 160px;
+}
+
+.an-filter-field .ui-input {
+  min-height: 36px;
+}
+
+.an-filter-reset {
+  align-self: flex-end;
+}
+
+.an-filter-note {
+  flex-basis: 100%;
+  margin: 0;
+}
+
+/* Loading and state */
+.an-bone {
+  display: block;
+  height: 160px;
+}
+
+.an-bone-sm {
+  display: block;
+  height: 96px;
+}
+
+.an-bone-stats {
+  display: block;
+  height: 128px;
+}
+
+.an-error {
+  justify-self: start;
+}
+
+.an-note {
+  display: grid;
+  gap: 6px;
+  border-color: rgba(233, 195, 73, 0.35);
+}
+
+.an-note p {
+  margin: 0;
+}
+
+/* Stats */
+.an-stats {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 24px;
+}
+
+.an-stats .ui-stat-value {
+  font-size: 1.875rem;
+}
+
+/* The top hero's name is longer than a number, so it sits beside the icon at a smaller size. */
+.an-stat-hero {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  font-size: 1.25rem;
+  line-height: 1.2;
+}
+
+.an-stat-hero > span:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.an-columns > * {
+  min-width: 0;
+}
+
+/* Half-width tables get a little less padding so they fit without scrolling. */
+.an-columns .an-table th,
+.an-columns .an-table td {
+  padding: 10px 12px;
+}
+
+/* Side-by-side sections start their cards on one line and end them on one line. */
+.an-columns > .ui-section {
+  grid-template-rows: auto minmax(0, 1fr);
+}
+
+/* Hero icons */
+.an-hero-icon {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  overflow: hidden;
+  border-radius: 4px;
+  background: var(--ops-surface-elevated);
+  color: var(--ops-muted);
+  font-size: 0.6875rem;
+  font-weight: 600;
+}
+
+.an-hero-icon img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.an-hero-cell {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+/* Tables */
+.an-table th,
+.an-table td {
+  padding: 10px 14px;
+  white-space: nowrap;
+}
+
+.an-table th[scope="row"] {
+  font-weight: 500;
+}
+
+.an-caption {
+  margin: 0;
+  padding: 12px 14px 4px;
+  color: var(--ops-muted);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  text-align: left;
+}
+
+.an-row-selected {
+  background: var(--ops-surface-low);
+}
+
+.an-link-button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ops-text);
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-color: var(--ops-line-soft);
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.an-link-button:hover,
+.an-link-button:focus-visible {
+  text-decoration-color: currentColor;
+}
+
+/* Recent matches: as tall as the Top heroes card next to it (at least 320px), scrolling inside. */
+.an-matches {
+  display: grid;
+  align-content: start;
+  min-height: 320px;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+  contain: size;
+}
+
+.an-match {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 4px 14px;
+  padding: 14px 16px;
+}
+
+/* The icon stands beside all three lines; the stat lines run under the badges. */
+.an-match > .an-hero-icon {
+  grid-row: 1 / span 3;
+  align-self: start;
+}
+
+.an-match + .an-match {
+  border-top: 1px solid var(--ops-line-soft);
+}
+
+.an-match-hero {
+  font-weight: 600;
+}
+
+.an-match-badges {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: end;
+  gap: 6px;
+}
+
+/* Win and Loss take the same width, so the pills line up row to row. */
+.an-result {
+  justify-content: center;
+  min-width: 56px;
+}
+
+.an-match-line {
+  grid-column: 2 / -1;
+  font-size: 0.8125rem;
+}
+
+/* Recent form */
+.an-form-card {
+  gap: 12px;
+}
+
+.an-form-sizes {
+  flex: none;
+  flex-wrap: nowrap;
+}
+
+/* A titled block inside a section (Splits under Recent form), spaced like a section of its own. */
+.an-subsection {
+  display: grid;
+  gap: 16px;
+  margin-top: 16px;
+}
+
+.an-form-window {
+  display: grid;
+  gap: 12px;
+}
+
+.an-form-sample {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+/* The window table and the splits table share the label column width, so both read the same way. */
+.an-form-table {
+  table-layout: fixed;
+}
+
+.an-form-table thead th:first-child {
+  width: 34%;
+}
+
+.an-form-table tbody tr:last-child th {
+  border-bottom: 0;
+}
+
+.an-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.an-strip li {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border: 1px solid var(--ops-line-soft);
+  border-radius: 4px;
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.an-strip .is-win {
+  border-color: rgba(110, 231, 168, 0.35);
+  background: var(--ops-green-soft);
+  color: var(--ops-green);
+}
+
+.an-strip .is-loss {
+  border-color: rgba(255, 84, 78, 0.4);
+  background: var(--ops-primary-soft);
+  color: var(--ops-primary);
+}
+
+.an-strip .is-missing {
+  border-style: dashed;
+}
+
+.an-split-flag {
+  margin-left: 8px;
+}
+
+/* Team */
+.an-team-matches > li {
+  display: grid;
+  gap: 4px;
+}
+
+/* Own imports */
+.an-imports-list {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.an-imports-row {
+  display: grid;
+  grid-template-columns: minmax(150px, auto) minmax(110px, auto) auto 1fr;
+  align-items: center;
+  gap: 4px 12px;
+  padding: 10px 16px;
+}
+
+.an-imports-row + .an-imports-row {
+  border-top: 1px solid var(--ops-line-soft);
+}
+
+.an-imports-id {
+  font-variant-numeric: tabular-nums;
+}
+
+.an-imports-row .ui-pill {
+  justify-self: start;
+}
+
+.an-imports-more {
+  justify-self: start;
+}
+
+/*
+ * Older analytics panels (Compare, hero mastery) keep their markup; inside .an-legacy they take the flat look of the
+ * rest of the page.
+ */
+.an-legacy {
+  display: grid;
+  gap: 24px;
+}
+
+.an-legacy .ops-panel {
+  padding: 24px;
+  border: 1px solid var(--ops-line-soft);
+  border-radius: 8px;
+  background: var(--ops-surface);
+  backdrop-filter: none;
+}
+
+.an-legacy .analytics-data-panel::before,
+.an-legacy .ops-card::before {
+  display: none;
+}
+
+.an-legacy .ops-card {
+  background: var(--ops-surface-low);
+}
+
+.an-legacy .section-header .eyebrow {
+  display: none;
+}
+
+.an-legacy .section-header h2 {
+  margin-top: 0;
+  font-size: 1.0625rem;
+  font-weight: 650;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.an-legacy .section-header p:not(.eyebrow) {
+  margin-top: 4px;
+  color: var(--ops-muted);
+  font-size: 0.875rem;
+}
+
+/* Organizer and admin content keeps its own panels; only the spacing follows the page. */
+.an-staff {
+  gap: 24px;
+}
+
+@media (max-width: 860px) {
+  .an-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .an-matches {
+    min-height: 0;
+    max-height: 520px;
+    contain: none;
+  }
+
+  .an-columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 560px) {
+  /* The window buttons go under the heading, and the match list grows with the page instead of scrolling inside it. */
+  [data-testid="personal-form"] > .ui-section-head {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .an-matches {
+    max-height: none;
+    overflow-y: visible;
+  }
+
+  .an-filter-field {
+    flex: 1 1 140px;
+    min-width: 0;
+  }
+
+  /* On a phone the form tables size to their content and scroll sideways if needed. */
+  .an-form-table {
+    table-layout: auto;
+  }
+
+  .an-form-table thead th:first-child {
+    width: auto;
+  }
+
+  .an-form-table th[scope="row"] {
+    white-space: normal;
+  }
+
+  .an-match {
+    grid-template-columns: 40px minmax(0, 1fr);
+  }
+
+  .an-match-badges {
+    grid-column: 2 / -1;
+    justify-content: start;
+  }
+
+  .an-imports-row {
+    grid-template-columns: 1fr auto;
+  }
+
+  .an-imports-note {
+    grid-column: 1 / -1;
+  }
+}

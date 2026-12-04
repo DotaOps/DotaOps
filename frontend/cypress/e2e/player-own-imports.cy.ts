@@ -83,8 +83,10 @@ describe("player own match imports", () => {
     found = 0;
     login(demoPlayerEmail);
     cy.visit("/analitika");
+    // The header is rendered on the server; wait until the page has loaded the imports in the browser before clicking.
+    cy.wait("@listImports", { timeout: 30_000 });
 
-    cy.contains("button", "Import my recent matches", { timeout: 30_000 }).click();
+    cy.contains("button", "Import my recent matches").click();
     cy.wait("@importRecent");
 
     cy.contains("OpenDota shows no public games for your account.").should("be.visible");

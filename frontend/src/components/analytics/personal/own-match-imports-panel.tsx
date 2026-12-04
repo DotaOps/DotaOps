@@ -1,20 +1,14 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useState } from "react";
 
-import { SectionHeader } from "@/components/section-header";
-import { useTournamentLiveRefresh } from "@/hooks/use-tournament-live-refresh";
-import { ApiRequestError } from "@/lib/api";
+import { Section } from "@/components/ui/ui";
+import type { OwnMatchImports } from "@/hooks/use-own-match-imports";
 import type { MatchImportErrorCode } from "@/lib/linked-match-game-data";
 import type { MatchImportStatus } from "@/lib/match-import-data";
-import {
-  hasPendingImports,
-  importRecentMatches,
-  listOwnMatchImports,
-  type OwnImportDetail,
-  type OwnMatchImport,
-  type RecentMatchImportResult
-} from "@/lib/own-match-import-data";
+import type { OwnImportDetail, OwnMatchImport, RecentMatchImportResult } from "@/lib/own-match-import-data";
+
+const COLLAPSED_ROWS = 5;
 
 const statusText: Record<MatchImportStatus, string> = {
   error: "Failed",
@@ -58,28 +52,6 @@ function formatWhen(value: string | null) {
   }).format(new Date(value));
 }
 
-function actionError(error: unknown) {
-  if (error instanceof ApiRequestError) {
-    switch (error.status) {
-      case 401:
-        return "Your session expired. Sign in again.";
-      case 403:
-        return "Only player accounts can import their own matches.";
-      case 409:
-        // "Link your Steam account to import your matches." and similar are written for people.
-        return error.message || "Link your Steam account to import your matches.";
-      case 429:
-        return error.message || "You imported your matches a moment ago. Try again in a few minutes.";
-      case 503:
-        return "OpenDota is temporarily unavailable. Try again later.";
-      default:
-        return "The import couldn't be started. Try again in a moment.";
-    }
-  }
-
-  return "The import couldn't be started. Try again in a moment.";
-}
-
 function resultText(result: RecentMatchImportResult) {
   if (result.found === 0) {
     return null;
@@ -103,82 +75,15 @@ function rowNote(row: OwnMatchImport) {
   return row.detail ? detailText[row.detail] : null;
 }
 
-/**
- * "Import my recent matches" (plan section 3.2): queues the player's last 50 public games and follows them while
- * the backend worker imports them.
- */
-export function OwnMatchImportsPanel() {
-  const [rows, setRows] = useState<OwnMatchImport[] | null>(null);
-  const [loadError, setLoadError] = useState<string | null>(null);
-  const [startError, setStartError] = useState<string | null>(null);
-  const [result, setResult] = useState<RecentMatchImportResult | null>(null);
-  const [busy, setBusy] = useState(false);
-
-  const load = useCallback(async () => {
-    try {
-      setRows(await listOwnMatchImports());
-      setLoadError(null);
-    } catch {
-      setLoadError("Your imports couldn't be loaded.");
-    }
-  }, []);
-
-  useEffect(() => {
-    Promise.resolve().then(load).catch(() => undefined);
-  }, [load]);
-
-  const pending = rows !== null && hasPendingImports(rows);
-
-  useTournamentLiveRefresh({
-    enabled: pending,
-    hiddenIntervalMs: 60_000,
-    intervalMs: 5_000,
-    label: "own match imports",
-    onRefresh: async () => {
-      setRows(await listOwnMatchImports());
-    }
-  });
-
-  async function start() {
-    setBusy(true);
-    setStartError(null);
-    setResult(null);
-
-    try {
-      setResult(await importRecentMatches());
-    } catch (caught) {
-      setStartError(actionError(caught));
-    } finally {
-      await load();
-      setBusy(false);
-    }
-  }
-
-  const summary = result ? resultText(result) : null;
-  const imported = rows?.filter((row) => row.status === "ready").length ?? 0;
+/** Outcome of the header's "Import my recent matches" button, shown under the page header on every tab. */
+export function OwnImportNotices({ imports }: Readonly<{ imports: OwnMatchImports }>) {
+  const summary = imports.result ? resultText(imports.result) : null;
 
   return (
-    <section className="analytics-terminal-panel analytics-data-panel ops-panel own-imports">
-      <SectionHeader
-        eyebrow="Your matches"
-        title="Import my recent matches"
-        description="DotaOps fetches your last 50 public games from OpenDota. Recent games get full stats when OpenDota can parse their replay."
-      />
-
-      <div className="own-imports-actions">
-        <button className="ui-button ui-button-primary" disabled={busy} onClick={() => void start()} type="button">
-          {busy ? "Starting…" : "Import my recent matches"}
-        </button>
-        {rows !== null && rows.length > 0 ? (
-          <span className="ui-muted">
-            {imported} of {rows.length} imported{pending ? " · updating" : ""}
-          </span>
-        ) : null}
-      </div>
-
-      {startError ? <p className="ui-alert ui-alert-error" role="alert">{startError}</p> : null}
+    <>
+      {imports.startError ? <p className="ui-alert ui-alert-error" role="alert">{imports.startError}</p> : null}
       {summary ? <p className="ui-alert ui-alert-success" role="status">{summary}</p> : null}
-      {result && result.found === 0 ? (
+      {imports.result && imports.result.found === 0 ? (
         <div className="ui-alert" role="status">
           <strong>OpenDota shows no public games for your account.</strong>
           <p>
@@ -187,34 +92,63 @@ export function OwnMatchImportsPanel() {
           </p>
         </div>
       ) : null}
+    </>
+  );
+}
 
+/** The player's own imports at the bottom of Me: the newest few, with "Show all". */
+export function OwnImportsSection({ imports }: Readonly<{ imports: OwnMatchImports }>) {
+  const [showAll, setShowAll] = useState(false);
+  const { loadError, pending, rows } = imports;
+  const imported = rows?.filter((row) => row.status === "ready").length ?? 0;
+  const visible = rows && !showAll ? rows.slice(0, COLLAPSED_ROWS) : rows;
+
+  return (
+    <Section
+      action={
+        rows !== null && rows.length > 0 ? (
+          <span className="ui-muted">
+            {imported} of {rows.length} imported{pending ? " · updating" : ""}
+          </span>
+        ) : null
+      }
+      className="an-imports"
+      description="Your last 50 public games from OpenDota. Recent games get full stats when OpenDota can parse their replay."
+      title="Your imports"
+    >
       {loadError ? (
         <p className="ui-alert ui-alert-error" role="alert">
           {loadError}{" "}
-          <button className="ui-button ui-button-quiet ui-button-sm" onClick={() => void load()} type="button">
+          <button className="ui-button ui-button-quiet ui-button-sm" onClick={() => void imports.reload()} type="button">
             Try again
           </button>
         </p>
       ) : null}
 
-      {rows === null && !loadError ? <span aria-hidden="true" className="ui-bone own-imports-bone" /> : null}
+      {rows === null && !loadError ? <span aria-hidden="true" className="ui-bone an-bone-sm" /> : null}
 
-      {rows !== null && rows.length === 0 && !result ? (
+      {rows !== null && rows.length === 0 && !imports.result ? (
         <p className="ui-muted">No imported matches yet. Import your recent games to fill your personal analytics.</p>
       ) : null}
 
-      {rows !== null && rows.length > 0 ? (
-        <ul className="own-imports-list">
-          {rows.map((row) => (
-            <li className="own-imports-row" key={row.id}>
-              <span className="own-imports-id">Match {row.dotaMatchId}</span>
+      {visible && visible.length > 0 ? (
+        <ul className="ui-card ui-card-flush an-imports-list">
+          {visible.map((row) => (
+            <li className="an-imports-row" key={row.id}>
+              <span className="an-imports-id">Match {row.dotaMatchId}</span>
               <span className="ui-muted">{formatWhen(row.gameStartedAt ?? row.createdAt)}</span>
               <span className={statusPill[row.status]}>{statusText[row.status]}</span>
-              <span className="own-imports-note ui-muted">{rowNote(row)}</span>
+              <span className="an-imports-note ui-muted">{rowNote(row)}</span>
             </li>
           ))}
         </ul>
       ) : null}
-    </section>
+
+      {rows && rows.length > COLLAPSED_ROWS ? (
+        <button className="ui-button ui-button-quiet ui-button-sm an-imports-more" onClick={() => setShowAll((value) => !value)} type="button">
+          {showAll ? "Show fewer" : `Show all ${rows.length}`}
+        </button>
+      ) : null}
+    </Section>
   );
 }

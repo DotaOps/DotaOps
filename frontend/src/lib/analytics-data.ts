@@ -133,34 +133,6 @@ export interface AnalyticsMatchHistory {
   winnerTeamId: string | null;
 }
 
-export interface PlayerProgressPoint {
-  assists: number;
-  deaths: number;
-  denies: number | null;
-  direScore: number | null;
-  dotaHeroId: number | null;
-  dotaMatchId: string | null;
-  durationSeconds: number | null;
-  goldPerMin: number | null;
-  heroDamage: number | null;
-  heroHealing: number | null;
-  heroId: string | null;
-  heroName: string | null;
-  kda: number;
-  kills: number;
-  lastHits: number | null;
-  level: number | null;
-  matchGameId: string | null;
-  matchId: string | null;
-  netWorth: number | null;
-  playedAt: string | null;
-  radiantScore: number | null;
-  teamSide: string | null;
-  towerDamage: number | null;
-  won: boolean | null;
-  winnerSide: string | null;
-  xpPerMin: number | null;
-}
 
 export interface PlayerHeroPerformance {
   avgAssists: number;
@@ -192,7 +164,6 @@ export interface PlayerHeroPerformance {
   wins: number;
 }
 
-export type PlayerInsightCategory = "INFO" | "WARNING" | "POSITIVE";
 export type ContextWeightClassification = "NORMAL" | "ROUGH_GAME" | "STOMP_LOSS" | "LOW_CONFIDENCE";
 export type ContextWeightReason =
   | "HIGH_DEATHS"
@@ -204,24 +175,7 @@ export type ContextWeightReason =
   | "SUPPORT_IMPACT_PROTECTED"
   | "INSUFFICIENT_BASELINE";
 
-export interface PlayerInsightContextWeight {
-  classification: ContextWeightClassification | null;
-  message: string;
-  reasons: ContextWeightReason[];
-  weight: number;
-}
 
-export interface PlayerInsight {
-  category: PlayerInsightCategory;
-  comparisonValue: number | null;
-  contextWeight: PlayerInsightContextWeight | null;
-  currentValue: number;
-  description: string;
-  evidence: string;
-  metricName: string;
-  sampleSize: number;
-  title: string;
-}
 
 export type HeroMasteryVerdict = "STRONG" | "STABLE" | "NEEDS_WORK" | "INSUFFICIENT_DATA";
 export type HeroMasteryComparisonDirection = "BETTER" | "WORSE" | "SIMILAR";
@@ -350,14 +304,6 @@ export interface RoleAnalyticsTeam {
   tag: string | null;
 }
 
-export interface PlayerAnalyticsResponse {
-  heroDetails: PlayerHeroPerformance[];
-  heroPerformance: HeroAnalyticsMetric[];
-  insights: PlayerInsight[];
-  matchHistory: AnalyticsMatchHistory[];
-  metrics: PlayerAnalyticsMetric[];
-  progress: PlayerProgressPoint[];
-}
 
 export interface CurrentTeamAnalyticsResponse {
   recentTeamMatches: AnalyticsMatchHistory[];
@@ -437,14 +383,6 @@ export interface PlayerComparisonLookupResponse {
   query: string;
 }
 
-export interface HeroLookup {
-  dotaHeroId: number | null;
-  heroId: string;
-  iconUrl: string | null;
-  imageUrl: string | null;
-  localizedName: string;
-  name: string;
-}
 
 export interface AnalyticsComparisonFiltersResponse {
   accessScope: "protected" | "public" | string;
@@ -719,13 +657,6 @@ function nullableBoolean(value: unknown) {
   return typeof value === "boolean" ? value : null;
 }
 
-function playerInsightCategory(value: unknown): PlayerInsightCategory {
-  if (value === "WARNING" || value === "POSITIVE" || value === "INFO") {
-    return value;
-  }
-
-  return "INFO";
-}
 
 function contextWeightClassification(value: unknown): ContextWeightClassification | null {
   if (value === "NORMAL" || value === "ROUGH_GAME" || value === "STOMP_LOSS" || value === "LOW_CONFIDENCE") {
@@ -981,38 +912,6 @@ function mapMatchHistory(value: unknown): AnalyticsMatchHistory {
   };
 }
 
-function mapPlayerProgressPoint(value: unknown): PlayerProgressPoint {
-  const item = isRecord(value) ? value : {};
-
-  return {
-    assists: numberValue(item.assists),
-    deaths: numberValue(item.deaths),
-    denies: nullableNumber(item.denies),
-    direScore: nullableNumber(item.direScore),
-    dotaHeroId: nullableNumber(item.dotaHeroId),
-    dotaMatchId: nullableText(item.dotaMatchId),
-    durationSeconds: nullableNumber(item.durationSeconds),
-    goldPerMin: nullableNumber(item.goldPerMin),
-    heroDamage: nullableNumber(item.heroDamage),
-    heroHealing: nullableNumber(item.heroHealing),
-    heroId: nullableText(item.heroId),
-    heroName: nullableText(item.heroName),
-    kda: numberValue(item.kda),
-    kills: numberValue(item.kills),
-    lastHits: nullableNumber(item.lastHits),
-    level: nullableNumber(item.level),
-    matchGameId: nullableText(item.matchGameId),
-    matchId: nullableText(item.matchId),
-    netWorth: nullableNumber(item.netWorth),
-    playedAt: nullableText(item.playedAt),
-    radiantScore: nullableNumber(item.radiantScore),
-    teamSide: nullableText(item.teamSide),
-    towerDamage: nullableNumber(item.towerDamage),
-    won: nullableBoolean(item.won),
-    winnerSide: nullableText(item.winnerSide),
-    xpPerMin: nullableNumber(item.xpPerMin)
-  };
-}
 
 function mapPlayerHeroPerformance(value: unknown): PlayerHeroPerformance {
   const item = isRecord(value) ? value : {};
@@ -1048,36 +947,7 @@ function mapPlayerHeroPerformance(value: unknown): PlayerHeroPerformance {
   };
 }
 
-function mapPlayerInsight(value: unknown): PlayerInsight {
-  const item = isRecord(value) ? value : {};
 
-  return {
-    category: playerInsightCategory(item.category),
-    comparisonValue: nullableNumber(item.comparisonValue),
-    contextWeight: mapPlayerInsightContextWeight(item.contextWeight),
-    currentValue: numberValue(item.currentValue),
-    description: text(item.description, "Insight based on recent match data."),
-    evidence: text(item.evidence, "No evidence details"),
-    metricName: text(item.metricName, "metric"),
-    sampleSize: numberValue(item.sampleSize),
-    title: text(item.title, "Analytics insight")
-  };
-}
-
-function mapPlayerInsightContextWeight(value: unknown): PlayerInsightContextWeight | null {
-  if (!isRecord(value)) {
-    return null;
-  }
-
-  return {
-    classification: contextWeightClassification(value.classification),
-    message: text(value.message, "No context weighting details"),
-    reasons: (arrayPayload(value.reasons) ?? [])
-      .map(contextWeightReason)
-      .filter((reason): reason is ContextWeightReason => reason !== null),
-    weight: nullableNumber(value.weight) ?? 1
-  };
-}
 
 function mapHeroMasteryMetricComparison(value: unknown): HeroMasteryMetricComparison {
   const item = isRecord(value) ? value : {};
@@ -1275,18 +1145,6 @@ function mapPlayerComparisonLookupResponse(value: unknown): PlayerComparisonLook
   };
 }
 
-function mapHeroLookup(value: unknown): HeroLookup {
-  const item = isRecord(value) ? value : {};
-
-  return {
-    dotaHeroId: nullableNumber(item.dotaHeroId),
-    heroId: text(item.heroId, "unknown-hero"),
-    iconUrl: nullableText(item.iconUrl),
-    imageUrl: nullableText(item.imageUrl),
-    localizedName: text(item.localizedName, text(item.name, "Unknown hero")),
-    name: text(item.name, "unknown_hero")
-  };
-}
 
 function mapComparisonFilters(value: unknown): AnalyticsComparisonFiltersResponse {
   const item = isRecord(value) ? value : {};
@@ -1318,18 +1176,6 @@ function mapRoleAnalyticsTeam(value: unknown): RoleAnalyticsTeam | null {
   };
 }
 
-function mapPlayerAnalyticsResponse(value: unknown): PlayerAnalyticsResponse {
-  const item = isRecord(value) ? value : {};
-
-  return {
-    heroDetails: (arrayPayload(item.heroDetails) ?? []).map(mapPlayerHeroPerformance),
-    heroPerformance: (arrayPayload(item.heroPerformance) ?? []).map(mapHero),
-    insights: (arrayPayload(item.insights) ?? []).map(mapPlayerInsight),
-    matchHistory: (arrayPayload(item.matchHistory) ?? []).map(mapMatchHistory),
-    metrics: (arrayPayload(item.metrics) ?? []).map(mapPlayer),
-    progress: (arrayPayload(item.progress) ?? []).map(mapPlayerProgressPoint)
-  };
-}
 
 function mapCurrentTeamAnalyticsResponse(value: unknown): CurrentTeamAnalyticsResponse {
   const item = isRecord(value) ? value : {};
@@ -1655,12 +1501,6 @@ export async function getPublicAnalyticsSnapshot(filters?: AnalyticsFilters): Pr
   };
 }
 
-export async function getMyPlayerProgress(filters?: AnalyticsFilters) {
-  return analyticsArrayPayload(
-    await getApiAuthenticated<unknown>(`/me/analytics/progress${queryString(filters)}`),
-    "player progress"
-  ).map(mapPlayerProgressPoint);
-}
 
 export async function getMyPlayerHeroPerformance(filters?: AnalyticsFilters) {
   return analyticsArrayPayload(
@@ -1685,28 +1525,7 @@ export async function getMyHeroMastery(heroId: string, filters?: AnalyticsFilter
   );
 }
 
-export async function getMyPlayerInsights(filters?: AnalyticsFilters) {
-  return analyticsArrayPayload(
-    await getApiAuthenticated<unknown>(`/me/analytics/insights${queryString(filters)}`),
-    "player insights"
-  ).map(mapPlayerInsight);
-}
 
-export async function getMyPlayerAnalytics(filters?: AnalyticsFilters) {
-  const [analytics, progress, heroDetails, insights] = await Promise.all([
-    getApiAuthenticated<unknown>(`/me/analytics${queryString(filters)}`),
-    getMyPlayerProgress(filters),
-    getMyPlayerHeroPerformance(filters),
-    getMyPlayerInsights(filters)
-  ]);
-
-  return {
-    ...mapPlayerAnalyticsResponse(analytics),
-    heroDetails,
-    insights,
-    progress
-  };
-}
 
 export async function getMyTeamAnalytics(filters?: AnalyticsFilters) {
   return mapCurrentTeamAnalyticsResponse(await getApiAuthenticated<unknown>(`/me/team/analytics${queryString(filters)}`));
@@ -1745,12 +1564,6 @@ export async function getTeamPlayerLookups(teamId: string, limit?: number) {
   ).map(mapTeamPlayerLookup);
 }
 
-export async function getHeroLookups(limit?: number) {
-  return analyticsArrayPayload(
-    await getApi<unknown>(`/lookups/heroes${queryString({ limit })}`),
-    "hero lookups"
-  ).map(mapHeroLookup);
-}
 
 export async function compareAnalyticsTeams({ filters, teamAId, teamBId }: CompareAnalyticsTeamsInput) {
   const params = new URLSearchParams();

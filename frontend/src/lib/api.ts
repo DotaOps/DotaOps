@@ -10,6 +10,8 @@ type ApiRequestInit = RequestInit & {
 };
 
 interface AuthenticatedGetOptions {
+  /** Cancels the request (for example when the filters change before it answers). */
+  signal?: AbortSignal;
   unwrap?: boolean;
 }
 
@@ -344,7 +346,8 @@ export async function getApiAuthenticated<T>(
       Authorization: `Bearer ${resolvedToken}`,
       "Content-Type": "application/json"
     },
-    method: "GET"
+    method: "GET",
+    signal: options?.signal
   });
   const rawPayload = await readJson(response);
 

@@ -67,6 +67,14 @@ igralca. Trend insighti lahko uporabijo context-aware utezi za zelo slabe ali st
 igre, vendar samo pri interpretaciji dolgorocnih povprecij. Surovi progress in match
 history podatki se ne spremenijo.
 
+`GET /api/me/analytics/snapshot` (#163) in `GET /api/me/analytics/form` (#164) vracata
+osebni posnetek (pokritost, povzetek, heroji, zadnje igre) in zadnjo formo (okna 5/10/20,
+Radiant/Dire in aplikacija/samostojne igre). Za razliko od ostalih analitik stejeta tudi
+samostojne igre (`match_games.match_id` je prazen), ker igralec bere samo svoje vrstice.
+Dostop: samo `ROLE_PLAYER`; skupni filtri razen `limit`; drug `profileId` vrne `403`.
+Polna pogodba, stanja (`EMPTY`, `INSUFFICIENT_DATA`, `PARTIAL`, `OK`) in pravila stetja so v
+[personal-analytics-snapshot-api.md](personal-analytics-snapshot-api.md).
+
 `GET /api/me/analytics/heroes/{heroId}/mastery` vraca podrobno hero mastery porocilo
 za trenutnega prijavljenega igralca in izbranega heroja.
 

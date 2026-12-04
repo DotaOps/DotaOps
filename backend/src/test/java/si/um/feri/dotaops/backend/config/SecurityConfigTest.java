@@ -299,6 +299,18 @@ class SecurityConfigTest {
     }
 
     @Test
+    void personalSnapshotAndFormArePlayerOnly() throws Exception {
+        mockMvc.perform(get("/api/me/analytics/snapshot")
+                        .header("Authorization", bearerToken(ORGANIZER_AUTH_USER_ID)))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("FORBIDDEN"));
+        mockMvc.perform(get("/api/me/analytics/form")
+                        .header("Authorization", bearerToken(ADMIN_AUTH_USER_ID)))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("FORBIDDEN"));
+    }
+
+    @Test
     void organizerCannotUsePlayerProgressAnalyticsEndpoint() throws Exception {
         mockMvc.perform(get("/api/me/analytics/progress")
                         .header("Authorization", bearerToken(ORGANIZER_AUTH_USER_ID)))
