@@ -16,17 +16,16 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { AnalyticsEmptyBlock } from "@/components/analytics/analytics-empty-block";
 import { analyticsErrorMessage } from "@/components/analytics/analytics-errors";
-import { countMetricValue, safeMetricNumber } from "@/components/analytics/analytics-formatters";
+import { countMetricValue } from "@/components/analytics/analytics-formatters";
 import { AnalyticsFilterBar, AnalyticsTabs, type AnalyticsTabItem } from "@/components/analytics/analytics-shell";
-import { HeroMatrix, MatchHistoryList } from "@/components/analytics/analytics-tables";
-import { ComparisonCards } from "@/components/analytics/comparison/comparison-cards";
+import { HeroMatrix } from "@/components/analytics/analytics-tables";
+import { TeamComparisonPanel } from "@/components/analytics/comparison/team-comparison-panel";
 import { PanelError, PanelLoading } from "@/components/analytics/personal/personal-panel-states";
 import { SectionHeader } from "@/components/section-header";
 import { TelemetryCard } from "@/components/telemetry-card";
 import { PageHeader } from "@/components/ui/ui";
 import { useAnalyticsResource } from "@/hooks/use-analytics-resource";
 import {
-  compareAnalyticsTeams,
   getOrganizerAnalytics,
   getOrganizerTournamentAnalytics,
   getOrganizerTournamentLookups,
@@ -42,7 +41,6 @@ import {
   type PlayerAnalyticsMetric,
   type RecentImportMetric,
   type TeamAnalyticsMetric,
-  type TeamComparisonResponse,
   type TournamentAnalyticsMetric
 } from "@/lib/analytics-data";
 import {
@@ -734,186 +732,6 @@ function PublicAggregatePanel({
       ) : null}
     </>
   );
-}
-
-function TeamComparisonPanel({
-  analytics,
-  appliedFilters
-}: Readonly<{
-  analytics: OrganizerTournamentAnalyticsResponse;
-  appliedFilters: AnalyticsFilters;
-}>) {
-  const [comparison, setComparison] = useState<TeamComparisonResponse | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [isComparing, setIsComparing] = useState(false);
-  const [leftId, setLeftId] = useState("");
-  const [rightId, setRightId] = useState("");
-  const teams = useMemo(() => {
-    const unique = new Map<string, TeamAnalyticsMetric>();
-
-    for (const team of [...analytics.teamComparison, ...analytics.topTeams]) {
-      unique.set(team.teamId, team);
-    }
-
-    return [...unique.values()];
-  }, [analytics.teamComparison, analytics.topTeams]);
-
-  const effectiveLeftId = leftId || teams[0]?.teamId || "";
-  const effectiveRightId =
-    (rightId && rightId !== effectiveLeftId ? rightId : "") ||
-    teams.find((team) => team.teamId !== effectiveLeftId)?.teamId ||
-    "";
-
-  useEffect(() => {
-    let cancelled = false;
-
-    async function runComparison() {
-      if (!effectiveLeftId || !effectiveRightId || effectiveLeftId === effectiveRightId) {
-        setComparison(null);
-        return;
-      }
-
-      setIsComparing(true);
-      setError(null);
-
-      try {
-        const response = await compareAnalyticsTeams({
-          filters: {
-            from: appliedFilters.from,
-            heroId: appliedFilters.heroId,
-            limit: appliedFilters.limit,
-            to: appliedFilters.to,
-            tournamentId: analytics.tournamentId
-          },
-          teamAId: effectiveLeftId,
-          teamBId: effectiveRightId
-        });
-
-        if (!cancelled) {
-          setComparison(response);
-        }
-      } catch (error) {
-        if (!cancelled) {
-          setComparison(null);
-          setError(analyticsErrorMessage(error));
-        }
-      } finally {
-        if (!cancelled) {
-          setIsComparing(false);
-        }
-      }
-    }
-
-    void runComparison();
-
-    return () => {
-      cancelled = true;
-    };
-  }, [analytics.tournamentId, appliedFilters.from, appliedFilters.heroId, appliedFilters.limit, appliedFilters.to, effectiveLeftId, effectiveRightId]);
-
-  if (teams.length < 2) {
-    return (
-      <section className="analytics-terminal-panel analytics-data-panel ops-panel">
-        <SectionHeader
-          eyebrow="Team comparison"
-          title="Team vs Team"
-          description="Compare two teams from the selected tournament."
-        />
-        <AnalyticsEmptyBlock
-          title="Team comparison requires at least two analyzed teams."
-          detail="The selected tournament analytics response returned fewer than two team rows."
-        />
-      </section>
-    );
-  }
-
-  const leftTeam = comparison?.teamA ?? null;
-  const rightTeam = comparison?.teamB ?? null;
-
-  return (
-    <section className="analytics-terminal-panel analytics-data-panel ops-panel">
-      <SectionHeader
-        eyebrow="Team comparison"
-        title="Team vs Team"
-        description="Compare two teams from the selected tournament."
-      />
-      <div className="analytics-comparison-controls">
-        <label>
-          <span>Team A</span>
-          <select value={effectiveLeftId} onChange={(event) => setLeftId(event.target.value)}>
-            {teams.map((team) => (
-              <option key={`left-${team.teamId}`} value={team.teamId}>
-                {team.teamName}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          <span>Team B</span>
-          <select value={effectiveRightId} onChange={(event) => setRightId(event.target.value)}>
-            {teams
-              .filter((team) => team.teamId !== effectiveLeftId)
-              .map((team) => (
-                <option key={`right-${team.teamId}`} value={team.teamId}>
-                  {team.teamName}
-                </option>
-              ))}
-          </select>
-        </label>
-      </div>
-      {isComparing ? <p className="analytics-slow-query">Comparing teams...</p> : null}
-      {error ? <AnalyticsEmptyBlock title="Team comparison unavailable." detail={error} /> : null}
-      {!error && comparison && leftTeam && rightTeam ? (
-        <>
-          <span className="ops-badge">Access scope: {comparison.filters.accessScope}</span>
-          <ComparisonCards
-            left={{
-              metrics: teamComparisonMetrics(leftTeam),
-              name: leftTeam.teamName,
-              subtitle: leftTeam.tournamentName ?? "Selected tournament"
-            }}
-            right={{
-              metrics: teamComparisonMetrics(rightTeam),
-              name: rightTeam.teamName,
-              subtitle: rightTeam.tournamentName ?? "Selected tournament"
-            }}
-          />
-          {comparison.heroMetrics.length > 0 ? (
-            <section className="analytics-terminal-panel analytics-data-panel ops-panel">
-              <SectionHeader
-                eyebrow="Hero metrics"
-                title="Compared Team Hero Pool"
-                description="Hero performance returned for the selected team comparison."
-              />
-              <HeroMatrix heroes={comparison.heroMetrics} />
-            </section>
-          ) : null}
-          <section className="analytics-terminal-panel analytics-data-panel ops-panel">
-            <SectionHeader
-              eyebrow="Recent matches"
-              title="Team Match History"
-              description="Recent matches returned by the team comparison endpoint."
-            />
-            <MatchHistoryList emptyText="No recent team matches returned." matches={comparison.recentMatches} />
-          </section>
-        </>
-      ) : null}
-    </section>
-  );
-}
-
-function teamComparisonMetrics(team: TeamAnalyticsMetric) {
-  return [
-    { label: "Games", value: countMetricValue(team.gamesPlayed) },
-    { label: "W-L", value: `${team.wins}-${team.losses}` },
-    { label: "Win rate", value: formatPercent(team.winRate) },
-    { label: "KDA", value: safeMetricNumber(team.avgKda, 2) },
-    {
-      label: "K/D/A",
-      value: `${safeMetricNumber(team.avgKills)} / ${safeMetricNumber(team.avgDeaths)} / ${safeMetricNumber(team.avgAssists)}`
-    },
-    { label: "GPM/XPM", value: `${safeMetricNumber(team.avgGpm)} / ${safeMetricNumber(team.avgXpm)}` }
-  ];
 }
 
 function RecentImportsList({ imports }: Readonly<{ imports: RecentImportMetric[] }>) {

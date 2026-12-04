@@ -1,0 +1,168 @@
+/* Compare V2: series A and B keep one colour each everywhere (cards, table headers, leads). */
+
+.cmp-stack {
+  display: grid;
+  gap: 24px;
+  min-width: 0;
+}
+
+.cmp-stack > * {
+  min-width: 0;
+}
+
+.cmp-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+}
+
+.cmp-controls .ui-field {
+  flex: 1 1 200px;
+  min-width: 0;
+}
+
+.cmp-series {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 4px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.cmp-a .cmp-series,
+.cmp-series.cmp-a {
+  background: var(--ops-cyan-soft);
+  color: var(--ops-cyan);
+}
+
+.cmp-b .cmp-series,
+.cmp-series.cmp-b {
+  background: var(--ops-secondary-soft);
+  color: var(--ops-secondary);
+}
+
+.cmp-scope {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+}
+
+.cmp-sides {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.cmp-side {
+  display: grid;
+  gap: 8px;
+  border-top: 3px solid transparent;
+}
+
+.cmp-side.cmp-a {
+  border-top-color: var(--ops-cyan);
+}
+
+.cmp-side.cmp-b {
+  border-top-color: var(--ops-secondary);
+}
+
+.cmp-side-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.cmp-side-head strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cmp-side-sample {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.cmp-side p {
+  margin: 0;
+  font-size: 0.8125rem;
+}
+
+/* A | B | difference tables */
+.cmp-table th,
+.cmp-table td {
+  padding: 10px 14px;
+  white-space: nowrap;
+}
+
+.cmp-table thead .cmp-a {
+  box-shadow: inset 0 3px 0 var(--ops-cyan);
+}
+
+.cmp-table thead .cmp-b {
+  box-shadow: inset 0 3px 0 var(--ops-secondary);
+}
+
+.cmp-th {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.cmp-lead-a {
+  color: var(--ops-cyan);
+}
+
+.cmp-lead-b {
+  color: var(--ops-secondary);
+}
+
+.cmp-cell-sub {
+  display: block;
+  color: var(--ops-muted);
+  font-size: 0.75rem;
+}
+
+.cmp-pools {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr));
+  gap: 16px;
+}
+
+.cmp-pools > * {
+  min-width: 0;
+}
+
+.cmp-pool-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 8px;
+  font-size: 0.9375rem;
+}
+
+.cmp-pool-title .ui-muted {
+  font-weight: 400;
+}
+
+.cmp-h2h {
+  display: grid;
+  gap: 4px;
+}
+
+@media (max-width: 860px) {
+  .cmp-sides {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

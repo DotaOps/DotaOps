@@ -5,7 +5,11 @@ import { useEffect, useMemo, useState } from "react";
 import { AnalyticsEmptyBlock } from "@/components/analytics/analytics-empty-block";
 import { analyticsErrorMessage } from "@/components/analytics/analytics-errors";
 import { EnrichedMatchHistoryPanel } from "@/components/analytics/comparison/enriched-match-history-panel";
-import { HeadlineComparisonCards } from "@/components/analytics/comparison/headline-comparison-cards";
+import {
+  ABMetricTable,
+  ComparisonSummaryBlock,
+  isComparable
+} from "@/components/analytics/comparison/comparison-summary";
 import {
   PlayerCandidateDataWarnings,
   PlayerComparisonWarnings
@@ -21,11 +25,80 @@ import {
   type AnalyticsFilters,
   type PlayerAnalyticsMetric,
   type PlayerComparisonCandidate,
+  type PlayerComparisonMetric,
+  type PlayerComparisonMetricDelta,
   type PlayerComparisonResponse,
   type TeamLookup,
   type TeamPlayerLookup
 } from "@/lib/analytics-data";
 import { type CurrentUserProfile } from "@/lib/auth";
+
+function headlineRows(
+  a: PlayerComparisonMetric | null,
+  b: PlayerComparisonMetric | null,
+  delta: PlayerComparisonMetricDelta | null
+) {
+  return [
+    { a: a?.gamesPlayed, b: b?.gamesPlayed, delta: delta?.gamesPlayed, digits: 0, label: "Games" },
+    { a: a?.winRate, b: b?.winRate, delta: delta?.winRate, label: "Win rate", suffix: "%" },
+    { a: a?.kda, b: b?.kda, delta: delta?.kda, digits: 2, label: "KDA" },
+    { a: a?.avgKills, b: b?.avgKills, delta: delta?.avgKills, label: "Kills" },
+    { a: a?.avgDeaths, b: b?.avgDeaths, delta: delta?.avgDeaths, label: "Deaths", lowerIsBetter: true },
+    { a: a?.avgAssists, b: b?.avgAssists, delta: delta?.avgAssists, label: "Assists" },
+    { a: a?.avgGpm, b: b?.avgGpm, delta: delta?.avgGpm, digits: 0, label: "GPM" },
+    { a: a?.avgXpm, b: b?.avgXpm, delta: delta?.avgXpm, digits: 0, label: "XPM" },
+    { a: a?.avgLastHits, b: b?.avgLastHits, delta: delta?.avgLastHits, digits: 0, label: "Last hits" },
+    { a: a?.avgNetWorth, b: b?.avgNetWorth, delta: delta?.avgNetWorth, digits: 0, label: "Net worth" },
+    { a: a?.avgHeroDamage, b: b?.avgHeroDamage, delta: delta?.avgHeroDamage, digits: 0, label: "Hero damage" },
+    { a: a?.avgTowerDamage, b: b?.avgTowerDamage, delta: delta?.avgTowerDamage, digits: 0, label: "Tower damage" },
+    { a: a?.avgHeroHealing, b: b?.avgHeroHealing, delta: delta?.avgHeroHealing, digits: 0, label: "Hero healing" }
+  ];
+}
+
+/** Everything under the pickers: scope and samples first, then A and B side by side only when they can be compared. */
+function PlayerComparisonResult({ comparison }: Readonly<{ comparison: PlayerComparisonResponse }>) {
+  const headline = comparison.headlineComparison;
+  const nameA = comparison.summary?.sideA.name ?? headline?.profileA?.displayName ?? "Player A";
+  const nameB = comparison.summary?.sideB.name ?? headline?.profileB?.displayName ?? "Player B";
+
+  return (
+    <div className="cmp-stack" data-testid="player-comparison-result">
+      {comparison.summary ? <ComparisonSummaryBlock summary={comparison.summary} /> : null}
+      {isComparable(comparison.summary) ? (
+        <>
+          <PlayerComparisonWarnings warnings={comparison.warnings} />
+          <ABMetricTable
+            caption="Per-game averages, each player over their own games in this scope."
+            nameA={nameA}
+            nameB={nameB}
+            rows={headlineRows(headline?.profileA ?? null, headline?.profileB ?? null, headline?.delta ?? null)}
+            testId="player-comparison-metrics"
+          />
+          <section className="cmp-pools">
+            <PlayerHeroDetailsPanel heroDetails={comparison.profileAHeroDetails} playerName={nameA} series="A" />
+            <PlayerHeroDetailsPanel heroDetails={comparison.profileBHeroDetails} playerName={nameB} series="B" />
+          </section>
+          <section className="analytics-terminal-grid analytics-terminal-grid-secondary">
+            <div className="analytics-terminal-panel analytics-data-panel ops-panel">
+              <SectionHeader
+                eyebrow="Shared hero pool"
+                title="Shared Heroes"
+                description="Heroes both players played, each with their own games."
+              />
+              <SharedHeroComparisonTable heroes={comparison.sharedHeroComparisons} nameA={nameA} nameB={nameB} />
+            </div>
+            <EnrichedMatchHistoryPanel
+              fallbackMatches={comparison.recentMatches}
+              leftName={nameA}
+              matches={comparison.enrichedMatchHistory}
+              rightName={nameB}
+            />
+          </section>
+        </>
+      ) : null}
+    </div>
+  );
+}
 
 export function PlayerComparisonPanel({
   appliedFilters,
@@ -263,9 +336,6 @@ export function PlayerComparisonPanel({
     );
   }
 
-  const leftPlayer = comparison?.playerA ?? null;
-  const rightPlayer = comparison?.playerB ?? null;
-
   return (
     <section className="analytics-terminal-panel analytics-data-panel ops-panel">
       <SectionHeader
@@ -379,59 +449,7 @@ export function PlayerComparisonPanel({
           detail="The selected team roster lookup returned fewer than two players."
         />
       ) : null}
-      {!error && comparison && (!leftPlayer || !rightPlayer) ? (
-        <AnalyticsEmptyBlock
-          title="Not enough analytics data for this comparison."
-          detail="At least one selected player has no aggregate analytics row in the current filter scope."
-        />
-      ) : null}
-      {!error && comparison && leftPlayer && rightPlayer ? (
-        <>
-          <span className="ops-badge">Access scope: {comparison.filters.accessScope}</span>
-          <PlayerComparisonWarnings warnings={comparison.warnings} />
-          <HeadlineComparisonCards
-            comparison={comparison}
-            leftPlayer={leftPlayer}
-            rightPlayer={rightPlayer}
-          />
-          {comparison.profileAHeroDetails.length > 0 ||
-          comparison.profileBHeroDetails.length > 0 ||
-          comparison.profileAHeroPerformance.length > 0 ||
-          comparison.profileBHeroPerformance.length > 0 ? (
-            <section className="analytics-terminal-grid analytics-terminal-grid-secondary">
-              <PlayerHeroDetailsPanel
-                fallbackHeroes={comparison.profileAHeroPerformance}
-                heroDetails={comparison.profileAHeroDetails}
-                playerName={leftPlayer.displayName}
-              />
-              <PlayerHeroDetailsPanel
-                fallbackHeroes={comparison.profileBHeroPerformance}
-                heroDetails={comparison.profileBHeroDetails}
-                playerName={rightPlayer.displayName}
-              />
-            </section>
-          ) : null}
-          <section className="analytics-terminal-grid analytics-terminal-grid-secondary">
-            <div className="analytics-terminal-panel analytics-data-panel ops-panel">
-              <SectionHeader
-                eyebrow="Shared hero pool"
-                title="Shared Heroes"
-                description="Hero overlap returned by the player comparison endpoint."
-              />
-              <SharedHeroComparisonTable
-                heroes={comparison.sharedHeroComparisons}
-                fallbackHeroes={comparison.sharedHeroes}
-              />
-            </div>
-            <EnrichedMatchHistoryPanel
-              fallbackMatches={comparison.recentMatches}
-              leftName={leftPlayer.displayName}
-              matches={comparison.enrichedMatchHistory}
-              rightName={rightPlayer.displayName}
-            />
-          </section>
-        </>
-      ) : null}
+      {!error && comparison ? <PlayerComparisonResult comparison={comparison} /> : null}
     </section>
   );
 }

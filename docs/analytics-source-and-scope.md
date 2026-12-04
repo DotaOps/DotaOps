@@ -204,7 +204,7 @@ Pravila:
 6. Organizer primerjava zahteva konkreten managed `tournamentId`; admin uporabi namenski auditiran scope.
 7. Vsaka metrika vrne sample size. Trenutna opozorilna minimuma petih iger na igralca in treh iger na igralca za shared hero sta začetna interpretacijska praga, ne dovoljenje za primerjavo neprimerljivih cohortov.
 
-Protected all-history primerjava zaradi teammate relacije je odpravljena v tasku 07 / #146: teammate primerjava je omejena na igre, odigrane za skupno aktivno ekipo. Ločene A/B metrike in preostanek Compare V2 ostajajo **KNOWN GAP → task 28 / #167**.
+Protected all-history primerjava zaradi teammate relacije je odpravljena v tasku 07 / #146: teammate primerjava je omejena na igre, odigrane za skupno aktivno ekipo. Ločene A/B metrike, `summary` s sample/coverage stanjem in eksplicitno stanje brez skupnega scope-a so implementirani v task 28 / #167 (Compare V2).
 
 ## 8. Team Compare scope
 
@@ -217,7 +217,7 @@ Team Compare je application-scoped in zahteva dva različna internal team ID-ja.
 - Sample size, eligible game count in izključitve se poročajo ločeno za A in B.
 - Skupen A+B hero agregat ni Team Compare rezultat.
 
-Trenutni hero query združi obe ekipi v isti hero aggregate, ker filtrira `team_id IN (A,B)`, ne grupira pa po teamu. To je **KNOWN GAP → task 28 / #167**.
+~~Hero query je združil obe ekipi v isti hero aggregate.~~ Odpravljeno v task 28 / #167: hero agregati so grupirani po `team_id`, vsaka ekipa ima svoj imenovalec (`teamGames`), skupni heroji pa se primerjajo kot A − B.
 
 ## 9. Team Analytics scope
 
@@ -500,7 +500,7 @@ Za vsak Compare veljajo skupna pravila:
 7. Match history in hero metrike morajo razkriti uporabljeni cohort, ne širše protected zgodovine.
 8. Team A in Team B ostaneta ločena v vsaki seriji; A+B agregat ni nadomestilo za dve strani.
 
-Specifična Player in Team pravila iz poglavij 7 in 8 imajo prednost pred generičnimi pravili. Trenutna teammate all-history pot in združeni Team Compare hero agregat sta **KNOWN GAP → task 07 / #146 in task 28 / #167**.
+Specifična Player in Team pravila iz poglavij 7 in 8 imajo prednost pred generičnimi pravili. Teammate all-history pot (task 07 / #146) in združeni Team Compare hero agregat (task 28 / #167) sta odpravljena.
 
 ## 20. Insight and benchmark principles
 
@@ -559,7 +559,7 @@ Trenutni Java API uporablja live SQL. Konkretni tournament hero N+1 in širši q
 | Public analytics uporablja predvsem `is_public`, ne celotnega public tournament lifecycle-a | draft/archived ali neeligible podatki lahko preidejo v public aggregate | tasks 06, 07, 32 / [#145](https://github.com/DotaOps/DotaOps/issues/145), [#146](https://github.com/DotaOps/DotaOps/issues/146), [#171](https://github.com/DotaOps/DotaOps/issues/171) |
 | Outcome-null, unfinished/cancelled in incomplete normalizacija niso enotno izključeni | `gamesPlayed != wins + losses`, lažni denominatorji in zavajajoči zero/empty rezultati | tasks 07, 24–35 / [#146](https://github.com/DotaOps/DotaOps/issues/146), [#163](https://github.com/DotaOps/DotaOps/issues/163)–[#174](https://github.com/DotaOps/DotaOps/issues/174) |
 | ~~Teammate relacija lahko odpre protected all-history Player Compare~~ — odpravljeno: teammate scope je omejen na skupno ekipo | — | task 07 / [#146](https://github.com/DotaOps/DotaOps/issues/146) |
-| Team Compare združi hero metrike ekip A in B | rezultat ni dejanska primerjava | task 28 / [#167](https://github.com/DotaOps/DotaOps/issues/167) |
+| ~~Team Compare združi hero metrike ekip A in B~~ — odpravljeno: hero agregati so ločeni po ekipi | — | task 28 / [#167](https://github.com/DotaOps/DotaOps/issues/167) |
 | En `limit` pomeni recent window, hero rows, leaderboard size in druge stvari | API client ne more nedvoumno izraziti namena; pagination ni stabilna | tasks 22, 24–34 / [#161](https://github.com/DotaOps/DotaOps/issues/161), [#163](https://github.com/DotaOps/DotaOps/issues/163)–[#173](https://github.com/DotaOps/DotaOps/issues/173) |
 | Tournament analytics izvaja N+1 za hero metrike; legacy MV refresh še obstaja brez API potrebe | connection-pool/latency tveganje brez meritvene odločitve | task 29 / [#168](https://github.com/DotaOps/DotaOps/issues/168) |
 | Team, Tournament, Organizer in Match analytics še nimajo celotne ciljne metric/status pogodbe v API-ju in UI-ju | področni scope, partial state in drilldown ostajajo neenotni | tasks 30–34 / [#169](https://github.com/DotaOps/DotaOps/issues/169)–[#173](https://github.com/DotaOps/DotaOps/issues/173) |
