@@ -195,10 +195,10 @@ function DashboardState({
           <h1 className="dash-lead-title">{title}</h1>
           <p className="dash-lead-detail">{detail}</p>
           <div className="dash-lead-actions">
-            <button className="dash-button dash-button-primary" onClick={onRetry} type="button">
+            <button className="ui-button ui-button-primary" onClick={onRetry} type="button">
               Try again
             </button>
-            <Link className="dash-button dash-button-ghost" href="/profile">
+            <Link className="ui-button ui-button-ghost" href="/profile">
               Open profile
             </Link>
           </div>

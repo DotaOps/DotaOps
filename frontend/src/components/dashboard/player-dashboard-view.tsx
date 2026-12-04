@@ -143,16 +143,16 @@ function TeamCard({
     : null;
 
   return (
-    <Link className="dash-card dash-team" href="/ekipe">
+    <Link className="ui-card dash-team" href="/ekipe">
       <div className="dash-team-head">
         <div>
-          <span className="dash-label">Your team</span>
+          <span className="ui-label">Your team</span>
           <h2 className="dash-team-name">
             {team.name}
             {team.tag ? <span className="dash-team-tag">{team.tag}</span> : null}
           </h2>
         </div>
-        <span className="dash-pill">{teamRoleLabel(capabilities)}</span>
+        <span className="ui-pill">{teamRoleLabel(capabilities)}</span>
       </div>
 
       <div className="dash-team-roster">
@@ -164,7 +164,7 @@ function TeamCard({
           ))}
           {overflow > 0 ? <li className="dash-avatars-more">+{overflow}</li> : null}
         </ul>
-        <span className="dash-muted">
+        <span className="ui-muted">
           {currentTeam.capacity > 0
             ? `${currentTeam.slotsFilled} / ${currentTeam.capacity} players`
             : plural(currentTeam.participantsCount, "player", "players")}

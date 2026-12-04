@@ -14,24 +14,24 @@ export function DashboardLoadingSkeleton({
     <section aria-busy="true" aria-label="Loading dashboard" className="dash" role="status">
       <div aria-hidden="true" className="dash-inner">
         <div className="dash-header">
-          <span className="dash-bone dash-bone-h1" />
+          <span className="ui-bone dash-bone-h1" />
         </div>
 
         <div className="dash-lead">
-          <span className="dash-bone dash-bone-label" />
-          <span className="dash-bone dash-bone-title" />
-          <span className="dash-bone dash-bone-line" />
-          <span className="dash-bone dash-bone-button" />
+          <span className="ui-bone dash-bone-label" />
+          <span className="ui-bone dash-bone-title" />
+          <span className="ui-bone dash-bone-line" />
+          <span className="ui-bone dash-bone-button" />
         </div>
 
         <div className={role === "organizer" ? "dash-grid dash-grid-even" : "dash-grid"}>
-          <div className="dash-card dash-bone-card">
-            <span className="dash-bone dash-bone-label" />
-            <span className="dash-bone dash-bone-value" />
+          <div className="ui-card dash-bone-card">
+            <span className="ui-bone dash-bone-label" />
+            <span className="ui-bone dash-bone-value" />
           </div>
-          <div className="dash-card dash-bone-card">
-            <span className="dash-bone dash-bone-label" />
-            <span className="dash-bone dash-bone-value" />
+          <div className="ui-card dash-bone-card">
+            <span className="ui-bone dash-bone-label" />
+            <span className="ui-bone dash-bone-value" />
           </div>
         </div>
       </div>

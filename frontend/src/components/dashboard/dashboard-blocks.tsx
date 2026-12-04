@@ -11,11 +11,11 @@ export interface DashboardNextStep {
 export function DashboardLead({ step }: { step: DashboardNextStep }) {
   return (
     <section aria-label="Next step" className="dash-lead">
-      <span className="dash-label">Next step</span>
+      <span className="ui-label">Next step</span>
       <h2 className="dash-lead-title">{step.title}</h2>
       <p className="dash-lead-detail">{step.detail}</p>
       <div className="dash-lead-actions">
-        <Link className="dash-button dash-button-primary" href={step.action.href}>
+        <Link className="ui-button ui-button-primary" href={step.action.href}>
           {step.action.label}
           <ArrowRight aria-hidden="true" size={16} />
         </Link>
@@ -34,8 +34,8 @@ export function DashboardStat({
   value: number;
 }) {
   return (
-    <Link className="dash-card dash-stat" href={href}>
-      <span className="dash-label">{label}</span>
+    <Link className="ui-card dash-stat" href={href}>
+      <span className="ui-label">{label}</span>
       <strong className="dash-stat-value">{value}</strong>
     </Link>
   );
