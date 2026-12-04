@@ -134,15 +134,15 @@ export function TournamentRegistration({
 
       <div className="ui-form-grid">
         <label className="ui-field">
-          <span>Contact email</span>
+          <span>Contact email (optional)</span>
           <input
             className="ui-input"
             onChange={(event) => setContactEmail(event.target.value)}
-            placeholder={reg.data?.currentProfile.email ?? "captain@team.gg"}
+            placeholder="captain@team.gg"
             type="email"
             value={contactEmail}
           />
-          <span className="ui-field-hint">Leave empty to use your account email.</span>
+          <span className="ui-field-hint">Where the organizer can reach your team.</span>
         </label>
         <label className="ui-field ui-field-wide">
           <span>Message to the organizer</span>
