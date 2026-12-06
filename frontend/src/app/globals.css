@@ -4242,33 +4242,209 @@ textarea:focus {
   text-transform: uppercase;
 }
 
-.public-analytics-preview-premium {
-  display: grid;
-  gap: 14px;
+/* Analytics preview: the stats pages' look (their tiles, the hero portrait, the team logo), each card linked to its
+   page. HeroIcon's and TeamLogo's own styles live with /stats, so the few they need are set here. */
+.public-preview-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
 }
 
-.public-analytics-preview-premium .public-glass-card {
-  display: grid;
-  gap: 9px;
-  min-height: 0;
-  padding: 20px;
-  border-left: 3px solid rgba(123, 209, 248, 0.72);
-  background:
-    linear-gradient(135deg, rgba(10, 10, 10, 0.78), rgba(24, 10, 9, 0.68)),
-    rgba(18, 18, 18, 0.68);
-}
-
-.public-analytics-preview-premium .public-glass-card span {
-  color: #7bd1f8;
-  font-size: 0.68rem;
+.public-preview-more {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: #ffb3ac;
+  font-size: 0.76rem;
   font-weight: 900;
   letter-spacing: 0.08em;
+  text-decoration: none;
   text-transform: uppercase;
 }
 
-.public-analytics-preview-premium .public-glass-card h3 {
-  color: #f9dcd9;
-  font-size: 1.42rem;
+.public-preview-more:hover {
+  color: var(--ops-text);
+}
+
+.public-preview-scope {
+  margin: 6px 0 18px;
+  color: var(--ops-muted);
+  font-size: 0.8125rem;
+}
+
+.public-preview-list {
+  display: grid;
+  gap: 12px;
+}
+
+.public-preview-card {
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 16px;
+  min-width: 0;
+  padding: 14px 16px;
+  border: 1px solid var(--ops-line-soft);
+  border-radius: 8px;
+  background: var(--ops-surface);
+  color: var(--ops-text);
+  text-decoration: none;
+  transition:
+    border-color 160ms ease,
+    background 160ms ease;
+}
+
+a.public-preview-card:hover {
+  border-color: rgba(255, 179, 172, 0.28);
+  background: var(--ops-surface-low);
+}
+
+a.public-preview-card:focus-visible {
+  outline: 2px solid var(--ops-primary);
+  outline-offset: 2px;
+}
+
+.public-preview-media {
+  display: grid;
+  place-items: center;
+  width: 96px;
+  height: 54px;
+  overflow: hidden;
+  border-radius: 6px;
+  background: var(--ops-surface-elevated);
+}
+
+.public-preview-media .an-hero-icon,
+.public-preview-media .st-team-logo {
+  display: inline-grid;
+  place-items: center;
+  overflow: hidden;
+  color: var(--ops-muted);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+/* HeroIcon sets a square size inline; the card shows the 16:9 portrait whole, as the hero page does. */
+.public-preview-media .an-hero-icon {
+  width: 96px !important;
+  height: 54px !important;
+}
+
+.public-preview-media img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.public-preview-glyph {
+  display: grid;
+  place-items: center;
+  color: #ffb3ac;
+}
+
+.public-preview-text {
+  display: grid;
+  min-width: 0;
+  gap: 4px;
+}
+
+.public-preview-label {
+  color: var(--ops-muted);
+  font-size: 0.75rem;
+  font-weight: 500;
+}
+
+.public-preview-title {
+  overflow: hidden;
+  color: var(--ops-text);
+  font-size: 1.25rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.public-preview-note {
+  color: var(--ops-muted);
+  font-size: 0.8125rem;
+  line-height: 1.5;
+}
+
+.public-preview-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+  margin: 4px 0 0;
+}
+
+.public-preview-stats div {
+  display: grid;
+  gap: 2px;
+}
+
+.public-preview-stats dt {
+  color: var(--ops-muted);
+  font-size: 0.6875rem;
+}
+
+.public-preview-stats dd {
+  margin: 0;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.public-preview-arrow {
+  color: var(--ops-muted);
+  transition:
+    color 160ms ease,
+    transform 160ms ease;
+}
+
+a.public-preview-card:hover .public-preview-arrow {
+  color: var(--ops-text);
+  transform: translateX(2px);
+}
+
+@media (max-width: 520px) {
+  .public-preview-card {
+    grid-template-columns: 72px minmax(0, 1fr);
+    gap: 12px;
+    padding: 12px;
+  }
+
+  .public-preview-media {
+    width: 72px;
+    height: 40px;
+  }
+
+  .public-preview-media .an-hero-icon {
+    width: 72px !important;
+    height: 40px !important;
+  }
+
+  .public-preview-media .st-team-logo {
+    width: 40px !important;
+    height: 40px !important;
+  }
+
+  .public-preview-arrow {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .public-preview-card,
+  .public-preview-arrow {
+    transition: none;
+  }
+
+  a.public-preview-card:hover .public-preview-arrow {
+    transform: none;
+  }
 }
 
 .public-final-cta {
