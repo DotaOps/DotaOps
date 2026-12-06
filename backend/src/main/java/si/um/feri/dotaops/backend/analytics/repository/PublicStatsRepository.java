@@ -128,10 +128,10 @@ public class PublicStatsRepository {
             """;
 
     /** A position counts only when the position model was sure enough (analytics plan, section 5). */
-    private static final String CONFIDENT_POSITION = "position_confidence in ('high', 'medium')";
+    static final String CONFIDENT_POSITION = "position_confidence in ('high', 'medium')";
 
     /** Per-row averages shared by the heroes and players tables (aliases of {@link #mapAverages}). */
-    private static final String ROW_AVERAGES = """
+    static final String ROW_AVERAGES = """
               round(avg(kills), 2) as avg_kills,
               round(avg(deaths), 2) as avg_deaths,
               round(avg(assists), 2) as avg_assists,
@@ -156,6 +156,22 @@ public class PublicStatsRepository {
 
     public PublicStatsPage<PublicHeroStats> findHeroes(PublicStatsQuery query) {
         Sql sql = new Sql();
+        appendHeroResult(sql, query);
+        return page(sql, query, HERO_SORTS, this::mapHero);
+    }
+
+    /**
+     * The {@code row} of a hero page ({@code docs/public-analytics-api.md} section 15): the item the table would
+     * list for this hero with the same filters (null when it would not), and the table's scope.
+     */
+    public ScopedRow<PublicHeroStats> findHeroRow(PublicStatsQuery query, UUID id) {
+        Sql sql = new Sql();
+        appendHeroResult(sql, query);
+        return single(sql, id, this::mapHero);
+    }
+
+    /** The CTEs of the heroes table up to {@code result}, one row per hero before {@code minGames} and {@code q}. */
+    private void appendHeroResult(Sql sql, PublicStatsQuery query) {
         appendCountedAndScope(sql, query);
         sql.append("""
                 , hero_rows as (
@@ -268,12 +284,26 @@ public class PublicStatsRepository {
                     """);
         }
         sql.append(")\n");
-
-        return page(sql, query, HERO_SORTS, this::mapHero);
     }
 
     public PublicStatsPage<PublicPlayerStats> findPlayers(PublicStatsQuery query) {
         Sql sql = new Sql();
+        appendPlayerResult(sql, query);
+        return page(sql, query, PLAYER_SORTS, this::mapPlayer);
+    }
+
+    /**
+     * The {@code row} of a player page ({@code docs/public-analytics-api.md} section 15): the item the table would
+     * list for this player with the same filters (null when it would not), and the table's scope.
+     */
+    public ScopedRow<PublicPlayerStats> findPlayerRow(PublicStatsQuery query, UUID id) {
+        Sql sql = new Sql();
+        appendPlayerResult(sql, query);
+        return single(sql, id, this::mapPlayer);
+    }
+
+    /** The CTEs of the players table up to {@code result}, one row per player before {@code minGames} and {@code q}. */
+    private void appendPlayerResult(Sql sql, PublicStatsQuery query) {
         appendCountedAndScope(sql, query);
         sql.append("""
                 , player_rows as (
@@ -319,6 +349,7 @@ public class PublicStatsRepository {
                     coalesce(nullif(btrim(p.display_name), ''), p.nickname) as name,
                     tm.id as team_id,
                     tm.name as team_name,
+                    tm.slug as team_slug,
                     tm.logo_url as team_logo_url,
                     s.games,
                     s.wins,
@@ -336,12 +367,26 @@ public class PublicStatsRepository {
                   left join player_position pp on pp.profile_id = s.profile_id
                 )
                 """);
-
-        return page(sql, query, PLAYER_SORTS, this::mapPlayer);
     }
 
     public PublicStatsPage<PublicTeamStats> findTeams(PublicStatsQuery query) {
         Sql sql = new Sql();
+        appendTeamResult(sql, query);
+        return page(sql, query, TEAM_SORTS, this::mapTeam);
+    }
+
+    /**
+     * The {@code row} of a team page ({@code docs/public-analytics-api.md} section 15): the item the table would
+     * list for this team with the same filters (null when it would not), and the table's scope.
+     */
+    public ScopedRow<PublicTeamStats> findTeamRow(PublicStatsQuery query, UUID id) {
+        Sql sql = new Sql();
+        appendTeamResult(sql, query);
+        return single(sql, id, this::mapTeam);
+    }
+
+    /** The CTEs of the teams table up to {@code result}, one row per team before {@code minGames} and {@code q}. */
+    private void appendTeamResult(Sql sql, PublicStatsQuery query) {
         appendCountedAndScope(sql, query);
         sql.append("""
                 , complete_games as (
@@ -403,6 +448,7 @@ public class PublicStatsRepository {
                     tm.id as row_id,
                     tm.name,
                     tm.tag,
+                    tm.slug,
                     tm.logo_url,
                     s.games,
                     s.wins,
@@ -419,8 +465,6 @@ public class PublicStatsRepository {
                   join public.teams tm on tm.id = s.team_id
                 )
                 """);
-
-        return page(sql, query, TEAM_SORTS, this::mapTeam);
     }
 
     public PublicStatsFilterOptions findFilterOptions() {
@@ -448,7 +492,7 @@ public class PublicStatsRepository {
         Sql teams = new Sql();
         appendCounted(teams, everything);
         teams.append("""
-                select tm.id, tm.name, tm.tag, tm.logo_url
+                select tm.id, tm.name, tm.tag, tm.slug, tm.logo_url
                 from public.teams tm
                 where tm.id in (select team_id from counted where team_id is not null)
                 order by lower(tm.name) collate "C", tm.name collate "C", tm.id
@@ -478,6 +522,7 @@ public class PublicStatsRepository {
                         resultSet.getObject("id", UUID.class),
                         resultSet.getString("name"),
                         resultSet.getString("tag"),
+                        resultSet.getString("slug"),
                         resultSet.getString("logo_url"))),
                 heroes.query(jdbcTemplate, (resultSet, rowNumber) -> new PublicStatsFilterOptions.Hero(
                         resultSet.getObject("id", UUID.class),
@@ -492,7 +537,7 @@ public class PublicStatsRepository {
      * ({@code scope_games}; with a team filter only that team's games) and {@code scope}, their count with and
      * without a recorded draft.
      */
-    private void appendCountedAndScope(Sql sql, PublicStatsQuery query) {
+    void appendCountedAndScope(Sql sql, PublicStatsQuery query) {
         appendCounted(sql, query);
         sql.append("""
                 , scope_games as (
@@ -514,7 +559,15 @@ public class PublicStatsRepository {
                 """);
     }
 
-    private void appendCounted(Sql sql, PublicStatsQuery query) {
+    void appendCounted(Sql sql, PublicStatsQuery query) {
+        appendCounted(sql, query, null);
+    }
+
+    /**
+     * {@code counted} limited by one more condition on the aliases of {@link #PUBLIC_ROWS}, so a detail page reads only
+     * the rows of its entity; {@code parameters} are bound in order.
+     */
+    void appendCounted(Sql sql, PublicStatsQuery query, String condition, Object... parameters) {
         sql.append("""
                 with counted as (
                   select
@@ -556,6 +609,9 @@ public class PublicStatsRepository {
         }
         if (query.patchId() != null) {
             sql.append("    and mg.patch_id = ?\n", query.patchId());
+        }
+        if (condition != null) {
+            sql.append("    and (" + condition + ")\n", parameters);
         }
         sql.append(")\n");
     }
@@ -630,6 +686,23 @@ public class PublicStatsRepository {
         return new PublicStatsPage<>(List.copyOf(items), totalElements[0], scope[0], query);
     }
 
+    /** The scope and the {@code result} row with this id, if there is one. */
+    private <T> ScopedRow<T> single(Sql sql, UUID id, RowMapper<T> mapper) {
+        sql.append("""
+                select
+                  sc.games as scope_games,
+                  sc.games_with_draft as scope_games_with_draft,
+                  pick.*
+                from scope sc
+                left join lateral (select * from result where row_id = ?) pick on true
+                """, id);
+
+        List<ScopedRow<T>> rows = sql.query(jdbcTemplate, (resultSet, rowNumber) -> new ScopedRow<>(
+                new PublicStatsScope(resultSet.getInt("scope_games"), resultSet.getInt("scope_games_with_draft")),
+                resultSet.getObject("row_id") == null ? null : mapper.mapRow(resultSet, rowNumber)));
+        return rows.get(0);
+    }
+
     /**
      * The sort column in the requested direction with nulls last, then the name (lower case first, both by code
      * point, so the order does not depend on the database locale), then the id.
@@ -690,6 +763,7 @@ public class PublicStatsRepository {
                 resultSet.getString("name"),
                 resultSet.getObject("team_id", UUID.class),
                 resultSet.getString("team_name"),
+                resultSet.getString("team_slug"),
                 resultSet.getString("team_logo_url"),
                 resultSet.getInt("games"),
                 resultSet.getInt("wins"),
@@ -716,6 +790,7 @@ public class PublicStatsRepository {
                 resultSet.getObject("row_id", UUID.class),
                 resultSet.getString("name"),
                 resultSet.getString("tag"),
+                resultSet.getString("slug"),
                 resultSet.getString("logo_url"),
                 resultSet.getInt("games"),
                 resultSet.getInt("wins"),
@@ -776,6 +851,10 @@ public class PublicStatsRepository {
             BigDecimal healing,
             BigDecimal netWorth
     ) {
+    }
+
+    /** A table's scope and one of its rows; {@code row} is null when the table would not list the entity. */
+    public record ScopedRow<T>(PublicStatsScope scope, T row) {
     }
 
     /** SQL text with its positional parameters in order. */

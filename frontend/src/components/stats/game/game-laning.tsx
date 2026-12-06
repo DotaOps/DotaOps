@@ -1,5 +1,7 @@
 "use client";
 
+import Link from "next/link";
+
 import { HeroIcon } from "@/components/analytics/hero-icon";
 import { GameSection, NotParsed, PlayerIdentity } from "@/components/stats/game/game-parts";
 import type { GameLaning, GamePlayer, GameSide, PublicGame } from "@/lib/public-game-data";
@@ -10,6 +12,7 @@ import {
   formatPct,
   formatSigned,
   formatSlash,
+  gamePlayerHref,
   heroLabel,
   playerLabel,
   sideLabel,
@@ -232,6 +235,7 @@ function PlayerLaningTable({ game, laning }: Readonly<{ game: PublicGame; laning
 
 function LaningBody({ game, laning }: Readonly<{ game: PublicGame; laning: GameLaning }>) {
   const blood = firstBlood(game, game.objectives);
+  const bloodPlayerHref = gamePlayerHref(blood.player?.player ?? null);
   const cards = laneCards(laning, game.players);
   const unlaned = unlanedPlayers(laning, game.players);
   const missingAtTen = game.players.some((player) => player.laning?.kills10 === null || player.laning?.gold5 === null);
@@ -245,7 +249,19 @@ function LaningBody({ game, laning }: Readonly<{ game: PublicGame; laning: GameL
           <span>
             {" "}
             by {heroLabel(blood.player.hero)}
-            {blood.player.player ? ` (${playerLabel(blood.player.player)})` : ""}
+            {blood.player.player ? (
+              <>
+                {" ("}
+                {bloodPlayerHref ? (
+                  <Link className="gm-entity-link" href={bloodPlayerHref} prefetch={false}>
+                    {playerLabel(blood.player.player)}
+                  </Link>
+                ) : (
+                  playerLabel(blood.player.player)
+                )}
+                {")"}
+              </>
+            ) : null}
             {blood.sideText ? `, ${blood.sideText}` : ""}
           </span>
         ) : blood.sideText ? (

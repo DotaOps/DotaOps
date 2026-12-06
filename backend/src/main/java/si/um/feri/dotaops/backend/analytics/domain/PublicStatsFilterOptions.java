@@ -19,7 +19,7 @@ public record PublicStatsFilterOptions(
     public record Patch(int id, String name) {
     }
 
-    public record Team(UUID id, String name, String tag, String logoUrl) {
+    public record Team(UUID id, String name, String tag, String slug, String logoUrl) {
     }
 
     /** A hero with at least one counted row; {@code name} is the localized name. */

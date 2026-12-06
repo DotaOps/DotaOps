@@ -1,6 +1,7 @@
 "use client";
 
 import { ArrowDown, ArrowUp, ArrowUpDown, ChevronLeft, ChevronRight, Copy, Download } from "lucide-react";
+import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 
@@ -8,6 +9,7 @@ import { HeroIcon } from "@/components/analytics/hero-icon";
 import { TeamLogo } from "@/components/stats/team-logo";
 import { EmptyState } from "@/components/ui/ui";
 import type { StatsPageInfo, StatsScope, StatsTableResult } from "@/lib/public-stats-data";
+import type { StatsDetailScope } from "@/lib/public-stats-paths";
 import {
   DRAFT_RATE_KEYS,
   HERO_STATS_COLUMNS,
@@ -17,13 +19,16 @@ import {
   TEAM_STATS_COLUMNS,
   cellValue,
   formatStatsValue,
+  heroRowHref,
   isSmallSample,
+  playerRowHrefs,
   statsColorScale,
   statsCsvFileName,
   statsDelimited,
   statsTint,
   statsViewColumns,
   statsViewOf,
+  teamRowHref,
   type StatsColumn
 } from "@/lib/public-stats-table";
 import {
@@ -112,12 +117,21 @@ function headerTitle<Row>(column: StatsColumn<Row>, scope: StatsScope) {
   return name;
 }
 
-function NameCell({ children, icon }: Readonly<{ children: ReactNode; icon?: ReactNode }>) {
-  return (
-    <span className="st-name">
+/** A name with its icon; with `href`, both are one link to the hero, player or team page. */
+function NameCell({ children, href, icon }: Readonly<{ children: ReactNode; href?: string | null; icon?: ReactNode }>) {
+  const content = (
+    <>
       {icon}
       <span className="st-name-text">{children}</span>
-    </span>
+    </>
+  );
+
+  return href ? (
+    <Link className="st-name st-name-link" href={href} prefetch={false}>
+      {content}
+    </Link>
+  ) : (
+    <span className="st-name">{content}</span>
   );
 }
 
@@ -513,8 +527,15 @@ function TableSection<Row extends { games: number | null }>({
   );
 }
 
-/** The loaded table of the active tab: the columns and name cells differ per tab. */
-export function StatsResults({ controls, result }: Readonly<{ controls: TableControls; result: StatsTableResult }>) {
+/**
+ * The loaded table of the active tab: the columns and name cells differ per tab. Hero, player and team names link to
+ * their pages with `linkScope`, the table's tournament, patch and time range.
+ */
+export function StatsResults({
+  controls,
+  linkScope,
+  result
+}: Readonly<{ controls: TableControls; linkScope: StatsDetailScope; result: StatsTableResult }>) {
   switch (result.tab) {
     case "heroes":
       return (
@@ -523,7 +544,10 @@ export function StatsResults({ controls, result }: Readonly<{ controls: TableCon
           controls={controls}
           identityCell={(row, column) =>
             column.key === "name" ? (
-              <NameCell icon={<HeroIcon iconUrl={row.iconUrl} name={row.name} size={24} />}>
+              <NameCell
+                href={heroRowHref(row, linkScope)}
+                icon={<HeroIcon iconUrl={row.iconUrl} name={row.name} size={24} />}
+              >
                 {row.name ?? "Unknown hero"}
               </NameCell>
             ) : undefined
@@ -541,12 +565,15 @@ export function StatsResults({ controls, result }: Readonly<{ controls: TableCon
           controls={controls}
           identityCell={(row, column) => {
             if (column.key === "name") {
-              return <NameCell>{row.name ?? "Unknown player"}</NameCell>;
+              return <NameCell href={playerRowHrefs(row, linkScope).player}>{row.name ?? "Unknown player"}</NameCell>;
             }
 
             if (column.key === "teamName" && row.teamName) {
               return (
-                <NameCell icon={<TeamLogo logoUrl={row.teamLogoUrl} name={row.teamName} size={20} />}>
+                <NameCell
+                  href={playerRowHrefs(row, linkScope).team}
+                  icon={<TeamLogo logoUrl={row.teamLogoUrl} name={row.teamName} size={20} />}
+                >
                   {row.teamName}
                 </NameCell>
               );
@@ -567,7 +594,10 @@ export function StatsResults({ controls, result }: Readonly<{ controls: TableCon
           controls={controls}
           identityCell={(row, column) =>
             column.key === "name" ? (
-              <NameCell icon={<TeamLogo logoUrl={row.logoUrl} name={row.name} size={24} />}>
+              <NameCell
+                href={teamRowHref(row, linkScope)}
+                icon={<TeamLogo logoUrl={row.logoUrl} name={row.name} size={24} />}
+              >
                 {row.name ?? "Unknown team"}
               </NameCell>
             ) : undefined

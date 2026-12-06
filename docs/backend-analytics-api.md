@@ -39,6 +39,9 @@ Stanje 4. 12. 2026 (benchmarki dodani 6. 12. 2026), preverjeno proti kontrolerje
 | `/api/public/stats/players` | javno | `PublicStatsController` | Javna tabela igralcev |
 | `/api/public/stats/teams` | javno | `PublicStatsController` | Javna tabela ekip |
 | `/api/public/stats/filters` | javno | `PublicStatsController` | Vrednosti filtrov strani `/stats` |
+| `/api/public/stats/heroes/{slug}` | javno | `PublicStatsController` | Javna stran heroja `/stats/heroes/{slug}`; heroj brez javne sledi vrne `404` |
+| `/api/public/stats/players/{profileId}` | javno | `PublicStatsController` | Javna stran igralca `/stats/players/{profileId}`; profil brez javne igre vrne `404` |
+| `/api/public/stats/teams/{slug}` | javno | `PublicStatsController` | Javna stran ekipe `/stats/teams/{slug}`; ekipa brez javne igre vrne `404` |
 | `/api/public/games` | javno | `PublicGamesController` | Javni seznam iger, zavihek Matches na `/stats` in povezave s strani turnirja |
 | `/api/public/games/{dotaMatchId}` | javno | `PublicGamesController` | Javna stran igre `/stats/matches/{dotaMatchId}`; nejavna igra vrne `404` |
 | `/api/organizer/lookups/tournaments` | `ORGANIZER`, `ADMIN` | `AnalyticsLookupController` | Upravljani turnirji |
@@ -309,6 +312,14 @@ tedaj, ko jo tabele stejejo (`PublicStatsRepository.PUBLIC_ROWS`). Seznam je ure
 igre pa vrne glavo, serijo, draft, tabelo igralcev s predmeti, cilje, casovnico (V42), laning in buildi. Igra brez V42
 podatkov ima `state: PARTIAL` in `null` v teh delih. Pogodba je v [public-analytics-api.md](public-analytics-api.md)
 (razdelki 10-14), preverja jo `tools/replay/recompute_games.py`.
+
+`GET /api/public/stats/heroes/{slug}`, `/players/{profileId}` in `/teams/{slug}` (faza 4) vrnejo stran heroja,
+igralca ali ekipe iz istih stetih vrstic kot tabele (`PublicDetailRepository`), s filtri po turnirju, casu in patchu.
+`row` je natanko vrstica tabele za to entiteto. Stran obstaja samo za entiteto z javno sledjo brez filtrov (heroj s
+steto vrstico ali banom v javni igri, igralec ali ekipa s steto vrstico); vse drugo je `404 RESOURCE_NOT_FOUND`, zato
+zasebni profil ali ekipa nista nikoli razkrita. Clanstvo v ekipi (`team_members`) ni javno: ekipa pokaze igralce, kot
+so igrali, in oznaci postavo zadnje igre. Pogodba je v [public-analytics-api.md](public-analytics-api.md) (razdelki
+15-19).
 
 Rate limit: vse `/api/public/**` poti skupaj dovolijo privzeto 600 zahtev na minuto in IP naslov
 (`DOTAOPS_PUBLIC_API_REQUESTS_PER_MINUTE`). Cez mejo je odgovor `429` s `code: RATE_LIMITED`, preden se izvede

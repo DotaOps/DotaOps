@@ -85,7 +85,13 @@ public class HeroSyncService {
                 slug,
                 hero.roles(),
                 HERO_ASSET_BASE_URL + "/" + assetName + ".png",
-                HERO_ASSET_BASE_URL + "/icons/" + assetName + ".png");
+                HERO_ASSET_BASE_URL + "/icons/" + assetName + ".png",
+                trimmedOrNull(hero.primaryAttr()),
+                trimmedOrNull(hero.attackType()));
+    }
+
+    private static String trimmedOrNull(String value) {
+        return StringUtils.hasText(value) ? value.trim() : null;
     }
 
     private String assetName(String openDotaName) {

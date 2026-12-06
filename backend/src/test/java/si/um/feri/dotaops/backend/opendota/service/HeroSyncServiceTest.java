@@ -57,7 +57,9 @@ class HeroSyncServiceTest {
                 108,
                 "npc_dota_hero_abyssal_underlord",
                 "Underlord",
-                List.of("Support", "Nuker"))));
+                List.of("Support", "Nuker"),
+                " str ",
+                "Melee")));
         when(heroRepository.existsByDotaHeroId(108)).thenReturn(false);
         when(heroRepository.upsert(any(HeroUpsertCommand.class))).thenReturn(storedHero("Underlord"));
         ArgumentCaptor<HeroUpsertCommand> commandCaptor = ArgumentCaptor.forClass(HeroUpsertCommand.class);
@@ -71,6 +73,8 @@ class HeroSyncServiceTest {
         assertThat(command.localizedName()).isEqualTo("Underlord");
         assertThat(command.slug()).isEqualTo("abyssal-underlord");
         assertThat(command.roles()).containsExactly("Support", "Nuker");
+        assertThat(command.primaryAttr()).isEqualTo("str");
+        assertThat(command.attackType()).isEqualTo("Melee");
         assertThat(command.imageUrl())
                 .isEqualTo("https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/abyssal_underlord.png");
         assertThat(command.iconUrl())
@@ -96,7 +100,9 @@ class HeroSyncServiceTest {
                 1,
                 "npc_dota_hero_antimage",
                 localizedName,
-                List.of("Carry", "Escape"));
+                List.of("Carry", "Escape"),
+                "agi",
+                "Melee");
     }
 
     private static Hero storedHero(String localizedName) {

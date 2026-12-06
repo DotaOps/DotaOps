@@ -9,7 +9,9 @@ public record HeroUpsertCommand(
         String slug,
         List<String> roles,
         String imageUrl,
-        String iconUrl
+        String iconUrl,
+        String primaryAttr,
+        String attackType
 ) {
 
     public HeroUpsertCommand {

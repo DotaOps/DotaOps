@@ -40,8 +40,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  *   <li>G4: cancelled with a winner; G5: no winner yet.</li>
  * </ul>
  * A's players play heroes 0-4 and B's heroes 5-9 in every game. The same teams also play in a private tournament and in
- * a public tournament still in draft, and A's first player has a standalone game; none of these may count. Everything
- * runs in a rolled-back transaction that the requests join.
+ * a public tournament still in draft, and A's first player has a standalone game; none of these may count. For the
+ * detail pages (sections 15-19) there are also heroes 11 (no rows) and 12 (banned only in the private tournament), a team
+ * C that played only in the private tournament and a profile with only a standalone game; none of them has a page.
+ * Everything runs in a rolled-back transaction that the requests join.
  */
 @SpringBootTest(classes = si.um.feri.dotaops.backend.BackendApplication.class)
 @AutoConfigureMockMvc
@@ -156,6 +158,7 @@ class PublicStatsIntegrationTest extends PostgresIntegrationTestSupport {
                     .andExpect(player(f.aPlayers.get(0), "name").value(f.carryName))
                     .andExpect(player(f.aPlayers.get(0), "teamId").value(f.teamA.toString()))
                     .andExpect(player(f.aPlayers.get(0), "teamName").value(f.teamAName))
+                    .andExpect(player(f.aPlayers.get(0), "teamSlug").value(f.teamASlug()))
                     .andExpect(player(f.aPlayers.get(0), "games").value(3))
                     .andExpect(player(f.aPlayers.get(0), "wins").value(2))
                     .andExpect(player(f.aPlayers.get(0), "winRate").value(66.67))
@@ -206,6 +209,7 @@ class PublicStatsIntegrationTest extends PostgresIntegrationTestSupport {
                     .andExpect(team(f.teamA, "seriesWins").value(1))
                     .andExpect(team(f.teamA, "seriesLosses").value(0))
                     .andExpect(team(f.teamA, "tag").value("SA"))
+                    .andExpect(team(f.teamA, "slug").value(f.teamASlug()))
                     // Team sums per game: kills 25 and 15, deaths 10 and 20, GPM 2500 in both.
                     .andExpect(team(f.teamA, "avgKills").value(20.0))
                     .andExpect(team(f.teamA, "avgDeaths").value(15.0))
@@ -251,6 +255,9 @@ class PublicStatsIntegrationTest extends PostgresIntegrationTestSupport {
                     .andExpect(jsonPath("$.data.tournaments[*].id", not(hasItem(f.privateTournament.toString()))))
                     .andExpect(jsonPath("$.data.tournaments[*].id", not(hasItem(f.draftTournament.toString()))))
                     .andExpect(jsonPath("$.data.teams[*].id", hasItem(f.teamA.toString())))
+                    .andExpect(jsonPath("$.data.teams[?(@.id == '%s')].slug".formatted(f.teamA))
+                            .value(hasItem(f.teamASlug())))
+                    .andExpect(jsonPath("$.data.teams[*].id", not(hasItem(f.teamC.toString()))))
                     .andExpect(jsonPath("$.data.patches[*].id", hasItem(61)))
                     // Heroes with a counted row; hero 10 was only banned, so the games filter does not offer it.
                     .andExpect(jsonPath("$.data.heroes[*].id", hasItem(f.heroes.get(0).toString())))
@@ -304,6 +311,188 @@ class PublicStatsIntegrationTest extends PostgresIntegrationTestSupport {
     }
 
     @Test
+    void heroPageShowsRowPositionsPlayersAndTeams() {
+        rolledBack(f -> {
+            String tournament = f.publicTournament.toString();
+            perform(get("/api/public/stats/heroes/{slug}", f.heroSlug(0)).param("tournamentId", tournament))
+                    .andExpect(status().isOk())
+                    .andExpect(header().string("Cache-Control", containsString("max-age=60")))
+                    .andExpect(jsonPath("$.data.hero.id").value(f.heroes.get(0).toString()))
+                    .andExpect(jsonPath("$.data.hero.slug").value(f.heroSlug(0)))
+                    .andExpect(jsonPath("$.data.hero.roles", hasSize(0)))
+                    .andExpect(jsonPath("$.data.scope.games").value(3))
+                    .andExpect(jsonPath("$.data.scope.gamesWithDraft").value(2))
+                    .andExpect(jsonPath("$.data.row.heroId").value(f.heroes.get(0).toString()))
+                    .andExpect(jsonPath("$.data.row.games").value(3))
+                    .andExpect(jsonPath("$.data.row.kda").value(5.29))
+                    // G1 and G2 at high confidence; G3 is low, so it is unassigned. 3 = 2 + 1.
+                    .andExpect(jsonPath("$.data.positions", hasSize(1)))
+                    .andExpect(jsonPath("$.data.positions[0].position").value(1))
+                    .andExpect(jsonPath("$.data.positions[0].games").value(2))
+                    .andExpect(jsonPath("$.data.positions[0].wins").value(1))
+                    .andExpect(jsonPath("$.data.positions[0].winRate").value(50.0))
+                    // Kills 5 + 3, assists 10 + 6, deaths 2 + 4.
+                    .andExpect(jsonPath("$.data.positions[0].kda").value(4.0))
+                    .andExpect(jsonPath("$.data.positions[0].avgGpm").value(500.0))
+                    .andExpect(jsonPath("$.data.unassignedGames").value(1))
+                    .andExpect(jsonPath("$.data.players", hasSize(1)))
+                    .andExpect(jsonPath("$.data.players[0].player.profileId").value(f.aPlayers.get(0).toString()))
+                    .andExpect(jsonPath("$.data.players[0].player.name").value(f.carryName))
+                    .andExpect(jsonPath("$.data.players[0].team.slug").value(f.teamASlug()))
+                    .andExpect(jsonPath("$.data.players[0].games").value(3))
+                    .andExpect(jsonPath("$.data.players[0].winRate").value(66.67))
+                    .andExpect(jsonPath("$.data.teams", hasSize(1)))
+                    .andExpect(jsonPath("$.data.teams[0].team.id").value(f.teamA.toString()))
+                    .andExpect(jsonPath("$.data.teams[0].picks").value(3))
+                    .andExpect(jsonPath("$.data.teams[0].wins").value(2))
+                    .andExpect(jsonPath("$.data.teams[0].bans").value(0));
+
+            // Hero 10 was only banned: by A's side in G1, by B's side in G2. The private ban adds nothing.
+            perform(get("/api/public/stats/heroes/{slug}", f.heroSlug(10)).param("tournamentId", tournament))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.data.row.games").value(0))
+                    .andExpect(jsonPath("$.data.row.bans").value(2))
+                    .andExpect(jsonPath("$.data.positions", hasSize(0)))
+                    .andExpect(jsonPath("$.data.unassignedGames").value(0))
+                    .andExpect(jsonPath("$.data.players", hasSize(0)))
+                    .andExpect(jsonPath("$.data.teams", hasSize(2)))
+                    .andExpect(jsonPath("$.data.teams[0].team.id").value(f.teamA.toString()))
+                    .andExpect(jsonPath("$.data.teams[0].picks").value(0))
+                    .andExpect(jsonPath("$.data.teams[0].winRate").value(nullValue()))
+                    .andExpect(jsonPath("$.data.teams[0].bans").value(1))
+                    .andExpect(jsonPath("$.data.teams[1].team.id").value(f.teamB.toString()))
+                    .andExpect(jsonPath("$.data.teams[1].bans").value(1));
+
+            // Filters that leave nothing: the page still answers, with no row and empty lists.
+            perform(get("/api/public/stats/heroes/{slug}", f.heroSlug(0)).param("patchId", "999999"))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.data.scope.games").value(0))
+                    .andExpect(jsonPath("$.data.row").value(nullValue()))
+                    .andExpect(jsonPath("$.data.positions", hasSize(0)))
+                    .andExpect(jsonPath("$.data.players", hasSize(0)))
+                    .andExpect(jsonPath("$.data.teams", hasSize(0)));
+
+            // No public trace: no rows at all, or a ban only in the private tournament.
+            for (int hidden : List.of(11, 12)) {
+                perform(get("/api/public/stats/heroes/{slug}", f.heroSlug(hidden)))
+                        .andExpect(status().isNotFound())
+                        .andExpect(jsonPath("$.code").value("RESOURCE_NOT_FOUND"));
+            }
+        });
+    }
+
+    @Test
+    void playerPageShowsTeamsHeroesAndPositionsOfPublicGamesOnly() {
+        rolledBack(f -> {
+            UUID carry = f.aPlayers.get(0);
+            perform(get("/api/public/stats/players/{id}", carry).param("tournamentId", f.publicTournament.toString()))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.data.player.profileId").value(carry.toString()))
+                    .andExpect(jsonPath("$.data.player.name").value(f.carryName))
+                    .andExpect(jsonPath("$.data.player.nickname").doesNotExist())
+                    .andExpect(jsonPath("$.data.player.steamId").doesNotExist())
+                    .andExpect(jsonPath("$.data.scope.games").value(3))
+                    .andExpect(jsonPath("$.data.row.games").value(3))
+                    .andExpect(jsonPath("$.data.row.teamSlug").value(f.teamASlug()))
+                    .andExpect(jsonPath("$.data.teams", hasSize(1)))
+                    .andExpect(jsonPath("$.data.teams[0].team.id").value(f.teamA.toString()))
+                    .andExpect(jsonPath("$.data.teams[0].team.slug").value(f.teamASlug()))
+                    .andExpect(jsonPath("$.data.teams[0].games").value(3))
+                    .andExpect(jsonPath("$.data.teams[0].wins").value(2))
+                    .andExpect(jsonPath("$.data.teams[0].firstPlayedAt").isNotEmpty())
+                    .andExpect(jsonPath("$.data.teams[0].lastPlayedAt").isNotEmpty())
+                    .andExpect(jsonPath("$.data.noTeamGames").value(0))
+                    .andExpect(jsonPath("$.data.heroes", hasSize(1)))
+                    .andExpect(jsonPath("$.data.heroes[0].hero.id").value(f.heroes.get(0).toString()))
+                    .andExpect(jsonPath("$.data.heroes[0].games").value(3))
+                    .andExpect(jsonPath("$.data.heroes[0].kda").value(5.29))
+                    .andExpect(jsonPath("$.data.heroes[0].avgGpm").value(500.0))
+                    .andExpect(jsonPath("$.data.positions", hasSize(1)))
+                    .andExpect(jsonPath("$.data.positions[0].position").value(1))
+                    .andExpect(jsonPath("$.data.positions[0].games").value(2))
+                    .andExpect(jsonPath("$.data.positions[0].kda").doesNotExist())
+                    .andExpect(jsonPath("$.data.unassignedGames").value(1));
+
+            // Without filters the private, draft and standalone games still do not count.
+            perform(get("/api/public/stats/players/{id}", carry))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.data.row.games").value(3))
+                    .andExpect(jsonPath("$.data.teams", hasSize(1)))
+                    .andExpect(jsonPath("$.data.teams[0].games").value(3));
+
+            // A profile with only a standalone game, or none at all, has no page.
+            for (UUID hidden : List.of(f.standaloneOnlyProfile, UUID.randomUUID())) {
+                perform(get("/api/public/stats/players/{id}", hidden))
+                        .andExpect(status().isNotFound())
+                        .andExpect(jsonPath("$.code").value("RESOURCE_NOT_FOUND"));
+            }
+        });
+    }
+
+    @Test
+    void teamPageCountsCompleteGamesAndMarksEarlierPlayers() {
+        rolledBack(f -> {
+            // A substitute played A's fifth slot in G1 only; G2 is A's latest complete game.
+            UUID substitute = upsertProfile(UUID.randomUUID(), "player");
+            jdbcTemplate.update(
+                    "update public.match_players set profile_id = ? where match_game_id = ? and profile_id = ?",
+                    substitute, f.g1, f.aPlayers.get(4));
+
+            perform(get("/api/public/stats/teams/{slug}", f.teamASlug())
+                    .param("tournamentId", f.publicTournament.toString()))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.data.team.id").value(f.teamA.toString()))
+                    .andExpect(jsonPath("$.data.team.slug").value(f.teamASlug()))
+                    // The scope is A's games (G3 too); the numbers count only the complete G1 and G2.
+                    .andExpect(jsonPath("$.data.scope.games").value(3))
+                    .andExpect(jsonPath("$.data.scope.gamesWithDraft").value(2))
+                    .andExpect(jsonPath("$.data.row.teamId").value(f.teamA.toString()))
+                    .andExpect(jsonPath("$.data.row.slug").value(f.teamASlug()))
+                    .andExpect(jsonPath("$.data.row.games").value(2))
+                    .andExpect(jsonPath("$.data.players", hasSize(6)))
+                    .andExpect(jsonPath("$.data.players[0].games").value(2))
+                    .andExpect(jsonPath("$.data.players[4].player.profileId").value(f.aPlayers.get(4).toString()))
+                    .andExpect(jsonPath("$.data.players[4].games").value(1))
+                    .andExpect(jsonPath("$.data.players[4].inLatestLineup").value(true))
+                    .andExpect(jsonPath("$.data.players[5].player.profileId").value(substitute.toString()))
+                    .andExpect(jsonPath("$.data.players[5].inLatestLineup").value(false))
+                    .andExpect(teamPlayer(f.aPlayers.get(0), "wins").value(1))
+                    .andExpect(teamPlayer(f.aPlayers.get(0), "winRate").value(50.0))
+                    .andExpect(teamPlayer(f.aPlayers.get(0), "kda").value(4.0))
+                    .andExpect(teamPlayer(f.aPlayers.get(0), "mostPlayedPosition").value(1))
+                    .andExpect(teamPlayer(f.aPlayers.get(1), "mostPlayedPosition").value(hasItem(nullValue())))
+                    .andExpect(jsonPath("$.data.heroes", hasSize(5)))
+                    .andExpect(jsonPath("$.data.heroes[0].hero.id").value(f.heroes.get(0).toString()))
+                    .andExpect(jsonPath("$.data.heroes[0].games").value(2))
+                    .andExpect(jsonPath("$.data.heroes[0].wins").value(1))
+                    // B's heroes against A; wins and losses are A's.
+                    .andExpect(jsonPath("$.data.opponentPicks", hasSize(5)))
+                    .andExpect(jsonPath("$.data.opponentPicks[0].hero.id").value(f.heroes.get(5).toString()))
+                    .andExpect(jsonPath("$.data.opponentPicks[0].games").value(2))
+                    .andExpect(jsonPath("$.data.opponentPicks[0].wins").value(1))
+                    .andExpect(jsonPath("$.data.opponentPicks[0].losses").value(1))
+                    // Only B's ban in G2 was against A; A's own ban in G1 is not.
+                    .andExpect(jsonPath("$.data.opponentBans", hasSize(1)))
+                    .andExpect(jsonPath("$.data.opponentBans[0].hero.id").value(f.heroes.get(10).toString()))
+                    .andExpect(jsonPath("$.data.opponentBans[0].bans").value(1));
+
+            perform(get("/api/public/stats/teams/{slug}", f.teamASlug()).param("patchId", "999999"))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.data.scope.games").value(0))
+                    .andExpect(jsonPath("$.data.row").value(nullValue()))
+                    .andExpect(jsonPath("$.data.players", hasSize(0)))
+                    .andExpect(jsonPath("$.data.opponentBans", hasSize(0)));
+
+            // Team C played only in the private tournament.
+            for (String hidden : List.of("stats-c-" + f.suffix(), "no-such-team-" + f.suffix())) {
+                perform(get("/api/public/stats/teams/{slug}", hidden))
+                        .andExpect(status().isNotFound())
+                        .andExpect(jsonPath("$.code").value("RESOURCE_NOT_FOUND"));
+            }
+        });
+    }
+
+    @Test
     void invalidParametersAreBadRequests() throws Exception {
         List<RequestBuilder> invalid = new ArrayList<>(List.of(
                 get("/api/public/stats/heroes").param("sort", "steamId"),
@@ -321,6 +510,15 @@ class PublicStatsIntegrationTest extends PostgresIntegrationTestSupport {
                 get("/api/public/stats/teams").param("sort", "kda"),
                 get("/api/public/stats/teams").param("tournamentId", "not-a-uuid"),
                 get("/api/public/stats/teams")
+                        .param("from", "2026-12-02T00:00:00Z")
+                        .param("to", "2026-12-01T00:00:00Z"),
+                get("/api/public/stats/heroes/{slug}", "Anti_Mage"),
+                get("/api/public/stats/heroes/{slug}", "anti--mage"),
+                get("/api/public/stats/heroes/{slug}", "axe").param("patchId", "-1"),
+                get("/api/public/stats/teams/{slug}", "a".repeat(81)),
+                get("/api/public/stats/teams/{slug}", "team-a").param("tournamentId", "not-a-uuid"),
+                get("/api/public/stats/players/{id}", "not-a-uuid"),
+                get("/api/public/stats/players/{id}", UUID.randomUUID())
                         .param("from", "2026-12-02T00:00:00Z")
                         .param("to", "2026-12-01T00:00:00Z")));
         for (RequestBuilder request : invalid) {
@@ -342,6 +540,11 @@ class PublicStatsIntegrationTest extends PostgresIntegrationTestSupport {
 
     private static org.springframework.test.web.servlet.result.JsonPathResultMatchers team(UUID team, String field) {
         return jsonPath("$.data.items[?(@.teamId == '%s')].%s".formatted(team, field));
+    }
+
+    private static org.springframework.test.web.servlet.result.JsonPathResultMatchers teamPlayer(UUID profile,
+            String field) {
+        return jsonPath("$.data.players[?(@.player.profileId == '%s')].%s".formatted(profile, field));
     }
 
     private ResultActions perform(RequestBuilder request) throws Exception {
@@ -366,7 +569,7 @@ class PublicStatsIntegrationTest extends PostgresIntegrationTestSupport {
     private Fixture seed() {
         String suffix = Long.toString(ThreadLocalRandom.current().nextLong(1_000_000L, 9_999_999L));
         List<UUID> heroes = new ArrayList<>();
-        for (int index = 0; index <= 10; index++) {
+        for (int index = 0; index <= 12; index++) {
             heroes.add(insertHero(suffix, index));
         }
         List<UUID> aPlayers = new ArrayList<>();
@@ -385,6 +588,9 @@ class PublicStatsIntegrationTest extends PostgresIntegrationTestSupport {
         UUID teamB = jdbcTemplate.queryForObject(
                 "insert into public.teams (name, slug, tag) values (?, ?, 'SB') returning id",
                 UUID.class, "Stats B " + suffix, "stats-b-" + suffix);
+        UUID teamC = jdbcTemplate.queryForObject(
+                "insert into public.teams (name, slug, tag) values (?, ?, 'SC') returning id",
+                UUID.class, "Stats C " + suffix, "stats-c-" + suffix);
         Sides aRadiant = new Sides(teamA, aPlayers, heroes.subList(0, 5), teamB, bPlayers, heroes.subList(5, 10), teamA);
         Sides bRadiant = new Sides(teamB, bPlayers, heroes.subList(5, 10), teamA, aPlayers, heroes.subList(0, 5), teamA);
 
@@ -418,11 +624,18 @@ class PublicStatsIntegrationTest extends PostgresIntegrationTestSupport {
             UUID hiddenGame = insertGame(hiddenSeries, 1, "finished", teamA, aRadiant, 4, 60, 2000);
             insertRows(hiddenSeries, hiddenGame, aRadiant, true, 10, new int[] {9, 9, 9}, new int[] {9, 9, 9});
             insertDraft(hiddenGame, aRadiant, heroes.get(10), "DIRE");
+            insertDraftRow(hiddenGame, 99, false, "RADIANT", heroes.get(12));
         }
+        UUID privateSeries = insertMatch(privateTournament, teamC, teamB, "finished", teamC);
+        Sides cRadiant = new Sides(teamC, aPlayers, heroes.subList(0, 5), teamB, bPlayers, heroes.subList(5, 10), teamA);
+        UUID privateGame = insertGame(privateSeries, 2, "finished", teamC, cRadiant, 4, 60, 2000);
+        insertRows(privateSeries, privateGame, cRadiant, true, 10, new int[] {9, 9, 9}, new int[] {9, 9, 9});
         insertStandaloneGame(aPlayers.get(0), heroes.get(0));
+        UUID standaloneOnly = upsertProfile(UUID.randomUUID(), "player");
+        insertStandaloneGame(standaloneOnly, heroes.get(0));
 
-        return new Fixture(publicTournament, privateTournament, draftTournament, teamA, teamAName, teamB, aPlayers,
-                bPlayers, heroes, carryName);
+        return new Fixture(publicTournament, privateTournament, draftTournament, teamA, teamAName, teamB, teamC,
+                aPlayers, bPlayers, heroes, carryName, suffix, standaloneOnly, g1, g2);
     }
 
     private UUID insertHero(String suffix, int index) {
@@ -629,10 +842,23 @@ class PublicStatsIntegrationTest extends PostgresIntegrationTestSupport {
             UUID teamA,
             String teamAName,
             UUID teamB,
+            UUID teamC,
             List<UUID> aPlayers,
             List<UUID> bPlayers,
             List<UUID> heroes,
-            String carryName
+            String carryName,
+            String suffix,
+            UUID standaloneOnlyProfile,
+            UUID g1,
+            UUID g2
     ) {
+
+        String teamASlug() {
+            return "stats-a-" + suffix;
+        }
+
+        String heroSlug(int index) {
+            return "stats-hero-%s-%02d".formatted(suffix, index);
+        }
     }
 }

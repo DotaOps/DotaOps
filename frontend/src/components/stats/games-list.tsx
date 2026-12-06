@@ -17,11 +17,15 @@ import { TeamLogo } from "@/components/stats/team-logo";
 import { EmptyState } from "@/components/ui/ui";
 import { publicGameRow, type GameRow, type GameRowSide } from "@/lib/public-games-model";
 import type { StatsGamesResult } from "@/lib/public-stats-data";
+import type { StatsDetailScope } from "@/lib/public-stats-paths";
 import { classNames } from "@/lib/utils";
 
 const NOT_PARSED_TITLE = "OpenDota has not parsed this game, so its page has the basic scoreboard only.";
 
-/** A side's team (winner marked) over its five heroes; the hero's title names the player. */
+/**
+ * A side's team (winner marked) over its five heroes; the hero's title names the player. The team name links to the
+ * team page; the row's click handler leaves links alone.
+ */
 function SideCell({ align, side }: Readonly<{ align: "end" | "start"; side: GameRowSide }>) {
   const teamTitle = side.name ? (side.tag && side.tag !== side.name ? `${side.name} (${side.tag})` : side.name) : "No team";
 
@@ -31,7 +35,13 @@ function SideCell({ align, side }: Readonly<{ align: "end" | "start"; side: Game
         <span className="st-game-logo">
           <TeamLogo logoUrl={side.logoUrl} name={side.name} size={20} />
         </span>
-        <span className="st-name-text">{side.name ?? "No team"}</span>
+        {side.href ? (
+          <Link className="st-name-text st-game-team-link" href={side.href} prefetch={false}>
+            {side.name ?? "No team"}
+          </Link>
+        ) : (
+          <span className="st-name-text">{side.name ?? "No team"}</span>
+        )}
         {side.isWinner ? <Trophy aria-label="Winner" className="st-game-trophy" role="img" size={12} /> : null}
       </span>
       <span className="st-game-heroes">
@@ -88,16 +98,18 @@ function GameTableRow({ onOpen, row }: Readonly<{ onOpen: (event: MouseEvent<HTM
 
 /**
  * The Matches tab of /stats: public games, newest first, a page at a time. A row opens the game page; the score is its
- * link for the keyboard. The table never scrolls sideways: duration and patch drop out of a narrow results area, then
- * the tournament, and the hero icons shrink.
+ * link for the keyboard. The team names link to the team pages with `linkScope`, the list's tournament, patch and time
+ * range (none when it is left out). The table never scrolls sideways: duration and patch drop out of a narrow results
+ * area, then the tournament, and the hero icons shrink.
  */
 export function GamesResults({
   controls,
+  linkScope = null,
   result
-}: Readonly<{ controls: StatsTableControls; result: StatsGamesResult }>) {
+}: Readonly<{ controls: StatsTableControls; linkScope?: StatsDetailScope | null; result: StatsGamesResult }>) {
   const router = useRouter();
   const { items, page } = result;
-  const rows = useMemo(() => items.map(publicGameRow), [items]);
+  const rows = useMemo(() => items.map((item) => publicGameRow(item, linkScope)), [items, linkScope]);
   const pastTheEnd = rows.length === 0 && page.totalElements > 0 && page.page > 0;
   const scrollRef = useStatsScrollArea(`${page.page}|${page.size}|${rows[0]?.key ?? ""}`, rows.length > 0);
 

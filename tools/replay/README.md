@@ -110,6 +110,7 @@ Independent checks, each with exit code 0 when every value matches:
 | `recompute_picks.py` | raw cache against hero picks per team and player (public API) and picks and bans per team (`match_game_draft`) | running backend |
 | `recompute_stats.py` | manifest and raw cache against the public stats tables and filters (`/api/public/stats/*`) | running backend |
 | `recompute_games.py` | manifest, raw cache and constants against the public games list and every game page (`/api/public/games/*`) | running backend |
+| `recompute_details.py` | manifest and raw cache against every hero, player and team page (`/api/public/stats/{heroes,players,teams}/{key}`) and the way from each table row to its page and games | running backend |
 
 ```powershell
 python -I tools/replay/recompute_db.py --season 2026
@@ -138,6 +139,17 @@ python -I tools/replay/recompute_games.py --season 2026 --api http://127.0.0.1:8
 vision, laning, builds, timeline and lane verdicts), the games list inside each tournament with its order, paging and
 filters, and the 404, 400 and cache answers. It uses the same scope rule and `--unscoped` as `recompute_stats.py`;
 `--league` checks one event, and the report goes to `reports/recompute-games-<season>.json` (or `--json <file>`).
+
+```powershell
+python -I tools/replay/recompute_details.py --season 2026 --api http://127.0.0.1:8080
+```
+
+`recompute_details.py` opens the page of every hero, player and team of each tournament (with `tournamentId`) and
+checks every field: the table row, positions, players, teams, hero pool, opponents' picks and bans and the latest
+lineup, plus samples with patch and time filters. Its exit check follows each table row to its page and to the games
+list of that hero, player or team. It also checks the 404, 400 and cache answers. A full run is about 3,300 requests
+(6–7 minutes under the rate limit); it uses the same scope rule and `--unscoped` as `recompute_stats.py`, `--league`
+checks one event, and the report goes to `reports/recompute-details-<season>.json` (or `--json <file>`).
 
 ## Reset
 

@@ -8,6 +8,7 @@ import type {
   GameTeamRef,
   PublicGame
 } from "./public-game-data";
+import { heroPagePath, playerPagePath, teamPagePath } from "./public-stats-paths.ts";
 import { formatStatsDuration } from "./public-stats-table.ts";
 import { formatDateTime } from "./utils.ts";
 
@@ -39,6 +40,23 @@ export function playerLabel(player: GamePlayerRef | null) {
 
 export function heroLabel(hero: GameHeroRef | null) {
   return hero?.name ?? "Unknown hero";
+}
+
+/*
+ * Links to the hero, player and team pages. A game page carries no scope, so they open on all public games. `null`
+ * means no page (no team or slug, an unlinked player): the name is plain text.
+ */
+
+export function gameTeamHref(team: GameTeamRef | null) {
+  return teamPagePath(team?.slug);
+}
+
+export function gameHeroHref(hero: GameHeroRef | null) {
+  return heroPagePath(hero?.slug);
+}
+
+export function gamePlayerHref(player: GamePlayerRef | null) {
+  return playerPagePath(player?.profileId);
 }
 
 /** Game time as m:ss; negative times (before the horn) as -0:30. */

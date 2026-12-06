@@ -12,6 +12,7 @@ public record PublicPlayerStats(
         String name,
         UUID teamId,
         String teamName,
+        String teamSlug,
         String teamLogoUrl,
         int games,
         int wins,

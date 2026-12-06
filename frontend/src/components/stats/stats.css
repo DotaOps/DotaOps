@@ -343,6 +343,28 @@
   white-space: nowrap;
 }
 
+/* Links to the hero, player and team pages: the name keeps its color, hover underlines it, the keyboard gets an
+   outline. A name link is only as wide as the name and never wider than its cell, so it widens no column. */
+.st-name-link {
+  width: fit-content;
+  max-width: 100%;
+  color: inherit;
+  text-decoration: none;
+}
+
+.st-name-link:hover .st-name-text,
+.st-game-team-link:hover {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.st-name-link:focus-visible,
+.st-game-team-link:focus-visible {
+  outline: 2px solid var(--ops-primary);
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+
 .st-team-logo {
   display: inline-grid;
   flex: none;

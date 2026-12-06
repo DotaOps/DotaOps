@@ -1,5 +1,6 @@
 import type { StatsPageInfo } from "@/lib/public-stats-data";
 
+import { teamPagePath, type StatsDetailScope } from "./public-stats-paths.ts";
 import { formatStatsValue } from "./public-stats-table.ts";
 
 /**
@@ -313,6 +314,8 @@ export interface GameRowHero {
 
 export interface GameRowSide {
   heroes: GameRowHero[];
+  /** The team page, with the list's scope; `null` (plain text) without a team or a valid slug. */
+  href: string | null;
   isWinner: boolean;
   logoUrl: string | null;
   /** `null` when the side has no team. */
@@ -342,7 +345,12 @@ function heroTitle(player: PublicGamePlayer) {
   return `${player.hero?.name ?? "Unknown hero"} · ${player.player?.name ?? "Unlinked player"}`;
 }
 
-function rowSide(side: PublicGameSideData, isWinner: boolean, sideKey: string): GameRowSide {
+function rowSide(
+  side: PublicGameSideData,
+  isWinner: boolean,
+  sideKey: string,
+  scope: StatsDetailScope | null
+): GameRowSide {
   return {
     heroes: side.players.map((player, index) => ({
       iconUrl: player.hero?.iconUrl ?? null,
@@ -350,6 +358,7 @@ function rowSide(side: PublicGameSideData, isWinner: boolean, sideKey: string): 
       name: player.hero?.name ?? null,
       title: heroTitle(player)
     })),
+    href: teamPagePath(side.team?.slug, scope),
     isWinner,
     logoUrl: side.team?.logoUrl ?? null,
     name: side.team?.name ?? null,
@@ -362,8 +371,11 @@ function scoreText(radiant: number | null, dire: number | null) {
   return radiant === null && dire === null ? EM_DASH : `${radiant ?? EM_DASH} : ${dire ?? EM_DASH}`;
 }
 
-/** What a row of the games list shows. */
-export function publicGameRow(item: PublicGameListItem): GameRow {
+/**
+ * What a row of the games list shows. The team names link to the team pages with `scope`, the list's tournament,
+ * patch and time range.
+ */
+export function publicGameRow(item: PublicGameListItem, scope: StatsDetailScope | null = null): GameRow {
   const start = formatGameStart(item.startedAt);
   const radiantName = item.radiant.team?.name ?? "Radiant";
   const direName = item.dire.team?.name ?? "Dire";
@@ -380,13 +392,13 @@ export function publicGameRow(item: PublicGameListItem): GameRow {
       .filter(Boolean)
       .join(", "),
     date: start?.date ?? null,
-    dire: rowSide(item.dire, item.winnerSide === "DIRE", "dire"),
+    dire: rowSide(item.dire, item.winnerSide === "DIRE", "dire", scope),
     duration: formatStatsValue(item.durationSeconds, "duration"),
     href: publicGamePath(item.dotaMatchId),
     key: item.dotaMatchId,
     parsed: item.parsed,
     patch: formatGamePatch(item.patch),
-    radiant: rowSide(item.radiant, item.winnerSide === "RADIANT", "radiant"),
+    radiant: rowSide(item.radiant, item.winnerSide === "RADIANT", "radiant", scope),
     scoreText: score,
     stageText: gameStageText(item),
     time: start?.time ?? null,
