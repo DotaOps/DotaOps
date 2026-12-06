@@ -41,6 +41,12 @@ public record PublicGameDetail(
     public static final String STATE_FULL = "FULL";
     public static final String STATE_PARTIAL = "PARTIAL";
 
+    public PublicGameDetail withTimeline(Timeline newTimeline) {
+        return new PublicGameDetail(dotaMatchId, gameNumber, startedAt, durationSeconds, patch, parsed, state,
+                tournament, series, radiant, dire, winnerSide, firstBloodSeconds, draft, players, objectives,
+                newTimeline, laning);
+    }
+
     /** The series with every game of it that is not cancelled; a game without a page has no Dota match id here. */
     public record Series(
             UUID id,
@@ -158,12 +164,22 @@ public record PublicGameDetail(
     ) {
     }
 
+    /** {@code winProbability} is null when either lead array is empty (section 20). */
     public record Timeline(
             List<Integer> radiantGoldAdv,
             List<Integer> radiantXpAdv,
             List<Kill> kills,
-            List<Teamfight> teamfights
+            List<Teamfight> teamfights,
+            WinProbability winProbability
     ) {
+
+        public Timeline withWinProbability(WinProbability line) {
+            return new Timeline(radiantGoldAdv, radiantXpAdv, kills, teamfights, line);
+        }
+    }
+
+    /** Radiant's estimated chance to win at each minute from the horn, 0 to 100 (section 20). */
+    public record WinProbability(String modelVersion, List<BigDecimal> radiant) {
     }
 
     public record Kill(int timeSeconds, int killerSlot, Integer victimSlot) {

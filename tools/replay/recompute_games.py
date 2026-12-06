@@ -1,11 +1,13 @@
 """Independent recompute of the public games endpoints (public analytics plan, phase 3), compared with the API.
 
     python -I tools/replay/recompute_games.py --season 2026 [--api http://127.0.0.1:8080] [--league 19719]
-                                              [--json report.json] [--show 30] [--unscoped] [--allow-remote-api]
+                                              [--model wp-2026-1.json] [--json report.json] [--show 30]
+                                              [--unscoped] [--allow-remote-api]
 
-From the manifest, the raw cache (payloads read through RawCache.read, which verifies checksums), heroes.json and the
-cached constants (items, item_ids, abilities, ability_ids, patch) only, never the database or the Java code, it
-computes every value of docs/public-analytics-api.md sections 10 to 14 that the payload and the manifest determine:
+From the manifest, the raw cache (payloads read through RawCache.read, which verifies checksums), heroes.json, the
+cached constants (items, item_ids, abilities, ability_ids, patch) and the win probability model file only, never the
+database or the Java code, it computes every value of docs/public-analytics-api.md sections 10 to 14 and 20 that the
+payload and the manifest determine:
 
 - GET /api/public/games/{dotaMatchId} for every game of the season: game number, start, duration, patch (id and the
   name from the patch constants), parsed, state, tournament, series (with the strip of the series' games), teams and
@@ -14,8 +16,9 @@ computes every value of docs/public-analytics-api.md sections 10 to 14 that the 
   roaming, the scoreboard values, the final items per slot (backpack and neutral included, null for an empty slot),
   every vision value, the laning values (gold5, gold10, xp10, lastHits10, denies10, laneEfficiencyPct, kills10,
   deaths10, the hero averages and the differences from them), purchases and skill order with their catalog
-  references; the timeline (gold and XP advantage, kills, teamfights) and the lane cards with their verdicts and
-  `unlaned`. Every object must have exactly the contract's fields, so nothing of section 13 leaks.
+  references; the timeline (gold and XP advantage, kills, teamfights, the win probability line) and the lane cards
+  with their verdicts and `unlaned`. Every object must have exactly the contract's fields, so nothing of section 13
+  leaks.
 - GET /api/public/games inside each tournament of the season: exactly the tournament's games in the contract's order
   (startedAt descending, then the Dota match id as a number, descending), every field of every row, the page
   metadata (size=200, the default size 25, and page=1 with size=20); and inside the tournament the patchId, teamId,
@@ -42,6 +45,18 @@ with the sync's rules (item_ids and ability_ids decide the rows; names, costs an
 Valve's CDN without the query string; a key that repeats keeps its first id). The patch name comes from the patch
 constants (id >= 0, a name of at most 20 characters, ids and names unique).
 
+Win probability (section 20). The model file (--model, default
+backend/src/main/resources/analytics/win-probability/wp-2026-1.json) gives modelVersion, bias and the features as
+name and weight, in order; a feature name the script does not know stops the run (exit 2). For each FULL page, at
+each minute m from 0 to n - 1 (n the shorter length of the stored gold and XP lead arrays), every listed feature is
+computed from the lead arrays and the page's objectives with timeSeconds <= 60 m; z = bias + weight * feature in the
+file's order, p = 1 / (1 + exp(-z)), and the value is 100 p rounded to two decimals half away from zero. The line is
+null when either lead array is empty, and a PARTIAL page (timeline null) has none. It is compared in its own area,
+"win probability": the model version must be the file's, the list must have exactly n values, and a value matches
+when it is within 0.01 of the expected one (exp may differ in its last bit between Java and Python); exact matches
+are counted and printed too. The generic comparison leaves the field out, also of the timeline's field set, so an API
+without the key gives one clear mismatch per page in that area only.
+
 Rules where the contract leaves room, and how this script reads them:
 
 1. state is FULL for every parsed game: the season is reprocessed at normalizer version 3 (recompute_advanced.py
@@ -61,25 +76,32 @@ Rules where the contract leaves room, and how this script reads them:
    first one seen) in every response. Names that depend on load order accept either candidate.
 8. A game left out of the dataset (no winner, no player rows) has dotaMatchId null in its series strip; a game left
    out because its sides need the roster fallback is not checked.
+9. Win probability. The latest Aegis of the window is the last one in seq order (same-second events keep the
+   payload's order); when its side is null the feature is 0. z starts from the bias and adds each weight * feature in
+   the file's order. 100 p is rounded from its shortest decimal form (Python's repr, Java's BigDecimal.valueOf), not
+   from the double's exact binary value; the two differ only when that form ends in a 5 at the third decimal.
 
 Counting. Every leaf value is one compared value; a reference object (hero, item, ability, team, player, patch,
 tournament) counts as one value with all its fields compared; each object's field set counts once (once per list for
-the objects of a list). Values listed under "not checked" are those of rules 5 and 8 and the hero averages when they
-are skipped. A hero uuid that /filters does not list (a hero that was only banned) is checked only for consistency.
-Win probability is not in the contract yet (phase 5).
+the objects of a list). In the win probability area, every minute value, the model version, the list length and the
+field set count once each. Values listed under "not checked" are those of rules 5 and 8 and the hero averages when
+they are skipped. A hero uuid that /filters does not list (a hero that was only banned) is checked only for
+consistency.
 
 Every rate and average is computed with Decimal and rounded to two decimals half away from zero. A 429 waits for the
 next minute and tries again (as recompute.Api). An API that is not on this machine is refused unless
 --allow-remote-api is given. Writes reports/recompute-games-<season>.json (or --json) with the counts per area and
 the mismatches.
 
-Exit code: 0 when every value matches, 1 on any mismatch, 2 when the check cannot run (cache, manifest or API).
+Exit code: 0 when every value matches, 1 on any mismatch, 2 when the check cannot run (cache, manifest, model file or
+API).
 """
 
 from __future__ import annotations
 
 import argparse
 import json
+import math
 import re
 import sys
 import time
@@ -115,6 +137,14 @@ ABILITY_KEY = re.compile(r"[a-z0-9_]{1,120}")
 TALENT_PREFIX = "special_bonus_"
 EARLIEST = datetime.min.replace(tzinfo=timezone.utc)
 MAX_REPORTED_MISMATCHES = 10000
+DEFAULT_MODEL = (HERE.parent.parent / "backend" / "src" / "main" / "resources" / "analytics" / "win-probability"
+                 / "wp-2026-1.json")
+WIN_FEATURES = ("gold_lead", "xp_lead", "minute", "gold_lead_x_minute", "xp_lead_x_minute", "tower_lead",
+                "barracks_lead", "aegis")
+WIN_TOLERANCE = Decimal("0.01")
+AEGIS_SECONDS = 300
+WIN_AREA = "win probability"
+NO_MODEL = "win probability: no model file given"
 
 SCOREBOARD = (("level", "level"), ("kills", "kills"), ("deaths", "deaths"), ("assists", "assists"),
               ("lastHits", "last_hits"), ("denies", "denies"), ("gpm", "gold_per_min"), ("xpm", "xp_per_min"),
@@ -126,7 +156,8 @@ VISION = (("observersPlaced", "observers_placed"), ("sentriesPlaced", "sentries_
           ("teamfightParticipation", "teamfight_participation"), ("towerKills", "tower_kills"),
           ("roshanKills", "roshan_kills"), ("firstbloodClaimed", "firstblood_claimed"))
 AREAS = ("header", "series", "draft", "objectives", "scoreboard", "items", "vision", "player laning", "builds",
-         "timeline", "lane cards", "list", "list filters", "errors")
+         "timeline", "lane cards", WIN_AREA, "list", "list filters", "errors")
+PAGE_AREAS = AREAS[:AREAS.index("list")]
 PLAYER_AREAS = {"items": "items", "vision": "vision", "laning": "player laning", "build": "builds"}
 GAME_AREAS = {"series": "series", "draft": "draft", "objectives": "objectives", "players": "scoreboard",
               "timeline": "timeline", "laning": "lane cards"}
@@ -169,6 +200,23 @@ class HeroId:
 class Ref(dict):
     """A reference object (hero, item, ability, team, player, patch, tournament): its fields are compared, but it
     counts as one value, so a repeated catalog entry does not inflate the counts."""
+
+
+class WinLine:
+    """The expected timeline.winProbability ({"modelVersion", "radiant"} or None). Checker compares it in its own
+    area with the contract's tolerance and leaves it out of the generic comparison and of the timeline's field set."""
+
+    def __init__(self, line: dict | None):
+        self.line = line
+
+    def __repr__(self):
+        return f"WinLine({self.line!r})"
+
+    def __eq__(self, other):
+        return isinstance(other, WinLine) and other.line == self.line
+
+
+NO_KEY = object()  # the API's object does not have the key at all
 
 
 def is_uuid(value) -> bool:
@@ -364,6 +412,96 @@ def expected_objectives(payload: dict) -> list[dict]:
             for t, o, s, p, b in found[:32768]]
 
 
+# Win probability (contract section 20) ----------------------------------------------------------------------------
+
+@dataclass(frozen=True)
+class WinModel:
+    version: str
+    bias: float
+    features: tuple  # (name, weight) in the file's order
+
+
+def model_number(value, where: str) -> float:
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
+        raise ValueError(f"{where} must be a finite number, not {value!r}")
+    return float(value)
+
+
+def win_model(data) -> WinModel:
+    """modelVersion, bias and features of a parsed model file. A feature name this script does not know is an error,
+    never skipped (as in the backend)."""
+    if not isinstance(data, dict):
+        raise ValueError("the model file is not a JSON object")
+    version = data.get("modelVersion")
+    if not isinstance(version, str) or not version.strip():
+        raise ValueError(f"modelVersion must be a non-empty string, not {version!r}")
+    features = data.get("features")
+    if not isinstance(features, list):
+        raise ValueError("features must be a list of {name, weight}")
+    pairs = []
+    for index, entry in enumerate(features):
+        name = entry.get("name") if isinstance(entry, dict) else None
+        if not isinstance(name, str) or name not in WIN_FEATURES:
+            raise ValueError(f"features[{index}]: unknown feature {name!r} (known: {', '.join(WIN_FEATURES)})")
+        pairs.append((name, model_number(entry.get("weight"), f"features[{index}].weight")))
+    return WinModel(version=version, bias=model_number(data.get("bias"), "bias"), features=tuple(pairs))
+
+
+def load_win_model(path: Path) -> WinModel:
+    with Path(path).open(encoding="utf-8") as handle:
+        return win_model(json.load(handle))
+
+
+def objective_lead(objectives: list[dict], kind: str) -> int:
+    """Objectives of this kind gained by Radiant minus those gained by Dire."""
+    sides = [objective["side"] for objective in objectives if objective["objective"] == kind]
+    return sides.count("RADIANT") - sides.count("DIRE")
+
+
+def win_features(gold_adv: list, xp_adv: list, objectives: list[dict]) -> list[dict]:
+    """Every feature of section 20 at each minute m from 0 to n - 1, n the shorter length of the two lead arrays,
+    from the objectives (expected_objectives, in seq order) with timeSeconds <= 60 m. The latest Aegis of the window
+    is the last one in that order (rule 9)."""
+    rows = []
+    for m in range(min(len(gold_adv), len(xp_adv))):
+        second = 60 * m
+        done = [objective for objective in objectives if objective["timeSeconds"] <= second]
+        aegis = [objective["side"] for objective in done
+                 if objective["objective"] == "aegis" and objective["timeSeconds"] > second - AEGIS_SECONDS]
+        gold_lead, xp_lead, minute = gold_adv[m] / 10000, xp_adv[m] / 10000, m / 10
+        rows.append({"gold_lead": gold_lead, "xp_lead": xp_lead, "minute": minute,
+                     "gold_lead_x_minute": gold_lead * minute, "xp_lead_x_minute": xp_lead * minute,
+                     "tower_lead": objective_lead(done, "tower"), "barracks_lead": objective_lead(done, "barracks"),
+                     "aegis": {"RADIANT": 1, "DIRE": -1}.get(aegis[-1] if aegis else None, 0)})
+    return rows
+
+
+def round_percent(value: float) -> Decimal:
+    """A percentage (100 p, a double) to two decimals half away from zero, read from its shortest decimal form as
+    Java's BigDecimal.valueOf reads a double (rule 9); never Python's round, which rounds half to even."""
+    return rs.round2(Decimal(repr(value)))
+
+
+def radiant_chance(model: WinModel, features: dict) -> Decimal:
+    z = model.bias
+    for name, weight in model.features:  # the file's order, in double precision
+        z += weight * features[name]
+    try:
+        p = 1 / (1 + math.exp(-z))
+    except OverflowError:  # exp(-z) is infinite, and Java's 1 / (1 + Infinity) is 0
+        p = 0.0
+    return round_percent(100 * p)
+
+
+def expected_win_line(model: WinModel, gold_adv: list, xp_adv: list, objectives: list[dict]) -> dict | None:
+    """timeline.winProbability from the stored lead arrays and the page's objectives; null when either array is
+    empty."""
+    if not gold_adv or not xp_adv:
+        return None
+    return {"modelVersion": model.version,
+            "radiant": [radiant_chance(model, row) for row in win_features(gold_adv, xp_adv, objectives)]}
+
+
 # Season context ---------------------------------------------------------------------------------------------------
 
 def text_or(value, default: str) -> str:
@@ -415,6 +553,7 @@ class Context:
     extras: dict  # match id -> {"game_number", "parsed", "radiant_score", "dire_score"}
     hero_values: dict  # dota hero id -> {"gold_10": [...], "last_hits_10": [...]}
     hero_averages: str | None = None  # None when checkable, else the reason they are not
+    model: WinModel | None = None  # None: the win probability line is not checked
     games: dict = field(default_factory=dict)  # match id -> recompute_stats.Game
     hero_uuids: dict = field(default_factory=dict)  # dota hero id -> the uuid the API gives the hero
     notes: list = field(default_factory=list)
@@ -448,7 +587,8 @@ class Context:
         return self.abilities.get(ability_id) or unknown_ability(ability_id)
 
 
-def build_context(manifest: dict, season: rs.Season, read, constants: dict, heroes: list[dict]) -> Context:
+def build_context(manifest: dict, season: rs.Season, read, constants: dict, heroes: list[dict],
+                  model: WinModel | None = None) -> Context:
     """read(match id) returns a cached payload. Reads every season game once for the scores, the parse state and the
     hero averages, and the games left out of the dataset for their series strip."""
     games = {game.match_id: game for game in season.games}
@@ -508,7 +648,8 @@ def build_context(manifest: dict, season: rs.Season, read, constants: dict, hero
                    items_by_id=items_by_id, items_by_key=items_by_key,
                    abilities=ability_catalog(constants.get("abilities"), constants.get("ability_ids")),
                    patches=patch_catalog(constants.get("patch")), teams=team_refs(season.teams),
-                   series_refs=series_refs, strips=strips, extras=extras, hero_values=dict(hero_values), games=games)
+                   series_refs=series_refs, strips=strips, extras=extras, hero_values=dict(hero_values), model=model,
+                   games=games)
 
 
 # Expected responses -----------------------------------------------------------------------------------------------
@@ -607,6 +748,9 @@ def expected_page(ctx: Context, game, payload: dict) -> dict:
     rows = sorted(game.rows, key=lambda row: row.slot)
     extra = ctx.extras[game.match_id]
     key = (game.league_id, game.series_key)
+    objectives = expected_objectives(payload)
+    gold_adv = advanced["gold_adv"] if advanced["gold_adv"] is not None else []
+    xp_adv = advanced["xp_adv"] if advanced["xp_adv"] is not None else []
     page = header(ctx, game)
     page["state"] = "FULL" if full else "PARTIAL"
     page["series"]["games"] = [{"gameNumber": number, "dotaMatchId": dota_match_id, "winnerSide": side,
@@ -620,15 +764,17 @@ def expected_page(ctx: Context, game, payload: dict) -> dict:
         "draft": [{"order": order, "isPick": is_pick, "side": side, "dotaHeroId": hero, "hero": ctx.hero_ref(hero)}
                   for order, is_pick, side, hero in advanced["draft"]],
         "players": [expected_player(ctx, row, raw[row.slot], advanced, full) for row in rows],
-        "objectives": expected_objectives(payload),
+        "objectives": objectives,
         "timeline": None if not full else {
-            "radiantGoldAdv": advanced["gold_adv"] if advanced["gold_adv"] is not None else [],
-            "radiantXpAdv": advanced["xp_adv"] if advanced["xp_adv"] is not None else [],
+            "radiantGoldAdv": gold_adv,
+            "radiantXpAdv": xp_adv,
             "kills": [{"timeSeconds": t, "killerSlot": killer, "victimSlot": victim}
                       for t, killer, victim in advanced["kills"]],
             "teamfights": [dict(zip(("startSeconds", "endSeconds", "lastDeathSeconds", "deaths", "radiantGoldDelta",
                                      "direGoldDelta", "radiantXpDelta", "direXpDelta"), fight))
-                           for fight in advanced["teamfights"]]},
+                           for fight in advanced["teamfights"]],
+            "winProbability": Skip(NO_MODEL) if ctx.model is None else WinLine(
+                expected_win_line(ctx.model, gold_adv, xp_adv, objectives))},
         "laning": None if not parsed else lane_cards([
             {"slot": row.slot, "lane": advanced["players"][row.slot]["lane"],
              "is_roaming": advanced["players"][row.slot]["is_roaming"],
@@ -655,6 +801,45 @@ class GamesTally(rs.Tally):
         super().check(scope, field_name, expected, actual)
 
 
+def api_number(value) -> Decimal | None:
+    """A finite JSON number as the API sent it (parsed as Decimal); a boolean or a string is not a number."""
+    if isinstance(value, float):
+        value = Decimal(repr(value))
+    elif rs.is_int(value):
+        value = Decimal(value)
+    return value if isinstance(value, Decimal) and value.is_finite() else None
+
+
+class WinTally(GamesTally):
+    """The win probability area. A minute value matches within WIN_TOLERANCE (exp may differ in its last bit between
+    Java and Python); exact matches are counted on their own."""
+
+    def __init__(self):
+        super().__init__()
+        self.values = self.within = self.exact = self.absent = 0
+
+    def value(self, scope: str, field_name: str, expected: Decimal, actual) -> None:
+        self.compared += 1
+        self.values += 1
+        number = api_number(actual)
+        if number is not None and abs(number - expected) <= WIN_TOLERANCE:
+            self.within += 1
+            if number == expected:
+                self.exact += 1
+            return
+        self.mismatches.append({"scope": scope, "field": field_name, "expected": rs.shown(expected),
+                                "actual": rs.shown(actual)})
+
+    def no_key(self, scope: str, field_name: str) -> None:
+        self.compared += 1
+        self.absent += 1
+        self.mismatches.append({"scope": scope, "field": field_name, "expected": "present",
+                                "actual": "no winProbability key in the API's timeline (backend without phase 5?)"})
+
+    def summary(self) -> str:
+        return f"{self.within}/{self.values} within {WIN_TOLERANCE}, {self.exact} exact"
+
+
 def area_of(path: str) -> str:
     words = re.findall(r"[A-Za-z]+", path)
     if not words:
@@ -670,7 +855,7 @@ def is_structured(value) -> bool:
 
 class Checker:
     def __init__(self, hero_ids: dict | None = None):
-        self.tallies = {area: GamesTally() for area in AREAS}
+        self.tallies = {area: WinTally() if area == WIN_AREA else GamesTally() for area in AREAS}
         self.hero_ids = {} if hero_ids is None else hero_ids
         self.not_checked: Counter = Counter()
         self.notes: list[str] = []
@@ -688,6 +873,9 @@ class Checker:
         where = area or area_of(path)
         if isinstance(expected, Skip):
             self.not_checked[expected.reason] += 1
+            return
+        if isinstance(expected, WinLine):
+            self.compare_win_line(scope, path, expected.line, actual)
             return
         if isinstance(expected, HeroId):
             seen = self.hero_ids.get(expected.dota_hero_id)
@@ -712,10 +900,16 @@ class Checker:
                 self.check(where, scope, path or "response", "an object",
                            None if actual is None else type(actual).__name__)
                 return
+            own = {key for key, value in expected.items() if isinstance(value, WinLine)}  # compared in their area
             if not fields_checked:
-                self.check(where, scope, f"{path} fields".strip(), sorted(expected), sorted(actual))
+                self.check(where, scope, f"{path} fields".strip(), sorted(set(expected) - own),
+                           sorted(set(actual) - own))
             for key, value in expected.items():
-                self.compare(scope, f"{path}.{key}" if path else key, value, actual.get(key), area)
+                name = f"{path}.{key}" if path else key
+                if key in own:
+                    self.compare_win_line(scope, name, value.line, actual.get(key, NO_KEY))
+                else:
+                    self.compare(scope, name, value, actual.get(key), area)
             return
         if isinstance(expected, list) and any(is_structured(value) for value in expected):
             if not isinstance(actual, list) or len(actual) != len(expected):
@@ -733,6 +927,27 @@ class Checker:
                 self.compare(scope, f"{path}[{index}]", want, got, area, fields_checked=True)
             return
         self.check(where, scope, path, expected, actual)
+
+    def compare_win_line(self, scope: str, path: str, expected: dict | None, actual) -> None:
+        """timeline.winProbability (section 20) in its own area: the field set, the model version, the exact length
+        and each minute's value within the tolerance. actual is NO_KEY when the API's timeline has no such key."""
+        tally = self.tallies[WIN_AREA]
+        if actual is NO_KEY:
+            tally.no_key(scope, path)
+            return
+        if expected is None:  # a lead array is empty
+            self.check(WIN_AREA, scope, path, None, actual)
+            return
+        if not isinstance(actual, dict):
+            self.check(WIN_AREA, scope, path, "an object", None if actual is None else type(actual).__name__)
+            return
+        self.check(WIN_AREA, scope, f"{path} fields", sorted(expected), sorted(actual))
+        self.check(WIN_AREA, scope, f"{path}.modelVersion", expected["modelVersion"], actual.get("modelVersion"))
+        want, got = expected["radiant"], actual.get("radiant")
+        self.check(WIN_AREA, scope, f"{path}.radiant length", len(want), len(got) if isinstance(got, list) else got)
+        if isinstance(got, list) and len(got) == len(want):
+            for minute, (value, api_value) in enumerate(zip(want, got)):
+                tally.value(scope, f"{path}.radiant[{minute}]", value, api_value)
 
 
 # API --------------------------------------------------------------------------------------------------------------
@@ -958,6 +1173,8 @@ def main() -> int:
                              "a database that holds only the season (otherwise they run only when the unfiltered "
                              "list has exactly the season's games)")
     parser.add_argument("--cache", default=str(RawCache().root))
+    parser.add_argument("--model", type=Path, default=DEFAULT_MODEL,
+                        help="win probability model file (default: the backend's wp-2026-1.json)")
     parser.add_argument("--json", type=Path,
                         help="write the report here instead of reports/recompute-games-<season>.json")
     parser.add_argument("--show", type=int, default=30, help="mismatches to print (default 30)")
@@ -974,6 +1191,14 @@ def main() -> int:
     manifest_path = HERE / "manifests" / f"{args.season}.json"
     if not manifest_path.exists():
         print(f"{manifest_path} does not exist; run manifest.py build first", file=sys.stderr)
+        return 2
+    if not args.model.is_file():
+        print(f"{args.model} does not exist; pass the win probability model file with --model", file=sys.stderr)
+        return 2
+    try:
+        model = load_win_model(args.model)
+    except (OSError, ValueError) as error:  # unreadable, not JSON, or an unknown feature
+        print(f"{args.model}: {error}", file=sys.stderr)
         return 2
     with manifest_path.open(encoding="utf-8") as handle:
         manifest = json.load(handle)
@@ -992,7 +1217,7 @@ def main() -> int:
         constants = {name: cache.read_constant(name) for name in CONSTANTS}
         heroes = json.loads(heroes_file.read_bytes())
         season = rs.load_season(manifest, cache, index, heroes, constants["patch"])
-        ctx = build_context(manifest, season, lambda match_id: cache.read(match_id, index), constants, heroes)
+        ctx = build_context(manifest, season, lambda match_id: cache.read(match_id, index), constants, heroes, model)
     except ValueError as error:  # a checksum that does not match the index
         print(error, file=sys.stderr)
         return 2
@@ -1005,6 +1230,8 @@ def main() -> int:
           f"checking {len(selected)} game pages in {len(leagues)} tournament(s)")
     for match_id, reason in season.skipped:
         print(f"  game {match_id} is left out: {reason}")
+    print(f"Win probability model {model.version} ({args.model}): {len(model.features)} feature(s), "
+          f"{', '.join(name for name, _ in model.features)}")
 
     client = Client(Api(args.api, None))
     checker = Checker(ctx.hero_uuids)
@@ -1062,6 +1289,10 @@ def main() -> int:
         return 2
 
     checker.notes.extend(ctx.notes)
+    win = checker.tallies[WIN_AREA]
+    if win.absent:
+        checker.notes.append(f"{win.absent} game page(s) have no timeline.winProbability key: the backend does not "
+                             "serve the win probability line (section 20) yet")
     mismatches = [{"area": area, **mismatch} for area, tally in checker.tallies.items()
                   for mismatch in tally.mismatches]
     notes = checker.notes + [note for tally in checker.tallies.values() for note in tally.notes]
@@ -1076,10 +1307,12 @@ def main() -> int:
         if tally.compared:
             print(f"{area}: {tally.compared - len(tally.mismatches)}/{tally.compared} values match; "
                   f"{len(tally.mismatches)} mismatch(es)")
+    if win.values:
+        print(f"win probability line: {win.summary()}")
     for reason, count in sorted(checker.not_checked.items()):
         print(f"not checked: {count} value(s), {reason}")
     compared = sum(tally.compared for tally in checker.tallies.values())
-    page_values = sum(checker.tallies[area].compared for area in AREAS[:11])
+    page_values = sum(checker.tallies[area].compared for area in PAGE_AREAS)
     print(f"total: {compared - len(mismatches)}/{compared} values match; {len(mismatches)} mismatch(es); "
           f"{pages_checked} game page(s), about {page_values // max(pages_checked, 1)} values each; "
           f"{client.requests} API request(s)")
@@ -1095,6 +1328,10 @@ def main() -> int:
                    "areas": {area: {"values_compared": tally.compared,
                                     "values_matched": tally.compared - len(tally.mismatches)}
                              for area, tally in checker.tallies.items()},
+                   "win_probability": {"model_version": model.version, "model_file": str(args.model),
+                                       "tolerance": str(WIN_TOLERANCE), "values": win.values,
+                                       "within_tolerance": win.within, "exact": win.exact,
+                                       "pages_without_key": win.absent},
                    "not_checked": dict(sorted(checker.not_checked.items())),
                    "games_left_out": [{"match_id": m, "reason": r} for m, r in season.skipped],
                    "notes": notes,

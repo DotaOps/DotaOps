@@ -4,7 +4,7 @@ import { useEffect, useId, useMemo, useRef, useState } from "react";
 import type { KeyboardEvent, PointerEvent, RefObject } from "react";
 
 import { GameSection, NotParsed } from "@/components/stats/game/game-parts";
-import type { GameTimeline as GameTimelineData, PublicGame } from "@/lib/public-game-data";
+import type { GameTimeline as GameTimelineData, GameWinProbability, PublicGame } from "@/lib/public-game-data";
 import { formatGameClock, formatSigned } from "@/lib/public-game-format";
 import {
   KILL_RADIUS,
@@ -12,11 +12,20 @@ import {
   TIMELINE_MARGIN_LEFT,
   buildTimelineChart,
   leadText,
+  minuteX,
   nearestPoint,
   timelineSummary,
   type TimelineChart,
   type TimelineSeries
 } from "@/lib/public-game-timeline";
+import {
+  buildWinProbabilityChart,
+  formatWinChance,
+  winChanceText,
+  winProbabilityLabel,
+  winProbabilitySummary,
+  type WinProbabilityChart
+} from "@/lib/public-game-win-probability";
 import { classNames } from "@/lib/utils";
 
 const SERIES_LABELS: Record<TimelineSeries, string> = {
@@ -52,10 +61,13 @@ function useElementWidth(ref: RefObject<HTMLElement | null>, fallback: number) {
   return width;
 }
 
-/** The readout of one minute: both leads, and the teamfight that runs then. */
+/** The readout of one minute: both leads, the win chance, and the teamfight that runs then. */
 function minuteReadout(timeline: GameTimelineData, minute: number) {
   const gold = timeline.radiantGoldAdv[minute] ?? null;
   const xp = timeline.radiantXpAdv[minute] ?? null;
+  const winText = timeline.winProbability
+    ? ` · ${winChanceText(timeline.winProbability.radiant[minute] ?? null)}`
+    : "";
   const fight = timeline.teamfights.find(
     (entry) => entry.startSeconds <= minute * 60 + 30 && entry.endSeconds >= minute * 60 - 30
   );
@@ -65,7 +77,7 @@ function minuteReadout(timeline: GameTimelineData, minute: number) {
       }`
     : "";
 
-  return `${formatGameClock(minute * 60)} · Gold lead: ${leadText(gold)} · XP lead: ${leadText(xp)}${fightText}`;
+  return `${formatGameClock(minute * 60)} · Gold lead: ${leadText(gold)} · XP lead: ${leadText(xp)}${winText}${fightText}`;
 }
 
 function LaneLabel({ label, span }: Readonly<{ label: string; span: { bottom: number; top: number } | null }>) {
@@ -272,6 +284,145 @@ function Chart({
   );
 }
 
+/**
+ * Radiant's win chance under the lead chart, on its minute axis: green above the 50 % line, red below. It follows the
+ * pointer like the lead chart and shares its hover minute; keyboard reading is on the lead chart, whose readout has the
+ * win chance too, and the table holds every value.
+ */
+function WinProbabilityStrip({
+  chart,
+  hoverMinute,
+  ids,
+  label,
+  onHover
+}: Readonly<{
+  chart: WinProbabilityChart;
+  hoverMinute: number | null;
+  ids: { above: string; below: string };
+  label: string;
+  onHover: (minute: number | null) => void;
+}>) {
+  const { plot } = chart;
+  const hoverX = hoverMinute !== null ? minuteX(hoverMinute, plot, chart.maxMinute) : null;
+  const hoverY = hoverMinute !== null ? (chart.points[hoverMinute]?.y ?? null) : null;
+
+  function minuteAt(event: PointerEvent<SVGRectElement>) {
+    const svg = event.currentTarget.ownerSVGElement;
+
+    if (!svg) {
+      return null;
+    }
+
+    const box = svg.getBoundingClientRect();
+    const x = ((event.clientX - box.left) / box.width) * chart.width;
+    return nearestPoint(chart.points, x)?.minute ?? null;
+  }
+
+  return (
+    <svg aria-label={label} className="gm-chart gm-wp-chart" role="img" viewBox={`0 0 ${chart.width} ${chart.height}`}>
+      <defs>
+        <clipPath id={ids.above}>
+          <rect height={Math.max(0, chart.midY - plot.top)} width={plot.right - plot.left} x={plot.left} y={plot.top} />
+        </clipPath>
+        <clipPath id={ids.below}>
+          <rect height={Math.max(0, plot.bottom - chart.midY)} width={plot.right - plot.left} x={plot.left} y={chart.midY} />
+        </clipPath>
+      </defs>
+
+      <rect className="gm-chart-plot" height={plot.bottom - plot.top} width={plot.right - plot.left} x={plot.left} y={plot.top} />
+
+      {/* 0–100 % scale with the 50 % line. */}
+      {chart.yTicks.map((tick) => (
+        <g key={`y-${tick.value}`}>
+          <line
+            className={classNames("gm-chart-grid", tick.value === 50 && "is-zero")}
+            x1={plot.left}
+            x2={plot.right}
+            y1={tick.position}
+            y2={tick.position}
+          />
+          {tick.label ? (
+            <text className="gm-chart-tick" dominantBaseline="middle" textAnchor="end" x={plot.left - 8} y={tick.position}>
+              {tick.label}
+            </text>
+          ) : null}
+        </g>
+      ))}
+      <text className="gm-chart-side-label is-radiant" x={plot.left + 8} y={plot.top + 14}>
+        Radiant favored
+      </text>
+      <text className="gm-chart-side-label is-dire" x={plot.left + 8} y={plot.bottom - 8}>
+        Dire favored
+      </text>
+
+      {/* Radiant's chance: green above 50 %, red below. */}
+      <path className="gm-chart-area is-radiant" clipPath={`url(#${ids.above})`} d={chart.areaPath} />
+      <path className="gm-chart-area is-dire" clipPath={`url(#${ids.below})`} d={chart.areaPath} />
+      <path className="gm-chart-line" d={chart.linePath} />
+
+      {/* The lead chart's minute axis. */}
+      {chart.xTicks.map((tick) => (
+        <g key={`x-${tick.value}`}>
+          <line className="gm-chart-xtick" x1={tick.position} x2={tick.position} y1={plot.bottom} y2={plot.bottom + 4} />
+          <text className="gm-chart-tick is-x" textAnchor="middle" x={tick.position} y={chart.height - 6}>
+            {tick.label}
+          </text>
+        </g>
+      ))}
+
+      {hoverX !== null ? (
+        <g className="gm-chart-cross" pointerEvents="none">
+          <line x1={hoverX} x2={hoverX} y1={plot.top} y2={plot.bottom} />
+          {hoverY !== null ? <circle cx={hoverX} cy={hoverY} r={4} /> : null}
+        </g>
+      ) : null}
+      <rect
+        className="gm-chart-hit"
+        height={plot.bottom - plot.top}
+        onPointerLeave={() => onHover(null)}
+        onPointerMove={(event) => onHover(minuteAt(event))}
+        width={plot.right - plot.left}
+        x={plot.left}
+        y={plot.top}
+      />
+    </svg>
+  );
+}
+
+/** The strip with its label and the note that it is a DotaOps model estimate. */
+function WinProbability({
+  chart,
+  hoverMinute,
+  ids,
+  line,
+  onHover
+}: Readonly<{
+  chart: WinProbabilityChart;
+  hoverMinute: number | null;
+  ids: { above: string; below: string };
+  line: GameWinProbability;
+  onHover: (minute: number | null) => void;
+}>) {
+  return (
+    <div className="gm-wp">
+      <p className="gm-wp-head">
+        <span className="gm-wp-label">{winProbabilityLabel(line)}</span>
+        <span className="gm-wp-note">
+          Estimated from the gold and XP lead, towers, barracks and Aegis by a model trained on this season&apos;s pro
+          games; not a Valve or OpenDota value.
+        </span>
+      </p>
+      <WinProbabilityStrip
+        chart={chart}
+        hoverMinute={hoverMinute}
+        ids={ids}
+        label={winProbabilitySummary(line)}
+        onHover={onHover}
+      />
+    </div>
+  );
+}
+
 function TimelineBody({ game, timeline }: Readonly<{ game: PublicGame; timeline: GameTimelineData }>) {
   const [series, setSeries] = useState<TimelineSeries>("gold");
   const [hoverMinute, setHoverMinute] = useState<number | null>(null);
@@ -285,6 +436,8 @@ function TimelineBody({ game, timeline }: Readonly<{ game: PublicGame; timeline:
     desc: `${baseId}-desc`,
     title: `${baseId}-title`
   };
+  const winIds = { above: `${baseId}-wp-above`, below: `${baseId}-wp-below` };
+  const winLine = timeline.winProbability;
 
   const chart = useMemo(
     () =>
@@ -296,6 +449,11 @@ function TimelineBody({ game, timeline }: Readonly<{ game: PublicGame; timeline:
     [game.durationSeconds, game.objectives, game.players, series, timeline, width]
   );
   const summary = useMemo(() => timelineSummary(timeline, series, game.objectives), [game.objectives, series, timeline]);
+  // Built on the lead chart's axis; the axis does not depend on the curve, so switching it does not move the strip.
+  const winChart = useMemo(
+    () => (winLine ? buildWinProbabilityChart(winLine, chart, { compact: chart.width < 600 }) : null),
+    [chart, winLine]
+  );
   const minutes = Math.max(timeline.radiantGoldAdv.length, timeline.radiantXpAdv.length);
 
   return (
@@ -341,11 +499,18 @@ function TimelineBody({ game, timeline }: Readonly<{ game: PublicGame; timeline:
       </div>
 
       <p aria-live="polite" className="gm-readout">
-        {hoverMinute !== null ? minuteReadout(timeline, hoverMinute) : "Point at the chart, or focus it and use the arrow keys, to read a minute."}
+        {hoverMinute !== null
+          ? minuteReadout(timeline, hoverMinute)
+          : winChart
+            ? "Point at the charts, or focus the lead chart and use the arrow keys, to read a minute."
+            : "Point at the chart, or focus it and use the arrow keys, to read a minute."}
       </p>
 
       <div className="gm-chart-wrap" ref={wrapRef}>
         <Chart chart={chart} hoverMinute={hoverMinute} ids={ids} onHover={setHoverMinute} series={series} summary={summary} />
+        {winChart && winLine ? (
+          <WinProbability chart={winChart} hoverMinute={hoverMinute} ids={winIds} line={winLine} onHover={setHoverMinute} />
+        ) : null}
       </div>
 
       <p className="ui-muted gm-chart-note">
@@ -359,7 +524,7 @@ function TimelineBody({ game, timeline }: Readonly<{ game: PublicGame; timeline:
 
       {minutes > 0 ? (
         <details className="gm-details">
-          <summary>Show the leads per minute as a table</summary>
+          <summary>{winLine ? "Show the leads and win chance per minute as a table" : "Show the leads per minute as a table"}</summary>
           <div className="gm-scroll gm-minutes-scroll">
             <table className="ui-table gm-table gm-minutes-table">
               <thead>
@@ -373,6 +538,11 @@ function TimelineBody({ game, timeline }: Readonly<{ game: PublicGame; timeline:
                   <th className="ui-num" scope="col">
                     XP lead (Radiant)
                   </th>
+                  {winLine ? (
+                    <th className="ui-num gm-hide-xs" scope="col">
+                      Radiant win %
+                    </th>
+                  ) : null}
                 </tr>
               </thead>
               <tbody>
@@ -383,11 +553,15 @@ function TimelineBody({ game, timeline }: Readonly<{ game: PublicGame; timeline:
                     </th>
                     <td className="ui-num">{formatSigned(timeline.radiantGoldAdv[minute] ?? null)}</td>
                     <td className="ui-num">{formatSigned(timeline.radiantXpAdv[minute] ?? null)}</td>
+                    {winLine ? <td className="ui-num gm-hide-xs">{formatWinChance(winLine.radiant[minute] ?? null)}</td> : null}
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
+          {winLine ? (
+            <p className="ui-muted gm-narrow-note-xs">The win chance column is hidden on a narrow screen; the strip above shows it.</p>
+          ) : null}
         </details>
       ) : null}
     </div>

@@ -328,8 +328,7 @@ rule. `level` in `skillOrder` is the position in `ability_upgrade_ids`, from 1.
 | `radiantGoldAdv`, `radiantXpAdv` | the stored arrays (one value per minute from the horn), `[]` when `null` |
 | `kills` | `match_game_kills` by `seq`: `{"timeSeconds", "killerSlot", "victimSlot"}` |
 | `teamfights` | `match_game_teamfights` by `seq`: `{"startSeconds", "endSeconds", "lastDeathSeconds", "deaths", "radiantGoldDelta", "direGoldDelta", "radiantXpDelta", "direXpDelta"}` |
-
-The win probability line is added in phase 5.
+| `winProbability` | `{"modelVersion", "radiant"}`: Radiant's estimated chance to win at each minute, from 0 to 100 (section 20); `null` when `radiantGoldAdv` or `radiantXpAdv` is empty |
 
 ## 13. What the games endpoints never return
 
@@ -474,3 +473,56 @@ player counts for the team of their own player row.
 - **Ties** in "most rows" choices (a player's team on a hero) go to the latest game time, then the lower id, as in
   section 9.
 - **Limits.** `players`, `teams`, `opponentPicks` and `opponentBans` stop at ten entries; the other lists are complete.
+
+## 20. Win probability (phase 5)
+
+`timeline.winProbability` is a DotaOps model, not a Valve or OpenDota value: a logistic regression trained on the
+replayed season (method and validation in [analytics-win-probability.md](analytics-win-probability.md)).
+
+```json
+"winProbability": {"modelVersion": "wp-2026-1", "radiant": [50.62, 50.11, 48.93]}
+```
+
+- **Model file.** `backend/src/main/resources/analytics/win-probability/<modelVersion>.json`, written by
+  `tools/replay/win_probability.py`:
+
+  ```json
+  {
+    "modelVersion": "wp-2026-1",
+    "modelType": "logistic_regression",
+    "target": "radiant_win",
+    "createdAtUtc": "2026-12-06T12:00:00Z",
+    "bias": 0.0279,
+    "features": [{"name": "gold_lead", "weight": 1.234}, {"name": "minute", "weight": 0.012}],
+    "training": {"...": "summary"},
+    "validation": {"...": "summary"}
+  }
+  ```
+
+  The backend serves exactly one model, `wp-2026-1`; a new model gets a new version and file. A feature name the
+  backend does not know is an error at startup, never skipped.
+- **Minutes.** One value per minute `m` from 0 to `n - 1`, where `n` is the shorter length of `radiantGoldAdv` and
+  `radiantXpAdv`; index `m` is `m` minutes after the horn (second `60 m`).
+- **Features** at minute `m`. Objectives are the game's `objectives` (section 12) with `timeSeconds <= 60 m`; `side` is
+  the side that gained the objective.
+
+  | Name | Value |
+  | --- | --- |
+  | `gold_lead` | `radiantGoldAdv[m] / 10000` (gold earned, Radiant minus Dire) |
+  | `xp_lead` | `radiantXpAdv[m] / 10000` |
+  | `minute` | `m / 10` |
+  | `gold_lead_x_minute` | `gold_lead * minute` |
+  | `xp_lead_x_minute` | `xp_lead * minute` |
+  | `tower_lead` | towers gained by Radiant minus towers gained by Dire |
+  | `barracks_lead` | the same for barracks |
+  | `aegis` | `1` when the latest `aegis` event with `60 m - 300 < timeSeconds <= 60 m` has side `RADIANT`, `-1` when `DIRE`, else `0` (the Aegis lasts five minutes; an earlier death or use is not known) |
+
+  The model file lists the features it uses, in order; the validation decides which (the objective features only if
+  they improve the cross-validated numbers).
+- **Score.** `z = bias + sum(weight_i * feature_i)`, summed in the file's order in double precision;
+  `p = 1 / (1 + exp(-z))`; the value is `100 p` rounded to two decimals, half away from zero, from the double's
+  shortest decimal form (Java's `BigDecimal.valueOf`, Python's `repr`). Dire's chance is `100 - value`. Of two Aegis
+  events in the same second the later one in the stored order counts; an Aegis event without a side gives `0`.
+- **Check.** `tools/replay/recompute_games.py` computes the same values from the raw cache and the model file; a value
+  matches when it differs by at most `0.01` (the last decimal), because `exp` may differ in its last bit between
+  Java and Python.

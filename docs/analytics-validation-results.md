@@ -71,6 +71,25 @@ opponents' picks and bans, plus samples with patch 60 and 61 and a time window, 
 tests pass (109). The hero sync never stored `primary_attr` and `attack_type`; it does now (`HeroSyncService`), and
 the local catalog was filled from `heroes.json` in the cache.
 
+**Win probability (6 December 2026, public analytics phase 5).** The model `wp-2026-1`
+([analytics-win-probability.md](analytics-win-probability.md)) was validated by leaving one event out: eight folds,
+40,725 held-out minutes of 905 games.
+
+| Model | Brier | Log loss | Accuracy |
+| --- | ---: | ---: | ---: |
+| Constant 50 % | 0.2500 | 0.6931 | 49.3 % |
+| Side ahead in gold wins | 0.2702 | n/a | 72.6 % |
+| Gold-only model | 0.1791 | 0.5289 | 72.3 % |
+| Gold, XP, minute (base) | 0.1794 | 0.5294 | 72.2 % |
+| **Base + towers, barracks, Aegis (shipped)** | **0.1779** | **0.5253** | **72.7 %** |
+
+By time bucket the shipped model's Brier score is 0.237 (minutes 0–9), 0.197 (10–19), 0.150 (20–29) and 0.144 (30+).
+In each of the ten calibration bins the observed Radiant win rate is within four points of the mean prediction, so the
+plan's fallback (extra pro games for training) was not needed. The backend scores the line when a game page is read;
+`recompute_games.py` computes it again in Python from the raw cache and the model file, and **40,725 of 40,725**
+minute values match, all of them exactly (the tolerance is 0.01). With the line's version and lengths the game pages
+now match **2,426,642 of 2,426,642** values. The replay unit tests pass (153).
+
 ## 2. Edge-case fixture
 
 Integration tests on the local database, through the HTTP endpoints. Most cases are in
@@ -191,6 +210,8 @@ python -I tools/replay/recompute_picks.py --season 2026 --api http://127.0.0.1:8
 python -I tools/replay/recompute_stats.py --season 2026 --api http://127.0.0.1:8080
 python -I tools/replay/recompute_games.py --season 2026 --api http://127.0.0.1:8080
 python -I tools/replay/recompute_details.py --season 2026 --api http://127.0.0.1:8080
+python -I tools/replay/win_probability.py train --cache replay-cache --manifest tools/replay/manifests/2026.json `
+  --output backend/src/main/resources/analytics/win-probability/wp-2026-1.json --report tools/replay/reports/win-probability-2026.json
 python -I -m unittest discover -s tools/replay -p "test_*.py"
 ```
 

@@ -7,6 +7,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import si.um.feri.dotaops.backend.analytics.domain.PublicGameDetail;
+import si.um.feri.dotaops.backend.analytics.domain.PublicGameDetail.Timeline;
 import si.um.feri.dotaops.backend.analytics.domain.PublicGamePage;
 import si.um.feri.dotaops.backend.analytics.domain.PublicGameQuery;
 import si.um.feri.dotaops.backend.analytics.repository.PublicGamesRepository;
@@ -21,9 +22,11 @@ import si.um.feri.dotaops.backend.common.error.ResourceNotFoundException;
 public class PublicGamesService {
 
     private final PublicGamesRepository publicGamesRepository;
+    private final WinProbabilityModel winProbabilityModel;
 
-    public PublicGamesService(PublicGamesRepository publicGamesRepository) {
+    public PublicGamesService(PublicGamesRepository publicGamesRepository, WinProbabilityModel winProbabilityModel) {
         this.publicGamesRepository = publicGamesRepository;
+        this.winProbabilityModel = winProbabilityModel;
     }
 
     @Transactional(readOnly = true)
@@ -31,10 +34,17 @@ public class PublicGamesService {
         return publicGamesRepository.findGames(request.toQuery());
     }
 
+    /** The game page; a FULL game's timeline gets the win probability line, scored from the stored arrays. */
     @Transactional(readOnly = true)
     public PublicGameDetail game(String dotaMatchId) {
-        return publicGamesRepository.findGame(dotaMatchId)
+        PublicGameDetail game = publicGamesRepository.findGame(dotaMatchId)
                 .orElseThrow(() -> new ResourceNotFoundException("Game", "dotaMatchId", dotaMatchId));
+        Timeline timeline = game.timeline();
+        if (timeline == null) {
+            return game;
+        }
+        return game.withTimeline(timeline.withWinProbability(winProbabilityModel.score(
+                timeline.radiantGoldAdv(), timeline.radiantXpAdv(), game.objectives())));
     }
 
     /** The list parameters as the controller received them (bean validation already checked ranges). */

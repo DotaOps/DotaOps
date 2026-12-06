@@ -297,7 +297,8 @@ public class PublicGamesRepository {
                         row.radiantGoldAdv() == null ? List.of() : row.radiantGoldAdv(),
                         row.radiantXpAdv() == null ? List.of() : row.radiantXpAdv(),
                         kills,
-                        findTeamfights(gameId))
+                        findTeamfights(gameId),
+                        null)
                 : null;
 
         return Optional.of(new PublicGameDetail(

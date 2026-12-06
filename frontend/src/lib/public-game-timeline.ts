@@ -160,6 +160,14 @@ export function niceYScale(maxAbs: number) {
   return { step, yMax };
 }
 
+/**
+ * The x of a minute on the chart's minute axis (minutes after `maxMinute` sit on the right edge). The lead chart and
+ * the win probability strip both place minutes with it, so a minute has the same x in both.
+ */
+export function minuteX(minute: number, plot: { left: number; right: number }, maxMinute: number) {
+  return round1(plot.left + (Math.min(minute, maxMinute) / maxMinute) * (plot.right - plot.left));
+}
+
 /** The minute tick step so that labels are at least `MIN_TICK_SPACING` apart. */
 export function minuteTickStep(pxPerMinute: number) {
   return MINUTE_STEPS.find((step) => step * pxPerMinute >= MIN_TICK_SPACING) ?? 60;
@@ -266,7 +274,7 @@ export function buildTimelineChart(
     durationSeconds !== null ? durationSeconds / 60 : 0,
     lastEventSeconds / 60
   );
-  const xOf = (minute: number) => round1(left + (Math.min(minute, maxMinute) / maxMinute) * plotWidth);
+  const xOf = (minute: number) => minuteX(minute, { left, right }, maxMinute);
 
   // Markers, placed first: the lanes are only as tall as their stacks.
   const killEntries = timeline.kills
@@ -423,8 +431,8 @@ export function buildTimelineChart(
 }
 
 /** The point nearest to an x position of the view box (for the crosshair); `null` without points. */
-export function nearestPoint(points: readonly TimelinePoint[], x: number) {
-  let best: TimelinePoint | null = null;
+export function nearestPoint<T extends { x: number }>(points: readonly T[], x: number) {
+  let best: T | null = null;
 
   for (const point of points) {
     if (!best || Math.abs(point.x - x) < Math.abs(best.x - x)) {

@@ -1,6 +1,6 @@
 /**
  * Test fixtures for the public game page: the endpoint's `data` as the contract describes it
- * (docs/public-analytics-api.md sections 10 and 12). Used only by the unit tests. Each function returns a fresh object,
+ * (docs/public-analytics-api.md sections 10, 12 and 20). Used only by the unit tests. Each function returns a fresh object,
  * so a test may change it.
  */
 
@@ -196,6 +196,21 @@ function xpAdvantage() {
   return Array.from({ length: 41 }, (_, minute) => (minute < 12 ? -minute * 80 : (minute - 12) * 450));
 }
 
+/**
+ * Radiant's win chance for the 41 minutes above, with two decimals as the API rounds it (section 20). Made by a
+ * stand-in logistic curve, not the real model: Dire is favored from minute 2 to 14, Radiant after.
+ */
+function winProbabilityLine() {
+  return {
+    modelVersion: "wp-2026-1",
+    radiant: [
+      50.75, 50.14, 49.52, 48.88, 48.23, 47.56, 46.88, 46.19, 45.48, 44.76, 44.03, 43.28, 44.65, 45.05, 45.44, 53.78,
+      57.44, 61.1, 64.7, 68.21, 71.59, 74.79, 77.8, 80.59, 83.15, 85.46, 87.54, 89.39, 91.02, 92.44, 93.67, 94.72,
+      95.62, 96.39, 97.03, 97.57, 98.02, 98.39, 98.7, 98.95, 99.15
+    ]
+  };
+}
+
 /** A parsed game with normalizer version 3: every section has data. */
 export function fullGameJson(): Json {
   return {
@@ -322,7 +337,8 @@ export function fullGameJson(): Json {
           radiantXpDelta: 2900,
           startSeconds: 1230
         }
-      ]
+      ],
+      winProbability: winProbabilityLine()
     },
     tournament: { id: "40000000-0000-4000-8000-000000000001", slug: "ti-2026", title: "The International 2026" },
     winnerSide: "RADIANT"

@@ -313,6 +313,13 @@ igre pa vrne glavo, serijo, draft, tabelo igralcev s predmeti, cilje, casovnico 
 podatkov ima `state: PARTIAL` in `null` v teh delih. Pogodba je v [public-analytics-api.md](public-analytics-api.md)
 (razdelki 10-14), preverja jo `tools/replay/recompute_games.py`.
 
+Od faze 5 ima casovnica igre se `timeline.winProbability`: Radiantovo ocenjeno verjetnost zmage za vsako minuto, od 0
+do 100. Izracuna jo `WinProbabilityModel` ob branju strani iz shranjenih nizov zlata in XP ter ciljev, z logisticno
+regresijo iz `analytics/win-probability/wp-2026-1.json` na classpathu (pise jo
+`tools/replay/win_probability.py`), in jo vrne z verzijo modela. Brez nizov je `null`. Neznana znacilka v
+datoteki ustavi zagon aplikacije. Pogodba je v razdelku 20 [public-analytics-api.md](public-analytics-api.md), metoda
+in validacija v [analytics-win-probability.md](analytics-win-probability.md).
+
 `GET /api/public/stats/heroes/{slug}`, `/players/{profileId}` in `/teams/{slug}` (faza 4) vrnejo stran heroja,
 igralca ali ekipe iz istih stetih vrstic kot tabele (`PublicDetailRepository`), s filtri po turnirju, casu in patchu.
 `row` je natanko vrstica tabele za to entiteto. Stran obstaja samo za entiteto z javno sledjo brez filtrov (heroj s
