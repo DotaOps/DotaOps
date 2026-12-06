@@ -192,6 +192,13 @@ Dopolnitev 4. decembra 2026 po [analytics-data-plan.md](analytics-data-plan.md) 
 
 Stanje 6. decembra 2026: gostovani demo projekt je v pripravi (faza 5). Pravilo o account ID-jih velja tudi v API-ju: javni `GET /api/profiles`, `/api/profiles/{id}` in `/api/profiles/by-nickname/{nickname}` vračajo profil brez `steamId`, `steamId64` in `opendotaAccountId` (`PublicProfileResponse`), `GET /api/analytics/compare/players/candidates` ne vrača `opendotaAccountId`, iskanje kandidatov pa account ID ujame le v celoti (delni vnos ID-ja ne najde igralca). Lastnik svoje ID-je še vedno vidi prek `GET /api/me/profile`.
 
+Dopolnitev 6. decembra 2026 po [public-analytics-plan.md](public-analytics-plan.md) (odločitvi 1 in 6, poglavje 4). Isti podatki so v gostovanem demu vidni tudi brez prijave: tabele herojev, igralcev in ekip ter seznam iger na `/stats`, stran vsake igre ter strani heroja, igralca in ekipe. Gostovani demo se naloži enkrat, v fazi 6 tega plana, ko so te strani že izdelane.
+
+- **Javne so samo igre javnih turnirjev.** Odločene, ne preklicane igre turnirjev z `is_public` in statusom registration, published, live ali finished, torej replay sezone 2026. Igre, ki jih uporabnik dema uvozi sam (»Import my recent matches«), so standalone in niso nikoli javne.
+- **Imena.** Igralec je prikazan z javnim imenom (display name ali vzdevek), ekipa z imenom in logom. Dota match ID igre je viden, ker označuje igro, ne osebe.
+- **Nikoli javno.** Steam/OpenDota account ID-ji, raw ali normalizirani payloadi, import status, zahtevnik in napake, chat, trenutno članstvo (`team_members`) in igre zasebnih, draft ali archived turnirjev. Stran igre nima povezave na OpenDota, ker tamkajšnje strani igre kažejo account ID-je.
+- **`404` namesto `403`.** Nejavna igra ter igralec ali ekipa brez javne igre vrnejo `404`, zato se njihov obstoj ne razkrije.
+
 Repozitorij že vsebuje lokalne demo/reset pripomočke, opisane v [backend-demo-seed.md](backend-demo-seed.md), vendar njihov obstoj ni dokaz, da je javno okolje čisto. Operativna ločitev in čiščenje sta del taska 47 / [#30](https://github.com/DotaOps/DotaOps/issues/30) ter release nalog 49 / [#185](https://github.com/DotaOps/DotaOps/issues/185), 50 / [#186](https://github.com/DotaOps/DotaOps/issues/186) in 51 / [#187](https://github.com/DotaOps/DotaOps/issues/187).
 
 ## 10. Release gates

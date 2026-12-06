@@ -34,6 +34,10 @@ param(
 
     [int] $SizeLimitMb = 450,
 
+    # The backend checkout whose replay runs. Defaults to backend/; pass a separate copy when another backend runs from
+    # backend/target, because the replay compiles into its own target folder.
+    [string] $BackendDir,
+
     [switch] $ConfirmHostedLoad
 )
 
@@ -41,7 +45,7 @@ $ErrorActionPreference = "Stop"
 $OutputEncoding = [System.Text.UTF8Encoding]::new($false)
 
 $repoRoot = Split-Path -Parent $PSScriptRoot
-$backendDir = Join-Path $repoRoot "backend"
+$backendDir = if ($BackendDir) { (Resolve-Path -LiteralPath $BackendDir).Path } else { Join-Path $repoRoot "backend" }
 $replayDir = Join-Path $repoRoot "tools/replay"
 $manifest = Join-Path $replayDir "manifests/$Season.json"
 $fingerprintSql = Join-Path $replayDir "fingerprint.sql"

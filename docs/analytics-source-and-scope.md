@@ -359,6 +359,8 @@ Dopolnitev 6. 12. 2026 ([public-analytics-plan.md](public-analytics-plan.md)): o
 
 Stanje 6. 12. 2026 (#171): vse javne analytics poizvedbe v backendu (javne metrike, javni scope primerjav, iskanje kandidatov za primerjavo in benchmarki) uporabljajo skupni predikat `PublicTournamentVisibility` iz §16.3. Tournament metrike in most-picked heroji štejejo samo odločene igre. Od V40 (task 06 / #145) enako pravilo velja tudi v bazi: `private.can_read_tournament` in javni `v_*` viewi poleg `is_public` preverijo še status, zato draft ali archived turnir ter njegove tekme, igre in vrstice igralcev niso berljivi niti neposredno prek Supabase Data API-ja.
 
+Stanje 6. 12. 2026 (faze 2–5 javne analitike): javne tabele `/stats`, seznam iger, stran igre ter strani heroja, igralca in ekipe so izvedeni, pogodba je v [public-analytics-api.md](public-analytics-api.md). Vsi štejejo iste vrstice: vrstice igralcev odločenih, ne preklicanih iger javnih turnirjev. Stran heroja, igralca ali ekipe obstaja samo za entiteto z javno sledjo; profil ali ekipa brez nje (na primer samo s standalone igrami) in neznan ključ vrneta `404`, tako kot nejavna igra. Odgovori nikoli ne vsebujejo Steam/OpenDota account ID-jev, payloadov, import podatkov ali trenutnega članstva (`team_members`).
+
 ## 13. Canonical AnalyticsScope
 
 Logični pogodbeni model je:

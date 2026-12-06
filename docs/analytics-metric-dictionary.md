@@ -174,6 +174,24 @@ side with more gold won it. Uneven lanes (a 2v1, a trilane) get no verdict, beca
 more gold in total. In the 2026 season 2,180 of 2,715 lanes get a verdict, 1,100 of them `EVEN` and 1,080 won by a
 side; 533 lanes are uneven and 2 have players of one side only.
 
+## Win probability (public analytics phase 5)
+
+The win chance line of the game page (`timeline.winProbability` of `GET /api/public/games/{dotaMatchId}`). It is a
+DotaOps model estimate, not a Valve or OpenDota value. The backend computes it when the page is read; nothing is
+stored.
+
+| Value | Rule |
+| --- | --- |
+| `radiant` | Radiant's estimated chance to win, 0–100 with two decimals, one value per minute from the horn (index `m` is minute `m`). Dire's chance is 100 minus it |
+| `modelVersion` | the model that drew the line (`wp-2026-1`): a logistic regression on the gold and XP lead (`radiant_gold_adv`, `radiant_xp_adv`, so gold earned, not net worth), the minute, their interactions, and the tower, barracks and Aegis lead from `match_game_objectives` |
+| Length | the shorter of the two curves |
+| `null` | when either curve is `null` or empty. A `PARTIAL` game has no timeline, so no line |
+
+Inputs, training, validation and limits (trained on pro games only) are in
+[analytics-win-probability.md](analytics-win-probability.md); the score formula and rounding are in
+[public-analytics-api.md](public-analytics-api.md) section 20. `tools/replay/recompute_games.py` recomputes every
+value from the raw cache and the model file.
+
 ## Access
 
 The new tables have the same read rule as `match_games` (`private.can_read_match`). Browsers cannot write them

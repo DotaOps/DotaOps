@@ -82,6 +82,48 @@ select 'pro_profiles', count(*),
 from public.profiles p
 where p.id in (select mp.profile_id from public.match_players mp join replay_games g on g.id = mp.match_game_id)
 union all
+-- The V42 game-page data (public analytics phase 1): the patch and both curves per game, then the per-minute series,
+-- kills and teamfights, and the catalogs the replay syncs from the cache.
+select 'game_curves', count(*),
+       md5(coalesce(string_agg(row(g.dota_match_id, g.patch_id, g.radiant_gold_adv, g.radiant_xp_adv)::text,
+                               '|' order by g.dota_match_id), ''))
+from replay_games g
+union all
+select 'player_timelines', count(*),
+       md5(coalesce(string_agg(row(g.dota_match_id, t.player_slot, t.gold_t, t.xp_t, t.lh_t, t.dn_t, t.purchase_times,
+                                   t.purchase_item_keys, t.ability_upgrade_ids)::text,
+                               '|' order by g.dota_match_id, t.player_slot), ''))
+from public.match_player_timelines t join replay_games g on g.id = t.match_game_id
+union all
+select 'kills', count(*),
+       md5(coalesce(string_agg(row(g.dota_match_id, k.seq, k.time_seconds, k.killer_slot, k.victim_slot)::text,
+                               '|' order by g.dota_match_id, k.seq), ''))
+from public.match_game_kills k join replay_games g on g.id = k.match_game_id
+union all
+select 'teamfights', count(*),
+       md5(coalesce(string_agg(row(g.dota_match_id, f.seq, f.start_seconds, f.end_seconds, f.last_death_seconds,
+                                   f.deaths, f.radiant_gold_delta, f.dire_gold_delta, f.radiant_xp_delta,
+                                   f.dire_xp_delta)::text, '|' order by g.dota_match_id, f.seq), ''))
+from public.match_game_teamfights f join replay_games g on g.id = f.match_game_id
+union all
+select 'heroes', count(*),
+       md5(coalesce(string_agg(row(h.dota_hero_id, h.name, h.localized_name, h.slug, h.primary_attr, h.attack_type,
+                                   h.roles)::text, '|' order by h.dota_hero_id), ''))
+from public.heroes h
+union all
+select 'items', count(*),
+       md5(coalesce(string_agg(row(i.dota_item_id, i.key, i.name, i.cost)::text, '|' order by i.dota_item_id), ''))
+from public.items i
+union all
+select 'abilities', count(*),
+       md5(coalesce(string_agg(row(a.dota_ability_id, a.key, a.name, a.is_talent)::text, '|' order by a.dota_ability_id),
+                    ''))
+from public.abilities a
+union all
+select 'patches', count(*),
+       md5(coalesce(string_agg(row(p.dota_patch_id, p.name, p.released_at)::text, '|' order by p.dota_patch_id), ''))
+from public.patches p
+union all
 -- The views: every column except refreshed_at; heroes by their Dota id, because heroes.id is generated per database.
 select 'mv_team_metrics', count(*), md5(coalesce(string_agg(r, '|' order by r), ''))
 from (select (to_jsonb(v) - 'refreshed_at')::text as r from public.mv_team_metrics v) x
