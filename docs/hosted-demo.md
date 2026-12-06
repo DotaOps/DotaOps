@@ -265,7 +265,8 @@ The project is new and empty, or one that may be wiped (section 6).
 
    - Latency of the public endpoints, for the thesis table: `tools/replay/latency.py` with `--tournament`, `--game`,
      `--hero-slug` and `--team-slug` as in [analytics-validation-results.md](analytics-validation-results.md)
-     section 3, plus `--allow-remote-api` (it refuses a backend that is not on this machine otherwise).
+     section 3, but with `--remote` instead of `--base` and the hosted backend's URL in
+     `DOTAOPS_LATENCY_REMOTE_BASE` (the tokens go only to a URL from the environment).
 6. **Smoke test in the browser**, against the hosted frontend:
    - Logged out: the public tournaments list shows the 8 replayed events with finished series. `/stats` shows the
      tables, and the TI 2026 grand final's game 5 (`/stats/matches/8960991322`) opens with its win chance line. The

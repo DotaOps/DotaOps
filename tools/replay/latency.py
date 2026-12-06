@@ -2,7 +2,8 @@
 
     python -I tools/replay/latency.py --base http://127.0.0.1:8080 --tournament <uuid> --team <uuid> \
         [--team-b <uuid>] [--player <uuid>] [--player-b <uuid>] [--player-team <uuid>] [--game <dota match id>] \
-        [--runs 30] [--warmup 3] [--json latency.json] [--allow-remote-api]
+        [--runs 30] [--warmup 3] [--json latency.json]
+    python -I tools/replay/latency.py --remote --tournament <uuid> ...
 
 Tokens come from the environment and are never printed or written:
 
@@ -14,14 +15,16 @@ Tokens come from the environment and are never printed or written:
 An endpoint whose token or ids are missing is skipped and listed as such. Each endpoint is called --warmup times
 (not measured), then --runs times one after another; the time is from sending the request to reading the whole
 response. p50 and p95 use the nearest-rank method. A call that does not return HTTP 200 counts as an error and is
-not in the percentiles. Exit code 1 when any measured endpoint had errors. A --base that is not on this machine
-(127.0.0.1, ::1 or localhost) is refused unless --allow-remote-api is given.
+not in the percentiles. Exit code 1 when any measured endpoint had errors.
+
+--base takes only a backend on this machine (http or https on 127.0.0.1, [::1] or localhost, with an optional port).
+A hosted backend is measured with --remote, which reads its URL from DOTAOPS_LATENCY_REMOTE_BASE like the tokens, so
+a command line alone cannot send the tokens to another host.
 """
 
 from __future__ import annotations
 
 import argparse
-import ipaddress
 import json
 import math
 import os
@@ -93,15 +96,30 @@ def build_url(base: str, path: str, params: dict, ids: dict) -> str | None:
     return base.rstrip("/") + filled_path + ("?" + urllib.parse.urlencode(filled) if filled else "")
 
 
-def base_is_local(base: str) -> bool:
-    """True for a base URL on this machine: localhost or a loopback address."""
-    host = urllib.parse.urlsplit(base).hostname or ""
-    if host == "localhost":
-        return True
+LOCAL_HOSTS = {"127.0.0.1": "127.0.0.1", "localhost": "localhost", "::1": "[::1]"}
+SCHEMES = {"http": "http", "https": "https"}
+REMOTE_BASE_ENV = "DOTAOPS_LATENCY_REMOTE_BASE"
+
+
+def local_base(base: str) -> str | None:
+    """--base rebuilt from known parts when it names a backend on this machine, else None."""
+    parts = urllib.parse.urlsplit(base)
+    scheme = SCHEMES.get(parts.scheme)
+    host = LOCAL_HOSTS.get(parts.hostname or "")
+    if scheme is None or host is None or parts.path.strip("/") or parts.query or parts.fragment or parts.username:
+        return None
     try:
-        return ipaddress.ip_address(host).is_loopback
-    except ValueError:
-        return False
+        port = parts.port
+    except ValueError:  # not a number or out of range
+        return None
+    return f"{scheme}://{host}" + (f":{int(port)}" if port is not None else "")
+
+
+def remote_base() -> str | None:
+    """The hosted backend's URL from DOTAOPS_LATENCY_REMOTE_BASE, or None when it is missing or not http(s)."""
+    base = os.environ.get(REMOTE_BASE_ENV, "").strip()
+    parts = urllib.parse.urlsplit(base)
+    return base if parts.scheme in SCHEMES and parts.hostname else None
 
 
 def call(url: str, token: str | None) -> tuple[int, float]:
@@ -141,7 +159,9 @@ def measure(url: str, token: str | None, runs: int, warmup: int) -> dict:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--base", required=True, help="backend base URL, e.g. http://127.0.0.1:8080")
+    parser.add_argument("--base", help="backend on this machine, e.g. http://127.0.0.1:8080")
+    parser.add_argument("--remote", action="store_true",
+                        help=f"measure the backend at ${REMOTE_BASE_ENV} instead (the hosted demo)")
     parser.add_argument("--tournament", help="tournament id")
     parser.add_argument("--team", help="team id (organizer team analytics, compare side A)")
     parser.add_argument("--team-b", help="second team id for compare")
@@ -155,16 +175,22 @@ def main() -> int:
     parser.add_argument("--warmup", type=int, default=3)
     parser.add_argument("--only", action="append", help="only endpoints whose name contains this text")
     parser.add_argument("--json", type=Path, help="also write the results to this file")
-    parser.add_argument("--allow-remote-api", action="store_true",
-                        help="measure a backend that is not on this machine (the hosted demo)")
     args = parser.parse_args()
     if args.runs < 1:
         parser.error("--runs must be at least 1")
-    if urllib.parse.urlsplit(args.base).scheme not in ("http", "https"):
-        parser.error(f"--base must be an http or https URL, not {args.base!r}")
-    if not base_is_local(args.base) and not args.allow_remote_api:
-        parser.error(f"refusing {args.base}: it is not on this machine (127.0.0.1, ::1 or localhost); "
-                     "pass --allow-remote-api on purpose")
+    if args.remote:
+        if args.base:
+            parser.error("pass either --base or --remote")
+        base = remote_base()
+        if base is None:
+            parser.error(f"--remote needs {REMOTE_BASE_ENV} set to the hosted backend's http or https URL")
+    else:
+        if not args.base:
+            parser.error("--base is required (or --remote for the hosted demo)")
+        base = local_base(args.base)
+        if base is None:
+            parser.error(f"refusing --base {args.base!r}: give the backend on this machine as http(s)://127.0.0.1, "
+                         "[::1] or localhost with an optional port; use --remote for the hosted demo")
 
     ids = {key: value for key, value in {
         "tournament": args.tournament, "team": args.team, "team_b": args.team_b,
@@ -178,13 +204,13 @@ def main() -> int:
     }
 
     results, failed = [], False
-    print(f"{args.runs} runs per endpoint after {args.warmup} warm-up call(s), against {args.base}")
+    print(f"{args.runs} runs per endpoint after {args.warmup} warm-up call(s), against {base}")
     print(f"| Endpoint | OK | p50 ms | p95 ms | max ms | Errors |")
     print(f"| --- | ---: | ---: | ---: | ---: | --- |")
     for name, path, params, kind in ENDPOINTS:
         if args.only and not any(text in name for text in args.only):
             continue
-        url = build_url(args.base, path, params, ids)
+        url = build_url(base, path, params, ids)
         if url is None or (kind is not None and tokens[kind] is None):
             reason = "missing id" if url is None else f"no {kind} token"
             results.append({"endpoint": name, "path": path, "skipped": reason})
@@ -199,7 +225,7 @@ def main() -> int:
 
     if args.json:
         args.json.write_text(json.dumps({
-            "base": args.base, "runs": args.runs, "warmup": args.warmup, "results": results,
+            "base": base, "runs": args.runs, "warmup": args.warmup, "results": results,
         }, indent=2) + "\n", encoding="utf-8")
     return 1 if failed else 0
 
