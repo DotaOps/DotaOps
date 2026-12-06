@@ -218,7 +218,7 @@ export function TeamManagementPage({ initialData }: { initialData?: TeamManageme
 
   if (loadState.status === "error") {
     return (
-      <div className="ui-page mt">
+      <div className="ui-page ui-page-full mt">
         <PageHeader title="My team" />
         <div className="ui-alert ui-alert-error mt-alert-row" role="alert">
           <span>{loadState.message}</span>
@@ -239,7 +239,7 @@ export function TeamManagementPage({ initialData }: { initialData?: TeamManageme
 
   if (!viewModel) {
     return (
-      <div className="ui-page mt">
+      <div className="ui-page ui-page-full mt">
         <PageHeader title="My team" />
         <EmptyState
           action={<Link className="ui-button ui-button-primary" href="/login?next=%2Fekipe">Sign in</Link>}
@@ -252,7 +252,7 @@ export function TeamManagementPage({ initialData }: { initialData?: TeamManageme
 
   if (viewModel.currentProfile.role === "organizer" || viewModel.currentProfile.role === "admin") {
     return (
-      <div className="ui-page mt">
+      <div className="ui-page ui-page-full mt">
         <PageHeader title="My team" />
         <EmptyState
           action={<Link className="ui-button ui-button-primary" href="/organizator">Open organizer</Link>}
@@ -300,7 +300,7 @@ export function TeamManagementPage({ initialData }: { initialData?: TeamManageme
   ].some(Boolean);
 
   return (
-    <div className="ui-page mt">
+    <div className="ui-page ui-page-full mt">
       <header className="ui-page-header">
         <div>
           <div className="ui-row mt-title-row">
@@ -595,7 +595,7 @@ export function TeamManagementPage({ initialData }: { initialData?: TeamManageme
             </button>
           ) : null}
           {viewModel.canLeaveTeam ? (
-            <button className="ui-button ui-button-quiet ui-button-sm" onClick={() => setDialog("leave")} type="button">
+            <button className="ui-button ui-button-sm mt-leave" onClick={() => setDialog("leave")} type="button">
               Leave team
             </button>
           ) : null}
@@ -655,7 +655,7 @@ export function TeamManagementPage({ initialData }: { initialData?: TeamManageme
 
 function MyTeamSkeleton() {
   return (
-    <div aria-busy="true" aria-label="Loading your team" className="ui-page mt">
+    <div aria-busy="true" aria-label="Loading your team" className="ui-page ui-page-full mt">
       <div className="ui-stack">
         <span className="ui-bone" style={{ height: 32, width: 220 }} />
         <span className="ui-bone" style={{ height: 16, width: 280 }} />

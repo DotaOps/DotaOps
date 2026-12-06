@@ -3,7 +3,7 @@ import "@/components/tournaments/tournaments.css";
 /** Mirrors the tournament list (title, filter bar, rows) so the page doesn't jump on load. */
 export function TournamentsLoadingSkeleton() {
   return (
-    <div aria-busy="true" aria-label="Loading tournaments" className="ui-page ui-page-wide" role="status">
+    <div aria-busy="true" aria-label="Loading tournaments" className="ui-page ui-page-full" role="status">
       <span aria-hidden="true" className="ui-bone tl-bone-title" />
       <div aria-hidden="true" className="ui-stack">
         <span className="ui-bone tl-bone-filters" />
