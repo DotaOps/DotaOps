@@ -376,7 +376,8 @@ public class AnalyticsComparisonService {
                 firstNonBlank(heroA.heroName(), heroB.heroName()),
                 profileAStats,
                 profileBStats,
-                heroDelta(profileAStats, profileBStats));
+                heroDelta(profileAStats, profileBStats),
+                firstNonBlank(heroA.iconUrl(), heroB.iconUrl()));
     }
 
     private int sharedHeroSampleSize(PlayerComparisonSharedHeroResponse hero) {
@@ -567,8 +568,9 @@ public class AnalyticsComparisonService {
                 return ComparisonAccess.teamScope(sharedTeam.get());
             }
         }
-        if (actor.role() == ProfileRole.PLAYER
-                && (profileId.equals(profileAId) || profileId.equals(profileBId))) {
+        if (actor.role() == ProfileRole.PLAYER) {
+            // Any two players over public tournament games only: the same figures the public analytics pages show
+            // (security model 9.4, amended 6 December 2026).
             return ComparisonAccess.publicScope();
         }
 

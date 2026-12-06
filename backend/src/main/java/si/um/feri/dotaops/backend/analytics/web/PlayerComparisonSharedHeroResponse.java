@@ -8,6 +8,7 @@ public record PlayerComparisonSharedHeroResponse(
         String heroName,
         PlayerComparisonHeroStatsResponse profileA,
         PlayerComparisonHeroStatsResponse profileB,
-        PlayerComparisonHeroDeltaResponse delta
+        PlayerComparisonHeroDeltaResponse delta,
+        String iconUrl
 ) {
 }

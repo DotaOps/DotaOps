@@ -93,6 +93,8 @@ class AnalyticsComparisonControllerTest {
                 .andExpect(jsonPath("$.data.headlineComparison.profileA.avgNetWorth").value(20500.0))
                 .andExpect(jsonPath("$.data.headlineComparison.delta.avgGpm").value(40.0))
                 .andExpect(jsonPath("$.data.sharedHeroComparisons[0].heroName").value("Anti-Mage"))
+                .andExpect(jsonPath("$.data.sharedHeroComparisons[0].iconUrl").value("https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/antimage.png"))
+                .andExpect(jsonPath("$.data.profileAHeroDetails[0].iconUrl").value("https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/antimage.png"))
                 .andExpect(jsonPath("$.data.sharedHeroComparisons[0].delta.kda").value(1.1))
                 .andExpect(jsonPath("$.data.enrichedMatchHistory[0].profileA.heroName").value("Anti-Mage"))
                 .andExpect(jsonPath("$.data.warnings[0].code").value("LOW_SHARED_HERO_SAMPLE"))
@@ -264,7 +266,8 @@ class AnalyticsComparisonControllerTest {
                                 new BigDecimal("50.00"),
                                 new BigDecimal("30.00"),
                                 new BigDecimal("3000.00"),
-                                new BigDecimal("600.00")))),
+                                new BigDecimal("600.00")),
+                        "https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/antimage.png")),
                 List.of(comparisonMatch()),
                 List.of(new PlayerComparisonWarningResponse(
                         "LOW_SHARED_HERO_SAMPLE",
@@ -327,7 +330,8 @@ class AnalyticsComparisonControllerTest {
                 null,
                 "7777777777",
                 OffsetDateTime.parse("2026-06-01T00:00:00Z"),
-                new BigDecimal("9.00"));
+                new BigDecimal("9.00"),
+                "https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/antimage.png");
     }
 
     private static PlayerComparisonHeroStatsResponse heroStats(UUID profileId, int games, String kda) {

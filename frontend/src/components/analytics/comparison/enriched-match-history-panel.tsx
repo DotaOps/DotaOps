@@ -66,7 +66,7 @@ function EnrichedMatchHistoryTable({
 
   return (
     <div className="analytics-real-table-wrap">
-      <table className="analytics-real-table">
+      <table className="analytics-real-table cmp-fit">
         <thead>
           <tr>
             <th>Match</th>

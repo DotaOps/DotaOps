@@ -166,3 +166,141 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* Player pickers: one search per side, quick picks for you and your teammates, a swap button between them. */
+.cmp-slots {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: start;
+  gap: 16px;
+}
+
+.cmp-slot {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+
+.cmp-quick-picks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.cmp-chip {
+  border: 1px solid var(--ops-line-soft);
+  border-radius: 999px;
+  padding: 4px 12px;
+  background: transparent;
+  color: var(--ops-muted-strong);
+  font-size: 0.8rem;
+  cursor: pointer;
+}
+
+.cmp-chip:hover,
+.cmp-chip:focus-visible {
+  border-color: var(--ops-cyan);
+  color: var(--ops-text);
+}
+
+.cmp-chip.is-active {
+  border-color: var(--ops-cyan);
+  background: var(--ops-cyan-soft);
+  color: var(--ops-cyan);
+}
+
+.cmp-swap {
+  display: inline-grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  margin-top: 26px;
+  border: 1px solid var(--ops-line-soft);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ops-muted-strong);
+  cursor: pointer;
+}
+
+.cmp-swap:hover:not(:disabled) {
+  border-color: var(--ops-cyan);
+  color: var(--ops-text);
+}
+
+.cmp-swap:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.cmp-hint {
+  margin: 12px 0 0;
+}
+
+@media (max-width: 860px) {
+  .cmp-slots {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .cmp-swap {
+    margin-top: 0;
+    justify-self: center;
+    transform: rotate(90deg);
+  }
+}
+
+/* Comparison tables fit their panel: no fixed minimum width, so no sideways scrolling on a normal screen.
+   Long cells wrap instead. Very narrow screens still scroll inside .analytics-real-table-wrap. */
+.analytics-real-table.cmp-fit {
+  min-width: 0;
+}
+
+.analytics-real-table.cmp-fit th,
+.analytics-real-table.cmp-fit td {
+  padding: 11px 12px;
+}
+
+@media (max-width: 560px) {
+  .analytics-real-table.cmp-fit {
+    min-width: 520px;
+  }
+}
+
+/* Shared heroes A − B: colored text only (deltaStyle: green = A better, red = B better), laid out like the A/B cells. */
+.cmp-equal-cols {
+  table-layout: fixed;
+}
+
+.cmp-delta-main {
+  color: var(--ops-text);
+  font-family: var(--font-geist-sans), Arial, sans-serif;
+  font-size: 0.92rem;
+  font-weight: 700;
+}
+
+.cmp-delta-line {
+  margin-top: 3px;
+  color: var(--ops-muted);
+  font-size: 0.72rem;
+}
+
+.analytics-real-table td .cmp-delta {
+  display: inline;
+  margin: 0;
+  color: var(--ops-muted);
+  font-size: inherit;
+  font-family: inherit;
+}
+
+.cmp-delta-legend {
+  margin: 8px 0 0;
+  color: var(--ops-muted);
+  font-size: 0.75rem;
+}
+
+.cmp-delta-key.is-a {
+  color: var(--ops-green);
+}
+
+.cmp-delta-key.is-b {
+  color: var(--ops-primary);
+}

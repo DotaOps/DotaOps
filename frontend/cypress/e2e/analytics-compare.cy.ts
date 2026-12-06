@@ -115,6 +115,13 @@ function stubPlayerLookups() {
   });
 }
 
+/** Opens Compare and picks Ana as Player A and Bora as Player B from the teammate quick picks. */
+function openAndPick() {
+  cy.visit("/analitika?tab=compare");
+  cy.get('[aria-label="Quick picks for Player A"]', { timeout: 30_000 }).contains("button", "Ana").click();
+  cy.get('[aria-label="Quick picks for Player B"]').contains("button", "Bora").click();
+}
+
 describe("player compare", () => {
   beforeEach(() => {
     login(demoPlayerEmail);
@@ -123,7 +130,7 @@ describe("player compare", () => {
 
   it("keeps the two players apart and shows the scope and each sample", () => {
     cy.intercept("GET", COMPARE_PLAYERS_URL, { body: { data: playerComparison("COMPARABLE", 12, 9) } }).as("compare");
-    cy.visit("/analitika?tab=compare");
+    openAndPick();
     cy.wait("@compare", { timeout: 30_000 });
 
     cy.get('[data-testid="comparison-summary"]').should("have.attr", "data-status", "COMPARABLE");
@@ -150,7 +157,7 @@ describe("player compare", () => {
 
   it("shows the numbers with a small-sample note when a side is below the minimum", () => {
     cy.intercept("GET", COMPARE_PLAYERS_URL, { body: { data: playerComparison("INSUFFICIENT_DATA", 12, 3) } }).as("compare");
-    cy.visit("/analitika?tab=compare");
+    openAndPick();
     cy.wait("@compare", { timeout: 30_000 });
 
     cy.get('[data-testid="comparison-insufficient"]').should("contain.text", "Small sample");
@@ -161,7 +168,7 @@ describe("player compare", () => {
 
   it("shows a clear empty state when one side has no games in the shared scope", () => {
     cy.intercept("GET", COMPARE_PLAYERS_URL, { body: { data: playerComparison("NOT_COMPARABLE", 12, 0) } }).as("compare");
-    cy.visit("/analitika?tab=compare");
+    openAndPick();
     cy.wait("@compare", { timeout: 30_000 });
 
     cy.get('[data-testid="comparison-summary"]').should("have.attr", "data-status", "NOT_COMPARABLE")
@@ -171,12 +178,33 @@ describe("player compare", () => {
     cy.get('[data-testid="player-hero-pool-a"]').should("not.exist");
   });
 
+  it("waits for Player B and swaps the two players", () => {
+    cy.intercept("GET", COMPARE_PLAYERS_URL, { body: { data: playerComparison("COMPARABLE", 12, 9) } }).as("compare");
+    cy.visit("/analitika?tab=compare");
+    cy.get('[data-testid="player-comparison-hint"]', { timeout: 30_000 }).should("contain.text", "Pick Player B");
+    cy.get('[aria-label="Quick picks for Player A"]').contains("button", "Ana").click();
+    cy.get('[aria-label="Quick picks for Player B"]').contains("button", "Bora").click();
+    cy.wait("@compare").then((call) => {
+      const params = new URL(call.request.url).searchParams;
+      expect(params.get("profileAId")).to.eq(PLAYER_A);
+      expect(params.get("profileBId")).to.eq(PLAYER_B);
+      expect(params.has("teamId")).to.eq(false);
+    });
+
+    cy.get('button[aria-label="Swap players"]').click();
+    cy.wait("@compare").then((call) => {
+      const params = new URL(call.request.url).searchParams;
+      expect(params.get("profileAId")).to.eq(PLAYER_B);
+      expect(params.get("profileBId")).to.eq(PLAYER_A);
+    });
+  });
+
   it("shows the server's refusal instead of any data", () => {
     cy.intercept("GET", COMPARE_PLAYERS_URL, {
       body: { error: { code: "FORBIDDEN", message: "You cannot compare these players." } },
       statusCode: 403
     }).as("compare");
-    cy.visit("/analitika?tab=compare");
+    openAndPick();
     cy.wait("@compare", { timeout: 30_000 });
 
     cy.contains("Player comparison unavailable.").should("be.visible");

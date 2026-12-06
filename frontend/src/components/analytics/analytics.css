@@ -4,6 +4,20 @@
   gap: 24px;
 }
 
+/*
+ * Tables and grids use the whole content area (.page already pads it), not the 1200px cap of .ui-page-wide. Two
+ * classes so this wins over .ui-page-wide whatever order the stylesheets load in. Running text keeps a reading width.
+ */
+.ui-page.an-page {
+  width: 100%;
+}
+
+.an-page .ui-page-subtitle,
+.an-page .ui-section-desc,
+.an-page .ui-empty p {
+  max-width: 75ch;
+}
+
 .an-toolbar {
   display: grid;
   gap: 12px;
@@ -144,6 +158,24 @@
   display: inline-flex;
   align-items: center;
   gap: 10px;
+}
+
+/* .analytics-real-table styles every span in a cell as a sub-label (block, muted, small); keep the icon cell intact. */
+.analytics-real-table td .an-hero-cell {
+  display: inline-flex;
+  margin-top: 0;
+  color: inherit;
+  font-size: inherit;
+}
+
+.analytics-real-table td .an-hero-icon {
+  display: inline-grid;
+  margin-top: 0;
+  font-size: 0.6875rem;
+}
+
+.analytics-real-table td .an-hero-cell-text {
+  margin-top: 0;
 }
 
 /* Tables */

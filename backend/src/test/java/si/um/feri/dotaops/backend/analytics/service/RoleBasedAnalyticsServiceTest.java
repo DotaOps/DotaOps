@@ -1025,7 +1025,8 @@ class RoleBasedAnalyticsServiceTest {
                 MATCH_GAME_ID,
                 "7894561230",
                 PLAYED_AT,
-                new BigDecimal("8.67"));
+                new BigDecimal("8.67"),
+                null);
     }
 
     private PlayerHeroPerformanceResponse secondHeroPerformance() {
@@ -1056,7 +1057,8 @@ class RoleBasedAnalyticsServiceTest {
                 MATCH_GAME_ID,
                 "7894561230",
                 PLAYED_AT,
-                new BigDecimal("12.00"));
+                new BigDecimal("12.00"),
+                null);
     }
 
     private PlayerHeroPerformanceResponse heroPerformance(
@@ -1094,7 +1096,8 @@ class RoleBasedAnalyticsServiceTest {
                 MATCH_GAME_ID,
                 "7894561230",
                 PLAYED_AT,
-                new BigDecimal(avgKda));
+                new BigDecimal(avgKda),
+                null);
     }
 
     private Team team() {

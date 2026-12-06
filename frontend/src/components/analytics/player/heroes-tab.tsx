@@ -50,7 +50,7 @@ function HeroTable({
               <tr className={classNames(hero.heroId && hero.heroId === selectedHeroId && "an-row-selected")} key={hero.heroId ?? `hero-${index}`}>
                 <td>
                   <span className="an-hero-cell">
-                    <HeroIcon name={hero.heroName} size={28} />
+                    <HeroIcon iconUrl={hero.iconUrl} name={hero.heroName} size={28} />
                     {hero.heroId ? (
                       <button className="an-link-button" onClick={() => onSelectHero(hero.heroId as string)} type="button">
                         {name}

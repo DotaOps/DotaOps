@@ -314,7 +314,7 @@ Tournament_staff **owner** in **organizer** sta object capabilities. Za ne-admin
 | Raw import diagnostics/payload | NE | NE; dobi le sanitiziran status/error code | NE | NE; dobi le potrebni managed status | DA — operativni, auditiran scope |
 | Personal Analytics | NE | DA — self | DA — self | NE | Samo namenski, auditiran admin/support scope |
 | Hero Mastery | NE | DA — self/private | DA — self/private | NE | Samo namenski, auditiran admin/support scope |
-| Player Compare | Samo izrecno public podatki | DA — self + druga stran samo v neodvisno dovoljenem public/object kontekstu | Enako; teammate relation ne odpre all-history | Samo public ali managed-tournament context | DA — namenski auditiran scope |
+| Player Compare | Samo izrecno public podatki | DA — katerakoli dva igralca nad public turnirskimi igrami; soigralca dodatno nad igrami skupne ekipe | Enako; teammate relation ne odpre all-history | Samo public ali managed-tournament context | DA — namenski auditiran scope |
 | Protected Team Analytics | NE | DA — active member svoje ekipe | DA — lastna ekipa | Samo podatki znotraj managed tournament contexta | DA |
 | Public Team Analytics | DA — agregati iz public-eligible tekem | DA | DA | DA | DA |
 | Tournament Analytics | DA — public endpoint/public lifecycle | DA — public | DA — public oziroma dovoljen registered-team projection | DA — public ali private samo za managed tournament | DA |
@@ -450,7 +450,7 @@ To poglavje določa varnostno mejo. Ne določa podrobne source/filter/lifecycle 
 - **Protected Team Analytics:** samo aktivni član konkretne ekipe; Captain ne dobi podatkov druge ekipe. Public Team Analytics vsebuje le agregate public-eligible tekem.
 - **Tournament Analytics:** public endpoint samo za public-eligible lifecycle; manager endpoint samo za managed tournament; ADMIN globalno prek namenskega toka.
 - **Organizer Analytics:** samo turnirji, za katere ima ORGANIZER dokazano manage capability.
-- **Compare:** vsaka stran primerjave mora biti neodvisno dovoljena v istem public, self, team ali tournament kontekstu. Trenutno skupno članstvo ne sme avtomatsko odpreti private all-history drugega igralca.
+- **Compare:** vsaka stran primerjave mora biti neodvisno dovoljena v istem public, self, team ali tournament kontekstu. Trenutno skupno članstvo ne sme avtomatsko odpreti private all-history drugega igralca. Od 6. decembra 2026 lahko PLAYER primerja katerakoli dva igralca, vendar le nad public turnirskimi igrami (enake številke, kot jih kažejo javne analytics strani); če deli ekipo z obema, dobi namesto tega protected scope samo nad igrami te skupne ekipe.
 - **Public Analytics:** samo podatki, dovoljeni z istim tournament lifecycle in privacy contractom kot public API. is_public brez statusa ni dovolj.
 - Request filter, profileId, teamId ali tournamentId lahko scope samo zoži. Nikoli ga ne sme razširiti preko actorjeve osnovne authorization odločitve.
 - Raw OpenDota payload, import event payload in operativna analytics diagnostika niso public analytics.

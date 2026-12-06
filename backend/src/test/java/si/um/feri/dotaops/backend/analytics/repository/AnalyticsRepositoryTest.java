@@ -193,6 +193,7 @@ class AnalyticsRepositoryTest {
         assertThat(jdbcTemplate.sql).contains("count(*)::integer as matches");
         assertThat(jdbcTemplate.sql).contains("count(*) filter (where won is true)::integer as wins");
         assertThat(jdbcTemplate.sql).contains("round(avg(gold_per_min), 2) as avg_gpm");
+        assertThat(jdbcTemplate.sql).contains("coalesce(h.icon_url, h.image_url) as icon_url");
         assertThat(jdbcTemplate.sql).contains("round(avg(hero_healing), 2) as avg_hero_healing");
         assertThat(jdbcTemplate.sql).contains("round(avg(last_hits), 2) as avg_last_hits");
         assertThat(jdbcTemplate.sql).contains("recent_rank");

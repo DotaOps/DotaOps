@@ -32,7 +32,7 @@ export default async function AnalyticsRoute({ searchParams }: AnalyticsRoutePro
 
 function AnalyticsFallback() {
   return (
-    <div className="ui-page ui-page-wide">
+    <div className="ui-page ui-page-wide an-page">
       <PageHeader title="Analytics" />
     </div>
   );

@@ -154,6 +154,7 @@ export interface PlayerHeroPerformance {
   dotaHeroId: number | null;
   heroId: string | null;
   heroName: string | null;
+  iconUrl: string | null;
   losses: number;
   matches: number;
   recentDotaMatchId: string | null;
@@ -581,6 +582,7 @@ export interface PlayerComparisonSharedHero {
   dotaHeroId: number | null;
   heroId: string | null;
   heroName: string | null;
+  iconUrl: string | null;
   profileA: PlayerComparisonHeroStats | null;
   profileB: PlayerComparisonHeroStats | null;
 }
@@ -1030,6 +1032,7 @@ function mapPlayerHeroPerformance(value: unknown): PlayerHeroPerformance {
     dotaHeroId: nullableNumber(item.dotaHeroId),
     heroId: nullableText(item.heroId),
     heroName: nullableText(item.heroName),
+    iconUrl: nullableText(item.iconUrl),
     losses: numberValue(item.losses),
     matches: numberValue(item.matches),
     recentDotaMatchId: nullableText(item.recentDotaMatchId),
@@ -1575,6 +1578,7 @@ function mapPlayerComparisonSharedHero(value: unknown): PlayerComparisonSharedHe
     dotaHeroId: nullableNumber(item.dotaHeroId),
     heroId: nullableText(item.heroId),
     heroName: nullableText(item.heroName),
+    iconUrl: nullableText(item.iconUrl),
     profileA: mapPlayerComparisonHeroStats(item.profileA),
     profileB: mapPlayerComparisonHeroStats(item.profileB)
   };
