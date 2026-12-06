@@ -208,7 +208,7 @@ describe("player compare", () => {
     openAndPick();
     cy.wait("@compare", { timeout: 30_000 });
 
-    cy.contains("Player comparison unavailable.").should("be.visible");
+    cy.contains('[role="alert"]', "The comparison couldn't be loaded.").should("be.visible");
     cy.get('[data-testid="comparison-summary"]').should("not.exist");
   });
 });

@@ -1,5 +1,7 @@
 "use client";
 
+import { useEffect, useRef } from "react";
+
 import { HeroIcon } from "@/components/analytics/hero-icon";
 import { PanelError, PanelLoading } from "@/components/analytics/personal/personal-panel-states";
 import { HeroMasteryPanel } from "@/components/analytics/personal/hero-mastery-panel";
@@ -101,6 +103,25 @@ export function HeroesTab({
 }>) {
   const heroes = resource.data;
   const selectedHero = heroes?.find((hero) => hero.heroId === selectedHeroId) ?? null;
+  const masteryRef = useRef<HTMLDivElement | null>(null);
+  const scrolledTo = useRef<string | null>(null);
+  const heroesLoaded = heroes !== null;
+
+  // A picked hero scrolls to its analysis, once per pick. It waits for the hero list above, which moves it down.
+  useEffect(() => {
+    if (!selectedHeroId) {
+      scrolledTo.current = null;
+      return;
+    }
+
+    if (!heroesLoaded || scrolledTo.current === selectedHeroId || !masteryRef.current) {
+      return;
+    }
+
+    scrolledTo.current = selectedHeroId;
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    masteryRef.current.scrollIntoView({ behavior: reduced ? "auto" : "smooth", block: "start" });
+  }, [heroesLoaded, selectedHeroId]);
 
   return (
     <>
@@ -119,7 +140,7 @@ export function HeroesTab({
         )}
       </Section>
       {selectedHeroId ? (
-        <div data-testid="hero-mastery">
+        <div className="an-hero-mastery-anchor" data-testid="hero-mastery" ref={masteryRef}>
           <HeroMasteryPanel
             filters={filters}
             heroId={selectedHeroId}

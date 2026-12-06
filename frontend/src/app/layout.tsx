@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 
 import { AppShell } from "@/components/app-shell";
+import { TooltipLayer } from "@/components/ui/tooltip-layer";
 import { getServerProfile } from "@/lib/server-session";
 
 import "./globals.css";
@@ -23,6 +24,7 @@ export default async function RootLayout({
     <html lang="en">
       <body>
         <AppShell initialProfile={profile}>{children}</AppShell>
+        <TooltipLayer />
       </body>
     </html>
   );

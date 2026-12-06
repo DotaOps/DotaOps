@@ -3,11 +3,14 @@
 import { ArrowDown, ArrowUp, ArrowUpDown, ChevronLeft, ChevronRight, Copy, Download } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { ReactNode } from "react";
+import type { PointerEvent as ReactPointerEvent, ReactNode } from "react";
 
 import { HeroIcon } from "@/components/analytics/hero-icon";
 import { TeamLogo } from "@/components/stats/team-logo";
+import { StatsValueChart, statsValueSpread } from "@/components/stats/stats-value-chart";
+import { TipBubble } from "@/components/ui/tooltip-layer";
 import { EmptyState } from "@/components/ui/ui";
+import { glossaryTip } from "@/lib/stat-glossary";
 import type { StatsPageInfo, StatsScope, StatsTableResult } from "@/lib/public-stats-data";
 import type { StatsDetailScope } from "@/lib/public-stats-paths";
 import {
@@ -103,18 +106,78 @@ function SortIcon({ active, direction }: Readonly<{ active: boolean; direction: 
   return direction === "asc" ? <ArrowUp aria-hidden="true" size={12} /> : <ArrowDown aria-hidden="true" size={12} />;
 }
 
-function headerTitle<Row>(column: StatsColumn<Row>, scope: StatsScope) {
-  const name = column.description ? `${column.title}: ${column.description}` : column.title;
+/** The header's tooltip text: the column's own description, else the glossary's, with the games it is out of. */
+function headerTip<Row>(column: StatsColumn<Row>, scope: StatsScope) {
+  const explained =
+    column.description ?? glossaryTip(column.title)?.text ?? glossaryTip(column.label)?.text ?? undefined;
 
   if (DRAFT_RATE_KEYS.has(column.key) && scope.gamesWithDraft !== null) {
-    return `${name} (${gamesText(scope.gamesWithDraft)} with a draft)`;
+    return `${explained ?? ""} Out of ${gamesText(scope.gamesWithDraft)} with a draft.`.trim();
   }
 
   if (column.key === "pickRate" && scope.games !== null) {
-    return `${name} (${gamesText(scope.games)} in scope)`;
+    return `${explained ?? ""} Out of ${gamesText(scope.games)} in scope.`.trim();
   }
 
-  return name;
+  return explained;
+}
+
+type CellHover = { anchor: DOMRect; key: string; row: number };
+
+/** The hovered number cell of the table, for its value chart; cleared on leave and scroll. */
+function useCellHover() {
+  const [hover, setHover] = useState<CellHover | null>(null);
+  const timer = useRef<number | null>(null);
+
+  useEffect(() => {
+    if (!hover) {
+      return;
+    }
+
+    const clear = () => setHover(null);
+    window.addEventListener("scroll", clear, true);
+    return () => window.removeEventListener("scroll", clear, true);
+  }, [hover]);
+
+  useEffect(() => () => {
+    if (timer.current !== null) {
+      window.clearTimeout(timer.current);
+    }
+  }, []);
+
+  function onOver(event: ReactPointerEvent<HTMLElement>) {
+    const cell = event.target instanceof Element ? event.target.closest<HTMLElement>("td[data-col]") : null;
+
+    if (timer.current !== null) {
+      window.clearTimeout(timer.current);
+      timer.current = null;
+    }
+
+    if (!cell) {
+      setHover(null);
+      return;
+    }
+
+    const key = cell.dataset.col ?? "";
+    const row = Number(cell.dataset.row);
+
+    if (hover && hover.key === key && hover.row === row) {
+      return;
+    }
+
+    setHover(null);
+    timer.current = window.setTimeout(() => setHover({ anchor: cell.getBoundingClientRect(), key, row }), 150);
+  }
+
+  function onLeave() {
+    if (timer.current !== null) {
+      window.clearTimeout(timer.current);
+      timer.current = null;
+    }
+    setHover(null);
+  }
+
+  return { hover, onLeave, onOver };
 }
 
 /** A name with its icon; with `href`, both are one link to the hero, player or team page. */
@@ -160,12 +223,23 @@ function StatsGrid<Row extends { games: number | null }>({
   scope: StatsScope;
 }>) {
   const shades = useMemo(() => statsColorScale(rows, allColumns), [rows, allColumns]);
+  const { hover, onLeave, onOver } = useCellHover();
+  const hoverColumn = hover ? columns.find((entry) => entry.column.key === hover.key)?.column : undefined;
+  const hoverValue = hover && hoverColumn ? cellValue(rows[hover.row], hoverColumn) : null;
+  const spread =
+    hoverColumn && typeof hoverValue === "number"
+      ? statsValueSpread(
+          rows.map((row) => cellValue(row, hoverColumn)).filter((value): value is number => typeof value === "number"),
+          hoverValue,
+          hoverColumn.better
+        )
+      : null;
 
   return (
     <table className="ui-table st-table">
       <thead>
         <tr>
-          <th aria-label="Rank" className="st-rank ui-num" scope="col" title="Rank">
+          <th aria-label="Rank" className="st-rank ui-num" data-tip-title="Rank" scope="col">
             #
           </th>
           {columns.map(({ column, hide }, index) => {
@@ -177,8 +251,9 @@ function StatsGrid<Row extends { games: number | null }>({
                 aria-sort={active ? (controls.direction === "asc" ? "ascending" : "descending") : undefined}
                 className={classNames(numeric && "ui-num", index === 0 && "st-identity", hideClass(hide))}
                 key={column.key}
+                data-tip={headerTip(column, scope)}
+                data-tip-title={column.title}
                 scope="col"
-                title={headerTitle(column, scope)}
               >
                 {column.sortable ? (
                   <button
@@ -197,7 +272,7 @@ function StatsGrid<Row extends { games: number | null }>({
           })}
         </tr>
       </thead>
-      <tbody>
+      <tbody data-tip-owner="" onPointerLeave={onLeave} onPointerOver={onOver}>
         {rows.map((row, rowIndex) => {
           const small = isSmallSample(row.games);
 
@@ -206,6 +281,7 @@ function StatsGrid<Row extends { games: number | null }>({
               <td className="st-rank ui-num">{rankOffset + rowIndex + 1}</td>
               {columns.map(({ column, hide }, index) => {
                 const custom = identityCell(row, column);
+                const charted = column.kind !== "text" && column.kind !== "position";
                 const tint = statsTint(shades[rowIndex]?.[column.key] ?? null);
 
                 return (
@@ -215,6 +291,8 @@ function StatsGrid<Row extends { games: number | null }>({
                       index === 0 && "st-identity",
                       hideClass(hide)
                     )}
+                    data-col={charted ? column.key : undefined}
+                    data-row={charted ? rowIndex : undefined}
                     key={column.key}
                     style={tint ? { backgroundColor: tint } : undefined}
                   >
@@ -226,6 +304,11 @@ function StatsGrid<Row extends { games: number | null }>({
           );
         })}
       </tbody>
+      {hover && hoverColumn && spread ? (
+        <TipBubble anchor={hover.anchor}>
+          <StatsValueChart kind={hoverColumn.kind} spread={spread} title={hoverColumn.title} />
+        </TipBubble>
+      ) : null}
     </table>
   );
 }
