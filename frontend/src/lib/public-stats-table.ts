@@ -1,5 +1,5 @@
 import type { HeroStatsRow, PlayerStatsRow, TeamStatsRow } from "@/lib/public-stats-data";
-import type { StatsTab } from "@/lib/public-stats-url-state";
+import type { StatsTableTab } from "@/lib/public-stats-url-state";
 
 /**
  * Columns, formatting, value coloring and export of the /stats tables. Pure and without value imports, so it is
@@ -165,7 +165,7 @@ const unlessSm = (key: string): StatsViewColumn => ({ hide: "sm", key });
  * scrolling, so a view shows at most eight next to the name. Copy and CSV export still cover every column. The ids
  * must match `STATS_VIEW_IDS` in the URL state (checked by a unit test).
  */
-export const STATS_VIEWS: Readonly<Record<StatsTab, readonly StatsView[]>> = {
+export const STATS_VIEWS: Readonly<Record<StatsTableTab, readonly StatsView[]>> = {
   heroes: [
     {
       columns: [
@@ -312,7 +312,7 @@ export const STATS_VIEWS: Readonly<Record<StatsTab, readonly StatsView[]>> = {
 };
 
 /** The view of a tab by id; an unknown id is the tab's first view. */
-export function statsViewOf(tab: StatsTab, viewId: string): StatsView {
+export function statsViewOf(tab: StatsTableTab, viewId: string): StatsView {
   const views = STATS_VIEWS[tab];
   return views.find((view) => view.id === viewId) ?? views[0];
 }
@@ -513,7 +513,7 @@ export function statsDelimited<Row>(
 }
 
 /** For example `dotaops-hero-stats-2026-12-06.csv`. */
-export function statsCsvFileName(tab: "heroes" | "players" | "teams", now: Date) {
+export function statsCsvFileName(tab: StatsTableTab, now: Date) {
   const noun = tab === "heroes" ? "hero" : tab === "players" ? "player" : "team";
   return `dotaops-${noun}-stats-${now.toISOString().slice(0, 10)}.csv`;
 }

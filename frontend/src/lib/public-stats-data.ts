@@ -1,15 +1,19 @@
 import { getPagedApi } from "@/lib/api";
+import { getPublicGamesPage } from "@/lib/public-games-data";
+import type { PublicGamesPage } from "@/lib/public-games-model";
 import {
   DEFAULT_STATS_PAGE_SIZE,
+  isStatsTableTab,
   statsApiPath,
   type StatsSortDirection,
-  type StatsTab,
+  type StatsTableTab,
   type StatsUrlState
 } from "@/lib/public-stats-url-state";
 
 /**
- * The login-free stats tables (`/api/public/stats/*`, docs/public-analytics-api.md). Every number the API sends may be
- * `null` (missing is never zero), so the rows keep `null` and the page shows a dash.
+ * The login-free stats tables (`/api/public/stats/*`, docs/public-analytics-api.md) and, on the Matches tab, the games
+ * list (`/api/public/games`, public-games-model.ts). Every number the API sends may be `null` (missing is never zero),
+ * so the rows keep `null` and the page shows a dash.
  */
 
 export interface HeroStatsRow {
@@ -124,6 +128,12 @@ export type StatsTableResult =
   | (StatsTableMeta & { items: PlayerStatsRow[]; tab: "players" })
   | (StatsTableMeta & { items: TeamStatsRow[]; tab: "teams" });
 
+/** A page of games: the Matches tab. Its order is fixed and it has no scope. */
+export type StatsGamesResult = PublicGamesPage & { tab: "matches" };
+
+/** What the active tab of /stats shows. */
+export type StatsTabResult = StatsTableResult | StatsGamesResult;
+
 export interface StatsTournamentOption {
   id: string;
   slug: string | null;
@@ -144,7 +154,17 @@ export interface StatsTeamOption {
   tag: string | null;
 }
 
+export interface StatsHeroOption {
+  dotaHeroId: number | null;
+  iconUrl: string | null;
+  id: string;
+  name: string;
+  slug: string | null;
+}
+
 export interface StatsFilterOptions {
+  /** Heroes with at least one counted row, by name: the hero filter of the Matches tab. */
+  heroes: StatsHeroOption[];
   patches: StatsPatchOption[];
   teams: StatsTeamOption[];
   tournaments: StatsTournamentOption[];
@@ -284,7 +304,7 @@ function mapPageInfo(value: unknown, itemCount: number): StatsPageInfo {
   };
 }
 
-function mapTable(tab: StatsTab, value: unknown, requested: StatsUrlState): StatsTableResult {
+function mapTable(tab: StatsTableTab, value: unknown, requested: StatsUrlState): StatsTableResult {
   if (!isRecord(value) || !Array.isArray(value.items)) {
     invalidResponse();
   }
@@ -308,12 +328,21 @@ function mapTable(tab: StatsTab, value: unknown, requested: StatsUrlState): Stat
   }
 }
 
-/** One page of the table of the state's tab, with the state's filters, sort and page. */
-export async function getPublicStatsTable(state: StatsUrlState, signal?: AbortSignal): Promise<StatsTableResult> {
-  return mapTable(state.tab, await getPagedApi<unknown>(statsApiPath(state), { signal }), state);
+/**
+ * One page of the state's tab with the state's filters and page: a stats table with its sort, or on the Matches tab a
+ * page of games.
+ */
+export async function getPublicStatsTab(state: StatsUrlState, signal?: AbortSignal): Promise<StatsTabResult> {
+  const tab = state.tab;
+
+  if (!isStatsTableTab(tab)) {
+    return { ...(await getPublicGamesPage(statsApiPath(state), state.size, signal)), tab };
+  }
+
+  return mapTable(tab, await getPagedApi<unknown>(statsApiPath(state), { signal }), state);
 }
 
-/** The tournaments, patches and teams the filters offer; each comes only from public tournament games. */
+/** The tournaments, patches, teams and heroes the filters offer; each comes only from public tournament games. */
 export async function getPublicStatsFilters(signal?: AbortSignal): Promise<StatsFilterOptions> {
   const value = await getPagedApi<unknown>("/public/stats/filters", { signal });
 
@@ -322,6 +351,14 @@ export async function getPublicStatsFilters(signal?: AbortSignal): Promise<Stats
   }
 
   return {
+    // Older backends send no heroes; the hero filter then offers only "All heroes".
+    heroes: records(value.heroes).flatMap((hero) => {
+      const id = text(hero.id);
+      const name = text(hero.name);
+      return id && name
+        ? [{ dotaHeroId: num(hero.dotaHeroId), iconUrl: text(hero.iconUrl), id: id.toLowerCase(), name, slug: text(hero.slug) }]
+        : [];
+    }),
     patches: records(value.patches).flatMap((patch) => {
       const id = num(patch.id);
       return id === null ? [] : [{ id, name: text(patch.name) }];

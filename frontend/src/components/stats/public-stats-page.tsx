@@ -4,16 +4,18 @@ import { usePathname, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { PanelError } from "@/components/analytics/personal/personal-panel-states";
+import { GamesResults } from "@/components/stats/games-list";
 import { StatsFilterBar } from "@/components/stats/stats-filter-bar";
 import { StatsResults, type StatsTableControls } from "@/components/stats/stats-table";
 import { statsErrorMessage } from "@/components/stats/stats-errors";
 import { PageHeader } from "@/components/ui/ui";
 import { useAnalyticsResource } from "@/hooks/use-analytics-resource";
+import { publicGamesPlayerName } from "@/lib/public-games-model";
 import {
   getPublicStatsFilters,
-  getPublicStatsTable,
+  getPublicStatsTab,
   type StatsFilterOptions,
-  type StatsTableResult
+  type StatsTabResult
 } from "@/lib/public-stats-data";
 import {
   STATS_TABS,
@@ -40,6 +42,7 @@ import "@/components/stats/stats.css";
 
 const TAB_LABELS: Record<StatsTab, string> = {
   heroes: "Heroes",
+  matches: "Matches",
   players: "Players",
   teams: "Teams"
 };
@@ -49,13 +52,13 @@ const FILTERS_KEY = "public-stats-filters";
 /** What the server already loaded for the URL; a missing part is loaded in the browser. */
 export interface PublicStatsInitial {
   filters: StatsFilterOptions | null;
-  table: { data: StatsTableResult; key: string } | null;
+  table: { data: StatsTabResult; key: string } | null;
 }
 
 /**
- * /stats: login-free hero, player and team tables over public tournament games (public analytics plan §5.1). The
- * tab, filters, sort and page live in the URL; changing them rewrites the URL in place and loads the table in the
- * browser.
+ * /stats: login-free hero, player and team tables over public tournament games (public analytics plan §5.1), and the
+ * list of those games on the Matches tab (§5.2). The tab, filters, sort and page live in the URL; changing them
+ * rewrites the URL in place and loads the table in the browser.
  */
 export function PublicStatsPage({ initial }: Readonly<{ initial: PublicStatsInitial }>) {
   const pathname = usePathname();
@@ -89,21 +92,23 @@ export function PublicStatsPage({ initial }: Readonly<{ initial: PublicStatsInit
     key: FILTERS_KEY,
     load: (signal) => getPublicStatsFilters(signal)
   });
-  const table = useAnalyticsResource<StatsTableResult>({
+  const table = useAnalyticsResource<StatsTabResult>({
     enabled: rangeIsValid,
     errorMessage: statsErrorMessage,
     initial: initial.table,
     key: requestKey,
-    load: (signal) => getPublicStatsTable(state, signal)
+    load: (signal) => getPublicStatsTab(state, signal)
   });
 
   // While the next sort, page or filter loads, the last table of the same tab stays on screen, marked as loading.
-  const [lastTable, setLastTable] = useState<StatsTableResult | null>(table.data);
+  const [lastTable, setLastTable] = useState<StatsTabResult | null>(table.data);
   if (table.data && table.data !== lastTable) {
     setLastTable(table.data);
   }
   const isLoading = table.status === "loading";
   const shownTable = table.data ?? (isLoading && lastTable?.tab === state.tab ? lastTable : null);
+  // The player filter has no list of its own: its chip takes the name from a loaded game of that player.
+  const playerName = shownTable?.tab === "matches" ? publicGamesPlayerName(shownTable.items, state.profileId) : null;
 
   const controls: StatsTableControls = {
     busy: isLoading,
@@ -123,7 +128,7 @@ export function PublicStatsPage({ initial }: Readonly<{ initial: PublicStatsInit
   return (
     <div className="ui-page ui-page-wide st-page">
       <PageHeader
-        subtitle="Heroes, players and teams across the games of public tournaments. Click a column to sort; the link keeps your filters."
+        subtitle="Heroes, players, teams and games of public tournaments. Click a table column to sort; the link keeps your filters."
         title="Stats"
       />
 
@@ -152,6 +157,7 @@ export function PublicStatsPage({ initial }: Readonly<{ initial: PublicStatsInit
           onRetryOptions={filterOptions.reload}
           options={filterOptions.data}
           optionsStatus={filterOptions.status}
+          playerName={playerName}
           state={state}
         />
       </div>
@@ -163,10 +169,16 @@ export function PublicStatsPage({ initial }: Readonly<{ initial: PublicStatsInit
           </p>
         ) : table.status === "error" ? (
           <PanelError message={table.error ?? statsErrorMessage(null)} onRetry={table.reload} />
+        ) : shownTable?.tab === "matches" ? (
+          <GamesResults controls={controls} result={shownTable} />
         ) : shownTable ? (
           <StatsResults controls={controls} result={shownTable} />
         ) : (
-          <div aria-busy="true" aria-label={`Loading ${TAB_LABELS[state.tab].toLowerCase()} stats`} role="status">
+          <div
+            aria-busy="true"
+            aria-label={state.tab === "matches" ? "Loading games" : `Loading ${TAB_LABELS[state.tab].toLowerCase()} stats`}
+            role="status"
+          >
             <span aria-hidden="true" className="ui-bone st-bone-table" />
           </div>
         )}

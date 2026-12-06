@@ -1,7 +1,7 @@
 """Per-endpoint latency of the analytics API: p50 and p95 over N sequential calls (plan section 7).
 
     python -I tools/replay/latency.py --base http://127.0.0.1:8080 --tournament <uuid> --team <uuid> \
-        [--team-b <uuid>] [--player <uuid>] [--player-b <uuid>] [--player-team <uuid>] \
+        [--team-b <uuid>] [--player <uuid>] [--player-b <uuid>] [--player-team <uuid>] [--game <dota match id>] \
         [--runs 30] [--warmup 3] [--json latency.json]
 
 Tokens come from the environment and are never printed or written:
@@ -47,6 +47,10 @@ ENDPOINTS = [
     ("stats players (tournament)", "/api/public/stats/players", {"tournamentId": "{tournament}"}, PUBLIC),
     ("stats teams (tournament)", "/api/public/stats/teams", {"tournamentId": "{tournament}"}, PUBLIC),
     ("stats filters", "/api/public/stats/filters", {}, PUBLIC),
+    # The public games (docs/public-analytics-api.md sections 11 and 12): newest page, one tournament, one game page.
+    ("games list", "/api/public/games", {}, PUBLIC),
+    ("games list (tournament)", "/api/public/games", {"tournamentId": "{tournament}", "size": "200"}, PUBLIC),
+    ("game page", "/api/public/games/{game}", {}, PUBLIC),
     ("organizer analytics", "/api/organizer/analytics", {"tournamentId": "{tournament}", "limit": "100"}, STAFF),
     ("organizer tournament", "/api/organizer/tournaments/{tournament}/analytics", {"limit": "100"}, STAFF),
     ("team analytics (organizer)", "/api/teams/{team}/analytics", {"tournamentId": "{tournament}"}, STAFF),
@@ -124,6 +128,7 @@ def main() -> int:
     parser.add_argument("--player", help="profile id (compare side A)")
     parser.add_argument("--player-b", help="second profile id for compare")
     parser.add_argument("--player-team", help="a team the player token's account is an active member of")
+    parser.add_argument("--game", help="Dota match id of a public game (game page)")
     parser.add_argument("--runs", type=int, default=30)
     parser.add_argument("--warmup", type=int, default=3)
     parser.add_argument("--only", action="append", help="only endpoints whose name contains this text")
@@ -135,6 +140,7 @@ def main() -> int:
     ids = {key: value for key, value in {
         "tournament": args.tournament, "team": args.team, "team_b": args.team_b,
         "player": args.player, "player_b": args.player_b, "player_team": args.player_team,
+        "game": args.game,
     }.items() if value}
     tokens = {
         PUBLIC: None,

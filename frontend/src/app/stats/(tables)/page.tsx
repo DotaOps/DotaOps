@@ -2,7 +2,7 @@ import { Suspense } from "react";
 
 import { PublicStatsPage } from "@/components/stats/public-stats-page";
 import { StatsLoadingSkeleton } from "@/components/stats/stats-loading-skeleton";
-import { getPublicStatsFilters, getPublicStatsTable } from "@/lib/public-stats-data";
+import { getPublicStatsFilters, getPublicStatsTab } from "@/lib/public-stats-data";
 import {
   isValidStatsRange,
   parseStatsUrl,
@@ -17,15 +17,15 @@ interface StatsRouteProps {
 }
 
 /**
- * Public stats tables, no login needed. The server loads the filter lists and the table of the URL so a shared link
- * renders with its numbers; a part that fails here (backend down, rate limit) is loaded again in the browser, which
- * also shows the error.
+ * Public stats tables and games list, no login needed. The server loads the filter lists and the first page of the
+ * URL's tab (a table, or the games on the Matches tab) so a shared link renders with its data; a part that fails here
+ * (backend down, rate limit) is loaded again in the browser, which also shows the error.
  */
 export default async function StatsRoute({ searchParams }: StatsRouteProps) {
   const state = parseStatsUrl(readerOf((await searchParams) ?? {}));
   const [filters, table] = await Promise.all([
     getPublicStatsFilters().catch(() => null),
-    isValidStatsRange(state) ? getPublicStatsTable(state).catch(() => null) : Promise.resolve(null)
+    isValidStatsRange(state) ? getPublicStatsTab(state).catch(() => null) : Promise.resolve(null)
   ]);
 
   return (

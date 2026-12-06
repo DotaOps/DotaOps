@@ -69,6 +69,8 @@ public class SecurityConfig {
                                 "/api/lookups/heroes",
                                 "/api/public/analytics/**",
                                 "/api/public/stats/**",
+                                "/api/public/games",
+                                "/api/public/games/*",
                                 "/api/public/tournaments/**",
                                 "/api/tournament-groups/*/teams",
                                 "/api/tournament-groups/*/standings",

@@ -109,6 +109,7 @@ Independent checks, each with exit code 0 when every value matches:
 | `recompute_advanced.py` | raw cache against the #170 advanced metric columns and the V42 game-page data | local database, read-only |
 | `recompute_picks.py` | raw cache against hero picks per team and player (public API) and picks and bans per team (`match_game_draft`) | running backend |
 | `recompute_stats.py` | manifest and raw cache against the public stats tables and filters (`/api/public/stats/*`) | running backend |
+| `recompute_games.py` | manifest, raw cache and constants against the public games list and every game page (`/api/public/games/*`) | running backend |
 
 ```powershell
 python -I tools/replay/recompute_db.py --season 2026
@@ -128,6 +129,15 @@ and teams tables, and the filter lists, inside each tournament of the season wit
 `minGames` filters; its docstring has the rules. Scopes without a tournament run only when the API's unfiltered scope
 has exactly the season's games, or with `--unscoped` for a database that holds only the season. `--json <file>`
 writes every mismatch; an API that is not on this machine needs `--allow-remote-api`.
+
+```powershell
+python -I tools/replay/recompute_games.py --season 2026 --api http://127.0.0.1:8080
+```
+
+`recompute_games.py` checks every field of every game page of the season (draft, objectives, scoreboard, items,
+vision, laning, builds, timeline and lane verdicts), the games list inside each tournament with its order, paging and
+filters, and the 404, 400 and cache answers. It uses the same scope rule and `--unscoped` as `recompute_stats.py`;
+`--league` checks one event, and the report goes to `reports/recompute-games-<season>.json` (or `--json <file>`).
 
 ## Reset
 

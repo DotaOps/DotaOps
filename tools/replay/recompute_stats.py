@@ -9,7 +9,8 @@ cached patch constants only, never the database or the Java code, it computes ev
 - GET /api/public/stats/heroes, /players and /teams (docs/public-analytics-api.md): every field of every row,
   scope.games and scope.gamesWithDraft, page metadata of every page (size=200), the default sort (games desc) and a
   second page size (page=1, size=20) against the same order;
-- GET /api/public/stats/filters: the season's tournaments, patches and teams with their fields, and each list's order.
+- GET /api/public/stats/filters: the season's tournaments, patches, teams and heroes with their fields, and each
+  list's order (a hero's id must be the heroId the heroes table gives it).
 
 Scopes. Inside each tournament of the season (exact on any database): the tournament alone; with patchId 60 and 61
 (each patch of the season; a patch the tournament did not play gives an empty result); positions 1 and 5 (heroes and
@@ -625,10 +626,12 @@ def expected_filters(season: Season) -> dict:
                          key=lambda t: t["startsAt"] or earliest, reverse=True)
     patches = sorted({game.patch for game in season.games if game.patch is not None}, reverse=True)
     teams = {row.team for game in season.games for row in game.rows if row.team is not None}
+    heroes = {row.hero for game in season.games for row in game.rows if row.hero in season.heroes}
     return {
         "tournaments": tournaments,
         "patches": [{"id": patch, "name": season.patch_names.get(patch)} for patch in patches],
         "teams": {replay_id(f"team:{team}"): {"id": replay_id(f"team:{team}"), **season.teams[team]} for team in teams},
+        "heroes": {hero: season.heroes[hero] for hero in heroes},  # heroes with at least one counted row
     }
 
 
@@ -731,9 +734,10 @@ def compare_table(api: Api, tally: Tally, season: Season, table: str, label: str
                     (data.get("page") or {}).get("totalElements"))
 
 
-def compare_filters(api: Api, tally: Tally, season: Season, exact: bool) -> None:
-    """The season's tournaments, patches and teams must be in /filters with the right fields, and every list in the
-    contract's order. Other entries (games outside the season) are mismatches only when exact."""
+def compare_filters(api: Api, tally: Tally, season: Season, exact: bool, hero_ids: dict | None = None) -> None:
+    """The season's tournaments, patches, teams and heroes must be in /filters with the right fields, and every list in
+    the contract's order. Other entries (games outside the season) are mismatches only when exact. A hero's id must be
+    the heroId seen in the heroes table (hero_ids, by dota hero id), or the first one seen."""
     expected = expected_filters(season)
     data = api.get("/api/public/stats/filters")
     scope = "filters"
@@ -779,9 +783,24 @@ def compare_filters(api: Api, tally: Tally, season: Season, exact: bool) -> None
         for field, value in (("name", team["name"]), ("tag", team["tag"]), ("logoUrl", team["logoUrl"])):
             tally.check(f"{scope} | {shown(team['name'])}", field, value, actual.get(field))
 
+    actual_heroes = data.get("heroes") or []
+    check_order(tally, scope + " | heroes", actual_heroes, "id", None)
+    remaining_heroes = {hero.get("dotaHeroId"): hero for hero in actual_heroes}
+    hero_ids = {} if hero_ids is None else hero_ids
+    for dota_hero_id, hero in sorted(expected["heroes"].items()):
+        actual = remaining_heroes.pop(dota_hero_id, None)
+        hero_scope = f"{scope} | hero {hero['name']}"
+        if actual is None:
+            tally.missing(hero_scope, "hero")
+            continue
+        for field in ("name", "slug", "iconUrl"):
+            tally.check(hero_scope, field, hero[field], actual.get(field))
+        first_seen = hero_ids.setdefault(dota_hero_id, actual.get("id"))
+        tally.check(hero_scope, "id", first_seen if first_seen else "a uuid", actual.get("id"))
+
     if exact:
         for kind, extras in (("tournament", by_id.values()), ("patch", remaining_patches.values()),
-                             ("team", remaining_teams.values())):
+                             ("team", remaining_teams.values()), ("hero", remaining_heroes.values())):
             for item in extras:
                 tally.extra(scope, f"{kind} {item.get('title') or item.get('name') or item.get('id')!r} "
                                    "is not in the season")
@@ -913,7 +932,7 @@ def main() -> int:
         for label, tables, filters, second_page in plan:
             for table in tables:
                 compare_table(api, tallies[table], season, table, label, filters, hero_ids, second_page)
-        compare_filters(api, tallies["filters"], season, exact=unscoped)
+        compare_filters(api, tallies["filters"], season, exact=unscoped, hero_ids=hero_ids)
     except SystemExit as error:  # recompute.Api ends with SystemExit when the API cannot answer
         print(error, file=sys.stderr)
         return 2

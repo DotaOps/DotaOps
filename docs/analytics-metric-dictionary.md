@@ -154,6 +154,26 @@ key has none (recipes, for example). Image URLs are Valve's CDN paths from the c
 Game rows carry no foreign key to the catalogs: an item, ability or patch id that the catalog does not know yet is
 kept and shown as unknown. Rows are never deleted by a sync.
 
+## Game page values (public analytics phase 3)
+
+Values that the public game page derives from the columns above when it is read
+([public-analytics-api.md](public-analytics-api.md) section 12). Nothing here is stored.
+
+| Value | Rule |
+| --- | --- |
+| Gold at 5 | `gold_t[5]`, the sixth entry of the series (minute 5); `null` without a timeline row or a shorter series |
+| Kills and deaths at 10 | `match_game_kills` rows with `time_seconds < 600` and the player as killer or as victim; `null` for a game without the V42 data. There is no assist log, so no assists at 10 |
+| Hero average at 10 | mean of `gold_10` and of `last_hits_10` over every counted public row (public stats dataset) on the same hero with a value, two decimals; the page shows the player's value minus this mean |
+| Map lane | `lane` 3 = top, 2 = mid, 1 = bottom, for players who are not roaming. Lanes 4 and 5 (the jungles), roamers and players without a lane are listed apart |
+| Lane gold and XP at 10 | per side, the sum of `gold_10` and `xp_10` of its players in the lane; unknown when one of them is `null` |
+
+**Lane verdict** (phase 3 default, 6 December 2026; plan section 12 left the threshold open). A lane gets a verdict
+only when both sides have players there, the same number of them, and both gold sums are known. It is `EVEN` while
+the absolute gold difference at minute 10 is below 500 per player on a side (500 in a 1v1, 1,000 in a 2v2), else the
+side with more gold won it. Uneven lanes (a 2v1, a trilane) get no verdict, because the side with more heroes earns
+more gold in total. In the 2026 season 2,180 of 2,715 lanes get a verdict, 1,100 of them `EVEN` and 1,080 won by a
+side; 533 lanes are uneven and 2 have players of one side only.
+
 ## Access
 
 The new tables have the same read rule as `match_games` (`private.can_read_match`). Browsers cannot write them

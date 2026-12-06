@@ -75,6 +75,14 @@ def season_of(*games, players=None):
                      players=names if players is None else players, tournaments={}, patch_names={}, skipped=[])
 
 
+def filter_heroes(season):
+    """/filters heroes as the API lists them: the heroes with counted rows, by name, each with a uuid."""
+    fields = ("dotaHeroId", "name", "slug", "iconUrl")
+    played = {row.hero for game in season.games for row in game.rows if row.hero in season.heroes}
+    heroes = [{"id": f"uuid-{hero}", **{key: season.heroes[hero][key] for key in fields}} for hero in played]
+    return sorted(heroes, key=lambda hero: rs.order_key(hero, "id", None))
+
+
 def three_games():
     """g1 A beats B (A Radiant), g2 B beats A (B Radiant), g3 C beats A (A Radiant); hero 1 is A's carry in all."""
     g1 = payload(1, A, B, True, [1, 2, 3, 4, 5, 6, 7, 8, 9, 10], 1000,
@@ -384,7 +392,7 @@ class ChecksTest(unittest.TestCase):
                                  "startsAt": "2026-12-01T00:00:00Z"},
                                 {"id": "t-1", "slug": "cup", "title": "Cup", "status": "finished",
                                  "startsAt": "2026-05-01T10:00:00Z"}],
-                "patches": [{"id": 60, "name": "7.41"}], "teams": teams}
+                "patches": [{"id": 60, "name": "7.41"}], "teams": teams, "heroes": filter_heroes(season)}
 
         class FiltersApi:
             def get(self, path, params=None):
@@ -400,6 +408,42 @@ class ChecksTest(unittest.TestCase):
         tally = rs.Tally()
         rs.compare_filters(FiltersApi(), tally, season, exact=False)
         self.assertEqual([m["field"] for m in tally.mismatches], ["tag"])
+
+    def test_filter_heroes_are_the_played_heroes_by_name_with_the_table_ids(self):
+        season = three_games()
+        season.tournaments = {LEAGUE: {"id": "t-1", "slug": "cup", "title": "Cup", "status": "finished",
+                                       "startsAt": rs.parse_time("2026-05-01T10:00:00Z")}}
+        season.patch_names = {60: "7.41"}
+        heroes = filter_heroes(season)
+        self.assertEqual(sorted(hero["dotaHeroId"] for hero in heroes), list(range(1, 21)), "banned-only 50, 51 out")
+        data = {"tournaments": [{"id": "t-1", "slug": "cup", "title": "Cup", "status": "finished",
+                                 "startsAt": "2026-05-01T10:00:00Z"}],
+                "patches": [{"id": 60, "name": "7.41"}],
+                "teams": sorted(({"id": rs.replay_id(f"team:{team}"), **TEAMS[team]} for team in (A, B, C)),
+                                key=lambda team: team["name"]),
+                "heroes": heroes}
+
+        class FiltersApi:
+            def get(self, path, params=None):
+                return copy.deepcopy(data)
+
+        def mismatches(exact=False, hero_ids=None):
+            tally = rs.Tally()
+            rs.compare_filters(FiltersApi(), tally, season, exact=exact, hero_ids=hero_ids)
+            return [m["field"] for m in tally.mismatches]
+
+        self.assertEqual(mismatches(exact=True, hero_ids={1: "uuid-1"}), [])
+        self.assertEqual(mismatches(hero_ids={1: "another"}), ["id"])
+        heroes.append({"id": "uuid-99", "dotaHeroId": 99, "name": "Zz Test", "slug": "zz", "iconUrl": None})
+        self.assertEqual(mismatches(), [], "a hero of a game outside the season is allowed unless exact")
+        self.assertEqual(mismatches(exact=True), ["hero 'Zz Test' is not in the season"])
+        heroes.pop()
+        heroes.reverse()
+        self.assertEqual(mismatches(), ["order"])
+        heroes.reverse()
+        heroes[0]["slug"] = "changed"
+        del heroes[1]
+        self.assertEqual(mismatches(), ["slug", "hero"])
 
     def test_one_of_accepts_any_candidate(self):
         tally = rs.Tally()

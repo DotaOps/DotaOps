@@ -1,6 +1,6 @@
 "use client";
 
-import { RotateCcw, Search } from "lucide-react";
+import { RotateCcw, Search, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
 import type { AnalyticsResourceStatus } from "@/hooks/use-analytics-resource";
@@ -9,11 +9,12 @@ import {
   MAX_STATS_QUERY_LENGTH,
   STATS_POSITIONS,
   hasActiveStatsFilters,
+  isStatsTableTab,
   statsDateInputValue,
   statsInstantOfDateInput,
   tabTakesPosition,
   type StatsFilterPatch,
-  type StatsTab,
+  type StatsTableTab,
   type StatsUrlState
 } from "@/lib/public-stats-url-state";
 
@@ -25,14 +26,14 @@ const POSITION_NAMES: Record<number, string> = {
   5: "Hard support"
 };
 
-const SEARCH_PLACEHOLDERS: Record<StatsTab, string> = {
+const SEARCH_PLACEHOLDERS: Record<StatsTableTab, string> = {
   heroes: "Hero name",
   players: "Player name",
   teams: "Team name or tag"
 };
 
 /** The endpoints' own minimum when the filter is empty (docs/public-analytics-api.md, section 2). */
-const DEFAULT_MIN_GAMES: Record<StatsTab, number> = {
+const DEFAULT_MIN_GAMES: Record<StatsTableTab, number> = {
   heroes: 0,
   players: 1,
   teams: 1
@@ -135,7 +136,8 @@ function OptionSelect({
 
 /**
  * Filters of /stats. Every change is written to the URL at once (typed fields after a short pause); the page then
- * loads the table again from the first page. Dates are UTC days: the end day is included.
+ * loads the table again from the first page. Dates are UTC days: the end day is included. The Matches tab has no
+ * search, position or minimum games; it has a hero filter, and a player filter set by links, shown as a chip.
  */
 export function StatsFilterBar({
   onChange,
@@ -143,6 +145,7 @@ export function StatsFilterBar({
   onRetryOptions,
   options,
   optionsStatus,
+  playerName,
   state
 }: Readonly<{
   onChange: (patch: StatsFilterPatch) => void;
@@ -150,6 +153,8 @@ export function StatsFilterBar({
   onRetryOptions: () => void;
   options: StatsFilterOptions | null;
   optionsStatus: AnalyticsResourceStatus;
+  /** The name of the `profileId` player, when a loaded game has it. */
+  playerName?: string | null;
   state: StatsUrlState;
 }>) {
   const search = useTypedField(state.q, normalizeQuery, (q) => onChange({ q }));
@@ -171,29 +176,33 @@ export function StatsFilterBar({
     id: team.id,
     label: team.tag && team.tag !== team.name ? `${team.name} (${team.tag})` : team.name
   }));
+  const heroOptions = (options?.heroes ?? []).map((hero) => ({ id: hero.id, label: hero.name }));
+  const table = isStatsTableTab(state.tab) ? state.tab : null;
 
   return (
     <div className="st-filters" data-testid="stats-filter-bar">
-      <label className="st-field st-field-search">
-        <span className="ui-label">Search</span>
-        <span className="st-search">
-          <Search aria-hidden="true" size={16} />
-          <input
-            className="ui-input"
-            maxLength={MAX_STATS_QUERY_LENGTH}
-            onBlur={search.flush}
-            onChange={(event) => search.setDraft(event.target.value)}
-            onKeyDown={(event) => {
-              if (event.key === "Enter") {
-                search.flush();
-              }
-            }}
-            placeholder={SEARCH_PLACEHOLDERS[state.tab]}
-            type="search"
-            value={search.draft}
-          />
-        </span>
-      </label>
+      {table ? (
+        <label className="st-field st-field-search">
+          <span className="ui-label">Search</span>
+          <span className="st-search">
+            <Search aria-hidden="true" size={16} />
+            <input
+              className="ui-input"
+              maxLength={MAX_STATS_QUERY_LENGTH}
+              onBlur={search.flush}
+              onChange={(event) => search.setDraft(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === "Enter") {
+                  search.flush();
+                }
+              }}
+              placeholder={SEARCH_PLACEHOLDERS[table]}
+              type="search"
+              value={search.draft}
+            />
+          </span>
+        </label>
+      ) : null}
       <OptionSelect
         allLabel="All tournaments"
         disabled={listsUnavailable && !state.tournamentId}
@@ -241,6 +250,17 @@ export function StatsFilterBar({
         unknownLabel="Selected team"
         value={state.teamId}
       />
+      {table ? null : (
+        <OptionSelect
+          allLabel="All heroes"
+          disabled={listsUnavailable && !state.heroId}
+          label="Hero"
+          onChange={(heroId) => onChange({ heroId })}
+          options={heroOptions}
+          unknownLabel="Selected hero"
+          value={state.heroId}
+        />
+      )}
       {tabTakesPosition(state.tab) ? (
         <OptionSelect
           allLabel="All positions"
@@ -254,24 +274,40 @@ export function StatsFilterBar({
           value={state.position === null ? null : String(state.position)}
         />
       ) : null}
-      <label className="st-field st-field-narrow">
-        <span className="ui-label">Min. games</span>
-        <input
-          className="ui-input"
-          inputMode="numeric"
-          min={0}
-          onBlur={minGames.flush}
-          onChange={(event) => minGames.setDraft(event.target.value)}
-          onKeyDown={(event) => {
-            if (event.key === "Enter") {
-              minGames.flush();
-            }
-          }}
-          placeholder={String(DEFAULT_MIN_GAMES[state.tab])}
-          type="number"
-          value={minGames.draft}
-        />
-      </label>
+      {table ? (
+        <label className="st-field st-field-narrow">
+          <span className="ui-label">Min. games</span>
+          <input
+            className="ui-input"
+            inputMode="numeric"
+            min={0}
+            onBlur={minGames.flush}
+            onChange={(event) => minGames.setDraft(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === "Enter") {
+                minGames.flush();
+              }
+            }}
+            placeholder={String(DEFAULT_MIN_GAMES[table])}
+            type="number"
+            value={minGames.draft}
+          />
+        </label>
+      ) : null}
+      {state.profileId ? (
+        <span className="st-chip" title={playerName ? `Games of ${playerName}` : "Games of one player"}>
+          <span className="st-chip-text">{playerName ? `Player: ${playerName}` : "Player"}</span>
+          <button
+            aria-label="Remove the player filter"
+            className="st-chip-remove"
+            onClick={() => onChange({ profileId: null })}
+            title="Remove the player filter"
+            type="button"
+          >
+            <X aria-hidden="true" size={14} />
+          </button>
+        </span>
+      ) : null}
       {hasActiveStatsFilters(state) ? (
         <button className="ui-button ui-button-ghost ui-button-sm st-reset" onClick={onReset} type="button">
           <RotateCcw aria-hidden="true" size={14} />
@@ -280,7 +316,8 @@ export function StatsFilterBar({
       ) : null}
       {listsUnavailable ? (
         <p className="ui-muted st-filter-note">
-          The tournament, patch and team lists couldn&apos;t be loaded. The other filters still work.{" "}
+          The {table ? "tournament, patch and team" : "tournament, patch, team and hero"} lists couldn&apos;t be loaded.
+          The other filters still work.{" "}
           <button className="ui-button ui-button-quiet ui-button-sm" onClick={onRetryOptions} type="button">
             Try again
           </button>

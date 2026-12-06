@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 
 import { useCurrentUserProfile } from "@/components/current-user-profile-context";
+import { usePublicSeriesGames } from "@/components/tournaments/series-game-links";
 import {
   TournamentRegistration,
   registrationStatusLabel,
@@ -68,6 +69,9 @@ export function TournamentDetail({
   const [matches, setMatches] = useState(initialMatches);
   const [panelOpen, setPanelOpen] = useState(false);
   const [chosenTab, setChosenTab] = useState<DetailTab | null>(null);
+  // Links to the game pages; loaded in the browser and left out when the request fails.
+  const [gamesRefresh, setGamesRefresh] = useState(0);
+  const gamesBySeries = usePublicSeriesGames(tournament.id, gamesRefresh);
   const phase = tournamentPhase(tournament);
   const isClosed = phase === "finished";
 
@@ -75,6 +79,7 @@ export function TournamentDetail({
   const registrationReady = registration.state === "ready";
 
   const refresh = useCallback(async () => {
+    setGamesRefresh((current) => current + 1);
     const [groupsResult, bracketResult, matchesResult] = await Promise.allSettled([
       getPublicGroupsStandingsData(tournament.id),
       getPublicTournamentBracket(tournament.id),
@@ -174,7 +179,7 @@ export function TournamentDetail({
             {!isClosed ? <LiveStatus live={live} /> : null}
           </div>
           <div role="tabpanel">
-            {activeTab === "matches" ? <MatchesView matches={matches} /> : null}
+            {activeTab === "matches" ? <MatchesView gamesBySeries={gamesBySeries} matches={matches} /> : null}
             {activeTab === "standings" ? <StandingsView groups={groups.groups} standings={groups.standings} /> : null}
             {activeTab === "bracket" && bracket ? <BracketView bracket={bracket} /> : null}
           </div>

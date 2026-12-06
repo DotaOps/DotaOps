@@ -181,6 +181,15 @@ Phase 1 comes before the pages because the hosted load depends on it, and becaus
 - **Not done here.** The `HeroIcon` change ("use `iconUrl` first"): `hero-icon.tsx` has uncommitted work of another session, so the icons of the newest heroes still try the bundled picture first (a 404, then `iconUrl`). The season-wide recompute runs only on a database that holds just the season (`--unscoped`); the local one also holds about 170 public games left by test runs, which also show in the local tournament filter.
 - **Visitors and `/analitika`.** The private analytics page now links to `/stats`, but a logged-out visitor is sent to the login page before reaching it, so the link shows only to signed-in accounts without analytics.
 
+### Phase 3 progress (6 December 2026)
+
+- **Endpoints.** `GET /api/public/games` (a page of games with tournament, series, team, player, hero, patch and date filters) and `GET /api/public/games/{dotaMatchId}` (one game: header, series strip, draft, objectives, players with items, vision, laning and builds, the lane cards and the timeline) in `PublicGamesController` and `PublicGamesRepository`, contract in [public-analytics-api.md](public-analytics-api.md) §10–14. Both use the counted-row rule of the stats tables (`PublicStatsRepository.PUBLIC_ROWS`); a game that is missing, not public, cancelled or undecided answers `404 RESOURCE_NOT_FOUND`. `/api/public/stats/filters` now also lists the heroes.
+- **Pages.** A Matches tab on `/stats` (newest first, filters in the URL, a row opens the game). The game page `/stats/matches/[dotaMatchId]`: header and series strip, draft, scoreboard with final items, the gold and XP lead chart (SVG, with kills, objectives and teamfights, and a per-minute table), the lane cards and the minute-10 table, builds (purchases and skill order) and vision. The tournament page links every series to its games ("G1 G2 G3"). No section scrolls sideways: columns drop by the section's width.
+- **Decisions.** The lane verdict uses the phase 3 default (even under 500 gold per player of a side, no verdict for uneven lanes; on the season 2,180 of 2,715 lanes get one). No OpenDota link on game pages.
+- **Exit check.** Every game page of the season opens for a guest (the page and the API, without cookies); an unparsed game shows a partial note and "Not parsed" on every section without data; a game of a private or draft tournament answers 404 from the API and from the page. `recompute_games.py` (new) matches **2,383,202 of 2,383,202** values against the raw cache and `recompute_stats.py` 190,927 of 190,927 ([analytics-validation-results.md](analytics-validation-results.md), with the latency: p95 at most 53 ms locally). The backend suite passes (852 tests), the frontend type check, lint and unit tests (139) pass, and the replay unit tests (88).
+- **Not found is a real 404.** The `/stats` table page and its loading screen moved into the route group `app/stats/(tables)`, because a loading screen above the game page starts the response before the page knows the game is missing, and the answer was then 200. The tournament page has the same cause: an unknown slug still answers 200 with the not-found text.
+- **Not done here.** Links to game pages from the compare match history and from team analytics: `enriched-match-history-panel.tsx` and `team-analytics-view.tsx` have uncommitted work of another session. The `HeroIcon` change from phase 2 is still open for the same reason, so the newest heroes first ask for a bundled picture that does not exist (a 404, then `iconUrl`).
+
 ## 9. Validation and evaluation
 
 - **Recompute:** the Python scripts read only the raw cache and the manifest, and compare with the public API: every table value, every game page value and the new V42 values. Counts must match exactly, means after the documented rounding.
@@ -220,9 +229,9 @@ Phase 1 comes before the pages because the hosted load depends on it, and becaus
 
 | Decision | When |
 | --- | --- |
-| Lane verdict thresholds (how large a gold difference at minute 10 counts as won) | Phase 3, recorded in the metric dictionary |
+| Lane verdict thresholds (how large a gold difference at minute 10 counts as won) | Decided in phase 3: even under 500 gold per player of a side, no verdict for uneven lanes ([analytics-metric-dictionary.md](analytics-metric-dictionary.md)) |
 | Extra pro games for model training | Phase 5, only if the calibration on the season is poor |
-| An outbound OpenDota link on game pages | Phase 3; the default is no link |
+| An outbound OpenDota link on game pages | Decided in phase 3: no link |
 
 ## 13. Risks
 
