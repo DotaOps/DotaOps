@@ -187,6 +187,20 @@
   color: #ff8a85;
 }
 
+/* Leaving can't be undone by the player, so the button is solid red; the dialog still asks first. */
+.mt-leave {
+  background: var(--ops-primary-strong);
+  border-color: var(--ops-primary-strong);
+  color: #fff;
+  font-weight: 600;
+}
+
+.mt-leave:hover:not(:disabled),
+.mt-leave:focus-visible {
+  background: var(--ops-primary);
+  border-color: var(--ops-primary);
+}
+
 /* No team */
 .mt-choices {
   align-items: start;

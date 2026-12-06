@@ -240,7 +240,7 @@ export function DraftSimulationPage({ initialData }: { initialData?: DraftHeroes
   const version = model ? [model.version ? `Model v${model.version}` : "Model", modelDate(model.createdAt)].filter(Boolean).join(" · ") : null;
 
   return (
-    <div className="ui-page ui-page-wide ds">
+    <div className="ui-page ui-page-full ds">
       <PageHeader
         actions={
           <>

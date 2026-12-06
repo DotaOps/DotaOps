@@ -17,6 +17,11 @@
   width: min(1200px, 100%);
 }
 
+/* Uses the whole content area (the layout already pads it). After .ui-page-wide so it wins. */
+.ui-page-full {
+  width: 100%;
+}
+
 .ui-page-header {
   display: flex;
   align-items: flex-end;

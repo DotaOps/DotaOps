@@ -21,7 +21,7 @@ export default async function TournamentsPage() {
   }
 
   return (
-    <div className="ui-page ui-page-wide">
+    <div className="ui-page ui-page-full">
       <PageHeader actions={<OrganizerCreateTournamentLink />} title="Tournaments" />
 
       {hasLoadError ? (

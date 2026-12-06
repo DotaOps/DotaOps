@@ -68,7 +68,7 @@ export function TeamNoTeam({
   }
 
   return (
-    <div className="ui-page mt">
+    <div className="ui-page ui-page-full mt">
       <PageHeader subtitle="You're not on a team yet." title="My team" />
 
       {feedback}
