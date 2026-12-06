@@ -1,0 +1,120 @@
+# Analytics validation results
+
+Phase 5 validation suite from `docs/analytics-data-plan.md`, section 7. Run on 4 December 2026 on the **local
+stack** (Supabase in Docker, backend on the same machine) with the full 2026 pro season replayed: 8 tournaments,
+427 series, 905 games, all parsed.
+
+## 1. Independent recompute
+
+Four scripts in `tools/replay/` compute the expected values without the Java code and compare them with the API or
+the database. Every compared value must be equal (counts exactly, means after the API's rounding: two decimals,
+half away from zero).
+
+| Script | Computes from | Compared with | Values | Matched |
+| --- | --- | --- | ---: | ---: |
+| `recompute.py` | raw cache, manifest | public series, team, player and tournament analytics; organizer tournament analytics | 14,295 | 14,295 |
+| `recompute_db.py` | base tables, manifest | `mv_*` analytics views, `matches` | 50,413 | 50,413 |
+| `recompute_advanced.py` | raw cache | advanced columns, positions, draft rows, objectives | 185,525 | 185,525 |
+| `recompute_picks.py` (new) | raw cache | hero picks per team and per player (public API); picks and bans per team (`match_game_draft`) | 26,384 | 26,384 |
+| **Total** | | | **276,617** | **276,617 (100%)** |
+
+What section 7 asks for, and where it is checked:
+
+| Metric | Checked by |
+| --- | --- |
+| Series and game wins and losses per team | `recompute.py` (API), `recompute_db.py` (views, series won and lost) |
+| Games, wins, losses, K/D/A totals, mean GPM and XPM per player | `recompute.py` |
+| Hero picks per player and per team | `recompute_picks.py` (games and wins per hero) |
+| Picks and bans per team | `recompute_picks.py` (8,892 of its values) |
+| Positions (own implementation of section 5) | `recompute_advanced.py` |
+
+**Mismatches on the season: none.** Pro data has no cancelled games, partial games or missing start times, so the
+edge cases below are covered by hand-built fixtures instead.
+
+## 2. Edge-case fixture
+
+Integration tests on the local database, through the HTTP endpoints. Most cases are in
+`AnalyticsEdgeCaseIntegrationTest` (one series with one game per case, checked against team analytics, public team,
+player and hero analytics, the personal snapshot and form, and team compare).
+
+| Case | Expected | Test | Result |
+| --- | --- | --- | --- |
+| Unknown winner | Not in games, wins, losses; reported | `AnalyticsOutcomeIntegrationTest`, `PersonalAnalyticsIntegrationTest`, `AnalyticsEdgeCaseIntegrationTest` | Pass |
+| Nine participants | Partial; out of team metrics | `AnalyticsEdgeCaseIntegrationTest` (disabled) | **Known gap (#170)** |
+| Hero without an internal ID | Out of hero metrics; provider ID kept | `AnalyticsEdgeCaseIntegrationTest`, `LinkedMatchImportIntegrationTest` | Pass |
+| Same game standalone, then linked | Counted once, as the linked game | `LinkedMatchImportIntegrationTest` | Pass |
+| Missing start time | Out of time-filtered and trend views | `AnalyticsEdgeCaseIntegrationTest` | Pass after fix 2 |
+| Cancelled match | Not a performance fact | `PersonalAnalyticsIntegrationTest`, `AnalyticsEdgeCaseIntegrationTest` | Pass after fix 1 |
+| Unparsed game | Advanced metrics `null`, never zero | `AdvancedMetricsIntegrationTest`, `AnalyticsEdgeCaseIntegrationTest` | Pass |
+| Stand-in game | Credited to the team played for | `AnalyticsEdgeCaseIntegrationTest` | Pass |
+| Mid-season transfer | Earlier games stay with the earlier team | `TeamAnalyticsIntegrationTest` | Pass |
+
+Backend suite after the changes: 780 tests, 0 failures, 1 skipped (the disabled nine-participants test).
+
+### Bugs found and fixed
+
+Both were in `AnalyticsRepository.filteredWhere`, the filter shared by the public, organizer (protected) and
+compare analytics queries. Personal and team analytics already behaved correctly.
+
+1. **Cancelled games counted.** A cancelled game, or a game of a cancelled series, that had a winner counted as a
+   played game in the public, organizer and compare analytics (the fixture team showed 7 games instead of 5). Fix:
+   the shared filter always leaves out cancelled games and series.
+2. **Games without a start time placed in time ranges.** A time filter placed a game by
+   `coalesce(started_at, finished_at, ..., scheduled_at, created_at)`, so a game with no start time fell into a
+   range by its creation time. Fix: the time filter uses the canonical played-at time only
+   (`match_games.started_at`, then `matches.started_at`), as in the personal and team analytics.
+
+### Known gaps left open
+
+- **Nine participants (#170).** Team metrics still count a game with fewer than ten player rows. Requiring ten
+  rows broke the hand-built fixtures of the existing analytics tests (they use two or three rows per game), so
+  it is left for #170 with a disabled test that states the expected behavior.
+- **Organizer operational counts.** `RoleBasedAnalyticsRepository` (games processed, import coverage on the
+  organizer page) keeps its own wider time fallback (#161). Its performance tables use the fixed shared filter.
+
+## 3. Latency (local)
+
+`tools/replay/latency.py`: 30 sequential calls per endpoint after 3 warm-up calls, HTTP 200 only, nearest-rank
+percentiles. **Local run, not the hosted demo**: backend started with `spring-boot:run` on the same Windows machine
+as the database, TI 2026 as the tournament, Team Yandex and Team Spirit as the teams, the replay organizer as the
+staff account and a replayed Team Yandex player for the personal endpoints. The hosted run comes later.
+
+| Endpoint | p50 ms | p95 ms |
+| --- | ---: | ---: |
+| `GET /api/public/analytics/players` | 11.2 | 35.6 |
+| `GET /api/public/analytics/teams` | 23.2 | 34.3 |
+| `GET /api/public/analytics/heroes` | 29.6 | 33.3 |
+| `GET /api/public/analytics/tournaments` | 301.9 | 322.3 |
+| `GET /api/public/analytics/tournaments/{id}` | 14.6 | 38.0 |
+| `GET /api/organizer/analytics` | 15.3 | 31.3 |
+| `GET /api/organizer/tournaments/{id}/analytics` | 43.9 | 60.3 |
+| `GET /api/teams/{id}/analytics` (organizer) | 27.9 | 33.9 |
+| `GET /api/analytics/compare/teams` | 31.9 | 47.2 |
+| `GET /api/analytics/compare/players` | 30.6 | 39.3 |
+| `GET /api/me/analytics/snapshot` | 22.5 | 32.2 |
+| `GET /api/me/analytics/form` | 6.4 | 31.7 |
+| `GET /api/teams/{id}/analytics` (member) | 30.7 | 34.9 |
+
+The tournament list is the slow one because it aggregates every public tournament; the local database also holds
+about 300 public tournaments left by test runs. The hosted demo will have only the 8 replayed ones.
+
+## 4. How to rerun
+
+From the repository root, with the season replayed and a backend running (see `tools/replay/README.md`):
+
+```powershell
+python -I tools/replay/recompute.py --season 2026 --api http://127.0.0.1:8080
+python -I tools/replay/recompute_db.py --season 2026
+python -I tools/replay/recompute_advanced.py --season 2026
+python -I tools/replay/recompute_picks.py --season 2026 --api http://127.0.0.1:8080
+python -I -m unittest discover -s tools/replay -p "test_*.py"
+```
+
+`recompute.py` checks the organizer endpoint only when `DOTAOPS_RECOMPUTE_TOKEN` holds a staff bearer token.
+Latency, with `DOTAOPS_LATENCY_TOKEN` (staff) and `DOTAOPS_LATENCY_PLAYER_TOKEN` (player) set; tokens are read from
+the environment and never printed:
+
+```powershell
+python -I tools/replay/latency.py --base http://127.0.0.1:8080 --tournament <id> --team <id> --team-b <id> `
+  --player <profile id> --player-b <profile id> --player-team <team of the player token> --runs 30
+```

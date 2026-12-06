@@ -1,0 +1,165 @@
+"""Per-endpoint latency of the analytics API: p50 and p95 over N sequential calls (plan section 7).
+
+    python -I tools/replay/latency.py --base http://127.0.0.1:8080 --tournament <uuid> --team <uuid> \
+        [--team-b <uuid>] [--player <uuid>] [--player-b <uuid>] [--player-team <uuid>] \
+        [--runs 30] [--warmup 3] [--json latency.json]
+
+Tokens come from the environment and are never printed or written:
+
+- DOTAOPS_LATENCY_TOKEN: a bearer token of a staff account (an organizer of the tournament, or an admin), for the
+  organizer analytics, organizer team analytics and the compare endpoints;
+- DOTAOPS_LATENCY_PLAYER_TOKEN: a bearer token of a player, for the personal snapshot and form and, with
+  --player-team (a team the player is an active member of), the member team analytics.
+
+An endpoint whose token or ids are missing is skipped and listed as such. Each endpoint is called --warmup times
+(not measured), then --runs times one after another; the time is from sending the request to reading the whole
+response. p50 and p95 use the nearest-rank method. A call that does not return HTTP 200 counts as an error and is
+not in the percentiles. Exit code 1 when any measured endpoint had errors.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import math
+import os
+import sys
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+from pathlib import Path
+
+PUBLIC, STAFF, PLAYER = None, "staff", "player"
+
+# name, path, query parameters, token kind. {placeholders} are filled from the command line.
+ENDPOINTS = [
+    ("public players", "/api/public/analytics/players", {"tournamentId": "{tournament}", "limit": "100"}, PUBLIC),
+    ("public teams", "/api/public/analytics/teams", {"tournamentId": "{tournament}", "limit": "100"}, PUBLIC),
+    ("public heroes", "/api/public/analytics/heroes", {"tournamentId": "{tournament}", "limit": "100"}, PUBLIC),
+    ("public tournaments", "/api/public/analytics/tournaments", {"limit": "100"}, PUBLIC),
+    ("public tournament summary", "/api/public/analytics/tournaments/{tournament}", {}, PUBLIC),
+    ("organizer analytics", "/api/organizer/analytics", {"tournamentId": "{tournament}", "limit": "100"}, STAFF),
+    ("organizer tournament", "/api/organizer/tournaments/{tournament}/analytics", {"limit": "100"}, STAFF),
+    ("team analytics (organizer)", "/api/teams/{team}/analytics", {"tournamentId": "{tournament}"}, STAFF),
+    ("compare teams", "/api/analytics/compare/teams",
+     {"teamAId": "{team}", "teamBId": "{team_b}", "tournamentId": "{tournament}"}, STAFF),
+    ("compare players", "/api/analytics/compare/players",
+     {"profileAId": "{player}", "profileBId": "{player_b}", "tournamentId": "{tournament}"}, STAFF),
+    ("personal snapshot", "/api/me/analytics/snapshot", {}, PLAYER),
+    ("personal form", "/api/me/analytics/form", {}, PLAYER),
+    ("team analytics (member)", "/api/teams/{player_team}/analytics", {}, PLAYER),
+]
+
+
+def nearest_rank(sorted_values: list[float], quantile: float) -> float:
+    return sorted_values[max(0, math.ceil(quantile * len(sorted_values)) - 1)]
+
+
+def fill(template: str, ids: dict) -> str | None:
+    try:
+        return template.format(**ids)
+    except KeyError:
+        return None
+
+
+def build_url(base: str, path: str, params: dict, ids: dict) -> str | None:
+    """The full URL, or None when an id it needs was not given."""
+    filled_path = fill(path, ids)
+    filled = {key: fill(value, ids) for key, value in params.items()}
+    if filled_path is None or None in filled.values():
+        return None
+    return base.rstrip("/") + filled_path + ("?" + urllib.parse.urlencode(filled) if filled else "")
+
+
+def call(url: str, token: str | None) -> tuple[int, float]:
+    headers = {"Accept": "application/json", "User-Agent": "dotaops-replay-tools"}
+    if token:
+        headers["Authorization"] = "Bearer " + token
+    started = time.perf_counter()
+    try:
+        with urllib.request.urlopen(urllib.request.Request(url, headers=headers), timeout=60) as response:
+            response.read()
+            status = response.status
+    except urllib.error.HTTPError as error:
+        error.read()
+        status = error.code
+    return status, (time.perf_counter() - started) * 1000
+
+
+def measure(url: str, token: str | None, runs: int, warmup: int) -> dict:
+    for _ in range(warmup):
+        call(url, token)
+    times, errors = [], {}
+    for _ in range(runs):
+        status, millis = call(url, token)
+        if status == 200:
+            times.append(millis)
+        else:
+            errors[status] = errors.get(status, 0) + 1
+    times.sort()
+    return {
+        "ok": len(times),
+        "errors": errors,
+        "p50_ms": round(nearest_rank(times, 0.50), 1) if times else None,
+        "p95_ms": round(nearest_rank(times, 0.95), 1) if times else None,
+        "max_ms": round(times[-1], 1) if times else None,
+    }
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--base", required=True, help="backend base URL, e.g. http://127.0.0.1:8080")
+    parser.add_argument("--tournament", help="tournament id")
+    parser.add_argument("--team", help="team id (organizer team analytics, compare side A)")
+    parser.add_argument("--team-b", help="second team id for compare")
+    parser.add_argument("--player", help="profile id (compare side A)")
+    parser.add_argument("--player-b", help="second profile id for compare")
+    parser.add_argument("--player-team", help="a team the player token's account is an active member of")
+    parser.add_argument("--runs", type=int, default=30)
+    parser.add_argument("--warmup", type=int, default=3)
+    parser.add_argument("--only", action="append", help="only endpoints whose name contains this text")
+    parser.add_argument("--json", type=Path, help="also write the results to this file")
+    args = parser.parse_args()
+    if args.runs < 1:
+        parser.error("--runs must be at least 1")
+
+    ids = {key: value for key, value in {
+        "tournament": args.tournament, "team": args.team, "team_b": args.team_b,
+        "player": args.player, "player_b": args.player_b, "player_team": args.player_team,
+    }.items() if value}
+    tokens = {
+        PUBLIC: None,
+        STAFF: os.environ.get("DOTAOPS_LATENCY_TOKEN") or None,
+        PLAYER: os.environ.get("DOTAOPS_LATENCY_PLAYER_TOKEN") or None,
+    }
+
+    results, failed = [], False
+    print(f"{args.runs} runs per endpoint after {args.warmup} warm-up call(s), against {args.base}")
+    print(f"| Endpoint | OK | p50 ms | p95 ms | max ms | Errors |")
+    print(f"| --- | ---: | ---: | ---: | ---: | --- |")
+    for name, path, params, kind in ENDPOINTS:
+        if args.only and not any(text in name for text in args.only):
+            continue
+        url = build_url(args.base, path, params, ids)
+        if url is None or (kind is not None and tokens[kind] is None):
+            reason = "missing id" if url is None else f"no {kind} token"
+            results.append({"endpoint": name, "path": path, "skipped": reason})
+            print(f"| {name} | - | - | - | - | skipped ({reason}) |")
+            continue
+        row = measure(url, tokens[kind], args.runs, args.warmup)
+        failed = failed or bool(row["errors"])
+        results.append({"endpoint": name, "path": path, **row})
+        errors = ", ".join(f"HTTP {code} x{count}" for code, count in sorted(row["errors"].items())) or "-"
+        print(f"| {name} | {row['ok']} | {row['p50_ms'] or '-'} | {row['p95_ms'] or '-'} | {row['max_ms'] or '-'} "
+              f"| {errors} |")
+
+    if args.json:
+        args.json.write_text(json.dumps({
+            "base": args.base, "runs": args.runs, "warmup": args.warmup, "results": results,
+        }, indent=2) + "\n", encoding="utf-8")
+    return 1 if failed else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
