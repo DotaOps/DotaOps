@@ -63,12 +63,15 @@ export function teamAnalyticsErrorMessage(error: unknown) {
 
 function partialReasons(analytics: TeamAnalytics) {
   const reasons: string[] = [];
-  const { missingPlayedAt, unknownOutcome } = analytics.coverage;
+  const { incompleteGames, missingPlayedAt, unknownOutcome } = analytics.coverage;
   if (unknownOutcome) {
     reasons.push(`${unknownOutcome} ${unknownOutcome === 1 ? "game has" : "games have"} no result yet`);
   }
   if (missingPlayedAt) {
     reasons.push(`${missingPlayedAt} ${missingPlayedAt === 1 ? "game has" : "games have"} no played time`);
+  }
+  if (incompleteGames) {
+    reasons.push(`${incompleteGames} ${incompleteGames === 1 ? "game is" : "games are"} missing player data`);
   }
   return reasons;
 }

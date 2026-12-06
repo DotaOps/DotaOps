@@ -22,6 +22,7 @@ import si.um.feri.dotaops.backend.analytics.domain.PlayerComparisonMatch;
 import si.um.feri.dotaops.backend.analytics.domain.PlayerHeroPerformance;
 import si.um.feri.dotaops.backend.analytics.domain.PlayerMetrics;
 import si.um.feri.dotaops.backend.analytics.domain.PlayerProgressPoint;
+import si.um.feri.dotaops.backend.analytics.domain.TeamGameFact;
 import si.um.feri.dotaops.backend.analytics.domain.TeamMetrics;
 import si.um.feri.dotaops.backend.analytics.domain.TournamentMetrics;
 
@@ -46,6 +47,20 @@ public class AnalyticsRepository {
               end as won
             ) outcome
             """;
+
+    /**
+     * True when the row's game has all ten player rows (aliases {@code mg} and {@code m}). Team metrics count only such
+     * games; a game with fewer rows is partial and left out (analytics plan, section 7, "nine participants"). A legacy
+     * series-level row without a game counts the series' rows that have no game.
+     */
+    static final String COMPLETE_GAME = """
+            (case
+              when mg.id is null then (
+                select count(*) from public.match_players lineup
+                where lineup.match_id = m.id and lineup.match_game_id is null
+              )
+              else (select count(*) from public.match_players lineup where lineup.match_game_id = mg.id)
+            end) = """ + TeamGameFact.FULL_LINEUP + "\n";
 
     public AnalyticsRepository(JdbcTemplate jdbcTemplate) {
         this.jdbcTemplate = jdbcTemplate;
@@ -266,7 +281,7 @@ public class AnalyticsRepository {
                         where """ + tournamentVisibilityCondition(publicOnly) + """
                           and outcome.won is not null
                           and mp.team_id is not null
-                        """ + queryParts.sql() + """
+                        """ + " and " + COMPLETE_GAME + queryParts.sql() + """
                         group by tm.id, tm.name
                         """,
                         this::mapTeamMetrics,
@@ -319,7 +334,7 @@ public class AnalyticsRepository {
                 where """ + tournamentVisibilityCondition(publicOnly) + """
                   and outcome.won is not null
                   and mp.team_id is not null
-                """ + queryParts.sql() + """
+                """ + " and " + COMPLETE_GAME + queryParts.sql() + """
                 group by tm.id, tm.name, m.tournament_id, t.title
                 order by games_played desc, win_rate desc, tm.name asc
                 limit ?

@@ -97,6 +97,24 @@ class TeamAnalyticsServiceTest {
     }
 
     @Test
+    void decidedGameWithoutTenPlayerRowsIsLeftOutAndReported() {
+        for (int index = 0; index < 5; index++) {
+            games.add(game(UUID.randomUUID(), index + 1, true, true));
+        }
+        games.add(game(UUID.randomUUID(), 20, false, false, 9));
+
+        TeamAnalyticsResponse response = service.teamAnalytics(TEAM_ID, noFilters());
+
+        assertThat(response.summary().games()).isEqualTo(5);
+        assertThat(response.summary().losses()).isZero();
+        assertThat(response.coverage().games()).isEqualTo(5);
+        assertThat(response.coverage().incompleteGames()).isEqualTo(1);
+        assertThat(response.coverage().unknownOutcome()).isZero();
+        assertThat(response.state()).isEqualTo(PersonalAnalyticsState.PARTIAL);
+        assertThat(response.form().results()).hasSize(5).containsOnly("W");
+    }
+
+    @Test
     void noGamesIsEmptyWithNullRates() {
         TeamAnalyticsResponse response = service.teamAnalytics(TEAM_ID, noFilters());
 
@@ -119,8 +137,12 @@ class TeamAnalyticsServiceTest {
     }
 
     private static TeamGameFact game(UUID matchId, int hoursAgo, Boolean won, Boolean seriesWon) {
+        return game(matchId, hoursAgo, won, seriesWon, TeamGameFact.FULL_LINEUP);
+    }
+
+    private static TeamGameFact game(UUID matchId, int hoursAgo, Boolean won, Boolean seriesWon, int playerRows) {
         return new TeamGameFact(
                 UUID.randomUUID(), matchId, TOURNAMENT_ID, "Cup", "Final", NOW.minusHours(hoursAgo), 2000, won,
-                UUID.randomUUID(), "Opponent", 3, null, null, seriesWon);
+                UUID.randomUUID(), "Opponent", 3, null, null, seriesWon, playerRows);
     }
 }

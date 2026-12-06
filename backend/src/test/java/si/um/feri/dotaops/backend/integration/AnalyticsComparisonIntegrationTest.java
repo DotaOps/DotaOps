@@ -262,6 +262,10 @@ class AnalyticsComparisonIntegrationTest extends PostgresIntegrationTestSupport 
         UUID standalone = insertGame(null, 1, null, null, null, 3); // player 2's own import
         insertPlayer(standalone, null, null, player2, hero1, true);
 
+        // Team metrics count only games with all ten player rows (#170).
+        completeLineups(publicTournament);
+        completeLineups(privateTournament);
+
         return new Fixture(adminAuth, player1Auth, player3Auth, outsiderAuth, player1, player2, player3,
                 teamA, teamB, hero1, hero2, publicTournament, privateTournament);
     }

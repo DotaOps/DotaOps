@@ -519,6 +519,8 @@ Vsak agregat, ki izloča source vrstice, mora biti sposoben poročati najmanj el
 
 Trenutni normalizer ne uveljavlja pričakovanih desetih participantov, trenutni SQL pa `count(*)` lahko šteje tudi `is_winner = NULL`. To je **KNOWN GAP → task 24–35 po lastniku metrike, posebej task 31 / #170 za normalizacijo**.
 
+Stanje 6. 12. 2026 (#170): ekipne metrike (team analytics, javne ekipne metrike in primerjava ekip) štejejo igro samo z vsemi desetimi player vrsticami; odločeno igro z manj vrsticami team analytics izpusti in jo poroča v `coverage.incompleteGames` (stanje `PARTIAL`). Osebni snapshot jo še šteje, ker je igralčeva lastna vrstica popolna. Importer nepopolne igre še vedno sprejme; pravilo velja ob branju.
+
 ## 18. Empty, partial and insufficient-data semantics
 
 API in frontend uporabljata različna stanja, ne zamenljivih praznih tabel ali ničel:

@@ -6,7 +6,6 @@ import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
 
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -41,7 +40,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  *   <li>G7: no winner yet.</li>
  * </ul>
  * A second series of T against O was cancelled after a game T won. Every game but G1 is unparsed. "Nine
- * participants" is a known gap (#170) with its own disabled test below. "Unknown winner"
+ * participants" (#170) has its own test below. "Unknown winner"
  * is also covered by {@link AnalyticsOutcomeIntegrationTest}, "mid-season transfer" by
  * {@link TeamAnalyticsIntegrationTest} and "standalone, then linked" by {@link LinkedMatchImportIntegrationTest}.
  * Everything runs in a rolled-back transaction that the requests join.
@@ -136,7 +135,7 @@ class AnalyticsEdgeCaseIntegrationTest extends PostgresIntegrationTestSupport {
         rolledBack(f -> {
             perform(get("/api/me/analytics/snapshot").header("Authorization", bearer(f.selfAuth)))
                     .andExpect(status().isOk())
-                    // G1-G5 (the own row of the nine-row G3 is complete); G6, the cancelled series and G7 are out.
+                    // G1-G5; G6, the cancelled series and G7 are out.
                     .andExpect(jsonPath("$.data.coverage.eligibleGames").value(5))
                     .andExpect(jsonPath("$.data.coverage.parsedGames").value(1))
                     .andExpect(jsonPath("$.data.coverage.unparsedGames").value(4))
@@ -182,13 +181,11 @@ class AnalyticsEdgeCaseIntegrationTest extends PostgresIntegrationTestSupport {
     }
 
     /**
-     * "Nine participants": partial, left out of team metrics. Not implemented: the normalizer does not require ten
-     * participants and the team queries count any game with a row of the team (docs/analytics-source-and-scope.md,
-     * KNOWN GAP, task 31 / #170). Enforcing ten rows also means rebuilding the smaller hand-built fixtures in the
-     * other analytics tests, so it is left for #170.
+     * "Nine participants" (#170): a decided game with only nine player rows is partial. Team metrics, public team
+     * metrics and team compare leave it out, and the team view reports it as incomplete; the personal snapshot still
+     * counts it for a player whose own row is there.
      */
     @Test
-    @Disabled("KNOWN GAP #170: team metrics still count a game with fewer than ten player rows")
     void gameWithNineParticipantsIsLeftOutOfTeamMetrics() {
         rolledBack(f -> {
             UUID series = insertMatch(f.tournament, f.teamT, f.teamO, "finished");
@@ -205,10 +202,28 @@ class AnalyticsEdgeCaseIntegrationTest extends PostgresIntegrationTestSupport {
 
             perform(get("/api/teams/{teamId}/analytics", f.teamT).header("Authorization", bearer(f.selfAuth)))
                     .andExpect(status().isOk())
-                    .andExpect(jsonPath("$.data.summary.games").value(5));
+                    .andExpect(jsonPath("$.data.summary.games").value(5))
+                    .andExpect(jsonPath("$.data.summary.wins").value(3))
+                    .andExpect(jsonPath("$.data.coverage.incompleteGames").value(1))
+                    .andExpect(jsonPath("$.data.players[?(@.profileId == '%s')].games".formatted(f.self)).value(5))
+                    .andExpect(jsonPath("$.data.state").value("PARTIAL"));
             perform(get("/api/public/analytics/teams").param("tournamentId", f.tournament.toString()))
                     .andExpect(status().isOk())
-                    .andExpect(jsonPath("$.data[?(@.teamId == '%s')].gamesPlayed".formatted(f.teamT)).value(5));
+                    .andExpect(jsonPath("$.data[?(@.teamId == '%s')].gamesPlayed".formatted(f.teamT)).value(5))
+                    .andExpect(jsonPath("$.data[?(@.teamId == '%s')].gamesPlayed".formatted(f.teamO)).value(5));
+            perform(get("/api/analytics/compare/teams")
+                    .param("teamAId", f.teamT.toString())
+                    .param("teamBId", f.teamO.toString())
+                    .param("tournamentId", f.tournament.toString())
+                    .header("Authorization", bearer(f.adminAuth)))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.data.summary.sideA.eligibleGames").value(5))
+                    .andExpect(jsonPath("$.data.teamAHeroes[*].teamGames", everyItemIs(5)));
+
+            // The own row of the partial game is complete, so the personal snapshot counts it: G1-G5 and this one.
+            perform(get("/api/me/analytics/snapshot").header("Authorization", bearer(f.selfAuth)))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.data.coverage.eligibleGames").value(6));
         });
     }
 

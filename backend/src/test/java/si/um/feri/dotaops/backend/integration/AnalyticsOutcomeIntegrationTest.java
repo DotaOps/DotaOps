@@ -100,6 +100,9 @@ class AnalyticsOutcomeIntegrationTest extends PostgresIntegrationTestSupport {
         insertPlayer(undecidedImport, matchId, undecidedGame, teamA, playerA, true, true, 9);
         insertPlayer(undecidedImport, matchId, undecidedGame, teamB, playerB, false, false, 6);
 
+        // Team metrics count only games with all ten player rows (#170).
+        completeLineups(tournamentId);
+
         return new Fixture(tournamentId, teamA, teamB, playerB, decidedGame, undecidedGame);
     }
 

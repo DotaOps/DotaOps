@@ -40,7 +40,7 @@ player and hero analytics, the personal snapshot and form, and team compare).
 | Case | Expected | Test | Result |
 | --- | --- | --- | --- |
 | Unknown winner | Not in games, wins, losses; reported | `AnalyticsOutcomeIntegrationTest`, `PersonalAnalyticsIntegrationTest`, `AnalyticsEdgeCaseIntegrationTest` | Pass |
-| Nine participants | Partial; out of team metrics | `AnalyticsEdgeCaseIntegrationTest` (disabled) | **Known gap (#170)** |
+| Nine participants | Partial; out of team metrics | `AnalyticsEdgeCaseIntegrationTest`, `TeamAnalyticsServiceTest` | Pass after #170 (6 December) |
 | Hero without an internal ID | Out of hero metrics; provider ID kept | `AnalyticsEdgeCaseIntegrationTest`, `LinkedMatchImportIntegrationTest` | Pass |
 | Same game standalone, then linked | Counted once, as the linked game | `LinkedMatchImportIntegrationTest` | Pass |
 | Missing start time | Out of time-filtered and trend views | `AnalyticsEdgeCaseIntegrationTest` | Pass after fix 2 |
@@ -50,6 +50,14 @@ player and hero analytics, the personal snapshot and form, and team compare).
 | Mid-season transfer | Earlier games stay with the earlier team | `TeamAnalyticsIntegrationTest` | Pass |
 
 Backend suite after the changes: 780 tests, 0 failures, 1 skipped (the disabled nine-participants test).
+
+**Update 6 December 2026 (#170).** Team analytics, public team analytics and team compare now count a game only
+with all ten player rows (`AnalyticsRepository.COMPLETE_GAME`; the team view reports the rest in
+`coverage.incompleteGames`). The nine-participants test is enabled and passes. The hand-built fixtures of the older
+team tests (two or three rows per game) are filled to ten rows with unmatched players
+(`PostgresIntegrationTestSupport.completeLineups`), which change no team, player or hero figure. The local replay and
+own imports have ten rows in every game, so no real figure changed (checked: Team Liquid, 143 games, 21 at TI 2026).
+Backend suite: 792 tests, 0 failures, 0 skipped.
 
 ### Bugs found and fixed
 
@@ -66,9 +74,6 @@ compare analytics queries. Personal and team analytics already behaved correctly
 
 ### Known gaps left open
 
-- **Nine participants (#170).** Team metrics still count a game with fewer than ten player rows. Requiring ten
-  rows broke the hand-built fixtures of the existing analytics tests (they use two or three rows per game), so
-  it is left for #170 with a disabled test that states the expected behavior.
 - **Organizer operational counts.** `RoleBasedAnalyticsRepository` (games processed, import coverage on the
   organizer page) keeps its own wider time fallback (#161). Its performance tables use the fixed shared filter.
 

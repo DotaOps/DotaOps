@@ -111,6 +111,10 @@ class TeamAnalyticsIntegrationTest extends PostgresIntegrationTestSupport {
         UUID standalone = insertGame(null, 1, null, null, null, 2);
         UUID standaloneImport = insertImport(null, standalone);
         insertPlayer(standaloneImport, null, standalone, teamT, member, heroOne, 0, true);
+
+        // Team metrics count only games with all ten player rows (#170).
+        completeLineups(firstTournament);
+        completeLineups(secondTournament);
     }
 
     @Test

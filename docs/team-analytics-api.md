@@ -34,6 +34,9 @@ the backend and the frontend build against.
   the series is `UNDECIDED` and is not in the series record. Game counts are never used as a series result.
 - **Played-at time:** `match_games.started_at`, falling back to `matches.started_at`. Games without it are left out
   of time-filtered queries and of `form`, and counted in `coverage.missingPlayedAt`.
+- **Complete games only (#170):** a decided game counts only with all ten player rows. A game with fewer (an
+  incomplete import) is left out of every number and counted in `coverage.incompleteGames`. Public team analytics
+  and team compare use the same rule; the personal snapshot does not, because the player's own row is complete.
 
 ### Response
 
@@ -45,7 +48,7 @@ the backend and the frontend build against.
     "scope": { "access": "organizer", "tournamentId": "uuid", "from": null, "to": null, "heroId": null },
     "state": "OK",
     "minimumSample": 5,
-    "coverage": { "games": 21, "series": 8, "unknownOutcome": 0, "missingPlayedAt": 0, "unlinkedPlayerRows": 0 },
+    "coverage": { "games": 21, "series": 8, "unknownOutcome": 0, "missingPlayedAt": 0, "unlinkedPlayerRows": 0, "incompleteGames": 0 },
     "summary": {
       "games": 21, "wins": 11, "losses": 10, "winRate": 52.38,
       "seriesPlayed": 8, "seriesWon": 5, "seriesLost": 3, "seriesWinRate": 62.5,
@@ -85,5 +88,5 @@ the backend and the frontend build against.
 - `players`: everyone with a linked profile who played for the team in these games, by games. Player rows without a
   profile are counted in `coverage.unlinkedPlayerRows`.
 - `tournaments`: one row per tournament, newest first.
-- `state`: `EMPTY` (0 games), `INSUFFICIENT_DATA` (fewer than 5), `PARTIAL` (unknown results or missing played-at
-  times), otherwise `OK`.
+- `state`: `EMPTY` (0 games), `INSUFFICIENT_DATA` (fewer than 5), `PARTIAL` (unknown results, missing played-at
+  times or incomplete games), otherwise `OK`.

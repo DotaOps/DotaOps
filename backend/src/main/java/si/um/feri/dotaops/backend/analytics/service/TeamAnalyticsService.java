@@ -115,8 +115,11 @@ public class TeamAnalyticsService {
                 inScope.add(game);
             }
         }
-        List<TeamGameFact> games = inScope.stream().filter(game -> game.won() != null).toList();
-        int unknownOutcome = inScope.size() - games.size();
+        List<TeamGameFact> decided = inScope.stream().filter(game -> game.won() != null).toList();
+        int unknownOutcome = inScope.size() - decided.size();
+        // A decided game without all ten player rows is partial: out of the metrics, reported in coverage (#170).
+        List<TeamGameFact> games = decided.stream().filter(TeamGameFact::complete).toList();
+        int incompleteGames = decided.size() - games.size();
         Set<UUID> eligibleIds = new HashSet<>();
         games.forEach(game -> eligibleIds.add(game.matchGameId()));
         Map<UUID, TeamGameFact> gamesById = new LinkedHashMap<>();
@@ -132,14 +135,15 @@ public class TeamAnalyticsService {
                 new TeamAnalyticsResponse.TeamRef(team.id(), team.name(), team.tag(), team.logoUrl()),
                 new TeamAnalyticsResponse.Scope(access, filters.tournamentId(), filters.from(), filters.to(),
                         filters.heroId()),
-                state(games.size(), unknownOutcome + missingPlayedAt),
+                state(games.size(), unknownOutcome + missingPlayedAt + incompleteGames),
                 MINIMUM_SAMPLE,
                 new TeamAnalyticsResponse.Coverage(
                         games.size(),
                         series.size(),
                         unknownOutcome,
                         missingPlayedAt,
-                        (int) rows.stream().filter(row -> row.profileId() == null).count()),
+                        (int) rows.stream().filter(row -> row.profileId() == null).count(),
+                        incompleteGames),
                 summary(games, rows, series),
                 form(games),
                 series.stream()
