@@ -238,7 +238,13 @@ export function PlayerAnalytics({
             <SnapshotSummary resource={snapshot} />
             <PersonalFormPanel resource={form} />
             <PersonalBenchmarksPanel />
-            <SnapshotLists resource={snapshot} />
+            <SnapshotLists
+              heroLink={{
+                href: (id) => `${pathname}?${analyticsUrlQuery({ defaultTab: "me", filters, heroId: id, tab: "heroes" })}`,
+                onSelect: (id) => navigate({ heroId: id, tab: "heroes" })
+              }}
+              resource={snapshot}
+            />
             {/* On Me the filters sit just above the imports, after the numbers they change. */}
             <Section description="Change which games the numbers above count." title="Filters">
               {filterBar}

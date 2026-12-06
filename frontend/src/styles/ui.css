@@ -611,3 +611,116 @@ textarea.ui-input {
     transition: none;
   }
 }
+
+/* Tooltip (TooltipLayer, and the stats table's value chart): a small dark card above the element. */
+.ui-tip {
+  position: fixed;
+  z-index: 1000;
+  display: grid;
+  gap: 4px;
+  max-width: min(300px, calc(100vw - 16px));
+  padding: 10px 12px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 6px;
+  background: var(--ops-surface-elevated);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+  color: var(--ops-text);
+  font-size: 0.8125rem;
+  line-height: 1.4;
+  pointer-events: none;
+  animation: ui-tip-in 120ms ease-out;
+}
+
+.ui-tip-title {
+  font-size: 0.8125rem;
+  font-weight: 650;
+}
+
+.ui-tip-text {
+  color: var(--ops-muted-strong);
+}
+
+@keyframes ui-tip-in {
+  from {
+    opacity: 0;
+    transform: translateY(2px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ui-tip {
+    animation: none;
+  }
+}
+
+/* The stats table's value chart (StatsValueChart): every value of the column on the page, low to high. */
+.st-spread {
+  display: grid;
+  gap: 6px;
+  width: 236px;
+  max-width: 100%;
+}
+
+.st-spread-chart {
+  display: block;
+  width: 100%;
+  height: 56px;
+}
+
+.st-spread-area {
+  fill: rgba(255, 255, 255, 0.08);
+}
+
+.st-spread-line {
+  fill: none;
+  stroke: var(--ops-muted);
+  stroke-width: 1.5;
+  vector-effect: non-scaling-stroke;
+}
+
+.st-spread-mark {
+  stroke: var(--ops-primary);
+  stroke-dasharray: 3 3;
+  stroke-width: 1;
+}
+
+.st-spread-dot {
+  fill: var(--ops-primary);
+  stroke: var(--ops-surface-elevated);
+  stroke-width: 1.5;
+}
+
+.st-spread-values {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.st-spread-values div {
+  display: flex;
+  gap: 4px;
+  align-items: baseline;
+}
+
+.st-spread-values div:nth-child(2) {
+  justify-content: center;
+}
+
+.st-spread-values div:last-child {
+  justify-content: flex-end;
+}
+
+.st-spread-values dt {
+  color: var(--ops-muted);
+  font-size: 0.75rem;
+}
+
+.st-spread-values dd {
+  margin: 0;
+}
+
+.st-spread-values .is-current dd {
+  color: var(--ops-primary);
+  font-weight: 650;
+}

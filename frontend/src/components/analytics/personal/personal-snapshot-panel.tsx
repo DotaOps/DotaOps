@@ -1,4 +1,5 @@
-import type { ReactNode } from "react";
+import Link from "next/link";
+import type { MouseEvent, ReactNode } from "react";
 
 import {
   contextLabel,
@@ -16,6 +17,17 @@ import { HeroIcon } from "@/components/analytics/hero-icon";
 import { Section } from "@/components/ui/ui";
 import type { AnalyticsResource } from "@/hooks/use-analytics-resource";
 import type { PersonalAnalyticsSnapshot, PersonalHeroRow, PersonalRecentMatch } from "@/lib/personal-analytics-data";
+import { publicGamePath } from "@/lib/public-games-model";
+
+/** Opens one hero in the Heroes tab: `href` for new tabs and copying, `onSelect` for a plain click. */
+export interface HeroLink {
+  href: (heroId: string) => string;
+  onSelect: (heroId: string) => void;
+}
+
+function plainClick(event: MouseEvent) {
+  return event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey;
+}
 
 function Stat({ children, detail, label }: Readonly<{ children: ReactNode; detail: string; label: string }>) {
   return (
@@ -80,7 +92,7 @@ export function SnapshotSummary({ resource }: Readonly<{ resource: AnalyticsReso
   );
 }
 
-function HeroesTable({ heroes }: Readonly<{ heroes: PersonalHeroRow[] }>) {
+function HeroesTable({ heroLink, heroes }: Readonly<{ heroLink?: HeroLink; heroes: PersonalHeroRow[] }>) {
   if (heroes.length === 0) {
     return <p className="ui-muted">No hero data for these games.</p>;
   }
@@ -101,10 +113,27 @@ function HeroesTable({ heroes }: Readonly<{ heroes: PersonalHeroRow[] }>) {
           {heroes.map((hero) => (
             <tr key={hero.heroId}>
               <td>
-                <span className="an-hero-cell">
-                  <HeroIcon iconUrl={hero.iconUrl} name={hero.name} size={28} />
-                  {hero.name ?? "Unknown hero"}
-                </span>
+                {heroLink && hero.heroId ? (
+                  <a
+                    className="an-hero-cell an-hero-link"
+                    data-tip={`Open your stats on ${hero.name ?? "this hero"}`}
+                    href={heroLink.href(hero.heroId)}
+                    onClick={(event) => {
+                      if (plainClick(event)) {
+                        event.preventDefault();
+                        heroLink.onSelect(hero.heroId);
+                      }
+                    }}
+                  >
+                    <HeroIcon iconUrl={hero.iconUrl} name={hero.name} size={28} />
+                    {hero.name ?? "Unknown hero"}
+                  </a>
+                ) : (
+                  <span className="an-hero-cell">
+                    <HeroIcon iconUrl={hero.iconUrl} name={hero.name} size={28} />
+                    {hero.name ?? "Unknown hero"}
+                  </span>
+                )}
               </td>
               <td className="ui-num" data-label="Games">
                 {formatCount(hero.games)}
@@ -140,9 +169,10 @@ function resultPill(won: boolean | null) {
 
 function RecentMatchRow({ match }: Readonly<{ match: PersonalRecentMatch }>) {
   const where = [match.tournamentName, match.teamName].filter(Boolean).join(" · ");
-
-  return (
-    <li className="an-match" data-testid="personal-recent-match">
+  // Only tournament games have a public game page; own imports outside a tournament do not.
+  const href = match.dotaMatchId && match.tournamentName ? publicGamePath(match.dotaMatchId) : null;
+  const content = (
+    <>
       <HeroIcon iconUrl={match.heroIconUrl} name={match.heroName} size={40} />
       <span className="an-match-hero">{match.heroName ?? "Unknown hero"}</span>
       <span className="an-match-badges">
@@ -164,6 +194,18 @@ function RecentMatchRow({ match }: Readonly<{ match: PersonalRecentMatch }>) {
         {where ? ` · ${where}` : ""}
         {match.dotaMatchId ? ` · Match ${match.dotaMatchId}` : ""}
       </span>
+    </>
+  );
+
+  return (
+    <li className="an-match-item" data-testid="personal-recent-match">
+      {href ? (
+        <Link className="an-match an-match-link" data-tip="Open the game page" href={href} prefetch={false}>
+          {content}
+        </Link>
+      ) : (
+        <div className="an-match">{content}</div>
+      )}
     </li>
   );
 }
@@ -172,7 +214,10 @@ function RecentMatchRow({ match }: Readonly<{ match: PersonalRecentMatch }>) {
  * Top heroes and recent matches of the snapshot (#163), side by side. Loading, error and EMPTY are handled here,
  * independent of recent form.
  */
-export function SnapshotLists({ resource }: Readonly<{ resource: AnalyticsResource<PersonalAnalyticsSnapshot> }>) {
+export function SnapshotLists({
+  heroLink,
+  resource
+}: Readonly<{ heroLink?: HeroLink; resource: AnalyticsResource<PersonalAnalyticsSnapshot> }>) {
   const snapshot = resource.data;
 
   function body() {
@@ -196,7 +241,7 @@ export function SnapshotLists({ resource }: Readonly<{ resource: AnalyticsResour
     return (
       <div className="ui-grid-2 an-columns">
         <Section title="Top heroes">
-          <HeroesTable heroes={snapshot.heroes} />
+          <HeroesTable heroLink={heroLink} heroes={snapshot.heroes} />
         </Section>
         <Section title="Recent matches">
           {snapshot.recentMatches.length === 0 ? (

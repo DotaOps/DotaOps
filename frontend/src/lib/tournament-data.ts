@@ -227,8 +227,25 @@ function safeMapTournament(value: unknown): Tournament | null {
   return mapTournamentDto(value as BackendTournamentDto);
 }
 
+/** The API's largest page; the list follows `hasNext` so every public tournament is shown, not only the first page. */
+const TOURNAMENT_PAGE_SIZE = 100;
+const MAX_TOURNAMENT_PAGES = 20;
+
 export async function getPublicTournaments(): Promise<Tournament[]> {
-  return safeMapTournamentList(await getApi<unknown>("/tournaments"));
+  const tournaments: Tournament[] = [];
+
+  for (let page = 0; page < MAX_TOURNAMENT_PAGES; page += 1) {
+    const payload = await getApi<unknown>(`/tournaments?page=${page}&size=${TOURNAMENT_PAGE_SIZE}`);
+    tournaments.push(...safeMapTournamentList(payload));
+
+    const meta = isRecord(payload) && isRecord(payload.page) ? payload.page : null;
+
+    if (!meta || meta.hasNext !== true) {
+      break;
+    }
+  }
+
+  return tournaments;
 }
 
 export async function getPublicTournamentBySlug(slug: string): Promise<Tournament | null> {
