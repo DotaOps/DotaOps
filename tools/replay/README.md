@@ -74,7 +74,8 @@ $env:DOTAOPS_REPLAY_LEAGUES = "19719"   # optional; empty loads every event of t
    - `DOTAOPS_REPLAY_ORGANIZER_PROFILE_ID` adds that profile as organizer staff to every replayed tournament (the demo
      organizer account, for organizer analytics).
    - Before structure, the command syncs the hero catalog from `heroes.json` in the cache, so every imported player
-     row gets its hero. A game whose players have no hero counts as unclean.
+     row gets its hero. A game whose players have no hero counts as unclean. It then syncs the item, ability and
+     patch catalogs from `constants/` in the cache.
    - `DOTAOPS_REPLAY_REIMPORT=true` queues the replayed games that already imported (or failed) again, for example
      after the hero catalog or the import code changed. Without it a rerun leaves imported games alone.
 5. **`recompute.py`** checks the backend's analytics against values it computes itself from the manifest and the
@@ -105,7 +106,7 @@ Three independent checks, each with exit code 0 when every value matches:
 | --- | --- | --- |
 | `recompute.py` | manifest and raw cache against the public (and optionally organizer) API | running backend (step 5) |
 | `recompute_db.py` | base tables and manifest against the `mv_*` analytics views | local database, read-only |
-| `recompute_advanced.py` | raw cache against the #170 advanced metric columns | local database, read-only |
+| `recompute_advanced.py` | raw cache against the #170 advanced metric columns and the V42 game-page data | local database, read-only |
 
 ```powershell
 python -I tools/replay/recompute_db.py --season 2026
@@ -152,9 +153,11 @@ profiles without a login, keyed by their OpenDota account id. The demo organizer
 
 ## Advanced metrics check
 
-`recompute_advanced.py` checks the advanced metrics of #170 (positions, laning, vision, fights, draft and objectives;
-`docs/analytics-metric-dictionary.md`) after a load or reprocess. It recomputes every value from the raw cache with
-its own implementation of the position rules and compares it with the database (read-only, local database only):
+`recompute_advanced.py` checks the advanced metrics of #170 (positions, laning, vision, fights, draft and objectives)
+and the V42 game-page data (patch, gold and XP advantage curves, per-player series, purchases, skill order, kills and
+teamfights; `docs/analytics-metric-dictionary.md`) after a load or reprocess. It recomputes every value from the raw
+cache with its own code, including the position rules and the kill victims (through `heroes.json`), and compares it
+with the database (read-only, local database only):
 
 ```powershell
 python -I tools/replay/recompute_advanced.py --season 2026
@@ -196,3 +199,9 @@ relative to `backend/`). The contract, shared with `CachedMatchPayloadSource.jav
 - A file whose checksum does not match the index, or that the index does not list, is rejected.
 - `heroes.json` is the exact `/heroes` response body. `fetch.py` stores it on its first run; `--refresh-heroes`
   fetches it again (after a patch adds a hero).
+- `constants/<name>.json` is the exact `/constants/<name>` response body for `items`, `item_ids`, `abilities`,
+  `ability_ids` and `patch`, and `constants/index.json` holds each file's `sha256`, `bytes` and `fetched_at`.
+  `fetch.py` stores them on its first run (five requests); `--refresh-constants` fetches them again (after a patch
+  adds items or abilities). The replay syncs the item, ability and patch catalogs from them before structure and
+  rejects a file whose checksum does not match. Without them the games still import; their item and ability ids then
+  show as unknown.

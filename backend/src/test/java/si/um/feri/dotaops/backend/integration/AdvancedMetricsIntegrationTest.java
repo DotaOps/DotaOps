@@ -25,7 +25,10 @@ import si.um.feri.dotaops.backend.opendota.service.OpenDotaMatchNormalizationSer
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/** V39 advanced metrics (#170): stored from a real parsed payload, idempotent on reimport, cleared when unparsed. */
+/**
+ * V39 advanced metrics (#170) and the V42 game-page data: stored from a real parsed payload, idempotent on reimport,
+ * cleared when unparsed.
+ */
 @SpringBootTest
 @ActiveProfiles("integration")
 @EnabledIfEnvironmentVariable(named = "SUPABASE_DB_URL", matches = ".+")
@@ -55,7 +58,7 @@ class AdvancedMetricsIntegrationTest extends PostgresIntegrationTestSupport {
             Map<String, Object> second = snapshot(importId);
 
             assertThat(first.get("parse_version")).isEqualTo(22);
-            assertThat(first.get("normalizer_version")).isEqualTo(2);
+            assertThat(first.get("normalizer_version")).isEqualTo(3);
             assertThat(first.get("first_blood")).isEqualTo(79);
             assertThat(first.get("positioned")).isEqualTo(10L);
             assertThat(first.get("positions")).isEqualTo(15L);
@@ -64,6 +67,17 @@ class AdvancedMetricsIntegrationTest extends PostgresIntegrationTestSupport {
             assertThat(first.get("draft")).isEqualTo((long) parsed.advanced().draft().size());
             assertThat(first.get("picks")).isEqualTo(10L);
             assertThat(first.get("objectives")).isEqualTo((long) parsed.advanced().objectives().size());
+            assertThat(first.get("patch_id")).isEqualTo(60);
+            assertThat(first.get("gold_adv_minutes")).isEqualTo(65);
+            assertThat(first.get("xp_adv_minutes")).isEqualTo(65);
+            assertThat(first.get("timelines")).isEqualTo(10L);
+            assertThat(first.get("full_timelines")).isEqualTo(10L);
+            assertThat(first.get("purchases")).isEqualTo(705L);
+            assertThat(first.get("kills")).isEqualTo(64L);
+            assertThat(first.get("kills_with_victim")).as("every victim resolves to a player of the game").isEqualTo(64L);
+            assertThat(first.get("kills_on_own_side")).isEqualTo(0L);
+            assertThat(first.get("teamfights")).isEqualTo(7L);
+            assertThat(first.get("first_fight")).isEqualTo("772:816:5:1892:1971");
             assertThat(second).as("reimport gives the same rows").isEqualTo(first);
             return null;
         });
@@ -91,6 +105,11 @@ class AdvancedMetricsIntegrationTest extends PostgresIntegrationTestSupport {
             assertThat(after.get("draft")).isEqualTo(0L);
             assertThat(after.get("objectives")).isEqualTo(0L);
             assertThat(after.get("with_benchmarks")).as("benchmarks come from basic stats").isEqualTo(10L);
+            assertThat(after.get("patch_id")).as("the patch comes from the start time").isEqualTo(60);
+            assertThat(after.get("gold_adv_minutes")).isNull();
+            assertThat(after.get("timelines")).isEqualTo(0L);
+            assertThat(after.get("kills")).isEqualTo(0L);
+            assertThat(after.get("teamfights")).isEqualTo(0L);
             return null;
         });
     }
@@ -116,6 +135,26 @@ class AdvancedMetricsIntegrationTest extends PostgresIntegrationTestSupport {
                          where d.match_game_id = mg.id and d.is_pick) as picks,
                        (select count(*) from public.match_game_objectives o
                          where o.match_game_id = mg.id) as objectives,
+                       mg.patch_id,
+                       cardinality(mg.radiant_gold_adv) as gold_adv_minutes,
+                       cardinality(mg.radiant_xp_adv) as xp_adv_minutes,
+                       (select count(*) from public.match_player_timelines t where t.match_game_id = mg.id) as timelines,
+                       (select count(*) from public.match_player_timelines t
+                         where t.match_game_id = mg.id and cardinality(t.gold_t) = 65 and cardinality(t.xp_t) = 65
+                           and cardinality(t.lh_t) = 65 and cardinality(t.dn_t) = 65
+                           and cardinality(t.ability_upgrade_ids) > 0) as full_timelines,
+                       (select coalesce(sum(cardinality(t.purchase_item_keys)), 0) from public.match_player_timelines t
+                         where t.match_game_id = mg.id) as purchases,
+                       (select count(*) from public.match_game_kills k where k.match_game_id = mg.id) as kills,
+                       (select count(*) from public.match_game_kills k
+                         where k.match_game_id = mg.id and k.victim_slot is not null) as kills_with_victim,
+                       (select count(*) from public.match_game_kills k
+                         where k.match_game_id = mg.id and (k.victim_slot < 128) = (k.killer_slot < 128))
+                         as kills_on_own_side,
+                       (select count(*) from public.match_game_teamfights f where f.match_game_id = mg.id) as teamfights,
+                       (select f.start_seconds || ':' || f.end_seconds || ':' || f.deaths || ':'
+                               || f.radiant_gold_delta || ':' || f.dire_gold_delta
+                          from public.match_game_teamfights f where f.match_game_id = mg.id and f.seq = 0) as first_fight,
                        (select string_agg(mp.player_slot || ':' || coalesce(mp.position::text, '-')
                                           || ':' || coalesce(mp.stun_seconds::text, '-'), ',' order by mp.player_slot)
                           from public.match_players mp where mp.match_game_id = mg.id) as player_values

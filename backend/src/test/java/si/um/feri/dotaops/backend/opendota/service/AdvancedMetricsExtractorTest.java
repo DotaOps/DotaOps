@@ -17,8 +17,12 @@ import si.um.feri.dotaops.backend.config.properties.IntegrationHttpProperties;
 import si.um.feri.dotaops.backend.config.properties.OpenDotaProperties;
 import si.um.feri.dotaops.backend.opendota.domain.AdvancedMatchData;
 import si.um.feri.dotaops.backend.opendota.domain.AdvancedMatchData.DraftEntry;
+import si.um.feri.dotaops.backend.opendota.domain.AdvancedMatchData.GameTimeline;
+import si.um.feri.dotaops.backend.opendota.domain.AdvancedMatchData.Kill;
 import si.um.feri.dotaops.backend.opendota.domain.AdvancedMatchData.Objective;
 import si.um.feri.dotaops.backend.opendota.domain.AdvancedMatchData.PlayerMetrics;
+import si.um.feri.dotaops.backend.opendota.domain.AdvancedMatchData.PlayerTimeline;
+import si.um.feri.dotaops.backend.opendota.domain.AdvancedMatchData.Teamfight;
 import si.um.feri.dotaops.backend.opendota.domain.OpenDotaRawMatchResponse;
 import si.um.feri.dotaops.backend.opendota.domain.OpenDotaRawPlayerResponse;
 
@@ -81,18 +85,120 @@ class AdvancedMetricsExtractorTest {
     }
 
     @Test
+    void parsedProGameGetsPatchCurvesTimelinesBuildsKillsAndTeamfights() {
+        OpenDotaRawMatchResponse match = new CachedMatchPayloadSource(fixtures(), client)
+                .fetch(TI_GRAND_FINAL_GAME)
+                .match();
+
+        AdvancedMatchData advanced = extractor.extract(match);
+        GameTimeline timeline = advanced.timeline();
+
+        assertThat(advanced.patchId()).isEqualTo(60);
+        assertThat(timeline.radiantGoldAdv()).hasSize(65);
+        assertThat(timeline.radiantXpAdv()).hasSize(65);
+        assertThat(timeline.playersBySlot()).hasSize(10);
+        for (int minute : new int[] {0, 10, 64}) {
+            int radiant = 0;
+            int dire = 0;
+            for (var entry : timeline.playersBySlot().entrySet()) {
+                int gold = entry.getValue().goldT().get(minute);
+                if (entry.getKey() < 128) {
+                    radiant += gold;
+                } else {
+                    dire += gold;
+                }
+            }
+            assertThat(radiant - dire).as("gold_t sums give the advantage curve at minute %d", minute)
+                    .isEqualTo(timeline.radiantGoldAdv().get(minute));
+        }
+
+        PlayerTimeline first = timeline.playersBySlot().get(0);
+        assertThat(first.goldT()).hasSize(65);
+        assertThat(first.xpT()).hasSize(65);
+        assertThat(first.lhT().get(10)).isEqualTo(advanced.player(0).lastHits10());
+        assertThat(first.dnT()).hasSize(65);
+        assertThat(first.purchaseTimes()).hasSize(49).isSorted();
+        assertThat(first.purchaseTimes().getFirst()).as("bought before the horn").isEqualTo(-90);
+        assertThat(first.purchaseItemKeys()).hasSize(49).startsWith("tango", "quelling_blade", "magic_stick");
+        assertThat(first.abilityUpgradeIds()).hasSize(23).allMatch(id -> id > 0);
+
+        assertThat(timeline.kills()).hasSize(64);
+        assertThat(timeline.kills()).extracting(Kill::timeSeconds).isSorted();
+        assertThat(timeline.kills()).extracting(Kill::seq).containsExactlyElementsOf(
+                java.util.stream.IntStream.range(0, 64).boxed().toList());
+        assertThat(timeline.kills()).allMatch(kill -> kill.victimHeroName().startsWith("npc_dota_hero_"));
+
+        assertThat(timeline.teamfights()).hasSize(7);
+        assertThat(timeline.teamfights().getFirst()).isEqualTo(
+                new Teamfight(0, 772, 816, timeline.teamfights().getFirst().lastDeathSeconds(), 5, 1892, 1971,
+                        timeline.teamfights().getFirst().radiantXpDelta(), timeline.teamfights().getFirst().direXpDelta()));
+        assertThat(timeline.teamfights()).allMatch(fight -> fight.radiantXpDelta() != null && fight.direXpDelta() != null);
+    }
+
+    @Test
+    void timelineListsAreValidOnlyAsAWholeWhileBadEventsAreSkipped() {
+        AdvancedMatchData advanced = extractor.extract(client.parseMatch(4L, """
+                {"match_id": 4, "version": 22, "duration": 1800, "radiant_win": true, "patch": -1,
+                 "radiant_gold_adv": [0, 120.5], "radiant_xp_adv": [0, -40, 90],
+                 "teamfights": [{"start": 300, "end": 290, "deaths": 3, "players": []},
+                                {"start": 400, "end": 430, "last_death": 425, "deaths": 2,
+                                 "players": [{"gold_delta": 100, "xp_delta": 50}]},
+                                {"start": 500, "end": 540, "deaths": 4,
+                                 "players": [{"gold_delta": 300, "xp_delta": 200}, {"gold_delta": -50, "xp_delta": "x"}]}],
+                 "players": [{"account_id": 5, "player_slot": 0, "hero_id": 1,
+                              "gold_t": [0, 500, -3], "xp_t": [0, 300], "lh_t": [0, 4], "dn_t": "none",
+                              "purchase_log": [{"time": 30, "key": "boots"}, {"time": -20, "key": "tango"}],
+                              "ability_upgrades_arr": [5003, 0],
+                              "kills_log": [{"time": 700, "key": "npc_dota_hero_axe"},
+                                            {"time": 650, "key": "npc_dota_lone_druid_bear1"},
+                                            {"time": "late", "key": "npc_dota_hero_lina"}]},
+                             {"account_id": 6, "player_slot": 128, "hero_id": 2,
+                              "purchase_log": [{"time": 10, "key": "Bad Key"}],
+                              "kills_log": [{"time": 650, "key": "npc_dota_hero_antimage"}]}]}
+                """));
+
+        GameTimeline timeline = advanced.timeline();
+        assertThat(advanced.patchId()).isNull();
+        assertThat(timeline.radiantGoldAdv()).as("a fraction makes the whole curve null").isNull();
+        assertThat(timeline.radiantXpAdv()).containsExactly(0, -40, 90);
+
+        PlayerTimeline radiant = timeline.playersBySlot().get(0);
+        assertThat(radiant.goldT()).as("gold earned cannot be negative").isNull();
+        assertThat(radiant.xpT()).containsExactly(0, 300);
+        assertThat(radiant.dnT()).isNull();
+        assertThat(radiant.purchaseTimes()).as("sorted by time").containsExactly(-20, 30);
+        assertThat(radiant.purchaseItemKeys()).containsExactly("tango", "boots");
+        assertThat(radiant.abilityUpgradeIds()).isNull();
+        PlayerTimeline dire = timeline.playersBySlot().get(128);
+        assertThat(dire.purchaseTimes()).isNull();
+        assertThat(dire.purchaseItemKeys()).isNull();
+        assertThat(dire.goldT()).as("missing, not empty").isNull();
+
+        assertThat(timeline.kills()).containsExactly(
+                new Kill(0, 650, 128, "npc_dota_hero_antimage"),
+                new Kill(1, 700, 0, "npc_dota_hero_axe"));
+        assertThat(timeline.teamfights()).containsExactly(
+                new Teamfight(0, 400, 430, 425, 2, null, null, null, null),
+                new Teamfight(1, 500, 540, null, 4, 300, -50, null, null));
+    }
+
+    @Test
     void unparsedGameKeepsOnlyBenchmarks() {
         AdvancedMatchData advanced = extractor.extract(client.parseMatch(1L, """
-                {"match_id": 1, "duration": 1800, "radiant_win": true, "first_blood_time": 60,
+                {"match_id": 1, "duration": 1800, "radiant_win": true, "first_blood_time": 60, "patch": 58,
+                 "radiant_gold_adv": [0, 100], "teamfights": [{"start": 1, "end": 2, "deaths": 3, "players": []}],
                  "picks_bans": [{"is_pick": true, "hero_id": 1, "team": 0, "order": 0}],
                  "players": [{"account_id": 5, "player_slot": 0, "hero_id": 1, "lane_role": 1, "obs_placed": 3,
+                              "gold_t": [0, 500], "kills_log": [{"time": 60, "key": "npc_dota_hero_axe"}],
                               "benchmarks": {"gold_per_min": {"raw": 600, "pct": 0.7}}}]}
                 """));
 
         assertThat(advanced.parseVersion()).isNull();
         assertThat(advanced.firstBloodSeconds()).isNull();
+        assertThat(advanced.patchId()).as("the patch comes from the start time, not the parse").isEqualTo(58);
         assertThat(advanced.draft()).isEmpty();
         assertThat(advanced.objectives()).isEmpty();
+        assertThat(advanced.timeline()).isEqualTo(GameTimeline.EMPTY);
         PlayerMetrics player = advanced.player(0);
         assertThat(player.laneRole()).isNull();
         assertThat(player.observersPlaced()).as("missing, not zero").isNull();

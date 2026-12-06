@@ -104,12 +104,13 @@ Where the space goes:
 | --- | ---: |
 | New project, empty (Supabase docs) | 40–60 MB |
 | Clean replay without the local Supabase schemas (132 − 11) | ~121 MB |
-| **Total after the load** | **~165–185 MB** |
+| V42 game-page data (public analytics phase 1; measured locally on 6 December 2026: timelines 18 MB, kills 11 MB, teamfights 1 MB, catalogs 1 MB, curves 0.4 MB) | ~31 MB |
+| **Total after the load** | **~195–215 MB** |
 | Own imports of the PLAYER account, full retention | ~0.5 MB per game (50 games ≈ 25 MB) |
 | A second load run (organizer staff, section 4.3) | under 1 MB |
 | Free-plan limit | 500 MB |
 
-Headroom after the load and 50 own games: about 290 MB. One thing to avoid on the hosted demo: `DOTAOPS_REPLAY_REIMPORT=true`. A reimport reprocesses all 905 games and adds about another 60–80 MB of audit rows each time. That is how the local database grew.
+Headroom after the load and 50 own games: about 260 MB. One thing to avoid on the hosted demo: `DOTAOPS_REPLAY_REIMPORT=true`. A reimport reprocesses all 905 games and adds about another 60–80 MB of audit rows each time. That is how the local database grew.
 
 ### 2.4 Options if it gets tight
 
@@ -130,7 +131,7 @@ Raw payload columns can't be dropped for more space: with `stub` they hold under
 | Connection | `127.0.0.1:54322`, user `postgres` | The direct host `db.<ref>.supabase.co` is IPv6-only on the free plan. The shared pooler `aws-<n>-<region>.pooler.supabase.com` is IPv4: session mode on 5432, transaction mode on 6543. The user is `postgres.<ref>`. | Use the **session pooler, port 5432**. Transaction mode does not support the prepared statements pgjdbc uses, and Flyway needs a session. The script refuses 6543. |
 | SSL | Off | Expected | `?sslmode=require` on the JDBC URL, which the script requires. psql in the local container has libpq with SSL (checked). The Python recompute scripts use `pgwire.py`, which has no TLS and refuses remote hosts. They are never pointed at the hosted database; the fingerprint carries their result over (section 4.4). |
 | Statement timeout | None | The `postgres` role is capped by the global 2-minute timeout (`anon` 3 s, `authenticated` 8 s). | No effect. The slowest of the load's ~107,000 statements took **79 ms**, the analytics refresh 68 ms. The structure transaction is long, but the timeout applies per statement. |
-| Round trips | ~0.1 ms | ~20–50 ms per statement over the pooler | The first load issues about 107,000 statements, so expect **35–90 minutes**. A rerun issues about 11,000 statements (5–10 minutes). The load is idempotent: if it breaks off, run it again. Imports left `processing` are reclaimed when their 2-minute lease expires. |
+| Round trips | ~0.1 ms | ~20–50 ms per statement over the pooler | The first load issues about 107,000 statements, so expect **35–90 minutes**. A rerun issues about 11,000 statements (5–10 minutes). V42 adds six per game (three deletes and three batched inserts) and three batched catalog upserts, about 5,500 more round trips (2–5 minutes). The load is idempotent: if it breaks off, run it again. Imports left `processing` are reclaimed when their 2-minute lease expires. |
 | Connections | Plenty | The session pooler's pool is small on the free plan. | The script runs the replay with `DB_POOL_MAX_SIZE=3`. |
 | **Other import workers** | None | Any backend connected to the hosted database with the worker on (the default) claims queued imports. The claim does not look at the payload source (`MatchImportRepository`, `for update skip locked`). | **Stop every backend that points at the hosted database during the load**, or run it with `DOTAOPS_IMPORT_WORKER_ENABLED=false`. Otherwise a live worker can take replay games and fetch them from OpenDota with **full** raw retention, which costs size and API quota. |
 | Auth schema | `postgres` is not a superuser locally either (same Supabase image) | Same role model | Migrations write to Supabase's schemas in three places: V12 creates `dotaops_create_profile_on_auth_user` on `auth.users`, and V15 and V32 insert storage buckets and create storage policies. They ran as `postgres` on the local stack, which has the same restrictions. **Not yet verified on a hosted project.** If one fails, the load stops at that migration before any data is written. |

@@ -6,7 +6,9 @@ Resumable: a game already in the cache (file present and indexed) is never fetch
 stopped and restarted at any time, also across days when OpenDota's daily limit is reached. At most one request
 per second by default. Each cached game is the exact response body, gzipped, with its SHA-256, fetch time and
 OpenDota parse version in index.jsonl. The hero list (/heroes) is stored once as heroes.json, so the replay can fill
-the hero catalog without an API call; --refresh-heroes fetches it again.
+the hero catalog without an API call; --refresh-heroes fetches it again. The same holds for the constants the item,
+ability and patch catalogs need (constants/<name>.json with checksums in constants/index.json); --refresh-constants
+fetches them again, for example after a patch adds items.
 """
 
 from __future__ import annotations
@@ -18,7 +20,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # python -I leaves the script folder off the path
 
-from cache import RawCache  # noqa: E402
+from cache import CONSTANTS, RawCache  # noqa: E402
 from opendota import OpenDota, OpenDotaError  # noqa: E402
 
 HERE = Path(__file__).resolve().parent
@@ -33,6 +35,7 @@ def main() -> int:
                         help="stop after this many requests (stay under the daily limit)")
     parser.add_argument("--min-interval", type=float, default=1.0, help="seconds between requests")
     parser.add_argument("--refresh-heroes", action="store_true", help="fetch heroes.json again")
+    parser.add_argument("--refresh-constants", action="store_true", help="fetch the constants again")
     args = parser.parse_args()
 
     with (HERE / "manifests" / f"{args.season}.json").open(encoding="utf-8") as handle:
@@ -59,6 +62,13 @@ def main() -> int:
         partial.write_bytes(body)
         partial.replace(heroes)
         print(f"Stored {len(json.loads(body))} heroes in {heroes.name}")
+    for name in CONSTANTS:
+        if args.refresh_constants or not cache.has_constant(name):
+            body = api.get_bytes(f"/constants/{name}")
+            if not isinstance(json.loads(body), (dict, list)):
+                raise SystemExit(f"OpenDota /constants/{name} did not return JSON data.")
+            entry = cache.put_constant(name, body)
+            print(f"Stored constants/{name}.json ({entry['bytes']:,} bytes)")
 
     print(f"{len(todo)} game(s) to fetch into {cache.root}")
 

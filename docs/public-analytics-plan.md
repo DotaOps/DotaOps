@@ -87,8 +87,8 @@ Endpoint names are working names. All are `GET`, public, and return a dedicated 
 | Header | teams and logos, kill score, winner, duration, date, tournament, stage, series strip, patch | stored, patch from V42 |
 | Draft | picks and bans in order, per side | stored |
 | Scoreboard | per side: hero, player, position, lane, level, K/D/A, last hits, denies, GPM, XPM, net worth, hero damage, tower damage, healing, final items, totals row | stored, item catalog from V42 |
-| Timeline | net worth and XP advantage per minute, win probability line, teamfight bands, kill markers, objective markers per side | V42, section 7 |
-| Laning | first blood; one card per map lane with each side's heroes, net worth at 10 and the difference, and a verdict; a per-player table with net worth at 5 and 10, last hits and denies at 10, kills and deaths at 10, hero damage at 10, lane efficiency, and the difference from that hero's own average | stored and V42 |
+| Timeline | gold and XP advantage per minute (gold earned: the payload has no net worth per minute), win probability line, teamfight bands, kill markers, objective markers per side | V42, section 7 |
+| Laning | first blood; one card per map lane with each side's heroes, gold at 10 and the difference, and a verdict; a per-player table with gold at 5 and 10, last hits and denies at 10, kills and deaths at 10, lane efficiency, and the difference from that hero's own average | stored and V42 |
 | Builds | Items tab: purchases in time order and the final build. Abilities tab: skill order by level | V42, both catalogs |
 | Vision and support | wards placed and destroyed, camps stacked, stun time | stored |
 
@@ -107,9 +107,9 @@ Endpoints: `/api/public/stats/heroes/{heroId}`, `/players/{profileId}`, `/teams/
 | Where | What | Source field |
 | --- | --- | --- |
 | `match_games` | `patch_id`; `radiant_gold_adv` and `radiant_xp_adv` as integer arrays, one value per minute | `patch`, `radiant_gold_adv`, `radiant_xp_adv` |
-| per-player series (child row of `match_players`) | net worth, XP, last hits, denies and hero damage per minute, as integer arrays | `networth_t`, `xp_t`, `lh_t`, `dn_t`, `hero_damage_t` |
-| per-player build (same child row) | purchase times and item ids as parallel arrays; skill order as an array of ability ids | `purchase_log`, `ability_upgrades_arr` |
-| `match_game_kills` | time, killer slot, victim slot | `kills_log`, `deaths_log` |
+| per-player series (child row of `match_players`) | gold earned, XP, last hits and denies per minute, as integer arrays | `gold_t`, `xp_t`, `lh_t`, `dn_t` |
+| per-player build (same child row) | purchase times and item keys as parallel arrays; skill order as an array of ability ids | `purchase_log`, `ability_upgrades_arr` |
+| `match_game_kills` | time, killer slot, victim slot | `kills_log` (the victim through its hero name) |
 | `match_game_teamfights` | start, end, deaths, gold and XP swing per side | `teamfights` |
 | catalogs | `items`, `abilities`, patch names | OpenDota constants |
 
@@ -127,9 +127,9 @@ Expected size: about 15–25 MB on top of the 165–185 MB hosted estimate, insi
 ## 7. Win probability
 
 - **What it is:** an estimate of the Radiant win chance at each minute, drawn on the game timeline. It is a DotaOps model, not a Valve or OpenDota value, and the page says so.
-- **Model:** logistic regression, as in the existing draft model (`DotaOps-prediction/draft_model.py`, numpy, coefficients exported as JSON). Inputs per minute: net worth lead, XP lead, the game minute and their interaction with time. Towers, barracks and Aegis from the stored objectives are added only if they improve the validation numbers.
+- **Model:** logistic regression, as in the existing draft model (`DotaOps-prediction/draft_model.py`, numpy, coefficients exported as JSON). Inputs per minute: gold lead, XP lead, the game minute and their interaction with time. Towers, barracks and Aegis from the stored objectives are added only if they improve the validation numbers.
 - **Training data:** one row per game per minute from the raw cache of the replayed season (905 games, about 40,000 rows).
-- **Validation:** leave one event out, eight folds, so no game is in both the training and the test set. Reported: Brier score, log loss, accuracy, a calibration table, all per time bucket (0–10, 10–20, 20–30, 30+ minutes). Baselines: a constant 50 %, "the team ahead in net worth wins", and a net-worth-only model.
+- **Validation:** leave one event out, eight folds, so no game is in both the training and the test set. Reported: Brier score, log loss, accuracy, a calibration table, all per time bucket (0–10, 10–20, 20–30, 30+ minutes). Baselines: a constant 50 %, "the team ahead in gold wins", and a gold-only model.
 - **Serving:** the coefficients live in a versioned JSON resource in the backend. The backend computes the line when the game page is read, from the stored arrays, and returns it with the model version. It is `null` for unparsed games.
 - **Check:** a Python copy of the scoring formula runs on the raw cache and must match the API.
 - **Limits, stated in the method document:** trained on pro games only, so it is less reliable for amateur tournaments; the line for a replayed game comes from a model that saw that game, which is why the cross-validated numbers are the ones reported.
@@ -159,6 +159,19 @@ Phase 1 comes before the pages because the hosted load depends on it, and becaus
 - **Exit check.** `AnalyticsEdgeCaseIntegrationTest` shows that games of draft, archived and private tournaments and standalone games reach none of the public metrics, the public compare scope or the candidate search; the backend suite passes (800 tests). On the season, `recompute.py` matches 12,505 of 12,505 values and `recompute_picks.py` 26,384 of 26,384; the pick check went over the limit once and went on after the wait.
 - **Client address.** `X-Forwarded-For` and `X-Real-IP` count only from a trusted proxy (`DOTAOPS_TRUSTED_PROXIES`, loopback by default), read from the right, so a client can no longer pick a fresh address. A frontend server with no fixed address (Vercel) names the visitor in `X-DotaOps-Client-IP` with the shared key `DOTAOPS_PROXY_KEY`. The key is set on both sides only for that setup and is a hosted-demo step. The same rule now covers the Steam login and import limits.
 - **Database side (#145).** V40 adds the same status rule to `private.can_read_tournament` and the public `v_*` views; V41 takes the analytics views and the `mv_*` views off the Data API for `anon` and `authenticated`. Phase 1 therefore uses V42.
+
+### Phase 1 progress (6 December 2026)
+
+- **Constants.** `fetch.py` stores `items`, `item_ids`, `abilities`, `ability_ids` and `patch` in `replay-cache/constants/` with SHA-256 checksums (`--refresh-constants` fetches them again). Every item key, item id, ability id and patch the season uses is in them.
+- **V42 and normalizer version 3.** Catalogs `items`, `abilities` and `patches`; on `match_games` the patch and the gold and XP advantage arrays; `match_player_timelines`, `match_game_kills` and `match_game_teamfights`. Same read rule as `match_games`, no browser writes, rules in [analytics-metric-dictionary.md](analytics-metric-dictionary.md). The replay syncs the catalogs from the cache like the heroes.
+- **Exit check.** The season was reprocessed from the cache: all 905 games are at normalizer version 3 with a patch, both curves, 10 timeline rows each (9,050, none with a missing series or build) and their kills (48,780, every victim resolved); 899 games have teamfights (5,132), six have none in the payload. `recompute_advanced.py`, extended to every new value, matches 253,400 of 253,400 values; `recompute_db.py` 50,413 of 50,413. The backend suite passes (835 tests).
+- **Size.** The V42 data takes about 31 MB locally (timelines 18 MB, kills 11 MB, the rest under 2 MB), above the 15–25 MB estimate; the hosted estimate in [hosted-demo.md](hosted-demo.md) is now about 195–215 MB. The local database grew from 435 to 555 MB, mostly audit rows of the reimport.
+- **Deviations from section 6.**
+  - OpenDota's `gold_t` is total gold earned, not net worth (it never falls), and `radiant_gold_adv` is the Radiant sum of `gold_t` minus the Dire sum on every minute of the season. The payload has no `networth_t` and no `hero_damage_t`. The timeline therefore shows the gold lead, the laning detail shows gold at 5 and 10, hero damage at minute 10 is dropped, and the win probability model uses the gold lead.
+  - Purchases are stored as item keys (the payload's form) rather than ids; they join `items.key`.
+  - The payload has no `deaths_log`; kills come from each player's `kills_log`, and the victim is the game's player on the killed hero. Kills of other units (Lone Druid's bear) are left out.
+  - The patch is stored also for unparsed games, because OpenDota derives it from the start time.
+  - No per-side death count for teamfights: OpenDota's `deaths` differs from the sum of the per-player deaths in 447 of 5,132 fights.
 
 ## 9. Validation and evaluation
 
@@ -200,7 +213,7 @@ Phase 1 comes before the pages because the hosted load depends on it, and becaus
 | Decision | When |
 | --- | --- |
 | Route names (`/statistika` or `/stats`) | Start of phase 2 |
-| Lane verdict thresholds (how large a net worth difference at minute 10 counts as won) | Phase 3, recorded in the metric dictionary |
+| Lane verdict thresholds (how large a gold difference at minute 10 counts as won) | Phase 3, recorded in the metric dictionary |
 | Extra pro games for model training | Phase 5, only if the calibration on the season is poor |
 | An outbound OpenDota link on game pages | Phase 3; the default is no link |
 

@@ -24,6 +24,9 @@ public final class ReplayReport {
     private int gamesReady;
     private int winnerMismatches;
     private int heroesSynced;
+    private int itemsSynced;
+    private int abilitiesSynced;
+    private int patchesSynced;
     private int gamesWithoutHeroes;
     private final Map<String, Integer> gamesNotReady = new TreeMap<>();
     private final List<String> problems = new ArrayList<>();
@@ -92,6 +95,12 @@ public final class ReplayReport {
         heroesSynced = count;
     }
 
+    void catalogsSynced(int items, int abilities, int patches) {
+        itemsSynced = items;
+        abilitiesSynced = abilities;
+        patchesSynced = patches;
+    }
+
     void gameWithoutHeroes() {
         gamesWithoutHeroes++;
     }
@@ -114,6 +123,18 @@ public final class ReplayReport {
 
     public int gamesWithoutHeroes() {
         return gamesWithoutHeroes;
+    }
+
+    public int itemsSynced() {
+        return itemsSynced;
+    }
+
+    public int abilitiesSynced() {
+        return abilitiesSynced;
+    }
+
+    public int patchesSynced() {
+        return patchesSynced;
     }
 
     public int winnerMismatches() {
@@ -153,6 +174,8 @@ public final class ReplayReport {
         List<String> lines = new ArrayList<>();
         lines.add("Replay of %s: %d event(s)".formatted(dataset, events));
         lines.add("  heroes: %d synced from the cache".formatted(heroesSynced));
+        lines.add("  catalogs: %d items, %d abilities, %d patches synced from the cache"
+                .formatted(itemsSynced, abilitiesSynced, patchesSynced));
         lines.add("  profiles: %d written, %d existing reused".formatted(profilesWritten, profilesReused));
         lines.add("  teams: %d written, %d existing reused; %d membership(s), %d stale removed"
                 .formatted(teamsWritten, teamsReused, memberships, staleMembershipsRemoved));

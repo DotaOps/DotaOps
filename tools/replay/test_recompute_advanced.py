@@ -65,16 +65,65 @@ class ExpectedGameTest(unittest.TestCase):
         self.assertEqual(game["players"][0]["stun_seconds"], Decimal("6.63"))
 
 
+class TimelineTest(unittest.TestCase):
+    PAYLOAD = {"version": 22, "patch": 60, "radiant_gold_adv": [0, 120.5], "radiant_xp_adv": [0, -40],
+               "teamfights": [{"start": 300, "end": 290, "deaths": 3, "players": []},
+                              {"start": 500, "end": 540, "deaths": 4,
+                               "players": [{"gold_delta": 300, "xp_delta": 200}, {"gold_delta": -50, "xp_delta": "x"}]}],
+               "players": [{"player_slot": 0, "hero_id": 1, "gold_t": [0, 500, -3], "xp_t": [0, 300],
+                            "purchase_log": [{"time": 30, "key": "boots"}, {"time": -20, "key": "tango"}],
+                            "ability_upgrades_arr": [5003, 0],
+                            "kills_log": [{"time": 700, "key": "npc_dota_hero_axe"},
+                                          {"time": 650, "key": "npc_dota_lone_druid_bear1"}]},
+                           {"player_slot": 128, "hero_id": 2, "purchase_log": [{"time": 10, "key": "Bad Key"}],
+                            "kills_log": [{"time": 650, "key": "npc_dota_hero_antimage"},
+                                          {"time": 660, "key": "npc_dota_hero_lina"}]}]}
+
+    def test_lists_are_valid_only_as_a_whole_and_bad_events_are_skipped(self):
+        game = ra.expected_game(self.PAYLOAD, {"npc_dota_hero_antimage": 1, "npc_dota_hero_axe": 2,
+                                               "npc_dota_hero_lina": 25})
+        self.assertEqual(game["patch"], 60)
+        self.assertIsNone(game["gold_adv"])
+        self.assertEqual(game["xp_adv"], [0, -40])
+        radiant = game["timelines"][0]
+        self.assertIsNone(radiant["gold_t"])
+        self.assertEqual(radiant["xp_t"], [0, 300])
+        self.assertEqual((radiant["purchase_times"], radiant["purchase_item_keys"]), ([-20, 30], ["tango", "boots"]))
+        self.assertIsNone(radiant["ability_upgrade_ids"])
+        self.assertIsNone(game["timelines"][128]["purchase_item_keys"])
+        self.assertEqual(game["kills"], [(650, 128, 0), (660, 128, None), (700, 0, 128)])
+        self.assertEqual(game["teamfights"], [(500, 540, None, 4, 300, -50, None, None)])
+
+    def test_unparsed_game_keeps_the_patch_and_expects_no_rows(self):
+        payload = {**self.PAYLOAD}
+        del payload["version"]
+        game = ra.expected_game(payload, {})
+        self.assertEqual(game["patch"], 60)
+        self.assertEqual((game["timelines"], game["kills"], game["teamfights"]), ({}, [], []))
+        self.assertIsNone(game["gold_adv"])
+
+
 class CompareTest(unittest.TestCase):
     def test_a_changed_database_value_is_reported(self):
         expected = ra.expected_game({"version": 22, "first_blood_time": 79, "players": [
-            {"player_slot": 0, "camps_stacked": 1},
+            {"player_slot": 0, "camps_stacked": 1, "gold_t": [0, 600]},
         ]})
-        actual = {"parse_version": 22, "first_blood": 79, "normalizer": 2, "draft": [], "objectives": Counter(),
-                  "players": {0: {**expected["players"][0], "camps_stacked": 0}}}
+        actual = {"parse_version": 22, "first_blood": 79, "normalizer": 3, "draft": [], "objectives": Counter(),
+                  "patch": None, "gold_adv": None, "xp_adv": None, "kills": [], "teamfights": [],
+                  "players": {0: {**expected["players"][0], "camps_stacked": 0}},
+                  "timelines": {0: {**expected["timelines"][0], "gold_t": [0, 601]}}}
         mismatches, counts = [], Counter()
         ra.compare(1, expected, actual, mismatches, counts)
-        self.assertEqual([m["value"] for m in mismatches], ["player 0 camps_stacked"])
+        self.assertEqual([m["value"] for m in mismatches], ["timeline 0 gold_t", "player 0 camps_stacked"])
+
+    def test_a_missing_timeline_row_is_reported(self):
+        expected = ra.expected_game({"version": 22, "players": [{"player_slot": 0}]})
+        actual = {"parse_version": 22, "first_blood": None, "normalizer": 3, "draft": [], "objectives": Counter(),
+                  "patch": None, "gold_adv": None, "xp_adv": None, "kills": [], "teamfights": [],
+                  "players": {0: expected["players"][0]}, "timelines": {}}
+        mismatches, counts = [], Counter()
+        ra.compare(1, expected, actual, mismatches, counts)
+        self.assertEqual([m["value"] for m in mismatches], ["timeline 0"])
 
 
 if __name__ == "__main__":
