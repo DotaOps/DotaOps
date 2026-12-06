@@ -136,14 +136,12 @@ export function TeamSettingsPanel({
   const slugChanged = input.slug.trim() !== team.slug;
 
   return (
-    <div className="mt-backdrop" onClick={() => !busy && onClose()}>
-      <aside
-        aria-labelledby="mt-settings-title"
-        aria-modal="true"
-        className="mt-panel"
-        onClick={(event) => event.stopPropagation()}
-        role="dialog"
-      >
+    <div
+      className="mt-backdrop"
+      onClick={(event) => event.target === event.currentTarget && !busy && onClose()}
+      role="presentation"
+    >
+      <aside aria-labelledby="mt-settings-title" aria-modal="true" className="mt-panel" role="dialog">
         <header className="mt-panel-head">
           <div>
             <h2 className="ui-section-title" id="mt-settings-title">Team settings</h2>

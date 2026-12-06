@@ -2,7 +2,7 @@
 
     python -I tools/replay/latency.py --base http://127.0.0.1:8080 --tournament <uuid> --team <uuid> \
         [--team-b <uuid>] [--player <uuid>] [--player-b <uuid>] [--player-team <uuid>] [--game <dota match id>] \
-        [--runs 30] [--warmup 3] [--json latency.json]
+        [--runs 30] [--warmup 3] [--json latency.json] [--allow-remote-api]
 
 Tokens come from the environment and are never printed or written:
 
@@ -14,12 +14,14 @@ Tokens come from the environment and are never printed or written:
 An endpoint whose token or ids are missing is skipped and listed as such. Each endpoint is called --warmup times
 (not measured), then --runs times one after another; the time is from sending the request to reading the whole
 response. p50 and p95 use the nearest-rank method. A call that does not return HTTP 200 counts as an error and is
-not in the percentiles. Exit code 1 when any measured endpoint had errors.
+not in the percentiles. Exit code 1 when any measured endpoint had errors. A --base that is not on this machine
+(127.0.0.1, ::1 or localhost) is refused unless --allow-remote-api is given.
 """
 
 from __future__ import annotations
 
 import argparse
+import ipaddress
 import json
 import math
 import os
@@ -91,6 +93,17 @@ def build_url(base: str, path: str, params: dict, ids: dict) -> str | None:
     return base.rstrip("/") + filled_path + ("?" + urllib.parse.urlencode(filled) if filled else "")
 
 
+def base_is_local(base: str) -> bool:
+    """True for a base URL on this machine: localhost or a loopback address."""
+    host = urllib.parse.urlsplit(base).hostname or ""
+    if host == "localhost":
+        return True
+    try:
+        return ipaddress.ip_address(host).is_loopback
+    except ValueError:
+        return False
+
+
 def call(url: str, token: str | None) -> tuple[int, float]:
     headers = {"Accept": "application/json", "User-Agent": "dotaops-replay-tools"}
     if token:
@@ -142,9 +155,16 @@ def main() -> int:
     parser.add_argument("--warmup", type=int, default=3)
     parser.add_argument("--only", action="append", help="only endpoints whose name contains this text")
     parser.add_argument("--json", type=Path, help="also write the results to this file")
+    parser.add_argument("--allow-remote-api", action="store_true",
+                        help="measure a backend that is not on this machine (the hosted demo)")
     args = parser.parse_args()
     if args.runs < 1:
         parser.error("--runs must be at least 1")
+    if urllib.parse.urlsplit(args.base).scheme not in ("http", "https"):
+        parser.error(f"--base must be an http or https URL, not {args.base!r}")
+    if not base_is_local(args.base) and not args.allow_remote_api:
+        parser.error(f"refusing {args.base}: it is not on this machine (127.0.0.1, ::1 or localhost); "
+                     "pass --allow-remote-api on purpose")
 
     ids = {key: value for key, value in {
         "tournament": args.tournament, "team": args.team, "team_b": args.team_b,

@@ -63,14 +63,12 @@ export function TeamMemberPanel({
   const heroes = (profile?.mostPlayedHeroes ?? []).slice(0, 5);
 
   return (
-    <div className="mt-backdrop" onClick={onClose}>
-      <aside
-        aria-labelledby="mt-panel-title"
-        aria-modal="true"
-        className="mt-panel"
-        onClick={(event) => event.stopPropagation()}
-        role="dialog"
-      >
+    <div
+      className="mt-backdrop"
+      onClick={(event) => event.target === event.currentTarget && onClose()}
+      role="presentation"
+    >
+      <aside aria-labelledby="mt-panel-title" aria-modal="true" className="mt-panel" role="dialog">
         <header className="mt-panel-head">
           <span
             aria-hidden="true"

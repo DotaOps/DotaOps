@@ -340,7 +340,7 @@ def metrics(probabilities: np.ndarray, labels: np.ndarray, *, log_loss: bool = T
     if log_loss:
         clipped = np.clip(probabilities, LOG_LOSS_EPS, 1.0 - LOG_LOSS_EPS)
         loss = float(-np.mean(labels * np.log(clipped) + (1.0 - labels) * np.log(1.0 - clipped)))
-    accuracy = float(np.mean((probabilities >= 0.5) == (labels == 1.0)))
+    accuracy = float(np.mean((probabilities >= 0.5) == (labels >= 0.5)))  # labels are 0.0 or 1.0
     return {"rows": rows, "brier": brier, "logLoss": loss, "accuracy": accuracy}
 
 

@@ -83,7 +83,7 @@ export function OrganizerPage({ initialTournaments }: { initialTournaments?: Org
   const [serverList] = useState(initialTournaments);
 
   useEffect(() => {
-    Promise.resolve().then(() => (serverList ? loadPendingCounts(serverList) : loadList()));
+    void Promise.resolve().then(() => (serverList ? loadPendingCounts(serverList) : loadList()));
   }, [loadList, loadPendingCounts, serverList]);
 
   const back = (event: MouseEvent<HTMLAnchorElement>) => {

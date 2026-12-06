@@ -31,14 +31,12 @@ export function ConfirmDialog({
   }, [isWorking, onCancel]);
 
   return (
-    <div className="ui-backdrop" onClick={() => !isWorking && onCancel()}>
-      <section
-        aria-labelledby="ui-dialog-title"
-        aria-modal="true"
-        className="ui-card ui-dialog"
-        onClick={(event) => event.stopPropagation()}
-        role="dialog"
-      >
+    <div
+      className="ui-backdrop"
+      onClick={(event) => event.target === event.currentTarget && !isWorking && onCancel()}
+      role="presentation"
+    >
+      <section aria-labelledby="ui-dialog-title" aria-modal="true" className="ui-card ui-dialog" role="dialog">
         <h2 className="ui-section-title" id="ui-dialog-title">{title}</h2>
         {children}
         <div className="ui-row ui-dialog-actions">
