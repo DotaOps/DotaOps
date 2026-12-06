@@ -1,8 +1,9 @@
 /* /stats/matches/[dotaMatchId]: the public game page. Composes the ui-* kit; only this page's layout lives here.
    Radiant is green and Dire red, in the tints of the /stats value colors. */
 
+/* Uses the whole content area, like the /stats tables. */
 .ui-page.gm-page {
-  width: min(1320px, 100%);
+  width: 100%;
   gap: 28px;
 }
 
