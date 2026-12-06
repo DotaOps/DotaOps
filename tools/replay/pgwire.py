@@ -127,9 +127,9 @@ class Connection:
                 if code == 3:
                     self._send(b"p", _cstring(password))
                 elif code == 5:
-                    inner = hashlib.md5((password + user).encode("utf-8")).hexdigest()
-                    outer = hashlib.md5(inner.encode("ascii") + body[4:8]).hexdigest()
-                    self._send(b"p", _cstring("md5" + outer))
+                    # MD5 password auth is deprecated in PostgreSQL and weak; Supabase (local and hosted) uses SCRAM.
+                    raise ConnectionError("the server asked for MD5 password authentication, which this client does "
+                                          "not support; use SCRAM-SHA-256")
                 elif code == 10:
                     mechanisms = [m.decode() for m in body[4:].split(b"\0") if m]
                     if "SCRAM-SHA-256" not in mechanisms:

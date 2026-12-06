@@ -265,7 +265,7 @@ The project is new and empty, or one that may be wiped (section 6).
 
    - Latency of the public endpoints, for the thesis table: `tools/replay/latency.py` with `--tournament`, `--game`,
      `--hero-slug` and `--team-slug` as in [analytics-validation-results.md](analytics-validation-results.md)
-     section 3.
+     section 3, plus `--allow-remote-api` (it refuses a backend that is not on this machine otherwise).
 6. **Smoke test in the browser**, against the hosted frontend:
    - Logged out: the public tournaments list shows the 8 replayed events with finished series. `/stats` shows the
      tables, and the TI 2026 grand final's game 5 (`/stats/matches/8960991322`) opens with its win chance line. The

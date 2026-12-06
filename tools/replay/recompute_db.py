@@ -76,7 +76,7 @@ class Missing:
 
 def replay_id(key: str) -> str:
     """Java's UUID.nameUUIDFromBytes("dotaops-replay:" + key), as ReplayNaming.id does."""
-    digest = bytearray(hashlib.md5(("dotaops-replay:" + key).encode("utf-8")).digest())
+    digest = bytearray(hashlib.md5(("dotaops-replay:" + key).encode("utf-8"), usedforsecurity=False).digest())
     digest[6] = (digest[6] & 0x0F) | 0x30
     digest[8] = (digest[8] & 0x3F) | 0x80
     return str(uuid.UUID(bytes=bytes(digest)))

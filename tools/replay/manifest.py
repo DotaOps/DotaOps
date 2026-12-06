@@ -93,7 +93,7 @@ def merge_orphan_games(grouped: dict[str, list[dict]], problems: list[str]) -> N
 
 
 def build_event(api: OpenDota, event: dict) -> dict:
-    league_id = event["league_id"]
+    league_id = int(event["league_id"])  # a number, so the season file cannot change the API path
     print(f"{event['name']} ({league_id})")
     matches = api.get_json(f"/leagues/{league_id}/matches")
     teams = {team["team_id"]: team for team in api.get_json(f"/leagues/{league_id}/teams")}

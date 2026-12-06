@@ -288,7 +288,7 @@ export function fullGameJson(): Json {
     ],
     parsed: true,
     patch: { id: 60, name: "7.41" },
-    players: PLAYERS.map(player),
+    players: PLAYERS.map((spec, index) => player(spec, index)),
     radiant: {
       score: 41,
       team: {

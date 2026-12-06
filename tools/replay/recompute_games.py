@@ -102,6 +102,7 @@ from __future__ import annotations
 import argparse
 import json
 import math
+import os
 import re
 import sys
 import time
@@ -137,6 +138,7 @@ ABILITY_KEY = re.compile(r"[a-z0-9_]{1,120}")
 TALENT_PREFIX = "special_bonus_"
 EARLIEST = datetime.min.replace(tzinfo=timezone.utc)
 MAX_REPORTED_MISMATCHES = 10000
+REPO_ROOT = os.path.realpath(HERE.parent.parent)
 DEFAULT_MODEL = (HERE.parent.parent / "backend" / "src" / "main" / "resources" / "analytics" / "win-probability"
                  / "wp-2026-1.json")
 WIN_FEATURES = ("gold_lead", "xp_lead", "minute", "gold_lead_x_minute", "xp_lead_x_minute", "tower_lead",
@@ -1192,11 +1194,19 @@ def main() -> int:
     if not manifest_path.exists():
         print(f"{manifest_path} does not exist; run manifest.py build first", file=sys.stderr)
         return 2
-    if not args.model.is_file():
+    model_path = os.path.realpath(args.model)
+    try:
+        inside_repo = os.path.commonpath([REPO_ROOT, model_path]) == REPO_ROOT
+    except ValueError:  # another drive
+        inside_repo = False
+    if not inside_repo:
+        print(f"{args.model} is outside the repository; the model file must be under {REPO_ROOT}", file=sys.stderr)
+        return 2
+    if not os.path.isfile(model_path):
         print(f"{args.model} does not exist; pass the win probability model file with --model", file=sys.stderr)
         return 2
     try:
-        model = load_win_model(args.model)
+        model = load_win_model(Path(model_path))
     except (OSError, ValueError) as error:  # unreadable, not JSON, or an unknown feature
         print(f"{args.model}: {error}", file=sys.stderr)
         return 2

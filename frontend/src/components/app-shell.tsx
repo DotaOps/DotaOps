@@ -134,7 +134,7 @@ export function AppShell({ children, initialProfile }: { children: ReactNode; in
 
     let isMounted = true;
 
-    Promise.resolve()
+    void Promise.resolve()
       .then(refreshProfile)
       .finally(() => {
         if (isMounted) {

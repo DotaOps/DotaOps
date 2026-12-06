@@ -99,7 +99,7 @@ function ProfileEditor({ initialProfile }: { initialProfile: CurrentUserProfile 
 
   useEffect(() => {
     if (new URLSearchParams(window.location.search).get("steamLogin") === "success") {
-      Promise.resolve().then(() => setNotice("Steam account connected."));
+      void Promise.resolve().then(() => setNotice("Steam account connected."));
     }
   }, []);
 
