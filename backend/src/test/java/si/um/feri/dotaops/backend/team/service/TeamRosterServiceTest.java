@@ -232,7 +232,7 @@ class TeamRosterServiceTest {
         when(teamMemberRepository.findActiveByTeamAndProfile(TEAM_ID, INVITEE_PROFILE_ID))
                 .thenReturn(Optional.of(member(true, TeamMemberRole.MID)));
         when(analyticsQueryService.protectedPlayerMetrics(any())).thenReturn(List.of());
-        when(analyticsQueryService.protectedHeroMetrics(any())).thenReturn(List.of());
+        when(analyticsQueryService.protectedHeroTotals(any())).thenReturn(List.of());
 
         var response = teamRosterService.getRosterProfile(TEAM_ID, INVITEE_PROFILE_ID);
 

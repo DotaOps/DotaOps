@@ -1144,6 +1144,7 @@ class RoleBasedAnalyticsServiceTest {
                         8),
                 0,
                 NOW,
-                NOW);
+                NOW,
+                null);
     }
 }

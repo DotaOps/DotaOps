@@ -3,6 +3,92 @@
   gap: 12px;
 }
 
+.mt-identity {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-width: 0;
+}
+
+.mt-identity-text {
+  min-width: 0;
+}
+
+.mt-identity-text .ui-page-title {
+  overflow-wrap: anywhere;
+}
+
+.mt-header-actions {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* The team logo's own styles live in the stats stylesheet, which this page doesn't load. */
+.mt .st-team-logo {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  overflow: hidden;
+  border: 1px solid var(--ops-line-soft);
+  border-radius: 8px;
+  background: var(--ops-surface-elevated);
+  color: var(--ops-muted);
+  font-size: 0.875rem;
+  font-weight: 700;
+}
+
+.mt .st-team-logo img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.mt-logo-edit {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.mt-logo-actions {
+  gap: 6px;
+  min-width: 0;
+}
+
+.mt-field-error,
+.ui-field > .mt-field-error {
+  color: var(--ops-error);
+  font-size: 0.8125rem;
+}
+
+.mt-inline-button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ops-text);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.mt-inline-button:focus-visible {
+  outline: 2px solid var(--ops-primary);
+  outline-offset: 2px;
+}
+
+textarea.mt-settings-textarea {
+  min-height: 110px;
+  resize: vertical;
+}
+
+.mt-counter {
+  justify-self: end;
+}
+
+.mt-kick:hover:not(:disabled),
+.mt-kick:focus-visible {
+  color: var(--ops-primary);
+}
+
 .mt-description {
   max-width: 60ch;
   margin: 10px 0 0;
@@ -314,9 +400,47 @@ textarea.mt-short-textarea {
 
 .mt-heroes li {
   display: flex;
+  align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 10px 0;
+  padding: 8px 0;
+}
+
+.mt-hero {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.mt-hero-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mt-hero-record {
+  flex: none;
+  white-space: nowrap;
+}
+
+/* The hero icon's own styles live in the analytics stylesheet, which this page doesn't load. */
+.mt-heroes .an-hero-icon {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  overflow: hidden;
+  border-radius: 4px;
+  background: var(--ops-surface-elevated);
+  color: var(--ops-muted);
+  font-size: 0.6875rem;
+  font-weight: 600;
+}
+
+.mt-heroes .an-hero-icon img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
 
 .mt-heroes li + li {

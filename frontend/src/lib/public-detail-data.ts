@@ -168,6 +168,8 @@ export interface PlayerDetailHero extends DetailRecord {
 }
 
 export interface PlayerDetail {
+  /** The player's own bio, trimmed; null when empty. */
+  bio: string | null;
   heroes: PlayerDetailHero[];
   /** Games without a team. */
   noTeamGames: number | null;

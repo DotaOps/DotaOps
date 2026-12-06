@@ -28,6 +28,7 @@ public record Tournament(
         TournamentSettings settings,
         long registrationsCount,
         OffsetDateTime createdAt,
-        OffsetDateTime updatedAt
+        OffsetDateTime updatedAt,
+        String imageUrl
 ) {
 }

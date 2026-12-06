@@ -60,14 +60,6 @@ const publicContentNavItems: Array<{
   { href: "/register", label: "Register", icon: UserPlus }
 ];
 
-function formatRoleLabel(role?: string | null) {
-  if (!role) {
-    return "Visitor";
-  }
-
-  return role.replace(/_/g, " ");
-}
-
 const BACKGROUND_CHECK_INTERVAL_MS = 60_000;
 
 /**
@@ -245,14 +237,6 @@ export function AppShell({ children, initialProfile }: { children: ReactNode; in
   const profileDisplayName = profile?.displayName || profile?.nickname || "Profile";
   const sidebarProfileHref = hasAuthenticatedProfile ? "/profile" : "/login";
   const sidebarProfileLabel = hasAuthenticatedProfile ? profileDisplayName : "Public visitor";
-  const sidebarProfileMeta = hasAuthenticatedProfile
-    ? formatRoleLabel(profile?.role)
-    : "Browse public tournaments";
-  const sidebarProfileSyncState = profile?.steamId
-    ? "Steam linked"
-    : hasAuthenticatedProfile
-      ? "Steam/Dota profile pending"
-      : "Login to unlock workspace";
 
   if (access === "public" || access === "transition") {
     return <>{children}</>;
@@ -391,18 +375,6 @@ export function AppShell({ children, initialProfile }: { children: ReactNode; in
             );
           })}
         </nav>
-
-        <Link className="sidebar-user-card ops-card" href={sidebarProfileHref} onClick={() => setIsNavOpen(false)}>
-          <UserAvatar avatarUrl={profile?.avatarUrl} className="sidebar-user-avatar" size={18} />
-          <span className="sidebar-user-copy">
-            <span className="sidebar-user-kicker">
-              {hasAuthenticatedProfile ? "Signed in" : "Public session"}
-            </span>
-            <strong>{sidebarProfileLabel}</strong>
-            <span className="sidebar-user-meta">{sidebarProfileMeta}</span>
-          </span>
-          <span className="sidebar-user-badge">{sidebarProfileSyncState}</span>
-        </Link>
       </aside>
 
       <div className="main-area">

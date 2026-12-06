@@ -4,9 +4,18 @@ import {
   getApi,
   getApiAuthenticated,
   patchApiAuthenticated,
-  postApiAuthenticated
+  postApiAuthenticated,
+  postFormApiAuthenticated
 } from "@/lib/api";
 import { getCurrentUserProfile, type CurrentUserProfile } from "@/lib/auth";
+import type { TeamSettingsPatch } from "@/lib/team-settings";
+import {
+  mergeRosterHeroes,
+  type BackendRosterHeroMetricsResponse,
+  type RosterHeroMetrics
+} from "@/lib/team-roster-heroes";
+
+export type { RosterHeroMetrics } from "@/lib/team-roster-heroes";
 
 export type TeamMemberRole =
   | "carry"
@@ -119,14 +128,6 @@ export interface RosterProfileStats {
   losses: number;
   winRate: number;
   wins: number;
-}
-
-export interface RosterHeroMetrics {
-  heroId?: number | null;
-  heroName?: string | null;
-  gamesPlayed?: number | null;
-  wins?: number | null;
-  winRate?: number | null;
 }
 
 export interface RosterMatchHistory {
@@ -287,14 +288,6 @@ interface BackendRosterProfileStatsResponse {
   wins?: number | null;
 }
 
-interface BackendRosterHeroMetricsResponse {
-  heroId?: number | null;
-  heroName?: string | null;
-  gamesPlayed?: number | null;
-  wins?: number | null;
-  winRate?: number | null;
-}
-
 interface BackendTeamRosterProfileResponse {
   avatarUrl?: string | null;
   displayName?: string | null;
@@ -449,13 +442,7 @@ function asRosterProfile(response: BackendTeamRosterProfileResponse): TeamRoster
     avatarUrl: response.avatarUrl ?? null,
     displayName: response.displayName ?? null,
     joinedAt: response.joinedAt ?? null,
-    mostPlayedHeroes: (response.mostPlayedHeroes ?? []).map((hero) => ({
-      gamesPlayed: hero.gamesPlayed ?? null,
-      heroId: hero.heroId ?? null,
-      heroName: hero.heroName ?? null,
-      winRate: hero.winRate ?? null,
-      wins: hero.wins ?? null
-    })),
+    mostPlayedHeroes: mergeRosterHeroes(response.mostPlayedHeroes),
     nickname: response.nickname,
     profileId: response.profileId,
     recentMatches: response.recentMatches ?? [],
@@ -739,6 +726,27 @@ export async function createTeam(input: CreateTeamInput) {
       accessToken
     )
   );
+}
+
+/** Saves the owner's changes to the team's name, tag, slug or description (only the fields in `patch`). */
+export async function updateTeamSettings(teamId: string, patch: TeamSettingsPatch) {
+  const accessToken = await getAccessToken();
+
+  return asTeam(await patchApiAuthenticated<BackendTeamResponse>(`/teams/${teamId}`, patch, accessToken));
+}
+
+export async function uploadTeamLogo(teamId: string, file: File) {
+  const accessToken = await getAccessToken();
+  const formData = new FormData();
+  formData.append("logo", file);
+
+  return asTeam(await postFormApiAuthenticated<BackendTeamResponse>(`/teams/${teamId}/logo`, formData, accessToken));
+}
+
+export async function deleteTeamLogo(teamId: string) {
+  const accessToken = await getAccessToken();
+
+  return asTeam(await deleteApiAuthenticated<BackendTeamResponse>(`/teams/${teamId}/logo`, accessToken));
 }
 
 export async function updateTeamMemberRole(teamId: string, memberId: string, role: TeamMemberRole) {

@@ -331,6 +331,7 @@ class TournamentBracketServiceTest {
                 new TournamentSettings(8, 2, 5, 1, TournamentFormat.SINGLE_ELIMINATION, false, true),
                 0,
                 NOW.minusDays(5),
-                NOW.minusDays(1));
+                NOW.minusDays(1),
+                null);
     }
 }

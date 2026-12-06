@@ -1,14 +1,16 @@
 "use client";
 
-import { Check } from "lucide-react";
+import { Check, Pencil, UserPlus } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { FormEvent, ReactNode } from "react";
 
 import { useCurrentUserProfile } from "@/components/current-user-profile-context";
+import { TeamLogo } from "@/components/stats/team-logo";
 import { TeamMemberPanel } from "@/components/team-management/team-member-panel";
 import { TeamNoTeam } from "@/components/team-management/team-no-team";
+import { TeamSettingsPanel } from "@/components/team-management/team-settings-panel";
 import {
   formatJoined,
   formatSent,
@@ -66,6 +68,7 @@ export function TeamManagementPage({ initialData }: { initialData?: TeamManageme
   const [savedMemberId, setSavedMemberId] = useState<string | null>(null);
   const [confirmRemoveId, setConfirmRemoveId] = useState<string | null>(null);
   const [panelMember, setPanelMember] = useState<TeamMember | null>(null);
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const [dialog, setDialog] = useState<TeamDialog | null>(null);
   const [transferTo, setTransferTo] = useState("");
   const [now] = useState(() => Date.now());
@@ -114,6 +117,14 @@ export function TeamManagementPage({ initialData }: { initialData?: TeamManageme
     } finally {
       setIsMutating(false);
     }
+  }
+
+  /** After a save in the settings panel: reload this page and the cached ones, then say what changed. */
+  async function settingsChanged(message: string) {
+    setError(null);
+    await refresh();
+    router.refresh();
+    setNotice(message);
   }
 
   const team = viewModel?.team ?? null;
@@ -302,18 +313,32 @@ export function TeamManagementPage({ initialData }: { initialData?: TeamManageme
   return (
     <div className="ui-page ui-page-full mt">
       <header className="ui-page-header">
-        <div>
-          <div className="ui-row mt-title-row">
-            <h1 className="ui-page-title">{team.name}</h1>
-            {team.tag ? <span className="ui-pill">{team.tag}</span> : null}
+        <div className="mt-identity">
+          {team.logoUrl || canManageTeam ? <TeamLogo logoUrl={team.logoUrl} name={team.name} size={56} /> : null}
+          <div className="mt-identity-text">
+            <div className="ui-row mt-title-row">
+              <h1 className="ui-page-title">{team.name}</h1>
+              {team.tag ? <span className="ui-pill">{team.tag}</span> : null}
+            </div>
+            <p className="ui-page-subtitle">{facts.join(" · ")}</p>
+            {team.description ? <p className="mt-description">{team.description}</p> : null}
           </div>
-          <p className="ui-page-subtitle">{facts.join(" · ")}</p>
-          {team.description ? <p className="mt-description">{team.description}</p> : null}
         </div>
-        {canInvite ? (
-          <button className="ui-button ui-button-primary" onClick={focusInvite} type="button">
-            Invite player
-          </button>
+        {canManageTeam || canInvite ? (
+          <div className="ui-row mt-header-actions">
+            {canManageTeam ? (
+              <button className="ui-button ui-button-ghost" onClick={() => setSettingsOpen(true)} type="button">
+                <Pencil aria-hidden="true" size={14} />
+                Edit team
+              </button>
+            ) : null}
+            {canInvite ? (
+              <button className="ui-button ui-button-primary" onClick={focusInvite} type="button">
+                <UserPlus aria-hidden="true" size={14} />
+                Invite player
+              </button>
+            ) : null}
+          </div>
         ) : null}
       </header>
 
@@ -405,7 +430,7 @@ export function TeamManagementPage({ initialData }: { initialData?: TeamManageme
             if (confirmRemoveId === member.id) {
               return (
                 <li className="mt-row mt-row-confirm" key={member.id}>
-                  <span>Remove <strong>{name}</strong> from the roster?</span>
+                  <span>Kick <strong>{name}</strong> from the team?</span>
                   <div className="ui-row">
                     <button className="ui-button ui-button-quiet ui-button-sm" onClick={() => setConfirmRemoveId(null)} type="button">
                       Cancel
@@ -414,13 +439,13 @@ export function TeamManagementPage({ initialData }: { initialData?: TeamManageme
                       className="ui-button ui-button-danger ui-button-sm"
                       disabled={isMutating}
                       onClick={() =>
-                        void run(() => removeTeamMember(team.id, member.id), `${name} was removed.`, "The player couldn't be removed.").then(() =>
+                        void run(() => removeTeamMember(team.id, member.id), `${name} was kicked from the team.`, "The player couldn't be kicked.").then(() =>
                           setConfirmRemoveId(null)
                         )
                       }
                       type="button"
                     >
-                      Remove
+                      Kick
                     </button>
                   </div>
                 </li>
@@ -473,8 +498,14 @@ export function TeamManagementPage({ initialData }: { initialData?: TeamManageme
 
                 <div className="mt-row-actions">
                   {canManageRoster && !isOwner ? (
-                    <button className="ui-button ui-button-quiet ui-button-sm" onClick={() => setConfirmRemoveId(member.id)} type="button">
-                      Remove
+                    <button
+                      aria-label={`Kick ${name} from the team`}
+                      className="ui-button ui-button-quiet ui-button-sm mt-kick"
+                      disabled={isMutating}
+                      onClick={() => setConfirmRemoveId(member.id)}
+                      type="button"
+                    >
+                      Kick
                     </button>
                   ) : null}
                 </div>
@@ -639,6 +670,10 @@ export function TeamManagementPage({ initialData }: { initialData?: TeamManageme
           )}
           {error ? <p className="ui-alert ui-alert-error">{error}</p> : null}
         </ConfirmDialog>
+      ) : null}
+
+      {settingsOpen && canManageTeam ? (
+        <TeamSettingsPanel onChanged={settingsChanged} onClose={() => setSettingsOpen(false)} team={team} />
       ) : null}
 
       {panelMember ? (

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useMemo, useState } from "react";
 
+import { TournamentThumb } from "@/components/tournaments/tournament-image";
 import { EmptyState } from "@/components/ui/ui";
 import {
   compareTournaments,
@@ -87,12 +88,15 @@ export function TournamentList({ referenceTime, tournaments }: { referenceTime: 
             return (
               <li key={tournament.id}>
                 <Link className="tl-row" href={`/turnirji/${tournament.slug}`}>
-                  <span className="tl-title">
-                    <strong>{tournament.title}</strong>
-                    <span className="ui-muted">
-                      {formatTournamentFormat(tournament.format)}
-                      {tournament.teamSize ? ` · ${tournament.teamSize}v${tournament.teamSize}` : ""}
-                      {hasAnnouncedPrize(tournament.prizePool) ? ` · ${tournament.prizePool}` : ""}
+                  <span className="tl-title-cell">
+                    <TournamentThumb imageUrl={tournament.imageUrl} title={tournament.title} />
+                    <span className="tl-title">
+                      <strong>{tournament.title}</strong>
+                      <span className="ui-muted">
+                        {formatTournamentFormat(tournament.format)}
+                        {tournament.teamSize ? ` · ${tournament.teamSize}v${tournament.teamSize}` : ""}
+                        {hasAnnouncedPrize(tournament.prizePool) ? ` · ${tournament.prizePool}` : ""}
+                      </span>
                     </span>
                   </span>
                   <span className="tl-cell">

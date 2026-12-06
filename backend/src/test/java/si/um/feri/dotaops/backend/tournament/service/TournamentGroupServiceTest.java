@@ -236,7 +236,8 @@ class TournamentGroupServiceTest {
                 new TournamentSettings(8, 2, 5, 1, TournamentFormat.GROUPS_PLAYOFF, false, true),
                 0,
                 NOW.minusDays(5),
-                NOW.minusDays(1));
+                NOW.minusDays(1),
+                null);
     }
 
     private static TournamentGroup group(UUID groupId, int sortOrder) {

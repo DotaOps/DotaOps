@@ -107,6 +107,15 @@ public class AnalyticsQueryService {
                 .toList();
     }
 
+    /** One row per hero over every tournament in scope, most played first; the tournament fields are null. */
+    @Transactional(readOnly = true)
+    public List<HeroMetricsResponse> protectedHeroTotals(AnalyticsFilters filters) {
+        return analyticsRepository.findProtectedHeroTotals(filters)
+                .stream()
+                .map(HeroMetricsResponse::from)
+                .toList();
+    }
+
     @Transactional(readOnly = true)
     public List<PlayerHeroPerformanceResponse> playerHeroPerformance(
             UUID profileId,

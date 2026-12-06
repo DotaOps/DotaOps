@@ -1,7 +1,11 @@
+import Link from "next/link";
+
+import { TeamLogo } from "@/components/stats/team-logo";
 import { SeriesGameLinks, type SeriesGamesById } from "@/components/tournaments/series-game-links";
-import type { TournamentBracket } from "@/lib/tournament-bracket-data";
+import { teamPagePath } from "@/lib/public-stats-paths";
+import type { BracketSlot, TournamentBracket } from "@/lib/tournament-bracket-data";
 import type { GroupStanding, PublicTournamentGroup } from "@/lib/tournament-group-data";
-import type { TournamentMatch } from "@/lib/tournament-match-data";
+import type { MatchTeam, TournamentMatch } from "@/lib/tournament-match-data";
 import { classNames, formatDateTime } from "@/lib/utils";
 
 function titleCase(value: string) {
@@ -27,6 +31,23 @@ function matchPill(status: string) {
 }
 
 /* Matches */
+
+/** A team's name in the matches list, with its logo on the side of the score; TBD and BYE get no logo. */
+function MatchTeamName({ isWinner, side, team }: { isWinner: boolean; side: "a" | "b"; team: MatchTeam }) {
+  if (!team.id) {
+    return <span className={classNames("td-team", side === "a" && "td-team-a", isWinner && "is-winner")}>{team.name}</span>;
+  }
+
+  const logo = <TeamLogo logoUrl={team.logoUrl} name={team.name} size={20} />;
+
+  return (
+    <span className={classNames("td-team td-team-logo", side === "a" && "td-team-a", isWinner && "is-winner")}>
+      {side === "b" ? logo : null}
+      <span className="td-team-name">{team.name}</span>
+      {side === "a" ? logo : null}
+    </span>
+  );
+}
 
 export function MatchesView({
   gamesBySeries,
@@ -56,9 +77,9 @@ export function MatchesView({
               <SeriesGameLinks games={gamesBySeries?.get(match.id.toLowerCase())} />
             </span>
             <span className="td-match-teams">
-              <span className={classNames("td-team td-team-a", winnerA && "is-winner")}>{match.teamA.name}</span>
+              <MatchTeamName isWinner={winnerA} side="a" team={match.teamA} />
               <span className="td-score">{hasScore ? `${match.scoreA} : ${match.scoreB}` : "vs"}</span>
-              <span className={classNames("td-team", winnerB && "is-winner")}>{match.teamB.name}</span>
+              <MatchTeamName isWinner={winnerB} side="b" team={match.teamB} />
             </span>
             <span className={matchPill(match.status)}>{titleCase(match.status)}</span>
           </li>
@@ -139,6 +160,29 @@ export function StandingsView({ groups, standings }: { groups: PublicTournamentG
 
 /* Bracket */
 
+/** A bracket slot's team: logo and name, linked to the team's stats page when it has one. TBD, BYE and sources stay text. */
+function BracketTeam({ slot }: { slot: BracketSlot }) {
+  if (!slot.teamName) {
+    return <span className="td-bteam-name">{slot.label}</span>;
+  }
+
+  const content = (
+    <>
+      <TeamLogo logoUrl={slot.logoUrl} name={slot.teamName} size={18} />
+      <span className="td-bteam-name">{slot.teamName}</span>
+    </>
+  );
+  const href = teamPagePath(slot.teamSlug);
+
+  return href ? (
+    <Link className="td-bteam" href={href} title={`${slot.teamName} stats`}>
+      {content}
+    </Link>
+  ) : (
+    <span className="td-bteam">{content}</span>
+  );
+}
+
 export function BracketView({ bracket }: { bracket: TournamentBracket }) {
   return (
     <div aria-label="Bracket" className="td-bracket" role="list">
@@ -154,9 +198,9 @@ export function BracketView({ bracket }: { bracket: TournamentBracket }) {
 
                   return (
                     <div className={classNames("td-bslot", isWinner && "is-winner", !slot.teamName && "is-tbd")} key={slot.slotNumber}>
-                      <span>
+                      <span className="td-bslot-team">
                         {slot.seedNumber ? <span className="ui-muted td-seed">{slot.seedNumber}</span> : null}
-                        {slot.teamName ?? slot.label}
+                        <BracketTeam slot={slot} />
                       </span>
                       <span className="td-bscore">{match.status === "finished" || match.status === "live" ? score : ""}</span>
                     </div>

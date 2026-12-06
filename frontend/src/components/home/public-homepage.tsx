@@ -12,8 +12,11 @@ import { HeroIcon } from "@/components/analytics/hero-icon";
 import { AnimatedHomepageBackground } from "@/components/home/animated-homepage-background";
 import { HeaderProfileLink } from "@/components/header-profile-link";
 import { TeamLogo } from "@/components/stats/team-logo";
+import { TournamentCover } from "@/components/tournaments/tournament-image";
 import type { PublicHomepageData } from "@/lib/homepage-data";
+import { featuredTournamentCard } from "@/lib/homepage-featured";
 import { homepagePreviewCards, type HomePreviewCard } from "@/lib/homepage-preview";
+import { tournamentReferenceTime } from "@/lib/tournament-phase";
 import type { Tournament } from "@/lib/types";
 
 function formatCount(value: number | null) {
@@ -139,7 +142,10 @@ export function PublicHomepage({
       value: formatCount(homepageData.analyzedMatchesCount)
     }
   ];
-  const featuredList = homepageData.featuredTournaments.slice(0, 6);
+  const referenceTime = tournamentReferenceTime();
+  const featuredCards = homepageData.featuredTournaments
+    .slice(0, 6)
+    .map((tournament) => featuredTournamentCard(tournament, referenceTime));
   const previewCards = homepagePreviewCards({
     analyzedGames: homepageData.analyzedMatchesCount,
     averageGameSeconds: homepageData.averageDurationSeconds,
@@ -220,14 +226,16 @@ export function PublicHomepage({
           </div>
         </section>
 
-        <section className="public-section public-spotlight">
+        <section className="public-section public-spotlight" aria-labelledby="public-featured-heading">
           <div className="public-section-heading">
             <div>
-              <span>Featured Public Tournaments</span>
-              <h2>{featuredList.length > 0 ? "Featured tournament circuits" : "Tournament feed warming up"}</h2>
+              <span>Public tournaments</span>
+              <h2 id="public-featured-heading">
+                {featuredCards.length > 0 ? "Featured tournaments" : "Tournament feed warming up"}
+              </h2>
               <p>
-                {featuredList.length > 0
-                  ? "Discover active Dota 2 tournaments, registration windows, and competitive formats."
+                {featuredCards.length > 0
+                  ? "Open registrations, upcoming events and the latest results, with brackets, games and team stats."
                   : "No public tournaments are published yet."}
               </p>
             </div>
@@ -236,36 +244,54 @@ export function PublicHomepage({
             </Link>
           </div>
 
-          {featuredList.length > 0 ? (
-            <div className="public-tournament-grid">
-              {featuredList.map((tournament) => (
-                <article className="public-tournament-card" key={tournament.id}>
-                  <div className="public-tournament-card-head">
-                    <span>{statusLabel(tournament.status)}</span>
-                    <Trophy size={22} />
-                  </div>
-                  <h3>{tournament.title}</h3>
-                  <p>{tournament.description || "No tournament description available."}</p>
-                  <dl className="public-stat-list">
-                    <div>
-                      <dt>Format</dt>
-                      <dd>{tournament.format}</dd>
+          {featuredCards.length > 0 ? (
+            <ul className="public-feature-grid">
+              {featuredCards.map((card) => (
+                <li key={card.id}>
+                  <Link
+                    aria-describedby={`featured-${card.id}-details`}
+                    aria-labelledby={`featured-${card.id}-title featured-${card.id}-status`}
+                    className="public-feature-card"
+                    href={card.href}
+                  >
+                    <div className="public-feature-media">
+                      <TournamentCover
+                        className="public-feature-image"
+                        imageUrl={card.imageUrl}
+                        sizes="(max-width: 760px) 100vw, (max-width: 1180px) 50vw, 440px"
+                        title={card.title}
+                      />
+                      <span
+                        className={`public-feature-chip public-feature-chip-${card.phase}`}
+                        id={`featured-${card.id}-status`}
+                      >
+                        {card.statusLabel}
+                      </span>
                     </div>
-                    <div>
-                      <dt>Schedule</dt>
-                      <dd>{formatDate(tournament.startsAt)}</dd>
+                    <div className="public-feature-body">
+                      <span className="public-feature-label">{card.formatLabel}</span>
+                      <strong className="public-feature-title" id={`featured-${card.id}-title`}>
+                        {card.title}
+                      </strong>
+                      <div className="public-feature-details" id={`featured-${card.id}-details`}>
+                        {card.description ? <p className="public-feature-desc">{card.description}</p> : null}
+                        <div className="public-feature-foot">
+                          <dl className="public-feature-stats">
+                            {card.stats.map((stat) => (
+                              <div key={stat.label}>
+                                <dt>{stat.label}</dt>
+                                <dd>{stat.value}</dd>
+                              </div>
+                            ))}
+                          </dl>
+                          <ArrowRight aria-hidden="true" className="public-feature-arrow" size={16} />
+                        </div>
+                      </div>
                     </div>
-                    <div>
-                      <dt>Registration</dt>
-                      <dd>{registrationLabel(tournament)}</dd>
-                    </div>
-                  </dl>
-                  <Link className="public-card-link" href={`/turnirji/${tournament.slug}`}>
-                    View tournament <ArrowRight size={15} />
                   </Link>
-                </article>
+                </li>
               ))}
-            </div>
+            </ul>
           ) : (
             <article className="public-empty-card">
               <Trophy size={32} />

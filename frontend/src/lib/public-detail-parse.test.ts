@@ -116,6 +116,7 @@ describe("mapPlayerDetail", () => {
     const detail = mapPlayerDetail(playerDetailJson());
 
     assert.deepEqual(detail.player, { name: "Ame", profileId: PROFILE_AME });
+    assert.equal(detail.bio, "Carry for Xtreme Gaming. 75 games across 6 events in 2026.");
     assert.equal(detail.row?.games, 62);
     assert.equal(detail.row?.mostPlayedPosition, 2);
     assert.deepEqual(detail.row?.team, {
@@ -139,8 +140,10 @@ describe("mapPlayerDetail", () => {
   it("has no row team when the player row has none", () => {
     const json = playerDetailJson();
     json.row = { games: 3, teamId: null, teamName: null };
+    json.bio = "   ";
 
     assert.equal(mapPlayerDetail(json).row?.team, null);
+    assert.equal(mapPlayerDetail(json).bio, null);
   });
 
   it("maps an empty scope", () => {

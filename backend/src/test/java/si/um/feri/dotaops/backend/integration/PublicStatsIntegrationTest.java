@@ -385,9 +385,11 @@ class PublicStatsIntegrationTest extends PostgresIntegrationTestSupport {
     void playerPageShowsTeamsHeroesAndPositionsOfPublicGamesOnly() {
         rolledBack(f -> {
             UUID carry = f.aPlayers.get(0);
+            jdbcTemplate.update("update public.profiles set bio = ? where id = ?", "  Carry for team A.  ", carry);
             perform(get("/api/public/stats/players/{id}", carry).param("tournamentId", f.publicTournament.toString()))
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.data.player.profileId").value(carry.toString()))
+                    .andExpect(jsonPath("$.data.bio").value("Carry for team A."))
                     .andExpect(jsonPath("$.data.player.name").value(f.carryName))
                     .andExpect(jsonPath("$.data.player.nickname").doesNotExist())
                     .andExpect(jsonPath("$.data.player.steamId").doesNotExist())
@@ -413,9 +415,11 @@ class PublicStatsIntegrationTest extends PostgresIntegrationTestSupport {
                     .andExpect(jsonPath("$.data.positions[0].kda").doesNotExist())
                     .andExpect(jsonPath("$.data.unassignedGames").value(1));
 
-            // Without filters the private, draft and standalone games still do not count.
+            // Without filters the private, draft and standalone games still do not count. A blank bio is left out.
+            jdbcTemplate.update("update public.profiles set bio = ' ' where id = ?", carry);
             perform(get("/api/public/stats/players/{id}", carry))
                     .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.data.bio").doesNotExist())
                     .andExpect(jsonPath("$.data.row.games").value(3))
                     .andExpect(jsonPath("$.data.teams", hasSize(1)))
                     .andExpect(jsonPath("$.data.teams[0].games").value(3));

@@ -94,6 +94,23 @@ class AnalyticsRepositoryTest {
     }
 
     @Test
+    void heroTotalsGroupByHeroOnlyWhileHeroMetricsStayPerTournament() {
+        AnalyticsFilters filters = new AnalyticsFilters(null, TEAM_ID, PROFILE_ID, null, 5);
+
+        repository.findProtectedHeroTotals(filters);
+        assertThat(jdbcTemplate.sql)
+                .contains("null::uuid as tournament_id, null::text as tournament_name,")
+                .contains("group by h.id, h.dota_hero_id, h.name, h.localized_name, h.image_url, h.icon_url\n")
+                .doesNotContain("m.tournament_id, t.title as tournament_name");
+        assertKnownOutcomeAggregate();
+
+        repository.findProtectedHeroMetrics(filters);
+        assertThat(jdbcTemplate.sql)
+                .contains("m.tournament_id, t.title as tournament_name,")
+                .contains("h.icon_url, m.tournament_id, t.title\n");
+    }
+
+    @Test
     void aggregatesTakeTheOutcomeFromTheGameWinnerAndSkipUnknownOutcomes() {
         AnalyticsFilters filters = new AnalyticsFilters(null, null, null, null, 10);
 
