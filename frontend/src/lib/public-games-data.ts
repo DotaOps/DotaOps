@@ -9,15 +9,36 @@ export async function getPublicGamesPage(path: string, size: number, signal?: Ab
   return mapPublicGamesPage(await getPagedApi<unknown>(path, { signal }), size);
 }
 
-/** A guard against a backend that never stops paging: 20 pages of 200 is far more than any tournament plays. */
-const MAX_TOURNAMENT_GAME_PAGES = 20;
+/** A guard against a backend that never stops paging: 20 pages of 200 is far more than any tournament, team or player plays. */
+const MAX_GAME_PAGES = 20;
 
-/** Every public game of a tournament, 200 a page (the API's maximum), for the game links of its series. */
-export async function getPublicTournamentGames(tournamentId: string, signal?: AbortSignal): Promise<PublicGameListItem[]> {
+/**
+ * The filters of a games list as a query string (`tournamentId=…&teamId=…`), without page and size; empty values are
+ * left out. Used as the key of `usePublicGames`.
+ */
+export function publicGamesQuery(filters: Readonly<Record<string, string | null | undefined>>) {
+  const params = new URLSearchParams();
+
+  for (const [name, value] of Object.entries(filters)) {
+    if (value) {
+      params.set(name, value);
+    }
+  }
+
+  return params.toString();
+}
+
+/**
+ * Every public game that matches `query` (from `publicGamesQuery`), 200 a page (the API's maximum): for the game links
+ * of the tournament page, team analytics and the compare history.
+ */
+export async function getAllPublicGames(query: string, signal?: AbortSignal): Promise<PublicGameListItem[]> {
   const items: PublicGameListItem[] = [];
 
-  for (let page = 0; page < MAX_TOURNAMENT_GAME_PAGES; page += 1) {
-    const params = new URLSearchParams({ tournamentId, size: String(MAX_STATS_PAGE_SIZE), page: String(page) });
+  for (let page = 0; page < MAX_GAME_PAGES; page += 1) {
+    const params = new URLSearchParams(query);
+    params.set("size", String(MAX_STATS_PAGE_SIZE));
+    params.set("page", String(page));
     const result = await getPublicGamesPage(`/public/games?${params.toString()}`, MAX_STATS_PAGE_SIZE, signal);
 
     items.push(...result.items);

@@ -26,6 +26,7 @@ import {
 } from "@/lib/tournament-group-data";
 import { getPublicTournamentBracket, type TournamentBracket } from "@/lib/tournament-bracket-data";
 import { getPublicTournamentMatches, type TournamentMatch } from "@/lib/tournament-match-data";
+import { publicGamesQuery } from "@/lib/public-games-data";
 import {
   formatTournamentFormat,
   hasAnnouncedPrize,
@@ -71,7 +72,7 @@ export function TournamentDetail({
   const [chosenTab, setChosenTab] = useState<DetailTab | null>(null);
   // Links to the game pages; loaded in the browser and left out when the request fails.
   const [gamesRefresh, setGamesRefresh] = useState(0);
-  const gamesBySeries = usePublicSeriesGames(tournament.id, gamesRefresh);
+  const gamesBySeries = usePublicSeriesGames(publicGamesQuery({ tournamentId: tournament.id }), gamesRefresh);
   const phase = tournamentPhase(tournament);
   const isClosed = phase === "finished";
 

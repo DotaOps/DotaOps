@@ -3,15 +3,20 @@
 import Image from "next/image";
 import { useCallback, useState } from "react";
 
+import { LOCAL_HERO_ICON_NAMES } from "@/lib/local-hero-icons";
+
 // Same local icon files and alias as the draft page (lib/draft-prediction.ts).
 const LOCAL_ICON_ALIASES: Record<string, string> = {
   "Outworld Devourer": "Outworld Destroyer"
 };
 
 function iconSources(name: string | null, iconUrl: string | null) {
-  const local = name
-    ? `/dota2_hero_icons/${encodeURIComponent(`${LOCAL_ICON_ALIASES[name] ?? name} icon dota2 gameasset.png`)}`
-    : null;
+  const localName = name ? (LOCAL_ICON_ALIASES[name] ?? name) : null;
+  // Only heroes with a bundled file: asking for a missing one costs a 404 before the iconUrl.
+  const local =
+    localName && LOCAL_HERO_ICON_NAMES.has(localName)
+      ? `/dota2_hero_icons/${encodeURIComponent(`${localName} icon dota2 gameasset.png`)}`
+      : null;
 
   return [local, iconUrl].filter((source): source is string => Boolean(source));
 }
@@ -31,8 +36,8 @@ function initials(name: string | null) {
 }
 
 /**
- * A hero's icon: the app's local icon for the hero name first (as on the draft page), then the icon URL from the API,
- * then the hero's initials.
+ * A hero's icon: the app's local icon for the hero name first when there is one (as on the draft page), then the icon
+ * URL from the API, then the hero's initials.
  */
 export function HeroIcon({
   iconUrl = null,

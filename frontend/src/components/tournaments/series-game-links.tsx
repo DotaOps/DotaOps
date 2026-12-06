@@ -1,41 +1,25 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useMemo } from "react";
 
-import { getPublicTournamentGames } from "@/lib/public-games-data";
+import { usePublicGames } from "@/hooks/use-public-games";
 import { groupPublicGamesBySeries, type SeriesGameLink } from "@/lib/public-games-model";
 import { classNames } from "@/lib/utils";
 
 import "./series-game-links.css";
 
-/** The public games of each series of a tournament, keyed by the series id (`matches.id`, lower case). */
+/** The public games of each series, keyed by the series id (`matches.id`, lower case). */
 export type SeriesGamesById = ReadonlyMap<string, readonly SeriesGameLink[]>;
 
 /**
- * Loads the public games of a tournament in the browser, after the page is on screen, for the "G1 G2 G3" links of its
- * series. The page never waits for them: until they arrive, or when the request fails, the series rows have no links
- * (a failed refresh keeps the links already shown). A new `refreshKey` loads them again.
+ * The public games that match `query` (from `publicGamesQuery`: a tournament, a team) grouped by series, for the
+ * "G1 G2 G3" links of series rows. `null` until they arrive or when the request fails (see `usePublicGames`); a series
+ * without public games has no entry, so its row gets no links.
  */
-export function usePublicSeriesGames(tournamentId: string, refreshKey = 0): SeriesGamesById | null {
-  const [loaded, setLoaded] = useState<{ games: SeriesGamesById; tournamentId: string } | null>(null);
-
-  useEffect(() => {
-    const controller = new AbortController();
-
-    getPublicTournamentGames(tournamentId, controller.signal).then(
-      (items) => {
-        if (!controller.signal.aborted) {
-          setLoaded({ games: groupPublicGamesBySeries(items), tournamentId });
-        }
-      },
-      () => undefined
-    );
-
-    return () => controller.abort();
-  }, [refreshKey, tournamentId]);
-
-  return loaded?.tournamentId === tournamentId ? loaded.games : null;
+export function usePublicSeriesGames(query: string | null, refreshKey = 0): SeriesGamesById | null {
+  const games = usePublicGames(query, refreshKey);
+  return useMemo(() => (games ? groupPublicGamesBySeries(games) : null), [games]);
 }
 
 /** "G1 G2 G3": links to the game pages of a series, underlined in the color of the winning side. */
