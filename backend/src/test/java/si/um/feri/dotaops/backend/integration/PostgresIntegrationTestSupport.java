@@ -96,6 +96,27 @@ abstract class PostgresIntegrationTestSupport {
                 authUserId + "@integration.test");
     }
 
+    /**
+     * The ids of the first {@code count} heroes by Dota hero id. A fresh database (CI) holds only the heroes other
+     * tests left behind, so placeholder heroes with Dota ids from 8001 fill the gap; in a rolled-back transaction they
+     * go away with it.
+     */
+    protected List<UUID> heroIds(int count) {
+        Integer existing = jdbcTemplate.queryForObject("select count(*) from public.heroes", Integer.class);
+        if (existing == null || existing < count) {
+            jdbcTemplate.update(
+                    """
+                    insert into public.heroes (dota_hero_id, name, localized_name)
+                    select n, 'npc_dota_hero_placeholder_' || n, 'Placeholder ' || n
+                    from generate_series(8001, 8000 + ?) as n
+                    on conflict do nothing
+                    """,
+                    count);
+        }
+        return jdbcTemplate.queryForList(
+                "select id from public.heroes order by dota_hero_id limit ?", UUID.class, count);
+    }
+
     protected UUID upsertProfile(UUID authUserId, String role) {
         seedAuthUser(authUserId);
         String nickname = "it_" + uniqueSuffix();

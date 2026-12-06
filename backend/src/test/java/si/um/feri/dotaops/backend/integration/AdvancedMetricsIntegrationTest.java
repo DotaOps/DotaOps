@@ -48,6 +48,7 @@ class AdvancedMetricsIntegrationTest extends PostgresIntegrationTestSupport {
     @Test
     void parsedGameStoresAdvancedMetricsAndReimportReplacesInsteadOfDuplicating() {
         inRolledBackTransaction(() -> {
+            ensureFixtureHeroes();
             UUID requestedBy = upsertProfile(UUID.randomUUID(), "admin");
             UUID importId = matchImportRepository.createQueued(numericDotaMatchId(), requestedBy).id();
             NormalizedMatchImport parsed = normalize(fixture());
@@ -86,6 +87,7 @@ class AdvancedMetricsIntegrationTest extends PostgresIntegrationTestSupport {
     @Test
     void unparsedReimportClearsAdvancedValuesInsteadOfLeavingStaleOnes() {
         inRolledBackTransaction(() -> {
+            ensureFixtureHeroes();
             UUID requestedBy = upsertProfile(UUID.randomUUID(), "admin");
             UUID importId = matchImportRepository.createQueued(numericDotaMatchId(), requestedBy).id();
             OpenDotaRawMatchResponse match = fixture();
@@ -171,6 +173,24 @@ class AdvancedMetricsIntegrationTest extends PostgresIntegrationTestSupport {
         } catch (Exception exception) {
             throw new IllegalStateException(exception);
         }
+    }
+
+    /**
+     * The fixture's ten heroes under their internal names, which the kill log names its victims by. A fresh database
+     * (CI) does not have them; the rolled-back transaction removes them again.
+     */
+    private void ensureFixtureHeroes() {
+        Map.of(2, "axe", 3, "bane", 8, "juggernaut", 9, "mirana", 54, "life_stealer", 55, "dark_seer", 74, "invoker",
+                        86, "rubick", 120, "pangolier", 123, "hoodwink")
+                .forEach((dotaHeroId, name) -> jdbcTemplate.update(
+                        """
+                        insert into public.heroes (dota_hero_id, name, localized_name)
+                        values (?, ?, ?)
+                        on conflict (dota_hero_id) do update set name = excluded.name
+                        """,
+                        dotaHeroId,
+                        "npc_dota_hero_" + name,
+                        name));
     }
 
     private OpenDotaRawMatchResponse fixture() {

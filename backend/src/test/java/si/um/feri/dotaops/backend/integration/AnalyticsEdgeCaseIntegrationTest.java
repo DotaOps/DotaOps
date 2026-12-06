@@ -190,8 +190,7 @@ class AnalyticsEdgeCaseIntegrationTest extends PostgresIntegrationTestSupport {
         rolledBack(f -> {
             UUID series = insertMatch(f.tournament, f.teamT, f.teamO, "finished");
             UUID partial = insertGame(series, 1, "finished", f.teamT, f.teamT, f.teamO, 3);
-            List<UUID> heroes = jdbcTemplate.queryForList(
-                    "select id from public.heroes order by dota_hero_id limit 10", UUID.class);
+            List<UUID> heroes = heroIds(10);
             List<UUID> tPlayers = jdbcTemplate.queryForList(
                     "select profile_id from public.team_members where team_id = ? order by profile_id",
                     UUID.class, f.teamT);
@@ -237,8 +236,7 @@ class AnalyticsEdgeCaseIntegrationTest extends PostgresIntegrationTestSupport {
     void publicResponsesLeaveOutNonPublicTournamentsAndStandaloneGames() {
         rolledBack(f -> {
             String suffix = Long.toString(ThreadLocalRandom.current().nextLong(1_000_000L, 9_999_999L));
-            List<UUID> heroes = jdbcTemplate.queryForList(
-                    "select id from public.heroes order by dota_hero_id limit 10", UUID.class);
+            List<UUID> heroes = heroIds(10);
             List<UUID> oPlayers = members(f.teamO);
             Lineup lineup = new Lineup(f.teamT, f.teamO, members(f.teamT), oPlayers, heroes);
             UUID draft = insertTournament("draft", true, "draft-" + suffix);
@@ -345,8 +343,7 @@ class AnalyticsEdgeCaseIntegrationTest extends PostgresIntegrationTestSupport {
         List<UUID> tPlayers = List.of(self, player(), player(), player(), player());
         List<UUID> oPlayers = List.of(player(), player(), player(), player(), player());
         UUID benched = tPlayers.get(4);
-        List<UUID> heroes = jdbcTemplate.queryForList(
-                "select id from public.heroes order by dota_hero_id limit 10", UUID.class);
+        List<UUID> heroes = heroIds(10);
 
         String teamTName = "Edge T " + suffix;
         UUID teamT = insertTeam(teamTName, "edge-t-" + suffix);

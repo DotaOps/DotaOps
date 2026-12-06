@@ -70,8 +70,7 @@ class TeamAnalyticsIntegrationTest extends PostgresIntegrationTestSupport {
         UUID organizer = upsertProfile(organizerAuth, "organizer");
         upsertProfile(adminAuth, "admin");
         UUID opponentPlayer = upsertProfile(UUID.randomUUID(), "player");
-        List<UUID> heroes = jdbcTemplate.queryForList(
-                "select id from public.heroes order by dota_hero_id limit 3", UUID.class);
+        List<UUID> heroes = heroIds(3);
         heroOne = heroes.get(0);
         heroTwo = heroes.get(1);
         unusedHero = heroes.get(2);

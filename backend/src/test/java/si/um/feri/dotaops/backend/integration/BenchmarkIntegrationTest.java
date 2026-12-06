@@ -58,7 +58,7 @@ class BenchmarkIntegrationTest extends PostgresIntegrationTestSupport {
     @BeforeEach
     void seed() {
         String suffix = Long.toString(ThreadLocalRandom.current().nextLong(1_000_000L, 9_999_999L));
-        heroes = jdbcTemplate.queryForList("select id from public.heroes order by dota_hero_id limit 10", UUID.class);
+        heroes = heroIds(10);
         organizerAuth = UUID.randomUUID();
         adminAuth = UUID.randomUUID();
         outsiderAuth = UUID.randomUUID();
