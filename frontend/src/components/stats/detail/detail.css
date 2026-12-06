@@ -5,8 +5,9 @@
    out when their section is under 900, 600, 460 and 360px (container queries at the end). Names are cut with an
    ellipsis. Long lists scroll down inside their own area. */
 
+/* Uses the whole content area, like the /stats tables. */
 .ui-page.dt-page {
-  width: min(1320px, 100%);
+  width: 100%;
   gap: 28px;
 }
 
