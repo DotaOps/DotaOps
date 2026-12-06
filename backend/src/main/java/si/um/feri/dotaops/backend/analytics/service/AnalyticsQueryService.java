@@ -7,9 +7,12 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import si.um.feri.dotaops.backend.analytics.domain.AnalyticsFilters;
+import si.um.feri.dotaops.backend.analytics.domain.HeroMasteryMetrics;
 import si.um.feri.dotaops.backend.analytics.repository.AnalyticsRepository;
 import si.um.feri.dotaops.backend.analytics.web.AnalyticsMatchHistoryResponse;
 import si.um.feri.dotaops.backend.analytics.web.HeroMetricsResponse;
+import si.um.feri.dotaops.backend.analytics.web.PlayerComparisonMatchResponse;
+import si.um.feri.dotaops.backend.analytics.web.PlayerComparisonMetricResponse;
 import si.um.feri.dotaops.backend.analytics.web.PlayerHeroPerformanceResponse;
 import si.um.feri.dotaops.backend.analytics.web.PlayerMetricsResponse;
 import si.um.feri.dotaops.backend.analytics.web.PlayerProgressPointResponse;
@@ -50,6 +53,16 @@ public class AnalyticsQueryService {
     ) {
         return analyticsRepository.findPlayerAggregateMetrics(profileId, filters, publicOnly)
                 .map(PlayerMetricsResponse::from);
+    }
+
+    @Transactional(readOnly = true)
+    public java.util.Optional<PlayerComparisonMetricResponse> playerComparisonHeadlineMetrics(
+            UUID profileId,
+            AnalyticsFilters filters,
+            boolean publicOnly
+    ) {
+        return analyticsRepository.findPlayerComparisonHeadlineMetrics(profileId, filters, publicOnly)
+                .map(PlayerComparisonMetricResponse::from);
     }
 
     @Transactional(readOnly = true)
@@ -94,14 +107,10 @@ public class AnalyticsQueryService {
                 .toList();
     }
 
+    /** One row per hero over every tournament in scope, most played first; the tournament fields are null. */
     @Transactional(readOnly = true)
-    public List<HeroMetricsResponse> heroMetricsForTeams(
-            UUID firstTeamId,
-            UUID secondTeamId,
-            AnalyticsFilters filters,
-            boolean publicOnly
-    ) {
-        return analyticsRepository.findHeroMetricsForTeams(firstTeamId, secondTeamId, filters, publicOnly)
+    public List<HeroMetricsResponse> protectedHeroTotals(AnalyticsFilters filters) {
+        return analyticsRepository.findProtectedHeroTotals(filters)
                 .stream()
                 .map(HeroMetricsResponse::from)
                 .toList();
@@ -117,6 +126,16 @@ public class AnalyticsQueryService {
                 .stream()
                 .map(PlayerHeroPerformanceResponse::from)
                 .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public java.util.Optional<HeroMasteryMetrics> playerHeroMasteryMetrics(
+            UUID profileId,
+            UUID heroId,
+            AnalyticsFilters filters,
+            boolean publicOnly
+    ) {
+        return analyticsRepository.findPlayerHeroMasteryMetrics(profileId, heroId, filters, publicOnly);
     }
 
     @Transactional(readOnly = true)
@@ -149,19 +168,6 @@ public class AnalyticsQueryService {
     }
 
     @Transactional(readOnly = true)
-    public List<HeroMetricsResponse> sharedHeroesForPlayers(
-            UUID firstProfileId,
-            UUID secondProfileId,
-            AnalyticsFilters filters,
-            boolean publicOnly
-    ) {
-        return analyticsRepository.findSharedHeroesForPlayers(firstProfileId, secondProfileId, filters, publicOnly)
-                .stream()
-                .map(HeroMetricsResponse::from)
-                .toList();
-    }
-
-    @Transactional(readOnly = true)
     public List<AnalyticsMatchHistoryResponse> recentMatchesForPlayers(
             UUID firstProfileId,
             UUID secondProfileId,
@@ -171,6 +177,19 @@ public class AnalyticsQueryService {
         return analyticsRepository.findRecentMatchesForPlayers(firstProfileId, secondProfileId, filters, publicOnly)
                 .stream()
                 .map(AnalyticsMatchHistoryResponse::from)
+                .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public List<PlayerComparisonMatchResponse> playerComparisonMatches(
+            UUID firstProfileId,
+            UUID secondProfileId,
+            AnalyticsFilters filters,
+            boolean publicOnly
+    ) {
+        return analyticsRepository.findPlayerComparisonMatches(firstProfileId, secondProfileId, filters, publicOnly)
+                .stream()
+                .map(PlayerComparisonMatchResponse::from)
                 .toList();
     }
 

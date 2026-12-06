@@ -7,6 +7,7 @@ import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.security.access.AccessDeniedException;
 
 import si.um.feri.dotaops.backend.auth.domain.AuthenticatedActor;
@@ -15,6 +16,8 @@ import si.um.feri.dotaops.backend.auth.service.CurrentUserProvider;
 import si.um.feri.dotaops.backend.common.error.BadRequestException;
 import si.um.feri.dotaops.backend.common.error.ConflictException;
 import si.um.feri.dotaops.backend.common.security.DatabaseActorContext;
+import si.um.feri.dotaops.backend.storage.service.StoredImage;
+import si.um.feri.dotaops.backend.storage.service.SupabaseImageStorageService;
 import si.um.feri.dotaops.backend.tournament.domain.Tournament;
 import si.um.feri.dotaops.backend.tournament.domain.TournamentFormat;
 import si.um.feri.dotaops.backend.tournament.domain.TournamentSettings;
@@ -30,8 +33,12 @@ import si.um.feri.dotaops.backend.tournament.repository.UpdateTournamentCommand;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -47,11 +54,13 @@ class TournamentServiceTest {
     private final CurrentUserProvider currentUserProvider = mock(CurrentUserProvider.class);
     private final DatabaseActorContext databaseActorContext = mock(DatabaseActorContext.class);
     private final TournamentSettingsMapper settingsMapper = new TournamentSettingsMapper();
+    private final SupabaseImageStorageService imageStorageService = mock(SupabaseImageStorageService.class);
     private final TournamentService tournamentService = new TournamentService(
             tournamentRepository,
             currentUserProvider,
             databaseActorContext,
-            settingsMapper);
+            settingsMapper,
+            imageStorageService);
 
     @Test
     void organizerCanCreateDraftTournamentWithDefaults() {
@@ -114,6 +123,17 @@ class TournamentServiceTest {
     }
 
     @Test
+    void playerCannotListOrganizerTournaments() {
+        when(currentUserProvider.requireActor()).thenReturn(actor(OTHER_PROFILE_ID, ProfileRole.PLAYER));
+
+        assertThatThrownBy(() -> tournamentService.listOrganizerTournaments(null, 0, 20))
+                .isInstanceOf(AccessDeniedException.class)
+                .hasMessage("Only organizers or admins can access organizer tournaments.");
+
+        verify(tournamentRepository, never()).findManageable(any(), anyBoolean(), any(), anyInt(), anyLong());
+    }
+
+    @Test
     void ownerCanUpdateTournament() {
         AuthenticatedActor actor = actor(ORGANIZER_PROFILE_ID, ProfileRole.ORGANIZER);
         when(currentUserProvider.requireActor()).thenReturn(actor);
@@ -152,6 +172,50 @@ class TournamentServiceTest {
     }
 
     @Test
+    void tournamentManagerUploadsAndRemovesTheTournamentImage() {
+        AuthenticatedActor actor = actor(ORGANIZER_PROFILE_ID, ProfileRole.ORGANIZER);
+        String url = "http://127.0.0.1:54321/storage/v1/object/public/dotaops-images/tournaments/x/image/a.png";
+        MockMultipartFile image = new MockMultipartFile("image", "photo.png", "image/png", new byte[] {1, 2, 3});
+        when(currentUserProvider.requireActor()).thenReturn(actor);
+        when(tournamentRepository.findById(TOURNAMENT_ID)).thenReturn(Optional.of(tournament(
+                TournamentStatus.DRAFT,
+                settings(),
+                STARTS_AT)));
+        when(tournamentRepository.canManage(TOURNAMENT_ID, ORGANIZER_PROFILE_ID, false)).thenReturn(true);
+        when(imageStorageService.storeTournamentImage(TOURNAMENT_ID, image))
+                .thenReturn(new StoredImage("tournaments/x/image/a.png", url, "image/png"));
+        when(tournamentRepository.updateImageUrl(eq(TOURNAMENT_ID), any())).thenReturn(Optional.of(tournament(
+                TournamentStatus.DRAFT,
+                settings(),
+                STARTS_AT)));
+
+        tournamentService.uploadTournamentImage(TOURNAMENT_ID, image);
+        tournamentService.deleteTournamentImage(TOURNAMENT_ID);
+
+        verify(tournamentRepository).updateImageUrl(TOURNAMENT_ID, url);
+        verify(tournamentRepository).updateImageUrl(TOURNAMENT_ID, null);
+    }
+
+    @Test
+    void nonManagerCannotChangeTheTournamentImage() {
+        AuthenticatedActor actor = actor(OTHER_PROFILE_ID, ProfileRole.ORGANIZER);
+        MockMultipartFile image = new MockMultipartFile("image", "photo.png", "image/png", new byte[] {1, 2, 3});
+        when(currentUserProvider.requireActor()).thenReturn(actor);
+        when(tournamentRepository.findById(TOURNAMENT_ID)).thenReturn(Optional.of(tournament(
+                TournamentStatus.DRAFT,
+                settings(),
+                STARTS_AT)));
+        when(tournamentRepository.canManage(TOURNAMENT_ID, OTHER_PROFILE_ID, false)).thenReturn(false);
+
+        assertThatThrownBy(() -> tournamentService.uploadTournamentImage(TOURNAMENT_ID, image))
+                .isInstanceOf(AccessDeniedException.class);
+        assertThatThrownBy(() -> tournamentService.deleteTournamentImage(TOURNAMENT_ID))
+                .isInstanceOf(AccessDeniedException.class);
+        verify(imageStorageService, never()).storeTournamentImage(any(), any());
+        verify(tournamentRepository, never()).updateImageUrl(any(), any());
+    }
+
+    @Test
     void nonOwnerCannotUpdateTournament() {
         AuthenticatedActor actor = actor(OTHER_PROFILE_ID, ProfileRole.ORGANIZER);
         when(currentUserProvider.requireActor()).thenReturn(actor);
@@ -179,6 +243,38 @@ class TournamentServiceTest {
                 null)))
                 .isInstanceOf(AccessDeniedException.class)
                 .hasMessage("Only the tournament owner, tournament organizers, or admins can manage this tournament.");
+    }
+
+    @Test
+    void playerWithTournamentCapabilityCannotUpdateTournament() {
+        AuthenticatedActor actor = actor(OTHER_PROFILE_ID, ProfileRole.PLAYER);
+        when(currentUserProvider.requireActor()).thenReturn(actor);
+        when(tournamentRepository.findById(TOURNAMENT_ID)).thenReturn(Optional.of(tournament(
+                TournamentStatus.DRAFT,
+                settings(),
+                STARTS_AT)));
+        when(tournamentRepository.canManage(TOURNAMENT_ID, OTHER_PROFILE_ID, false)).thenReturn(true);
+
+        assertThatThrownBy(() -> tournamentService.updateTournament(TOURNAMENT_ID, new UpdateTournamentRequest(
+                "Mid Wars Invitational",
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null)))
+                .isInstanceOf(AccessDeniedException.class)
+                .hasMessage("Only the tournament owner, tournament organizers, or admins can manage this tournament.");
+
+        verify(tournamentRepository, never()).update(eq(TOURNAMENT_ID), any());
     }
 
     @Test
@@ -453,6 +549,7 @@ class TournamentServiceTest {
                 settings,
                 0,
                 OffsetDateTime.parse("2026-05-01T00:00:00Z"),
-                OffsetDateTime.parse("2026-05-01T00:00:00Z"));
+                OffsetDateTime.parse("2026-05-01T00:00:00Z"),
+                null);
     }
 }

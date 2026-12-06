@@ -31,6 +31,7 @@ import si.um.feri.dotaops.backend.profile.repository.UpdateProfileCommand;
 import si.um.feri.dotaops.backend.profile.web.AvatarUploadResponse;
 import si.um.feri.dotaops.backend.profile.web.CreateProfileRequest;
 import si.um.feri.dotaops.backend.profile.web.ProfileResponse;
+import si.um.feri.dotaops.backend.profile.web.PublicProfileResponse;
 import si.um.feri.dotaops.backend.profile.web.UpdateProfileRequest;
 import si.um.feri.dotaops.backend.storage.service.StoredImage;
 import si.um.feri.dotaops.backend.storage.service.SupabaseImageStorageService;
@@ -59,14 +60,14 @@ public class ProfileService {
     }
 
     @Transactional(readOnly = true)
-    public PageResponse<ProfileResponse> listProfiles(String search, int page, int size) {
+    public PageResponse<PublicProfileResponse> listProfiles(String search, int page, int size) {
         int safePage = Math.max(page, 0);
         int safeSize = Math.min(Math.max(size, 1), 100);
         long offset = (long) safePage * safeSize;
 
-        List<ProfileResponse> profiles = profileRepository.findProfiles(search, safeSize, offset)
+        List<PublicProfileResponse> profiles = profileRepository.findProfiles(search, safeSize, offset)
                 .stream()
-                .map(ProfileResponse::from)
+                .map(PublicProfileResponse::from)
                 .toList();
         long total = profileRepository.countProfiles(search);
 
@@ -77,18 +78,18 @@ public class ProfileService {
     }
 
     @Transactional(readOnly = true)
-    public ProfileResponse getProfile(UUID profileId) {
+    public PublicProfileResponse getProfile(UUID profileId) {
         return profileRepository.findById(profileId)
-                .map(ProfileResponse::from)
+                .map(PublicProfileResponse::from)
                 .orElseThrow(() -> new ResourceNotFoundException("Profile", "id", profileId));
     }
 
     @Transactional(readOnly = true)
-    public ProfileResponse getProfileByNickname(String nickname) {
+    public PublicProfileResponse getProfileByNickname(String nickname) {
         String normalizedNickname = normalizeRequired(nickname);
 
         return profileRepository.findByNickname(normalizedNickname)
-                .map(ProfileResponse::from)
+                .map(PublicProfileResponse::from)
                 .orElseThrow(() -> new ResourceNotFoundException("Profile", "nickname", normalizedNickname));
     }
 
@@ -273,7 +274,6 @@ public class ProfileService {
 
     private Profile createDefaultProfile(SupabasePrincipal principal) {
         UUID authUserId = principal.authUserId();
-        ProfileRole role = resolveMetadataRole(desiredRoleFromClaims(principal));
         String nickname = availableDefaultNickname(principal.email(), authUserId);
 
         try {
@@ -284,7 +284,7 @@ public class ProfileService {
                     null,
                     null,
                     null,
-                    role));
+                    ProfileRole.PLAYER));
         } catch (DataIntegrityViolationException exception) {
             throw profileConstraintException(exception);
         }
@@ -346,58 +346,12 @@ public class ProfileService {
         };
     }
 
-    private ProfileRole resolveMetadataRole(String value) {
-        if (value == null || value.isBlank()) {
-            return ProfileRole.PLAYER;
-        }
-
-        String normalized = value.trim()
-                .toLowerCase(Locale.ROOT)
-                .replace('-', '_');
-
-        return "organizer".equals(normalized) ? ProfileRole.ORGANIZER : ProfileRole.PLAYER;
-    }
-
     private ProfileRole organizerCapabilityRole(ProfileRole existingRole, ProfileRole requestedRole) {
         if (existingRole == ProfileRole.ORGANIZER || requestedRole == ProfileRole.ORGANIZER) {
             return ProfileRole.ORGANIZER;
         }
 
         return requestedRole;
-    }
-
-    private String desiredRoleFromClaims(SupabasePrincipal principal) {
-        if (principal.token() == null || principal.token().claims() == null) {
-            return null;
-        }
-
-        Object appMetadata = principal.token().claims().get("app_metadata");
-        if (appMetadata instanceof java.util.Map<?, ?> metadata) {
-            Object desiredRole = metadata.get("desired_role");
-            if (desiredRole instanceof String desiredRoleValue) {
-                return desiredRoleValue;
-            }
-
-            Object accountType = metadata.get("account_type");
-            if (accountType instanceof String accountTypeValue) {
-                return accountTypeValue;
-            }
-        }
-
-        Object userMetadata = principal.token().claims().get("user_metadata");
-        if (userMetadata instanceof java.util.Map<?, ?> metadata) {
-            Object desiredRole = metadata.get("desired_role");
-            if (desiredRole instanceof String desiredRoleValue) {
-                return desiredRoleValue;
-            }
-
-            Object accountType = metadata.get("account_type");
-            if (accountType instanceof String accountTypeValue) {
-                return accountTypeValue;
-            }
-        }
-
-        return null;
     }
 
     private String availableDefaultNickname(String email, UUID authUserId) {

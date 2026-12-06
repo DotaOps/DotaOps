@@ -1,5 +1,6 @@
 package si.um.feri.dotaops.backend.integration;
 
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
@@ -53,15 +54,18 @@ class DatabasePolicyIntegrationTest extends PostgresIntegrationTestSupport {
     }
 
     @Test
-    void serviceRoleProfileHelperAllowsOrganizerButNotGlobalCaptainFromMetadata() {
+    void serviceRoleProfileHelperIgnoresMetadataRolesDuringAutoProvisioning() {
         UUID organizerAuthUserId = UUID.randomUUID();
         UUID captainAuthUserId = UUID.randomUUID();
+        UUID adminAuthUserId = UUID.randomUUID();
         seedAuthUser(organizerAuthUserId);
         seedAuthUser(captainAuthUserId);
+        seedAuthUser(adminAuthUserId);
 
-        jdbcTemplate.update("delete from public.profiles where auth_user_id in (?, ?)",
+        jdbcTemplate.update("delete from public.profiles where auth_user_id in (?, ?, ?)",
                 organizerAuthUserId,
-                captainAuthUserId);
+                captainAuthUserId,
+                adminAuthUserId);
 
         asServiceRole(() -> {
             jdbcTemplate.queryForObject(
@@ -90,6 +94,19 @@ class DatabasePolicyIntegrationTest extends PostgresIntegrationTestSupport {
                     captainAuthUserId,
                     "captain@example.test",
                     "{\"desired_role\":\"captain\",\"nickname\":\"metadata_captain\"}");
+            jdbcTemplate.queryForObject(
+                    """
+                    select private.ensure_profile_for_auth_user(
+                      ?,
+                      ?,
+                      '{}'::jsonb,
+                      ?::jsonb
+                    )
+                    """,
+                    UUID.class,
+                    adminAuthUserId,
+                    "admin@example.test",
+                    "{\"desired_role\":\"admin\",\"nickname\":\"metadata_admin\"}");
 
             return null;
         });
@@ -100,9 +117,13 @@ class DatabasePolicyIntegrationTest extends PostgresIntegrationTestSupport {
         Map<String, Object> captainProfile = jdbcTemplate.queryForMap(
                 "select role::text as role from public.profiles where auth_user_id = ?",
                 captainAuthUserId);
+        Map<String, Object> adminProfile = jdbcTemplate.queryForMap(
+                "select role::text as role from public.profiles where auth_user_id = ?",
+                adminAuthUserId);
 
-        assertThat(organizerProfile.get("role")).isEqualTo("organizer");
+        assertThat(organizerProfile.get("role")).isEqualTo("player");
         assertThat(captainProfile.get("role")).isEqualTo("player");
+        assertThat(adminProfile.get("role")).isEqualTo("player");
     }
 
     @Test
@@ -156,6 +177,141 @@ class DatabasePolicyIntegrationTest extends PostgresIntegrationTestSupport {
     }
 
     @Test
+    void browserRolesHaveNoDirectBusinessDmlPrivileges() {
+        List<String> unexpectedPrivileges = jdbcTemplate.queryForList(
+                """
+                with browser_roles(role_name) as (
+                  values ('anon'), ('authenticated')
+                ),
+                business_tables(table_name) as (
+                  values
+                    ('profiles'),
+                    ('profile_external_accounts'),
+                    ('teams'),
+                    ('team_members'),
+                    ('team_invitations'),
+                    ('team_join_requests'),
+                    ('team_manual_players'),
+                    ('tournaments'),
+                    ('tournament_registrations'),
+                    ('tournament_registration_members'),
+                    ('tournament_staff'),
+                    ('tournament_groups'),
+                    ('tournament_group_teams'),
+                    ('matches'),
+                    ('match_slots'),
+                    ('match_games'),
+                    ('match_players'),
+                    ('match_imports'),
+                    ('match_import_events'),
+                    ('match_advancement_audit_logs'),
+                    ('match_game_draft'),
+                    ('match_game_objectives'),
+                    ('match_player_timelines'),
+                    ('match_game_kills'),
+                    ('match_game_teamfights'),
+                    ('heroes'),
+                    ('items'),
+                    ('abilities'),
+                    ('patches'),
+                    ('notification_outbox'),
+                    ('audit_log')
+                ),
+                dml_privileges(privilege_name) as (
+                  values ('INSERT'), ('UPDATE'), ('DELETE')
+                )
+                select concat(role_name, ':', table_name, ':', privilege_name)
+                from browser_roles
+                cross join business_tables
+                cross join dml_privileges
+                where has_table_privilege(
+                        role_name,
+                        format('public.%I', table_name),
+                        privilege_name
+                      )
+                   or case
+                        when privilege_name in ('INSERT', 'UPDATE') then
+                          has_any_column_privilege(
+                            role_name,
+                            format('public.%I', table_name),
+                            privilege_name
+                          )
+                        else false
+                      end
+                order by role_name, table_name, privilege_name
+                """,
+                String.class);
+
+        assertThat(unexpectedPrivileges)
+                .as("anon/authenticated must not have effective business INSERT, UPDATE or DELETE privileges")
+                .isEmpty();
+    }
+
+    /**
+     * Since V41 browsers read no view or materialized view in public: analytics and standings reach the frontend only
+     * through Spring. The schema's default privileges grant browser roles SELECT, TRUNCATE, REFERENCES and TRIGGER on
+     * every new view, so a view that a migration creates or creates again must be revoked explicitly.
+     */
+    @Test
+    void browserRolesHaveNoPrivilegesOnViews() {
+        Integer viewCount = jdbcTemplate.queryForObject(
+                """
+                select count(*)::integer
+                from pg_class c
+                join pg_namespace n on n.oid = c.relnamespace
+                where n.nspname = 'public'
+                  and c.relkind in ('v', 'm')
+                """,
+                Integer.class);
+        List<String> unexpectedPrivileges = jdbcTemplate.queryForList(
+                """
+                with browser_roles(role_name) as (
+                  values ('anon'), ('authenticated')
+                ),
+                view_privileges(privilege_name) as (
+                  values ('SELECT'), ('INSERT'), ('UPDATE'), ('DELETE'), ('TRUNCATE'), ('REFERENCES'), ('TRIGGER')
+                ),
+                public_views as (
+                  select c.oid, c.relname
+                  from pg_class c
+                  join pg_namespace n on n.oid = c.relnamespace
+                  where n.nspname = 'public'
+                    and c.relkind in ('v', 'm')
+                )
+                select concat(role_name, ':', relname, ':', privilege_name)
+                from browser_roles
+                cross join public_views
+                cross join view_privileges
+                where has_table_privilege(role_name, public_views.oid, privilege_name)
+                   or (
+                     privilege_name in ('SELECT', 'INSERT', 'UPDATE', 'REFERENCES')
+                     and has_any_column_privilege(role_name, public_views.oid, privilege_name)
+                   )
+                order by role_name, relname, privilege_name
+                """,
+                String.class);
+
+        assertThat(viewCount).as("views and materialized views in public").isPositive();
+        assertThat(unexpectedPrivileges)
+                .as("anon/authenticated must not have any privilege on a view or materialized view in public")
+                .isEmpty();
+    }
+
+    @Test
+    void authenticatedClientCannotUpdateOwnProfileDirectly() {
+        UUID authUserId = UUID.randomUUID();
+        UUID profileId = upsertProfile(authUserId, "player");
+
+        assertThatThrownBy(() -> asAuthenticated(authUserId, () -> {
+            jdbcTemplate.update(
+                    "update public.profiles set display_name = ? where id = ?",
+                    "Direct client update",
+                    profileId);
+            return null;
+        })).isInstanceOf(DataAccessException.class);
+    }
+
+    @Test
     void onlyAdminCanReadAuditLogThroughAuthenticatedRole() {
         UUID playerAuthUserId = UUID.randomUUID();
         UUID adminAuthUserId = UUID.randomUUID();
@@ -195,6 +351,10 @@ class DatabasePolicyIntegrationTest extends PostgresIntegrationTestSupport {
         UUID captainProfileId = upsertProfile(captainAuthUserId, "player");
         UUID otherProfileId = upsertProfile(otherAuthUserId, "player");
         UUID teamId = insertTeam(captainProfileId);
+        jdbcTemplate.update(
+                "insert into public.team_members (team_id, profile_id) values (?, ?)",
+                teamId,
+                captainProfileId);
 
         Boolean ownAvatar = asAuthenticated(captainAuthUserId, () -> jdbcTemplate.queryForObject(
                 "select private.storage_profile_avatar_owner(?)",

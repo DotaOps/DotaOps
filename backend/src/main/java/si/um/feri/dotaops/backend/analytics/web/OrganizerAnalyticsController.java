@@ -15,9 +15,14 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import si.um.feri.dotaops.backend.analytics.domain.AnalyticsFilters;
+import si.um.feri.dotaops.backend.analytics.domain.AnalyticsScopeRequest;
 import si.um.feri.dotaops.backend.analytics.service.RoleBasedAnalyticsService;
 import si.um.feri.dotaops.backend.common.api.ApiResponse;
 
+/**
+ * Tournament operations analytics. Admin-only since 6 December 2026 (organizers get no analytics); the paths keep the
+ * {@code /api/organizer} prefix the admin analytics page already calls.
+ */
 @Validated
 @RestController
 @RequestMapping("/api/organizer")
@@ -103,17 +108,13 @@ public class OrganizerAnalyticsController {
             OffsetDateTime to,
             int limit
     ) {
-        return new AnalyticsFilters(
-                firstNonNull(tournamentId, tournamentIdSnake),
-                firstNonNull(teamId, teamIdSnake),
-                firstNonNull(profileId, profileIdSnake),
-                firstNonNull(heroId, heroIdSnake),
+        return new AnalyticsScopeRequest(
+                AnalyticsScopeRequest.alias("profileId", profileId, profileIdSnake),
+                AnalyticsScopeRequest.alias("teamId", teamId, teamIdSnake),
+                AnalyticsScopeRequest.alias("tournamentId", tournamentId, tournamentIdSnake),
+                AnalyticsScopeRequest.alias("heroId", heroId, heroIdSnake),
                 from,
                 to,
-                limit);
-    }
-
-    private UUID firstNonNull(UUID primary, UUID secondary) {
-        return primary == null ? secondary : primary;
+                limit).toFilters();
     }
 }

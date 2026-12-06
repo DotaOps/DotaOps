@@ -7,8 +7,8 @@ This folder contains Supabase project configuration for DotaOps.
 - `config.toml`: Supabase local/project configuration.
 - `post_flyway_hardening.sql`: manual post-Flyway hardening for Flyway's own metadata table.
 - Database migrations are owned by the Spring Boot backend in `../backend/src/main/resources/db/migration`.
-- Demo seed data is available as a manual local/dev/demo fixture under `../backend/src/main/resources/db/demo`.
-  Use `../scripts/seed-demo.ps1 -ConfirmDemoSeed`; do not run it on production without explicit approval.
+- Realistic mock seed data is available as a manual local/dev/demo fixture under `../backend/src/main/resources/db/demo`.
+  Use `../scripts/seed-demo.ps1 -ConfirmDemoSeed`; for accumulated generated test rows, use `../scripts/seed-demo.ps1 -ConfirmDemoSeed -CleanGeneratedTestData`. Do not run either on production without explicit approval.
 
 The schema covers:
 
@@ -44,6 +44,34 @@ Backend/service code should use:
 Your Supabase dashboard is configured to read this repository with working directory `.` and production branch `main`.
 The GitHub integration may stay connected for project sync, but table creation is currently handled by backend Flyway migrations.
 
+## Local Stack (Docker)
+
+The analytics replay and the integration tests run against a local Supabase stack, so wiping and reloading data never touches the hosted project. It needs Docker and Node.js; the CLI runs through `npx`, pinned to 2.x because CLI 3.x no longer reads this `config.toml` (`inbucket` was renamed).
+
+From the repository root:
+
+```powershell
+npx --yes supabase@2.122.1 start -x edge-runtime,realtime,imgproxy,vector,logflare,supavisor,postgres-meta,studio,mailpit,inbucket
+```
+
+The database listens on `127.0.0.1:54322` with the stack's default local credentials (`postgres`/`postgres`), which is also the backend's fallback datasource. The schema is still owned by Flyway: apply it by starting the backend or by running the integration tests with the variables below set in the shell. Shell variables take precedence over `.env`.
+
+```powershell
+$env:SUPABASE_DB_URL = "jdbc:postgresql://127.0.0.1:54322/postgres"; $env:SUPABASE_DB_USER = "postgres"; $env:SUPABASE_DB_PASSWORD = "postgres"
+```
+
+```powershell
+cd backend; ./mvnw "-Dtest=*IntegrationTest" "-Dsurefire.failIfNoSpecifiedTests=false" test
+```
+
+Then apply the post-Flyway hardening once:
+
+```powershell
+Get-Content supabase/post_flyway_hardening.sql | docker exec -i supabase_db_dotaops psql -U postgres -v ON_ERROR_STOP=1
+```
+
+Stop the stack with `npx supabase@2.122.1 stop`; add `--no-backup` to also drop the local data volume.
+
 ## Local CLI Commands
 
 Use these from the repository root:
@@ -71,9 +99,9 @@ Do not commit real keys. Keep them in `.env` or deployment secrets.
 Backend/Spring Boot uses:
 
 ```bash
-SUPABASE_PROJECT_REF=hjszjebirxhdtrbhefbv
+SUPABASE_PROJECT_REF=<project-ref>
 SUPABASE_DB_URL=jdbc:postgresql://aws-0-eu-west-1.pooler.supabase.com:5432/postgres?sslmode=require
-SUPABASE_DB_USER=postgres.hjszjebirxhdtrbhefbv
+SUPABASE_DB_USER=postgres.<project-ref>
 SUPABASE_DB_PASSWORD=
 SPRING_FLYWAY_ENABLED=true
 OPENDOTA_API_BASE_URL=https://api.opendota.com/api

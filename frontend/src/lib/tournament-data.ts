@@ -21,6 +21,7 @@ interface BackendTournamentDto {
   organizer?: string | null;
   organizerNickname?: string | null;
   description?: string | null;
+  imageUrl?: string | null;
   rules?: string | null;
   prizePool?: string | null;
   maxTeams?: number | null;
@@ -46,6 +47,7 @@ interface SupabaseTournamentRow {
   ends_at?: string | null;
   format?: string | null;
   id?: string | null;
+  image_url?: string | null;
   is_public?: boolean | null;
   max_teams?: number | null;
   prize_pool?: string | null;
@@ -143,6 +145,7 @@ export function mapTournamentDto(value: BackendTournamentDto): Tournament {
     format: value.format ?? "Format unavailable",
     teamSize: normalizeTeamSize(value.teamSize ?? value.settings?.teamSize),
     id: value.id,
+    imageUrl: value.imageUrl ?? null,
     organizer: value.organizerNickname ?? value.organizer ?? "Organizer unavailable",
     prizePool: value.prizePool ?? "Not announced",
     publicVisible: value.publicVisible ?? null,
@@ -173,6 +176,7 @@ function mapSupabaseTournamentRow(value: SupabaseTournamentRow): Tournament {
     endsAt: value.ends_at,
     format: value.format,
     id: value.id,
+    imageUrl: value.image_url,
     maxTeams: value.max_teams,
     prizePool: value.prize_pool,
     publicVisible: value.is_public,
@@ -223,8 +227,25 @@ function safeMapTournament(value: unknown): Tournament | null {
   return mapTournamentDto(value as BackendTournamentDto);
 }
 
+/** The API's largest page; the list follows `hasNext` so every public tournament is shown, not only the first page. */
+const TOURNAMENT_PAGE_SIZE = 100;
+const MAX_TOURNAMENT_PAGES = 20;
+
 export async function getPublicTournaments(): Promise<Tournament[]> {
-  return safeMapTournamentList(await getApi<unknown>("/tournaments"));
+  const tournaments: Tournament[] = [];
+
+  for (let page = 0; page < MAX_TOURNAMENT_PAGES; page += 1) {
+    const payload = await getApi<unknown>(`/tournaments?page=${page}&size=${TOURNAMENT_PAGE_SIZE}`);
+    tournaments.push(...safeMapTournamentList(payload));
+
+    const meta = isRecord(payload) && isRecord(payload.page) ? payload.page : null;
+
+    if (!meta || meta.hasNext !== true) {
+      break;
+    }
+  }
+
+  return tournaments;
 }
 
 export async function getPublicTournamentBySlug(slug: string): Promise<Tournament | null> {

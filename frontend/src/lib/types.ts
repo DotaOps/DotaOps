@@ -57,6 +57,8 @@ export interface Tournament {
   organizer: string;
   prizePool: string;
   description: string;
+  /** The tournament photo's public URL, or null when the organizer hasn't added one. */
+  imageUrl?: string | null;
   publicVisible?: boolean | null;
   updatedAt?: string | null;
 }

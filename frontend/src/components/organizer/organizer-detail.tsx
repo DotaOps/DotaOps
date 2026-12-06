@@ -1,0 +1,321 @@
+"use client";
+
+import { ArrowLeft } from "lucide-react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useCallback, useEffect, useState } from "react";
+import type { MouseEvent } from "react";
+
+import { OrganizerBracket } from "@/components/organizer/organizer-bracket";
+import { OrganizerForm } from "@/components/organizer/organizer-form";
+import { OrganizerMatches } from "@/components/organizer/organizer-matches";
+import { OrganizerRegistrations, type ReviewAction } from "@/components/organizer/organizer-registrations";
+import { OrganizerTournamentImage } from "@/components/organizer/organizer-tournament-image";
+import {
+  apiProblem,
+  canArchive,
+  canPublish,
+  formFromTournament,
+  formatLabel,
+  formatWhen,
+  payloadFromForm,
+  tournamentStatusPill,
+  tournamentStatusText,
+  type ApiProblem,
+  type DetailTab,
+  type TournamentFormState
+} from "@/components/organizer/organizer-shared";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { useTournamentLiveRefresh } from "@/hooks/use-tournament-live-refresh";
+import {
+  archiveOrganizerTournament,
+  getOrganizerTournament,
+  publishOrganizerTournament,
+  removeOrganizerTournamentImage,
+  updateOrganizerTournament,
+  uploadOrganizerTournamentImage,
+  type OrganizerTournament
+} from "@/lib/organizer-tournament-data";
+import {
+  checkInTournamentRegistration,
+  listOrganizerTournamentRegistrations,
+  reviewTournamentRegistration,
+  type TournamentRegistration
+} from "@/lib/tournament-registration-data";
+import { classNames } from "@/lib/utils";
+
+const reviewNotice: Record<ReviewAction, string> = {
+  approve: "approved",
+  "check-in": "checked in",
+  reject: "rejected",
+  waitlist: "waitlisted"
+};
+
+/** One tournament: header with the next lifecycle step, then Registrations, Bracket, Matches and Settings. */
+export function OrganizerDetail({
+  onBack,
+  onListChanged,
+  onTabChange,
+  tab,
+  tournament: initialTournament
+}: {
+  onBack: (event: MouseEvent<HTMLAnchorElement>) => void;
+  onListChanged: () => void;
+  onTabChange: (tab: DetailTab) => void;
+  tab: DetailTab | null;
+  tournament: OrganizerTournament;
+}) {
+  const router = useRouter();
+  const [tournament, setTournament] = useState(initialTournament);
+  const [registrations, setRegistrations] = useState<TournamentRegistration[] | null>(null);
+  const [problem, setProblem] = useState<ApiProblem | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [isMutating, setIsMutating] = useState(false);
+  const [confirm, setConfirm] = useState<"archive" | "publish" | null>(null);
+
+  const reload = useCallback(async () => {
+    const [nextTournament, nextRegistrations] = await Promise.all([
+      getOrganizerTournament(initialTournament.id),
+      listOrganizerTournamentRegistrations(initialTournament.id)
+    ]);
+    setTournament(nextTournament);
+    setRegistrations(nextRegistrations);
+  }, [initialTournament.id]);
+
+  useEffect(() => {
+    Promise.resolve()
+      .then(reload)
+      .catch((caught: unknown) => setProblem(apiProblem(caught, "This tournament couldn't be loaded.")));
+  }, [reload]);
+
+  useTournamentLiveRefresh({
+    enabled: tournament.status !== "archived",
+    hiddenIntervalMs: 60_000,
+    intervalMs: 15_000,
+    label: "organizer tournament detail",
+    onRefresh: reload
+  });
+
+  const pending = (registrations ?? []).filter((registration) => registration.status === "pending").length;
+  const activeTab: DetailTab = tab ?? (pending > 0 ? "registrations" : tournament.status === "live" ? "matches" : "registrations");
+
+  async function run(action: () => Promise<unknown>, success: string, fallback: string) {
+    setIsMutating(true);
+    setProblem(null);
+    setNotice(null);
+
+    try {
+      await action();
+      await reload();
+      onListChanged();
+      router.refresh();
+      setNotice(success);
+      return true;
+    } catch (caught) {
+      setProblem(apiProblem(caught, fallback));
+      return false;
+    } finally {
+      setIsMutating(false);
+    }
+  }
+
+  function review(registration: TournamentRegistration, action: ReviewAction) {
+    void run(
+      () =>
+        action === "check-in"
+          ? checkInTournamentRegistration(tournament.id, registration.id)
+          : reviewTournamentRegistration(tournament.id, registration.id, action),
+      `${registration.teamName} ${reviewNotice[action]}.`,
+      "That review action didn't go through."
+    );
+  }
+
+  const when = formatWhen(tournament.startsAt);
+  const facts = [
+    formatLabel(tournament.format),
+    `Best of ${tournament.settings.bestOf}`,
+    when ? `Starts ${when}` : "No start date",
+    `${tournament.registrationsCount}/${tournament.maxTeams} teams`,
+    tournament.publicVisible ? "Public" : "Not public"
+  ];
+  const tabs: Array<{ badge?: number; id: DetailTab; label: string }> = [
+    { badge: pending, id: "registrations", label: "Registrations" },
+    { id: "bracket", label: tournament.format === "groups_playoff" ? "Groups & bracket" : "Bracket" },
+    { id: "matches", label: "Matches" },
+    { id: "settings", label: "Settings" }
+  ];
+
+  return (
+    <div className="ui-page ui-page-full org">
+      <a className="ui-link org-back" href="/organizator" onClick={onBack}>
+        <ArrowLeft aria-hidden="true" size={14} /> All tournaments
+      </a>
+
+      <header className="ui-page-header">
+        <div>
+          <div className="ui-row org-title-row">
+            <h1 className="ui-page-title">{tournament.title}</h1>
+            <span className={tournamentStatusPill(tournament.status)}>{tournamentStatusText(tournament.status)}</span>
+          </div>
+          <p className="ui-page-subtitle">{facts.join(" · ")}</p>
+        </div>
+        <div className="ui-row">
+          {tournament.publicVisible && tournament.slug ? (
+            <Link className="ui-button ui-button-quiet" href={`/turnirji/${tournament.slug}`}>
+              Public page
+            </Link>
+          ) : null}
+          {canPublish(tournament) ? (
+            <button className="ui-button ui-button-primary" disabled={isMutating} onClick={() => setConfirm("publish")} type="button">
+              Publish
+            </button>
+          ) : null}
+        </div>
+      </header>
+
+      {tournament.status === "archived" ? (
+        <p className="ui-alert">This tournament is archived. It can no longer be edited or published.</p>
+      ) : null}
+      {problem ? <p className="ui-alert ui-alert-error" role="alert">{problem.message}</p> : null}
+      {notice ? <p className="ui-alert ui-alert-success" role="status">{notice}</p> : null}
+
+      <div aria-label="Tournament sections" className="ui-segmented org-tabs" role="tablist">
+        {tabs.map((item) => (
+          <button
+            aria-selected={activeTab === item.id}
+            className={classNames("ui-segment", activeTab === item.id && "is-active")}
+            key={item.id}
+            onClick={() => onTabChange(item.id)}
+            role="tab"
+            type="button"
+          >
+            {item.label}
+            {item.badge ? <span className="org-tab-badge">{item.badge}</span> : null}
+          </button>
+        ))}
+      </div>
+
+      <div role="tabpanel">
+        {activeTab === "registrations" ? (
+          registrations === null ? (
+            <span aria-hidden="true" className="ui-bone org-block-bone" />
+          ) : (
+            <OrganizerRegistrations isMutating={isMutating} onReview={review} registrations={registrations} tournament={tournament} />
+          )
+        ) : null}
+        {activeTab === "bracket" ? (
+          <OrganizerBracket onChanged={() => void reload().then(() => router.refresh())} registrations={registrations ?? []} tournament={tournament} />
+        ) : null}
+        {activeTab === "matches" ? <OrganizerMatches onChanged={() => void reload().then(() => router.refresh())} tournament={tournament} /> : null}
+        {activeTab === "settings" ? (
+          <SettingsTab
+            isMutating={isMutating}
+            key={tournament.updatedAt ?? tournament.id}
+            onArchive={() => setConfirm("archive")}
+            onRemoveImage={() =>
+              run(() => removeOrganizerTournamentImage(tournament.id), "Photo removed.", "The photo couldn't be removed.")
+            }
+            onUploadImage={(file) =>
+              run(() => uploadOrganizerTournamentImage(tournament.id, file), "Photo updated.", "The photo couldn't be uploaded.")
+            }
+            onSave={(form) =>
+              run(() => updateOrganizerTournament(tournament.id, payloadFromForm(form)), "Changes saved.", "The changes couldn't be saved.")
+            }
+            problem={problem}
+            tournament={tournament}
+          />
+        ) : null}
+      </div>
+
+      {confirm ? (
+        <ConfirmDialog
+          confirmLabel={confirm === "publish" ? "Publish" : "Archive"}
+          danger={confirm === "archive"}
+          isWorking={isMutating}
+          onCancel={() => setConfirm(null)}
+          onConfirm={() =>
+            void (confirm === "publish"
+              ? run(() => publishOrganizerTournament(tournament.id), "Published. Teams can now find it.", "The tournament couldn't be published.")
+              : run(() => archiveOrganizerTournament(tournament.id), "Archived.", "The tournament couldn't be archived.")
+            ).then(() => setConfirm(null))
+          }
+          title={confirm === "publish" ? `Publish ${tournament.title}?` : `Archive ${tournament.title}?`}
+        >
+          <p className="ui-muted">
+            {confirm === "publish"
+              ? "It becomes visible on the Tournaments page."
+              : "It's hidden from active lists and can no longer be edited or published."}
+          </p>
+        </ConfirmDialog>
+      ) : null}
+    </div>
+  );
+}
+
+function SettingsTab({
+  isMutating,
+  onArchive,
+  onRemoveImage,
+  onSave,
+  onUploadImage,
+  problem,
+  tournament
+}: {
+  isMutating: boolean;
+  onArchive: () => void;
+  onRemoveImage: () => Promise<boolean>;
+  onSave: (form: TournamentFormState) => Promise<boolean>;
+  onUploadImage: (file: File) => Promise<boolean>;
+  problem: ApiProblem | null;
+  tournament: OrganizerTournament;
+}) {
+  const [initial] = useState(() => formFromTournament(tournament));
+  const [form, setForm] = useState(initial);
+  const isArchived = tournament.status === "archived";
+  const isDirty = JSON.stringify(form) !== JSON.stringify(initial);
+
+  return (
+    <div className="ui-stack org-stack-lg">
+      <OrganizerTournamentImage
+        disabled={isArchived}
+        imageUrl={tournament.imageUrl}
+        isMutating={isMutating}
+        onRemove={onRemoveImage}
+        onUpload={onUploadImage}
+        title={tournament.title}
+      />
+
+      <OrganizerForm
+        actions={
+          <>
+            <button className="ui-button ui-button-primary" disabled={isMutating || !isDirty || isArchived} type="submit">
+              {isMutating ? "Saving…" : "Save changes"}
+            </button>
+            {isDirty ? (
+              <button className="ui-button ui-button-quiet" disabled={isMutating} onClick={() => setForm(initial)} type="button">
+                Discard
+              </button>
+            ) : null}
+          </>
+        }
+        disabled={isArchived}
+        errors={problem?.fieldErrors ?? []}
+        form={form}
+        onChange={(key, value) => setForm((current) => ({ ...current, [key]: value }))}
+        onSubmit={() => void onSave(form)}
+      />
+
+      {canArchive(tournament.status) ? (
+        <section className="org-danger">
+          <div>
+            <h2 className="ui-section-title">Archive tournament</h2>
+            <p className="ui-section-desc">Hides it from active lists. Archived tournaments can&apos;t be edited or published again.</p>
+          </div>
+          <button className="ui-button ui-button-danger" disabled={isMutating} onClick={onArchive} type="button">
+            Archive
+          </button>
+        </section>
+      ) : null}
+    </div>
+  );
+}

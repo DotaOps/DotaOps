@@ -1,0 +1,337 @@
+"use client";
+
+import { ArrowLeft, RefreshCw } from "lucide-react";
+import Link from "next/link";
+import { useCallback, useEffect, useState } from "react";
+
+import { useCurrentUserProfile } from "@/components/current-user-profile-context";
+import { usePublicSeriesGames } from "@/components/tournaments/series-game-links";
+import {
+  TournamentRegistration,
+  registrationStatusLabel,
+  registrationStatusPill
+} from "@/components/tournaments/tournament-registration";
+import { BracketView, MatchesView, StandingsView } from "@/components/tournaments/tournament-views";
+import {
+  useTournamentRegistration,
+  type TournamentRegistrationState
+} from "@/components/tournaments/use-tournament-registration";
+import { EmptyState } from "@/components/ui/ui";
+import { useTournamentLiveRefresh } from "@/hooks/use-tournament-live-refresh";
+import type { TournamentRegistrationContext } from "@/lib/tournament-registration-context";
+import type { TournamentAnalyticsMetric } from "@/lib/analytics-data";
+import {
+  getPublicGroupsStandingsData,
+  type PublicGroupsStandingsData
+} from "@/lib/tournament-group-data";
+import { getPublicTournamentBracket, type TournamentBracket } from "@/lib/tournament-bracket-data";
+import { getPublicTournamentMatches, type TournamentMatch } from "@/lib/tournament-match-data";
+import { publicGamesQuery } from "@/lib/public-games-data";
+import {
+  formatTournamentFormat,
+  hasAnnouncedPrize,
+  tournamentPhase,
+  tournamentPhaseLabel
+} from "@/lib/tournament-phase";
+import type { Tournament } from "@/lib/types";
+import { classNames, formatDateTime } from "@/lib/utils";
+
+import "./tournaments.css";
+
+type DetailTab = "matches" | "standings" | "bracket";
+
+const PLACEHOLDER_DESCRIPTION = "No tournament description available.";
+
+interface TournamentDetailProps {
+  analytics: TournamentAnalyticsMetric | null;
+  initialBracket: TournamentBracket | null;
+  initialGroups: PublicGroupsStandingsData;
+  initialMatches: TournamentMatch[];
+  initialRegistration?: TournamentRegistrationContext | null;
+  loadErrors: string[];
+  referenceTime: number;
+  tournament: Tournament;
+}
+
+export function TournamentDetail({
+  analytics,
+  initialBracket,
+  initialGroups,
+  initialMatches,
+  initialRegistration,
+  loadErrors,
+  referenceTime,
+  tournament
+}: TournamentDetailProps) {
+  const shellProfile = useCurrentUserProfile();
+  const registration = useTournamentRegistration(tournament, referenceTime, shellProfile, initialRegistration);
+  const [groups, setGroups] = useState(initialGroups);
+  const [bracket, setBracket] = useState(initialBracket);
+  const [matches, setMatches] = useState(initialMatches);
+  const [panelOpen, setPanelOpen] = useState(false);
+  const [chosenTab, setChosenTab] = useState<DetailTab | null>(null);
+  // Links to the game pages; loaded in the browser and left out when the request fails.
+  const [gamesRefresh, setGamesRefresh] = useState(0);
+  const gamesBySeries = usePublicSeriesGames(publicGamesQuery({ tournamentId: tournament.id }), gamesRefresh);
+  const phase = tournamentPhase(tournament);
+  const isClosed = phase === "finished";
+
+  const reloadRegistration = registration.reload;
+  const registrationReady = registration.state === "ready";
+
+  const refresh = useCallback(async () => {
+    setGamesRefresh((current) => current + 1);
+    const [groupsResult, bracketResult, matchesResult] = await Promise.allSettled([
+      getPublicGroupsStandingsData(tournament.id),
+      getPublicTournamentBracket(tournament.id),
+      getPublicTournamentMatches(tournament.id),
+      registrationReady ? reloadRegistration() : Promise.resolve()
+    ]);
+
+    if (groupsResult.status === "fulfilled") setGroups(groupsResult.value);
+    if (bracketResult.status === "fulfilled") setBracket(bracketResult.value);
+    if (matchesResult.status === "fulfilled") setMatches(matchesResult.value);
+
+    const failed = [groupsResult, bracketResult, matchesResult].find((result) => result.status === "rejected");
+
+    if (failed?.status === "rejected") {
+      throw failed.reason;
+    }
+  }, [registrationReady, reloadRegistration, tournament.id]);
+
+  const live = useTournamentLiveRefresh({
+    enabled: !isClosed,
+    hiddenIntervalMs: 60_000,
+    intervalMs: 30_000,
+    label: "public tournament",
+    onRefresh: refresh
+  });
+
+  const tabs: Array<{ count: number; id: DetailTab; label: string }> = [
+    { count: matches.length, id: "matches" as const, label: "Matches" },
+    { count: groups.groups.length, id: "standings" as const, label: "Standings" },
+    { count: bracket?.matches.length ?? 0, id: "bracket" as const, label: "Bracket" }
+  ].filter((tab) => tab.count > 0);
+  const defaultTab = tabs.find((tab) => tab.id === (phase === "live" ? "bracket" : "matches"))?.id ?? tabs[0]?.id ?? null;
+  const activeTab = chosenTab && tabs.some((tab) => tab.id === chosenTab) ? chosenTab : defaultTab;
+
+  const facts = [
+    formatTournamentFormat(tournament.format),
+    tournament.teamSize ? `${tournament.teamSize}v${tournament.teamSize}` : null,
+    tournament.startsAt ? `Starts ${formatDateTime(tournament.startsAt)}` : "Start date TBD",
+    tournament.teamsCount > 0
+      ? `${tournament.registrationsCount} / ${tournament.teamsCount} teams`
+      : `${tournament.registrationsCount} teams`,
+    hasAnnouncedPrize(tournament.prizePool) ? tournament.prizePool : null
+  ].filter(Boolean);
+
+  return (
+    <div className="ui-page td">
+      <Link className="ui-link td-back" href="/turnirji">
+        <ArrowLeft aria-hidden="true" size={14} /> Tournaments
+      </Link>
+
+      <header className="td-header">
+        <div className="td-header-main">
+          <div className="ui-row">
+            <h1 className="ui-page-title">{tournament.title}</h1>
+            <span className={phase === "live" ? "ui-pill ui-pill-accent" : phase === "registration" ? "ui-pill ui-pill-ok" : "ui-pill"}>
+              {tournamentPhaseLabel(tournament, referenceTime)}
+            </span>
+          </div>
+          <p className="td-facts-line">{facts.join(" · ")}</p>
+          {tournament.description && tournament.description !== PLACEHOLDER_DESCRIPTION ? (
+            <p className="td-description">{tournament.description}</p>
+          ) : null}
+        </div>
+        <HeaderAction
+          onOpen={() => setPanelOpen(true)}
+          panelOpen={panelOpen}
+          registration={registration}
+          tournament={tournament}
+        />
+      </header>
+
+      {panelOpen ? (
+        <TournamentRegistration onClose={() => setPanelOpen(false)} registration={registration} tournament={tournament} />
+      ) : null}
+
+      {loadErrors.length > 0 ? (
+        <p className="ui-alert ui-alert-error">Some tournament data couldn&apos;t be loaded: {loadErrors.join(" ")}</p>
+      ) : null}
+
+      {tabs.length > 0 && activeTab ? (
+        <section className="ui-section">
+          <div className="td-tabbar">
+            <div aria-label="Tournament views" className="tl-filters" role="tablist">
+              {tabs.map((tab) => (
+                <button
+                  aria-selected={activeTab === tab.id}
+                  className={classNames("tl-filter", activeTab === tab.id && "is-active")}
+                  key={tab.id}
+                  onClick={() => setChosenTab(tab.id)}
+                  role="tab"
+                  type="button"
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
+            {!isClosed ? <LiveStatus live={live} /> : null}
+          </div>
+          <div role="tabpanel">
+            {activeTab === "matches" ? <MatchesView gamesBySeries={gamesBySeries} matches={matches} /> : null}
+            {activeTab === "standings" ? <StandingsView groups={groups.groups} standings={groups.standings} /> : null}
+            {activeTab === "bracket" && bracket ? <BracketView bracket={bracket} /> : null}
+          </div>
+        </section>
+      ) : (
+        <EmptyState
+          detail="Matches, standings and the bracket show up here once the organizer publishes them."
+          title="Nothing to show yet."
+        />
+      )}
+
+      {analytics && analytics.gamesPlayed > 0 ? <StatsSection analytics={analytics} tournamentId={tournament.id} /> : null}
+    </div>
+  );
+}
+
+function HeaderAction({
+  onOpen,
+  panelOpen,
+  registration: reg,
+  tournament
+}: {
+  onOpen: () => void;
+  panelOpen: boolean;
+  registration: TournamentRegistrationState;
+  tournament: Tournament;
+}) {
+  if (reg.state === "loading") {
+    return <span aria-hidden="true" className="ui-bone td-cta-bone" />;
+  }
+
+  if (reg.manageableTournamentId) {
+    return (
+      <Link className="ui-button ui-button-primary" href={reg.organizerHref}>
+        Manage tournament
+      </Link>
+    );
+  }
+
+  if (reg.registration) {
+    const status = reg.registration.displayStatus;
+
+    return (
+      <div className="td-cta">
+        <span className={registrationStatusPill(status)}>Registered · {registrationStatusLabel(status)}</span>
+        {!panelOpen ? (
+          <button className={reg.canCheckIn ? "ui-button ui-button-primary" : "ui-button ui-button-ghost"} onClick={onOpen} type="button">
+            {reg.canCheckIn ? "Check in" : "View registration"}
+          </button>
+        ) : null}
+      </div>
+    );
+  }
+
+  if (!reg.acceptsRegistrations) {
+    return null;
+  }
+
+  if (reg.state === "anonymous") {
+    return (
+      <Link className="ui-button ui-button-primary" href={`/login?next=${encodeURIComponent(`/turnirji/${tournament.slug}`)}`}>
+        Sign in to register
+      </Link>
+    );
+  }
+
+  if (reg.state !== "ready" || reg.isOrganizer) {
+    return null;
+  }
+
+  if (!reg.hasTeam) {
+    return (
+      <Link className="ui-button ui-button-ghost" href="/ekipe">
+        Join a team to register
+      </Link>
+    );
+  }
+
+  if (!reg.isCaptain) {
+    return <span className="ui-muted td-cta-note">Only your captain can register {reg.data?.team?.name}.</span>;
+  }
+
+  return panelOpen ? null : (
+    <button className="ui-button ui-button-primary" onClick={onOpen} type="button">
+      Register your team
+    </button>
+  );
+}
+
+function LiveStatus({ live }: { live: ReturnType<typeof useTournamentLiveRefresh> }) {
+  const [now, setNow] = useState(() => Date.now());
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 10_000);
+
+    return () => window.clearInterval(timer);
+  }, []);
+
+  const isFailing = live.status === "error" || live.status === "reconnecting";
+  let label = "Live updates on";
+
+  if (isFailing) {
+    label = "Reconnecting…";
+  } else if (live.lastUpdated) {
+    const seconds = Math.max(0, Math.round((now - live.lastUpdated.getTime()) / 1000));
+    label = seconds < 10 ? "Updated just now" : seconds < 60 ? `Updated ${seconds}s ago` : `Updated ${Math.round(seconds / 60)}m ago`;
+  }
+
+  return (
+    <button
+      className={classNames("ui-button ui-button-quiet ui-button-sm td-live", isFailing && "is-failing")}
+      onClick={() => void live.refreshNow()}
+      title="Refresh now"
+      type="button"
+    >
+      <RefreshCw aria-hidden="true" size={13} />
+      {label}
+    </button>
+  );
+}
+
+function StatsSection({ analytics, tournamentId }: { analytics: TournamentAnalyticsMetric; tournamentId: string }) {
+  const duration = analytics.avgDurationSeconds && analytics.avgDurationSeconds > 0
+    ? `${Math.floor(analytics.avgDurationSeconds / 60)}:${String(Math.round(analytics.avgDurationSeconds % 60)).padStart(2, "0")}`
+    : "—";
+  const stats: Array<[string, string]> = [
+    ["Games analyzed", String(analytics.gamesPlayed)],
+    ["Avg game length", duration],
+    ["Avg KDA", analytics.avgKda > 0 ? analytics.avgKda.toFixed(2) : "—"],
+    ["Heroes picked", String(analytics.heroesPickedCount)]
+  ];
+
+  return (
+    <section className="ui-section">
+      <div className="ui-section-head">
+        <h2 className="ui-section-title">Stats</h2>
+        <Link className="ui-link" href={`/stats?tournamentId=${encodeURIComponent(tournamentId)}`}>Full stats</Link>
+      </div>
+      <div className="ui-card td-stats">
+        {stats.map(([label, value]) => (
+          <div className="ui-stat" key={label}>
+            <span className="ui-label">{label}</span>
+            <strong className="td-stat-value">{value}</strong>
+          </div>
+        ))}
+      </div>
+      {analytics.mostPickedHeroes.length > 0 ? (
+        <p className="ui-muted">
+          Most picked: {analytics.mostPickedHeroes.slice(0, 5).map((hero) => `${hero.localizedName} (${hero.picks})`).join(", ")}
+        </p>
+      ) : null}
+    </section>
+  );
+}

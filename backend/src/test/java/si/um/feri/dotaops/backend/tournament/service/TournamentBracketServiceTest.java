@@ -232,7 +232,7 @@ class TournamentBracketServiceTest {
     @Test
     void nonOrganizerCannotGenerateBracket() {
         when(currentUserProvider.requireActor()).thenReturn(actor(PLAYER_PROFILE_ID, ProfileRole.PLAYER));
-        when(tournamentRepository.canManage(TOURNAMENT_ID, PLAYER_PROFILE_ID, false)).thenReturn(false);
+        when(tournamentRepository.canManage(TOURNAMENT_ID, PLAYER_PROFILE_ID, false)).thenReturn(true);
 
         assertThatThrownBy(() -> service.generateBracket(TOURNAMENT_ID, new GenerateBracketRequest("Playoffs", false)))
                 .isInstanceOf(AccessDeniedException.class)
@@ -331,6 +331,7 @@ class TournamentBracketServiceTest {
                 new TournamentSettings(8, 2, 5, 1, TournamentFormat.SINGLE_ELIMINATION, false, true),
                 0,
                 NOW.minusDays(5),
-                NOW.minusDays(1));
+                NOW.minusDays(1),
+                null);
     }
 }

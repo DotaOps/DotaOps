@@ -1,0 +1,964 @@
+/* /analitika: page layout on top of the ui-* kit. */
+
+.an-page {
+  gap: 24px;
+}
+
+/*
+ * Tables and grids use the whole content area (.page already pads it), not the 1200px cap of .ui-page-wide. Two
+ * classes so this wins over .ui-page-wide whatever order the stylesheets load in. Running text keeps a reading width.
+ */
+.ui-page.an-page {
+  width: 100%;
+}
+
+.an-page .ui-page-subtitle,
+.an-page .ui-section-desc,
+.an-page .ui-empty p {
+  max-width: 75ch;
+}
+
+.an-toolbar {
+  display: grid;
+  gap: 12px;
+}
+
+.an-tabs {
+  max-width: 100%;
+}
+
+.an-tabpanel {
+  display: grid;
+  min-width: 0;
+  gap: 32px;
+}
+
+.an-tabpanel > * {
+  min-width: 0;
+}
+
+/* Filter bar */
+.an-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+}
+
+.an-filter-field {
+  display: grid;
+  gap: 6px;
+  min-width: 160px;
+}
+
+.an-filter-field .ui-input {
+  min-height: 36px;
+}
+
+.an-filter-reset {
+  align-self: flex-end;
+}
+
+.an-filter-note {
+  flex-basis: 100%;
+  margin: 0;
+}
+
+/* Loading and state */
+.an-bone {
+  display: block;
+  height: 160px;
+}
+
+.an-bone-sm {
+  display: block;
+  height: 96px;
+}
+
+.an-bone-stats {
+  display: block;
+  height: 128px;
+}
+
+.an-error {
+  justify-self: start;
+}
+
+.an-note {
+  display: grid;
+  gap: 6px;
+  border-color: rgba(233, 195, 73, 0.35);
+}
+
+.an-note p {
+  margin: 0;
+}
+
+/* Stats */
+.an-stats {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 24px;
+}
+
+.an-stats .ui-stat-value {
+  font-size: 1.875rem;
+}
+
+/* The top hero's name is longer than a number, so it sits beside the icon at a smaller size. */
+.an-stat-hero {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  font-size: 1.25rem;
+  line-height: 1.2;
+}
+
+.an-stat-hero > span:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.an-columns > * {
+  min-width: 0;
+}
+
+/* Half-width tables get a little less padding so they fit without scrolling. */
+.an-columns .an-table th,
+.an-columns .an-table td {
+  padding: 10px 12px;
+}
+
+/* Side-by-side sections start their cards on one line and end them on one line. */
+.an-columns > .ui-section {
+  grid-template-rows: auto minmax(0, 1fr);
+}
+
+/* Hero icons */
+.an-hero-icon {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  overflow: hidden;
+  border-radius: 4px;
+  background: var(--ops-surface-elevated);
+  color: var(--ops-muted);
+  font-size: 0.6875rem;
+  font-weight: 600;
+}
+
+.an-hero-icon img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.an-hero-cell {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+/* .analytics-real-table styles every span in a cell as a sub-label (block, muted, small); keep the icon cell intact. */
+.analytics-real-table td .an-hero-cell {
+  display: inline-flex;
+  margin-top: 0;
+  color: inherit;
+  font-size: inherit;
+}
+
+.analytics-real-table td .an-hero-icon {
+  display: inline-grid;
+  margin-top: 0;
+  font-size: 0.6875rem;
+}
+
+.analytics-real-table td .an-hero-cell-text {
+  margin-top: 0;
+}
+
+/* Tables */
+.an-table th,
+.an-table td {
+  padding: 10px 14px;
+  white-space: nowrap;
+}
+
+.an-table th[scope="row"] {
+  font-weight: 500;
+}
+
+.an-caption {
+  margin: 0;
+  padding: 12px 14px 4px;
+  color: var(--ops-muted);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  text-align: left;
+}
+
+.an-row-selected {
+  background: var(--ops-surface-low);
+}
+
+.an-link-button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ops-text);
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-color: var(--ops-line-soft);
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.an-link-button:hover,
+.an-link-button:focus-visible {
+  text-decoration-color: currentColor;
+}
+
+/* Recent matches: as tall as the Top heroes card next to it (at least 320px), scrolling inside. */
+.an-matches {
+  display: grid;
+  align-content: start;
+  min-height: 320px;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+  contain: size;
+}
+
+.an-match {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 4px 14px;
+  padding: 14px 16px;
+}
+
+/* The icon stands beside all three lines; the stat lines run under the badges. */
+.an-match > .an-hero-icon {
+  grid-row: 1 / span 3;
+  align-self: start;
+}
+
+.an-match-item {
+  list-style: none;
+}
+
+.an-match-item + .an-match-item {
+  border-top: 1px solid var(--ops-line-soft);
+}
+
+/* A tournament game opens its game page: the whole row is the link. */
+.an-match-link {
+  color: inherit;
+  text-decoration: none;
+  transition: background-color 120ms ease;
+}
+
+.an-match-link:hover,
+.an-match-link:focus-visible {
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.an-match-link:hover .an-match-hero,
+.an-match-link:focus-visible .an-match-hero {
+  color: var(--ops-primary);
+}
+
+.an-hero-link {
+  color: inherit;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.an-hero-link:hover,
+.an-hero-link:focus-visible {
+  color: var(--ops-primary);
+}
+
+.an-match-hero {
+  font-weight: 600;
+}
+
+.an-match-badges {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: end;
+  gap: 6px;
+}
+
+/* Win and Loss take the same width, so the pills line up row to row. */
+.an-result {
+  justify-content: center;
+  min-width: 56px;
+}
+
+.an-match-line {
+  grid-column: 2 / -1;
+  font-size: 0.8125rem;
+}
+
+/* Recent form */
+.an-form-card {
+  gap: 12px;
+}
+
+.an-form-sizes {
+  flex: none;
+  flex-wrap: nowrap;
+}
+
+/* A titled block inside a section (Splits under Recent form), spaced like a section of its own. */
+.an-subsection {
+  display: grid;
+  gap: 16px;
+  margin-top: 16px;
+}
+
+.an-form-window {
+  display: grid;
+  gap: 12px;
+}
+
+.an-form-sample {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+/* The window table and the splits table share the label column width, so both read the same way. */
+.an-form-table {
+  table-layout: fixed;
+}
+
+.an-form-table thead th:first-child {
+  width: 34%;
+}
+
+.an-form-table tbody tr:last-child th {
+  border-bottom: 0;
+}
+
+.an-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.an-strip li {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border: 1px solid var(--ops-line-soft);
+  border-radius: 4px;
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.an-strip .is-win {
+  border-color: rgba(110, 231, 168, 0.35);
+  background: var(--ops-green-soft);
+  color: var(--ops-green);
+}
+
+.an-strip .is-loss {
+  border-color: rgba(255, 84, 78, 0.4);
+  background: var(--ops-primary-soft);
+  color: var(--ops-primary);
+}
+
+.an-strip .is-missing {
+  border-style: dashed;
+}
+
+.an-split-flag {
+  margin-left: 8px;
+}
+
+/* Team */
+.an-team-matches > li {
+  display: grid;
+  gap: 4px;
+}
+
+/* Own imports */
+.an-imports-list {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.an-imports-row {
+  display: grid;
+  grid-template-columns: minmax(150px, auto) minmax(110px, auto) auto 1fr;
+  align-items: center;
+  gap: 4px 12px;
+  padding: 10px 16px;
+}
+
+.an-imports-row + .an-imports-row {
+  border-top: 1px solid var(--ops-line-soft);
+}
+
+.an-imports-id {
+  font-variant-numeric: tabular-nums;
+}
+
+.an-imports-row .ui-pill {
+  justify-self: start;
+}
+
+.an-imports-more {
+  justify-self: start;
+}
+
+/*
+ * Older analytics panels (Compare, hero mastery) keep their markup; inside .an-legacy they take the flat look of the
+ * rest of the page.
+ */
+.an-legacy {
+  display: grid;
+  gap: 24px;
+}
+
+.an-legacy .ops-panel {
+  padding: 24px;
+  border: 1px solid var(--ops-line-soft);
+  border-radius: 8px;
+  background: var(--ops-surface);
+  backdrop-filter: none;
+}
+
+.an-legacy .analytics-data-panel::before,
+.an-legacy .ops-card::before {
+  display: none;
+}
+
+.an-legacy .ops-card {
+  background: var(--ops-surface-low);
+}
+
+.an-legacy .section-header .eyebrow {
+  display: none;
+}
+
+.an-legacy .section-header h2 {
+  margin-top: 0;
+  font-size: 1.0625rem;
+  font-weight: 650;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.an-legacy .section-header p:not(.eyebrow) {
+  margin-top: 4px;
+  color: var(--ops-muted);
+  font-size: 0.875rem;
+}
+
+/* Organizer and admin content keeps its own panels; only the spacing follows the page. */
+.an-staff {
+  gap: 24px;
+}
+
+/* The background glow reaches above and below the panels but not past the page's sides (it made the page scroll). */
+.an-staff.real-analytics-dashboard::before {
+  inset: -32px 0;
+}
+
+/* A section's action (a count, a switch, a badge) stays beside the title while there is room and drops under it when
+   there is not, instead of squeezing into a narrow column. */
+.an-page .ui-section-head {
+  flex-wrap: wrap;
+}
+
+.an-page .ui-section-head > div:first-child {
+  flex: 1 1 320px;
+  min-width: 0;
+}
+
+@media (max-width: 860px) {
+  .an-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .an-matches {
+    min-height: 0;
+    max-height: 520px;
+    contain: none;
+  }
+
+  .an-columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 560px) {
+  /* The window buttons go under the heading, and the match list grows with the page instead of scrolling inside it. */
+  [data-testid="personal-form"] > .ui-section-head {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .an-matches {
+    max-height: none;
+    overflow-y: visible;
+  }
+
+  .an-filter-field {
+    flex: 1 1 140px;
+    min-width: 0;
+  }
+
+  /* The tabs fill the row with equal widths; a long label wraps inside its tab instead of pushing a tab to a new row. */
+  .an-tabs {
+    display: flex;
+    width: 100%;
+  }
+
+  .an-tabs .ui-segment {
+    flex: 1 1 0;
+    justify-content: center;
+    padding: 6px 8px;
+    line-height: 1.25;
+    text-align: center;
+  }
+
+  /* The global phone rule hides sideways overflow here, which turns the organizer area into a scroll box with a
+     scrollbar for the glow below it. Nothing overflows sideways any more, so leave it a normal box. */
+  .an-staff.analytics-terminal {
+    overflow: visible;
+  }
+
+  /* Panels inside panels: less padding, so the content keeps most of the width. */
+  .an-page .ui-card,
+  .an-legacy .ops-panel,
+  .an-page .analytics-terminal-panel {
+    padding: 16px;
+  }
+
+  .an-page .ui-card-flush {
+    padding: 0;
+  }
+
+  .an-legacy .ops-panel .ops-panel,
+  .an-page .analytics-terminal-panel .analytics-terminal-panel {
+    padding: 12px;
+  }
+
+  .an-match {
+    grid-template-columns: 40px minmax(0, 1fr);
+  }
+
+  .an-match-badges {
+    grid-column: 2 / -1;
+    justify-content: start;
+  }
+
+  .an-imports-row {
+    grid-template-columns: 1fr auto;
+  }
+
+  .an-imports-note {
+    grid-column: 1 / -1;
+  }
+}
+
+/* Team analytics inside the organizer's tournament drilldown (#169). */
+.an-team-drilldown {
+  display: grid;
+  gap: 16px;
+}
+
+.an-team-drilldown-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.an-team-drilldown-head p {
+  margin: 4px 0 0;
+}
+
+/* Benchmarks (#165): percentile bars and the panel header. */
+.an-bench-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.an-bench-metric {
+  min-width: 220px;
+}
+
+.an-bench-note {
+  margin: 0 0 12px;
+}
+
+.an-bench-head .an-bench-note {
+  flex: 1 1 280px;
+  min-width: 0;
+  margin: 0;
+  text-align: right;
+}
+
+.an-bench-position {
+  font-weight: 400;
+}
+
+.an-bench-pill {
+  margin-left: 8px;
+}
+
+.an-pct {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 140px;
+}
+
+.an-pct-track {
+  position: relative;
+  display: inline-block;
+  width: 96px;
+  height: 6px;
+  border-radius: 999px;
+  background: color-mix(in srgb, currentColor 14%, transparent);
+  overflow: hidden;
+}
+
+.an-pct-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: inherit;
+  background: var(--ops-primary, currentColor);
+}
+
+/*
+ * Responsive tables. A table marked .an-stack turns into one card per row when its box is narrow: the first cell
+ * becomes the card's title and every other cell shows its column name (data-label) above the value. The switch
+ * follows the table's own width (a container query), so a table in a half-width column switches too, not only on a
+ * phone. .an-stack switches at 560px; tables with many or long columns also get .an-stack-wide and switch at 720px.
+ * Values sit in as many columns as fit, each at least --an-stack-cell wide; .an-cell-full takes a whole line.
+ */
+:has(> .an-stack) {
+  container-type: inline-size;
+}
+
+/* As a table: no fixed minimum width, so it does not push past its box when it would fit. */
+.an-stack:is(.analytics-real-table, .ui-table) {
+  min-width: 0;
+}
+
+/* Before a table gives up its table layout it loses some cell padding, and long values may wrap. */
+@container (max-width: 960px) {
+  .an-stack:is(.analytics-real-table, .ui-table) > :is(thead, tbody) > tr > :is(th, td) {
+    padding-right: 10px;
+    padding-left: 10px;
+  }
+
+  .an-stack:is(.analytics-real-table, .ui-table) > tbody > tr > td {
+    white-space: normal;
+  }
+}
+
+/* The card layout; only the queries below switch it on (grid, gap and padding do nothing on a table row). */
+.an-stack > tbody > tr {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--an-stack-cell, 72px)), 1fr));
+  grid-auto-flow: row dense;
+  gap: 10px 16px;
+  padding: 14px 16px;
+}
+
+.an-stack > tbody > tr > :first-child,
+.an-stack > tbody > tr > .an-cell-full {
+  grid-column: 1 / -1;
+}
+
+.an-stack > tbody > tr > td[data-label]::before {
+  display: none;
+  margin-bottom: 2px;
+  color: var(--ops-muted);
+  content: attr(data-label);
+  font-size: 0.75rem;
+  font-weight: 500;
+  line-height: 1.3;
+  text-transform: none;
+}
+
+/* Cells with several lines of text need wider columns. */
+.an-stack-roomy {
+  --an-stack-cell: 112px;
+}
+
+@container (max-width: 560px) {
+  .an-stack:is(.analytics-real-table, .ui-table),
+  .an-stack:is(.analytics-real-table, .ui-table) > tbody,
+  .an-stack:is(.analytics-real-table, .ui-table) > caption {
+    display: block;
+  }
+
+  .an-stack:is(.analytics-real-table, .ui-table) > thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .an-stack:is(.analytics-real-table, .ui-table) > tbody > tr {
+    display: grid;
+  }
+
+  .an-stack:is(.analytics-real-table, .ui-table) > tbody > tr + tr {
+    border-top: 1px solid var(--ops-line-soft);
+  }
+
+  .an-stack:is(.analytics-real-table, .ui-table) > tbody > tr > :is(th, td) {
+    display: block;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    text-align: left;
+    white-space: normal;
+  }
+
+  .an-stack:is(.analytics-real-table, .ui-table) > tbody > tr > :first-child {
+    color: var(--ops-text);
+    font-weight: 600;
+  }
+
+  .an-stack:is(.analytics-real-table, .ui-table) > tbody > tr > td[data-label]::before {
+    display: block;
+  }
+
+  .an-stack:is(.analytics-real-table, .ui-table) > tbody > tr > td:empty {
+    display: none;
+  }
+}
+
+/* The same switch at 720px for .an-stack-wide (keep the two blocks alike). */
+@container (max-width: 720px) {
+  .an-stack-wide:is(.analytics-real-table, .ui-table),
+  .an-stack-wide:is(.analytics-real-table, .ui-table) > tbody,
+  .an-stack-wide:is(.analytics-real-table, .ui-table) > caption {
+    display: block;
+  }
+
+  .an-stack-wide:is(.analytics-real-table, .ui-table) > thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .an-stack-wide:is(.analytics-real-table, .ui-table) > tbody > tr {
+    display: grid;
+  }
+
+  .an-stack-wide:is(.analytics-real-table, .ui-table) > tbody > tr + tr {
+    border-top: 1px solid var(--ops-line-soft);
+  }
+
+  .an-stack-wide:is(.analytics-real-table, .ui-table) > tbody > tr > :is(th, td) {
+    display: block;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    text-align: left;
+    white-space: normal;
+  }
+
+  .an-stack-wide:is(.analytics-real-table, .ui-table) > tbody > tr > :first-child {
+    color: var(--ops-text);
+    font-weight: 600;
+  }
+
+  .an-stack-wide:is(.analytics-real-table, .ui-table) > tbody > tr > td[data-label]::before {
+    display: block;
+  }
+
+  .an-stack-wide:is(.analytics-real-table, .ui-table) > tbody > tr > td:empty {
+    display: none;
+  }
+}
+
+/*
+ * Hero detail (Heroes tab with a hero picked): the same cards, stats and tables as Me. Colour only says good (green)
+ * or bad (red); everything else stays neutral.
+ */
+.an-hero {
+  display: grid;
+  gap: 16px;
+}
+
+.an-hero-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.an-hero-verdict {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px 14px;
+  padding-block: 16px;
+}
+
+.an-hero-verdict p {
+  flex: 1 1 320px;
+  margin: 0;
+  font-size: 0.9375rem;
+}
+
+.an-hero-averages {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 120px), 1fr));
+  gap: 20px 24px;
+}
+
+.an-hero-averages-plain {
+  display: grid;
+}
+
+.an-hero-averages .ui-stat-value {
+  font-size: 1.375rem;
+}
+
+.an-better {
+  color: var(--ops-green);
+}
+
+.an-worse {
+  color: var(--ops-primary);
+}
+
+.ui-table td.an-better,
+.ui-table td.an-worse {
+  font-weight: 600;
+}
+
+.an-verdict-cell {
+  text-align: right;
+}
+
+.an-cell-sub {
+  display: block;
+  margin-top: 2px;
+  color: var(--ops-muted);
+  font-size: 0.75rem;
+  font-weight: 400;
+}
+
+.an-notes {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.an-notes li {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  padding: 14px 20px;
+}
+
+.an-notes li + li {
+  border-top: 1px solid var(--ops-line-soft);
+}
+
+.an-notes p {
+  margin: 0;
+}
+
+.an-sparks {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
+  gap: 16px;
+}
+
+.an-spark {
+  gap: 10px;
+  margin: 0;
+  padding: 16px 20px;
+}
+
+.an-spark figcaption {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.an-spark figcaption strong {
+  font-size: 1.125rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.an-spark svg {
+  width: 100%;
+  height: 56px;
+  overflow: visible;
+}
+
+.an-spark polyline {
+  fill: none;
+  stroke: var(--ops-muted);
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+
+.an-spark line {
+  stroke: var(--ops-muted);
+  stroke-linecap: round;
+  stroke-width: 7;
+  vector-effect: non-scaling-stroke;
+}
+
+.an-spark line.is-win {
+  stroke: var(--ops-green);
+}
+
+.an-spark line.is-loss {
+  stroke: var(--ops-primary);
+}
+
+.an-spark-axis {
+  font-size: 0.75rem;
+}
+
+@media (max-width: 560px) {
+  .an-notes li {
+    flex-direction: column;
+    gap: 8px;
+    padding: 12px 16px;
+  }
+}
+
+/* A picked hero scrolls here; the margin keeps the panel's title clear of the sticky top bar. */
+.an-hero-mastery-anchor {
+  scroll-margin-top: 88px;
+}

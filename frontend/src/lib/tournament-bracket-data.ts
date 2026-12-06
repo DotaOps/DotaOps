@@ -3,6 +3,7 @@ import {
   getApiAuthenticated,
   postApiAuthenticated
 } from "@/lib/api";
+import { tournamentTeamVisual } from "@/lib/tournament-team-ref";
 
 export type BracketSlotSourceType = "manual" | "seed" | "bye" | "winner" | "loser" | "tbd" | "unknown";
 export type BracketMatchStatus = string;
@@ -10,6 +11,8 @@ export type BracketMatchStatus = string;
 export interface BracketSlot {
   isBye: boolean;
   label: string;
+  /** The team's logo; `null` without a team or a logo. */
+  logoUrl: string | null;
   seedNumber: number | null;
   slotNumber: number;
   sourceMatchId: string | null;
@@ -17,6 +20,8 @@ export interface BracketSlot {
   state: "team" | "bye" | "source" | "tbd";
   teamId: string | null;
   teamName: string | null;
+  /** The team's stats page slug; `null` without a team or a slug. */
+  teamSlug: string | null;
 }
 
 export interface BracketMatch {
@@ -131,13 +136,15 @@ function mapSlot(value: unknown, fallbackSlotNumber: number): BracketSlot {
     return {
       isBye: false,
       label: "TBD",
+      logoUrl: null,
       seedNumber: null,
       slotNumber: fallbackSlotNumber,
       sourceMatchId: null,
       sourceType: "tbd",
       state: "tbd",
       teamId: null,
-      teamName: null
+      teamName: null,
+      teamSlug: null
     };
   }
 
@@ -149,17 +156,20 @@ function mapSlot(value: unknown, fallbackSlotNumber: number): BracketSlot {
   const sourceMatchId = nullableText(value.sourceMatchId);
   const isBye = value.bye === true || sourceType === "bye";
   const state = teamName ? "team" : isBye ? "bye" : sourceType === "winner" || sourceType === "loser" ? "source" : "tbd";
+  const visual = tournamentTeamVisual(teamName ? teamRecord : null);
 
   return {
     isBye,
     label: teamName ?? (isBye ? "BYE" : state === "source" ? sourceLabel(sourceType, sourceMatchId) : "TBD"),
+    logoUrl: visual.logoUrl,
     seedNumber,
     slotNumber: numberValue(value.slotNumber ?? value.slot, fallbackSlotNumber),
     sourceMatchId,
     sourceType,
     state,
     teamId,
-    teamName
+    teamName,
+    teamSlug: visual.slug
   };
 }
 
@@ -167,17 +177,20 @@ function fallbackTeamSlot(match: Record<string, unknown>, side: "A" | "B", slotN
   const team = isRecord(match[`team${side}`]) ? match[`team${side}`] as Record<string, unknown> : null;
   const teamId = nullableText(match[`team${side}Id`] ?? team?.id);
   const teamName = nullableText(match[`team${side}Name`] ?? team?.name);
+  const visual = tournamentTeamVisual(teamName ? team : null);
 
   return {
     isBye: false,
     label: teamName ?? "TBD",
+    logoUrl: visual.logoUrl,
     seedNumber: nullableNumber(team?.seedNumber),
     slotNumber,
     sourceMatchId: null,
     sourceType: teamName ? "manual" : "tbd",
     state: teamName ? "team" : "tbd",
     teamId,
-    teamName
+    teamName,
+    teamSlug: visual.slug
   };
 }
 
