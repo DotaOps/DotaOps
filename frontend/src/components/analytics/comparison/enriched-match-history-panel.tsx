@@ -10,7 +10,6 @@ import {
   matchTeamsLabel,
   safeMetricNumber
 } from "@/components/analytics/analytics-formatters";
-import { SectionHeader } from "@/components/section-header";
 import { usePublicGames } from "@/hooks/use-public-games";
 import {
   type AnalyticsMatchHistory,
@@ -140,18 +139,19 @@ export function EnrichedMatchHistoryPanel({
   rightName: string;
 }>) {
   return (
-    <div className="analytics-terminal-panel analytics-data-panel ops-panel">
-      <SectionHeader
-        eyebrow="Recent matches"
-        title="Shared Match History"
-        description="Matches where both compared players appear in normalized analytics data."
-      />
+    <section className="an-subsection">
+      <div className="ui-section-head">
+        <div>
+          <h3 className="ui-section-title">Shared games</h3>
+          <p className="ui-section-desc">Games both players played in, newest first.</p>
+        </div>
+      </div>
       <EnrichedMatchHistoryTable
         fallbackMatches={fallbackMatches}
         leftName={leftName}
         matches={matches}
         rightName={rightName}
       />
-    </div>
+    </section>
   );
 }

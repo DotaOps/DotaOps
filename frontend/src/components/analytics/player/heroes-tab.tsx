@@ -100,7 +100,7 @@ export function HeroesTab({
   selectedHeroId: string | null;
 }>) {
   const heroes = resource.data;
-  const selectedName = heroes?.find((hero) => hero.heroId === selectedHeroId)?.heroName ?? null;
+  const selectedHero = heroes?.find((hero) => hero.heroId === selectedHeroId) ?? null;
 
   return (
     <>
@@ -119,11 +119,12 @@ export function HeroesTab({
         )}
       </Section>
       {selectedHeroId ? (
-        <div className="an-legacy" data-testid="hero-mastery">
+        <div data-testid="hero-mastery">
           <HeroMasteryPanel
             filters={filters}
             heroId={selectedHeroId}
-            heroName={selectedName}
+            heroName={selectedHero?.heroName ?? null}
+            iconUrl={selectedHero?.iconUrl ?? null}
             onClose={() => onSelectHero(null)}
           />
         </div>

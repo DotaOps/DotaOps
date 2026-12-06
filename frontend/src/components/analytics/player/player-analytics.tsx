@@ -256,14 +256,12 @@ export function PlayerAnalytics({
         ) : null}
         {tab === "team" ? <TeamTab filters={resolvedFilters} resource={team} /> : null}
         {tab === "compare" ? (
-          <div className="an-legacy">
-            <PlayerComparisonPanel
-              appliedFilters={{}}
-              currentProfile={profile}
-              currentProfileId={profile?.profileId ?? ""}
-              fallbackPlayers={team.data?.rosterPerformance ?? NO_PLAYERS}
-            />
-          </div>
+          <PlayerComparisonPanel
+            appliedFilters={{}}
+            currentProfile={profile}
+            currentProfileId={profile?.profileId ?? ""}
+            fallbackPlayers={team.data?.rosterPerformance ?? NO_PLAYERS}
+          />
         ) : null}
       </div>
     </div>

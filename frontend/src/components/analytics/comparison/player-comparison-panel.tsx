@@ -3,7 +3,6 @@
 import { ArrowLeftRight } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 
-import { AnalyticsEmptyBlock } from "@/components/analytics/analytics-empty-block";
 import { analyticsErrorMessage } from "@/components/analytics/analytics-errors";
 import { EnrichedMatchHistoryPanel } from "@/components/analytics/comparison/enriched-match-history-panel";
 import {
@@ -18,7 +17,7 @@ import {
 import { PlayerHeroDetailsPanel } from "@/components/analytics/comparison/player-hero-details-panel";
 import { SharedHeroComparisonTable } from "@/components/analytics/comparison/shared-hero-comparison-table";
 import { PlayerComparisonSearch } from "@/components/player-comparison-search";
-import { SectionHeader } from "@/components/section-header";
+import { EmptyState } from "@/components/ui/ui";
 import {
   compareAnalyticsPlayers,
   getMyTeamLookups,
@@ -78,14 +77,15 @@ function PlayerComparisonResult({ comparison }: Readonly<{ comparison: PlayerCom
             <PlayerHeroDetailsPanel heroDetails={comparison.profileAHeroDetails} playerName={nameA} series="A" />
             <PlayerHeroDetailsPanel heroDetails={comparison.profileBHeroDetails} playerName={nameB} series="B" />
           </section>
-          <div className="analytics-terminal-panel analytics-data-panel ops-panel">
-            <SectionHeader
-              eyebrow="Shared hero pool"
-              title="Shared Heroes"
-              description="Heroes both players played, each with their own games."
-            />
+          <section className="an-subsection">
+            <div className="ui-section-head">
+              <div>
+                <h3 className="ui-section-title">Shared heroes</h3>
+                <p className="ui-section-desc">Heroes both players played, each with their own games.</p>
+              </div>
+            </div>
             <SharedHeroComparisonTable heroes={comparison.sharedHeroComparisons} nameA={nameA} nameB={nameB} />
-          </div>
+          </section>
           <EnrichedMatchHistoryPanel
             fallbackMatches={comparison.recentMatches}
             leftName={nameA}
@@ -333,13 +333,17 @@ export function PlayerComparisonPanel({
   }, [appliedFilters.from, appliedFilters.heroId, appliedFilters.limit, appliedFilters.to, appliedFilters.tournamentId, playerAId, playerBId]);
 
   return (
-    <section className="analytics-terminal-panel analytics-data-panel ops-panel">
-      <SectionHeader
-        eyebrow="Player comparison"
-        title="Player vs Player"
-        description="Pick any two players. Teammates are compared on games for your shared team; anyone else on public tournament games."
-      />
-      <div className="cmp-slots">
+    <section className="ui-section cmp-panel">
+      <div className="ui-section-head">
+        <div>
+          <h2 className="ui-section-title">Player vs player</h2>
+          <p className="ui-section-desc">
+            Pick any two players. Teammates are compared on games for your shared team; anyone else on public
+            tournament games.
+          </p>
+        </div>
+      </div>
+      <div className="ui-card cmp-slots">
         <PlayerSlot
           excludedProfileId={playerBId}
           label="Player A"
@@ -379,14 +383,17 @@ export function PlayerComparisonPanel({
           {!playerA ? "Pick Player A." : "Pick Player B: search a name or a team, or click a teammate."}
         </p>
       ) : null}
-      {isComparing ? <p className="analytics-slow-query">Comparing players...</p> : null}
-      {error ? <AnalyticsEmptyBlock title="Player comparison unavailable." detail={error} /> : null}
-      {samePlayerSelected ? (
-        <AnalyticsEmptyBlock
-          title="Select two different players."
-          detail="Player comparison needs distinct Player A and Player B profiles."
-        />
+      {isComparing ? (
+        <p aria-live="polite" className="ui-muted" role="status">
+          Comparing players…
+        </p>
       ) : null}
+      {error ? (
+        <p className="ui-alert ui-alert-error" role="alert">
+          The comparison couldn&apos;t be loaded. {error}
+        </p>
+      ) : null}
+      {samePlayerSelected ? <EmptyState detail="Pick a different player for A or B." title="Pick two different players." /> : null}
       {missingData.length > 0 ? <PlayerCandidateDataWarnings candidates={missingData} /> : null}
       {!error && comparison ? <PlayerComparisonResult comparison={comparison} /> : null}
     </section>
