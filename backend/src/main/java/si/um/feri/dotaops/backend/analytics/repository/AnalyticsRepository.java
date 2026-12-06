@@ -1108,10 +1108,17 @@ public class AnalyticsRepository {
                 """;
     }
 
+    /**
+     * The filters every analytics query shares. A cancelled game or series is never a performance fact, and a time
+     * range places a game only by its canonical played-at time ({@code match_games.started_at}, falling back to
+     * {@code matches.started_at}), never by when it was scheduled or created (analytics plan, section 7).
+     */
     static QueryParts filteredWhere(AnalyticsFilters filters, String playerAlias, String matchAlias) {
         List<String> clauses = new ArrayList<>();
         List<Object> parameters = new ArrayList<>();
-        String analyticsTimestamp = analyticsTimestampExpression("mg", matchAlias);
+        String analyticsTimestamp = "coalesce(mg.started_at, " + matchAlias + ".started_at)";
+        clauses.add("(mg.id is null or mg.status <> 'cancelled')");
+        clauses.add(matchAlias + ".status <> 'cancelled'");
 
         if (filters.tournamentId() != null) {
             clauses.add(matchAlias + ".tournament_id = ?");
@@ -1136,10 +1143,6 @@ public class AnalyticsRepository {
         if (filters.to() != null) {
             clauses.add(analyticsTimestamp + " < ?");
             parameters.add(filters.to());
-        }
-
-        if (clauses.isEmpty()) {
-            return new QueryParts("", parameters);
         }
 
         return new QueryParts(" and " + String.join(" and ", clauses) + "\n", parameters);
