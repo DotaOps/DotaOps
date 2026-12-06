@@ -28,7 +28,7 @@ function teamBenchmarksErrorMessage(error: unknown) {
       case 401:
         return "Your session expired. Sign in again.";
       case 403:
-        return "You can only see benchmarks for your own team, or for teams in tournaments you manage.";
+        return "You can only see benchmarks for your own team.";
       case 404:
         return "This team or tournament no longer exists.";
       default:

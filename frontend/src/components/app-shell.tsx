@@ -42,7 +42,7 @@ const navItems: Array<{
   { href: "/stats", label: "Stats", icon: Table2 },
   { href: "/organizator", label: "Organizer", icon: Brackets, organizerOnly: true },
   { href: "/ekipe", label: "My Team", icon: UsersRound, hideForOrganizer: true },
-  { href: "/analitika", label: "Analytics", icon: BarChart3 },
+  { href: "/analitika", label: "Analytics", icon: BarChart3, hideForOrganizer: true },
   { href: "/draft-simulation", label: "Draft Simulation", icon: Swords },
   { href: "/profile", label: "Profile", icon: UserRound },
   { href: "/admin/audit", label: "Audit Log", icon: ScrollText, adminOnly: true }

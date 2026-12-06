@@ -186,10 +186,10 @@ Standalone igra je dovoljena samo v dokumentiranem self Personal Analytics konte
 | Personal Analytics | normalizirani `match_games` + lastni `match_players` | DA, samo self in brez application-only filtra | natančen `profile_id`; team/tournament linkage le, ko je tak filter zahtevan | self | analytics-ready igra, znan izid za outcome metrike |
 | Hero Mastery | Personal source + internal `heroes` | DA, samo self | `profile_id` + `hero_id`; application linkage za team/tournament filter | self | analytics-ready igra; najmanjši sample za interpretacijo |
 | Player Compare | isti simetrični application/public dataset za A in B | NE za DotaOps 1.0 comparison dataset | oba `profile_id` + eksplicitno dovoljen shared/application/public scope | authenticated po security object scope-u | samo primerljive, outcome-eligible igre |
-| Team Compare | application-linked normalizirane igre | NE | obe ekipi + game/match linkage; tournament linkage, ko je scope turnirski | public-safe, član dovoljenega scope-a, manager ali admin | obe strani uporabljata isti lifecycle in časovni scope |
-| Team Analytics | application-linked normalizirane igre | NE | `team_id` + `match_game → match`; tournament za tournament team scope | active member/captain, manager v managed tournamentu ali public aggregate | outcome-eligible game; series metrika zahteva veljaven match rezultat |
-| Tournament Analytics | application-linked normalizirane igre | NE | `match_game → match → tournament` | public za public-eligible turnir ali manager/admin | public lifecycle + eligible completed game/result |
-| Organizer Analytics | application-linked performance in ločen operational coverage vir | NE | managed `tournament_id`; import mora biti povezan z njegovim match/game objektom | organizer manage capability ali admin | performance in operational lifecycle se ne mešata |
+| Team Compare | application-linked normalizirane igre | NE | obe ekipi + game/match linkage; tournament linkage, ko je scope turnirski | public-safe, član dovoljenega scope-a ali admin | obe strani uporabljata isti lifecycle in časovni scope |
+| Team Analytics | application-linked normalizirane igre | NE | `team_id` + `match_game → match`; tournament za tournament team scope | active member/captain, admin v izbranem turnirju ali public aggregate | outcome-eligible game; series metrika zahteva veljaven match rezultat |
+| Tournament Analytics | application-linked normalizirane igre | NE | `match_game → match → tournament` | public za public-eligible turnir ali admin | public lifecycle + eligible completed game/result |
+| Organizer Analytics | application-linked performance in ločen operational coverage vir | NE | managed `tournament_id`; import mora biti povezan z njegovim match/game objektom | samo admin (od 6. 12. 2026; organizer nima analitike) | performance in operational lifecycle se ne mešata |
 | Public Player Analytics | public-eligible application agregat | NE | `profile_id` + application tournament linkage | public, minimal disclosure | public tournament lifecycle + outcome-eligible igra |
 | Public Team Analytics | public-eligible application agregat | NE | internal `team_id` + application linkage | public, minimal disclosure | public tournament lifecycle + outcome-eligible igra |
 | Public Hero Analytics | public-eligible application agregat | NE | internal `hero_id` + application linkage | public, agregat | public tournament lifecycle + outcome-eligible igra |
@@ -246,11 +246,11 @@ Player Compare mora eksplicitno določiti:
 Pravila:
 
 1. Samo trenutno skupno aktivno članstvo ne dovoljuje celotne zasebne zgodovine Player B.
-2. Protected primerjava uporablja eksplicitno dovoljen shared application scope, na primer konkretno ekipo ali managed tournament, oziroma privacy-approved public scope.
+2. Protected primerjava uporablja eksplicitno dovoljen shared application scope, na primer konkretno ekipo, oziroma privacy-approved public scope.
 3. Standalone podatki drugega igralca niso dovoljeni brez ločenega opt-in/consent produkta. DotaOps 1.0 takega modela ne predpostavlja.
 4. Ker morata imeti A in B isto dataset pravilo, self standalone igre prav tako ne vstopijo v primerjavo z drugim igralcem.
 5. Public-safe primerjava uporablja samo application-linked public-eligible agregate in ne razkrije protected match historyja.
-6. Organizer primerjava zahteva konkreten managed `tournamentId`; admin uporabi namenski auditiran scope.
+6. Organizer od 6. 12. 2026 ne primerja (`403`); admin uporabi namenski auditiran scope.
 7. Vsaka metrika vrne sample size. Trenutna opozorilna minimuma petih iger na igralca in treh iger na igralca za shared hero sta začetna interpretacijska praga, ne dovoljenje za primerjavo neprimerljivih cohortov.
 
 Protected all-history primerjava zaradi teammate relacije je odpravljena v tasku 07 / #146: teammate primerjava je omejena na igre, odigrane za skupno aktivno ekipo. Ločene A/B metrike, `summary` s sample/coverage stanjem in eksplicitno stanje brez skupnega scope-a so implementirani v task 28 / #167 (Compare V2).
@@ -259,7 +259,7 @@ Protected all-history primerjava zaradi teammate relacije je odpravljena v tasku
 
 Team Compare je application-scoped in zahteva dva različna internal team ID-ja. Za obe ekipi veljajo isti tournament, time, hero, lifecycle in visibility filtri.
 
-- Zasebna primerjava je dovoljena samo z object scope-om, ki dovoljuje podatke obeh ekip, na primer organizerju znotraj managed tournamenta ali adminu.
+- Zasebna primerjava je dovoljena samo z object scope-om, ki dovoljuje podatke obeh ekip, na primer adminu. Organizer od 6. 12. 2026 ne primerja.
 - Aktivni član ene ekipe ne dobi avtomatsko private zgodovine druge ekipe; brez širšega dovoljenja je primerjava public-safe.
 - Standalone igre in provider team identiteta niso dovoljene.
 - Team A in Team B morata ostati dve ločeni seriji v vseh metrikah, tudi pri hero podatkih.
@@ -281,7 +281,7 @@ match_player → match_game → match
 OpenDota provider team ID ali stran Radiant/Dire brez DotaOps `team_id` ne zadostujeta.
 
 - Protected Team Analytics je dovoljen aktivnemu članu konkretne ekipe; Captain je capability te ekipe, ne globalna pravica do drugih ekip.
-- Organizer vidi team podatke samo znotraj konkretnega managed tournamenta.
+- Admin vidi team podatke samo znotraj konkretnega turnirja. Organizer od 6. 12. 2026 nima team analitike (`403`).
 - Public Team Analytics vsebuje samo minimalne agregate public-eligible tekem.
 - `profileId` je lahko roster drilldown samo, če je profil član oziroma registriran participant znotraj dovoljenega team/tournament scope-a.
 - `tournamentId` zoži Team Analytics na application tekme te ekipe v tem turnirju.
@@ -309,6 +309,11 @@ Standalone Dota match ne dobi tournament scope-a samo zato, ker ga je uvozil org
 - Scheduled/live/cancelled matchi so lahko del operativnega tournament schedule-a, vendar niso avtomatsko performance facts.
 
 ## 11. Organizer Analytics scope
+
+**Dopolnitev 6. 12. 2026:** organizer vodi turnirje in nima analitike, ker ni igralec. Organizer Analytics endpointa
+(`/api/organizer/analytics` in `/api/organizer/tournaments/{id}/analytics`) sta samo za admina; organizer dobi `403`
+tudi na Team Analytics, team benchmarkih in Compare (pravilo v Springu in v servisih). Javne statistike ostanejo
+odprte vsem. Spodnja pravila zdaj opisujejo admin pogled; manage capability ostane pravilo za upravljanje turnirja.
 
 Organizer Analytics ne pomeni globalnega organizer dostopa. Actor vidi samo turnirje, za katere ima dokazano manage capability.
 

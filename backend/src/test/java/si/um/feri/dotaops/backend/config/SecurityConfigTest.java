@@ -4,6 +4,7 @@ import java.time.Instant;
 import java.nio.charset.StandardCharsets;
 import java.net.URI;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -363,6 +364,24 @@ class SecurityConfigTest {
                         .header("Authorization", bearerToken(PLAYER_AUTH_USER_ID)))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.code").value("FORBIDDEN"));
+    }
+
+    @Test
+    void organizerCannotUseAnyAnalyticsEndpoint() throws Exception {
+        // Organizers run tournaments and get no analytics (6 December 2026); players and admins keep their routes.
+        String id = "77777777-7777-4777-8777-777777777777";
+        for (String path : List.of(
+                "/api/organizer/analytics",
+                "/api/organizer/tournaments/" + id + "/analytics",
+                "/api/teams/" + id + "/analytics",
+                "/api/teams/" + id + "/benchmarks",
+                "/api/analytics/compare/teams",
+                "/api/analytics/compare/players",
+                "/api/analytics/compare/players/candidates")) {
+            mockMvc.perform(get(path).header("Authorization", bearerToken(ORGANIZER_AUTH_USER_ID)))
+                    .andExpect(status().isForbidden())
+                    .andExpect(jsonPath("$.code").value("FORBIDDEN"));
+        }
     }
 
     @Test

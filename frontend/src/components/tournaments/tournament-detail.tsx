@@ -192,7 +192,7 @@ export function TournamentDetail({
         />
       )}
 
-      {analytics && analytics.gamesPlayed > 0 ? <StatsSection analytics={analytics} /> : null}
+      {analytics && analytics.gamesPlayed > 0 ? <StatsSection analytics={analytics} tournamentId={tournament.id} /> : null}
     </div>
   );
 }
@@ -302,7 +302,7 @@ function LiveStatus({ live }: { live: ReturnType<typeof useTournamentLiveRefresh
   );
 }
 
-function StatsSection({ analytics }: { analytics: TournamentAnalyticsMetric }) {
+function StatsSection({ analytics, tournamentId }: { analytics: TournamentAnalyticsMetric; tournamentId: string }) {
   const duration = analytics.avgDurationSeconds && analytics.avgDurationSeconds > 0
     ? `${Math.floor(analytics.avgDurationSeconds / 60)}:${String(Math.round(analytics.avgDurationSeconds % 60)).padStart(2, "0")}`
     : "—";
@@ -317,7 +317,7 @@ function StatsSection({ analytics }: { analytics: TournamentAnalyticsMetric }) {
     <section className="ui-section">
       <div className="ui-section-head">
         <h2 className="ui-section-title">Stats</h2>
-        <Link className="ui-link" href="/analitika">Full analytics</Link>
+        <Link className="ui-link" href={`/stats?tournamentId=${encodeURIComponent(tournamentId)}`}>Full stats</Link>
       </div>
       <div className="ui-card td-stats">
         {stats.map(([label, value]) => (

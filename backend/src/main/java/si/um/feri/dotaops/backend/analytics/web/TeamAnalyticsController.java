@@ -16,7 +16,7 @@ import si.um.feri.dotaops.backend.analytics.service.BenchmarkService;
 import si.um.feri.dotaops.backend.analytics.service.TeamAnalyticsService;
 import si.um.feri.dotaops.backend.common.api.ApiResponse;
 
-/** Team Analytics V1 (#169): a member's own team, or a team inside a tournament the organizer manages. */
+/** Team Analytics V1 (#169): a member's own team, or (admin) a team inside one tournament. Organizers get none. */
 @RestController
 @RequestMapping("/api/teams")
 public class TeamAnalyticsController {

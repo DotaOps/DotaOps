@@ -49,7 +49,6 @@ import si.um.feri.dotaops.backend.auth.domain.ProfileRole;
 import si.um.feri.dotaops.backend.auth.service.CurrentUserProvider;
 import si.um.feri.dotaops.backend.common.error.BadRequestException;
 import si.um.feri.dotaops.backend.common.error.ResourceNotFoundException;
-import si.um.feri.dotaops.backend.tournament.repository.TournamentRepository;
 
 @Service
 public class AnalyticsComparisonService {
@@ -65,7 +64,6 @@ public class AnalyticsComparisonService {
     private static final String SERIES_A = "A";
     private static final String SERIES_B = "B";
     private static final String SCOPE_ADMIN = "ADMIN";
-    private static final String SCOPE_MANAGED_TOURNAMENT = "MANAGED_TOURNAMENT";
     private static final String SCOPE_SHARED_TEAM = "SHARED_TEAM";
     private static final String SCOPE_PUBLIC = "PUBLIC";
     private static final Pattern OPENDOTA_PLAYER_URL_PATTERN =
@@ -74,20 +72,17 @@ public class AnalyticsComparisonService {
     private final AnalyticsQueryService analyticsQueryService;
     private final AnalyticsComparisonRepository comparisonRepository;
     private final AnalyticsLookupRepository lookupRepository;
-    private final TournamentRepository tournamentRepository;
     private final CurrentUserProvider currentUserProvider;
 
     public AnalyticsComparisonService(
             AnalyticsQueryService analyticsQueryService,
             AnalyticsComparisonRepository comparisonRepository,
             AnalyticsLookupRepository lookupRepository,
-            TournamentRepository tournamentRepository,
             CurrentUserProvider currentUserProvider
     ) {
         this.analyticsQueryService = analyticsQueryService;
         this.comparisonRepository = comparisonRepository;
         this.lookupRepository = lookupRepository;
-        this.tournamentRepository = tournamentRepository;
         this.currentUserProvider = currentUserProvider;
     }
 
@@ -102,7 +97,7 @@ public class AnalyticsComparisonService {
         }
 
         AuthenticatedActor actor = currentUserProvider.requireActor();
-        ComparisonAccess access = teamComparisonAccess(actor, teamAId, teamBId, requestedFilters);
+        ComparisonAccess access = teamComparisonAccess(actor, teamAId, teamBId);
         AnalyticsFilters filters = new AnalyticsFilters(
                 requestedFilters.tournamentId(),
                 null,
@@ -521,19 +516,10 @@ public class AnalyticsComparisonService {
         return values == null ? List.of() : values;
     }
 
-    private ComparisonAccess teamComparisonAccess(
-            AuthenticatedActor actor,
-            UUID teamAId,
-            UUID teamBId,
-            AnalyticsFilters filters
-    ) {
+    private ComparisonAccess teamComparisonAccess(AuthenticatedActor actor, UUID teamAId, UUID teamBId) {
         UUID profileId = actor.requireProfileId();
         if (actor.isAdmin()) {
             return ComparisonAccess.adminScope();
-        }
-        if (actor.role() == ProfileRole.ORGANIZER) {
-            requireOrganizerTournamentScope(actor, filters.tournamentId());
-            return ComparisonAccess.managedTournamentScope();
         }
         if (actor.role() == ProfileRole.PLAYER
                 && (lookupRepository.isActiveTeamMember(teamAId, profileId)
@@ -553,10 +539,6 @@ public class AnalyticsComparisonService {
         UUID profileId = actor.requireProfileId();
         if (actor.isAdmin()) {
             return ComparisonAccess.adminScope();
-        }
-        if (actor.role() == ProfileRole.ORGANIZER) {
-            requireOrganizerTournamentScope(actor, filters.tournamentId());
-            return ComparisonAccess.managedTournamentScope();
         }
         if (actor.role() == ProfileRole.PLAYER) {
             Optional<UUID> sharedTeam = sharedTeamScope(
@@ -610,17 +592,6 @@ public class AnalyticsComparisonService {
                     limit);
         }
 
-        if (actor.role() == ProfileRole.ORGANIZER) {
-            requireOrganizerTournamentScope(actor, filters.tournamentId());
-            return (query, exact, limit) -> lookupRepository.findAnalyzedPlayerComparisonCandidates(
-                    null,
-                    query,
-                    filters,
-                    false,
-                    exact,
-                    limit);
-        }
-
         if (actor.role() == ProfileRole.PLAYER
                 && filters.teamId() != null
                 && lookupRepository.isActiveTeamMember(filters.teamId(), profileId)) {
@@ -658,15 +629,6 @@ public class AnalyticsComparisonService {
         return normalized;
     }
 
-    private void requireOrganizerTournamentScope(AuthenticatedActor actor, UUID tournamentId) {
-        if (tournamentId == null) {
-            throw new BadRequestException("Organizer comparisons require tournamentId.");
-        }
-        if (!tournamentRepository.canManage(tournamentId, actor.requireProfileId(), actor.isAdmin())) {
-            throw new AccessDeniedException("Only tournament organizers can compare private tournament analytics.");
-        }
-    }
-
     @FunctionalInterface
     private interface CandidateSearch {
         List<AnalyticsLookupRepository.PlayerComparisonCandidate> find(String query, boolean exact, int limit);
@@ -682,10 +644,6 @@ public class AnalyticsComparisonService {
             return new ComparisonAccess(SCOPE_ADMIN, ACCESS_SCOPE_PROTECTED, false, null);
         }
 
-        static ComparisonAccess managedTournamentScope() {
-            return new ComparisonAccess(SCOPE_MANAGED_TOURNAMENT, ACCESS_SCOPE_PROTECTED, false, null);
-        }
-
         static ComparisonAccess teamScope(UUID teamId) {
             return new ComparisonAccess(SCOPE_SHARED_TEAM, ACCESS_SCOPE_PROTECTED, false, teamId);
         }
@@ -697,7 +655,6 @@ public class AnalyticsComparisonService {
         ComparisonScopeResponse scopeResponse(AnalyticsFilters filters) {
             String description = switch (kind) {
                 case SCOPE_ADMIN -> "All tournament games (admin).";
-                case SCOPE_MANAGED_TOURNAMENT -> "Games in your managed tournament.";
                 case SCOPE_SHARED_TEAM -> "Only games played for your shared team.";
                 default -> "Public tournament games only.";
             };

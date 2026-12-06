@@ -399,7 +399,7 @@ export interface AnalyticsComparisonFiltersResponse {
 export interface ComparisonScope {
   accessScope: string;
   description: string;
-  kind: "ADMIN" | "MANAGED_TOURNAMENT" | "PUBLIC" | "SHARED_TEAM" | string;
+  kind: "ADMIN" | "PUBLIC" | "SHARED_TEAM" | string;
   teamId: string | null;
   tournamentId: string | null;
 }

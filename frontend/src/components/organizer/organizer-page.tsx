@@ -117,7 +117,7 @@ export function OrganizerPage({ initialTournaments }: { initialTournaments?: Org
 
     if (!tournament) {
       return (
-        <div className="ui-page org">
+        <div className="ui-page ui-page-full org">
           <EmptyState
             action={
               <a className="ui-button ui-button-ghost" href="/organizator" onClick={back}>
@@ -177,7 +177,7 @@ function CreateTournament({
   }
 
   return (
-    <div className="ui-page org">
+    <div className="ui-page ui-page-full org">
       <a className="ui-link org-back" href="/organizator" onClick={onBack}>
         <ArrowLeft aria-hidden="true" size={14} /> All tournaments
       </a>
@@ -212,7 +212,7 @@ function AccessState({ onRetry, state }: { onRetry?: () => void; state: Exclude<
   }[state];
 
   return (
-    <div className="ui-page org">
+    <div className="ui-page ui-page-full org">
       <EmptyState
         action={
           state === "login" ? (
@@ -234,7 +234,7 @@ function AccessState({ onRetry, state }: { onRetry?: () => void; state: Exclude<
 
 export function OrganizerLoading() {
   return (
-    <div aria-busy="true" aria-label="Loading tournaments" className="ui-page org" role="status">
+    <div aria-busy="true" aria-label="Loading tournaments" className="ui-page ui-page-full org" role="status">
       <span aria-hidden="true" className="ui-bone org-title-bone" />
       <div className="ui-card ui-card-flush org-list">
         {[0, 1, 2, 3].map((index) => (

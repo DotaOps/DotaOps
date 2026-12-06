@@ -5,13 +5,14 @@
  * use, each side's own sample, and clear empty and small-sample states.
  *
  * The player tests stub the lookups and `/api/analytics/compare/players` to the contract in
- * docs/backend-analytics-api.md. The organizer tests need an organizer who manages a tournament with analysed games
- * (the replayed 2026 season works); one of them stubs `/api/analytics/compare/teams` for the empty state.
+ * docs/backend-analytics-api.md. The team tests run in the admin drilldown (organizers get no analytics since
+ * 6 December 2026), so they need CYPRESS_DEMO_ADMIN_EMAIL and a tournament with analysed games (the replayed 2026 season
+ * works) and skip themselves without it; one of them stubs `/api/analytics/compare/teams` for the empty state.
  */
 
 const demoPassword = String(Cypress.env("DEMO_PASSWORD"));
 const demoPlayerEmail = String(Cypress.env("DEMO_PLAYER_EMAIL"));
-const demoOrganizerEmail = String(Cypress.env("DEMO_ORGANIZER_EMAIL"));
+const demoAdminEmail = String(Cypress.env("DEMO_ADMIN_EMAIL") ?? "");
 
 const COMPARE_PLAYERS_URL = /\/api\/analytics\/compare\/players(\?|$)/;
 const COMPARE_TEAMS_URL = /\/api\/analytics\/compare\/teams(\?|$)/;
@@ -212,9 +213,15 @@ describe("player compare", () => {
   });
 });
 
-describe("organizer team compare", () => {
+describe("admin team compare", () => {
+  before(function () {
+    if (!demoAdminEmail) {
+      this.skip();
+    }
+  });
+
   beforeEach(() => {
-    login(demoOrganizerEmail);
+    login(demoAdminEmail);
   });
 
   function openDrilldown() {
@@ -230,7 +237,7 @@ describe("organizer team compare", () => {
     cy.wait("@compareTeams", { timeout: 60_000 }).its("response.statusCode").should("eq", 200);
 
     cy.get('[data-testid="comparison-summary"]').should("be.visible");
-    cy.get('[data-testid="comparison-scope"]').should("contain.text", "Managed tournament");
+    cy.get('[data-testid="comparison-scope"]').should("contain.text", "Admin");
     cy.get('[data-testid="comparison-side-a"]').invoke("text").should("match", /\d+ games?/);
 
     cy.get('[data-testid="team-compare-a"]').find("option:selected").invoke("text").then((teamA) => {

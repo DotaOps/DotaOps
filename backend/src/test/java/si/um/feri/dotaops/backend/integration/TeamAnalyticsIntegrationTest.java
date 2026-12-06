@@ -24,8 +24,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 /**
  * Team Analytics V1 (#169) on a real database. A player who moved from team T to team U keeps their T games in T's
- * history and does not bring them to U; standalone games never count; members read only their own team and organizers
- * only inside a tournament they manage.
+ * history and does not bring them to U; standalone games never count; members read only their own team, admins a team
+ * inside one tournament, and organizers nothing, not even in a tournament they manage (6 December 2026).
  */
 @SpringBootTest(classes = si.um.feri.dotaops.backend.BackendApplication.class)
 @AutoConfigureMockMvc
@@ -45,6 +45,7 @@ class TeamAnalyticsIntegrationTest extends PostgresIntegrationTestSupport {
     private UUID movedAuth;
     private UUID outsiderAuth;
     private UUID organizerAuth;
+    private UUID adminAuth;
     private UUID member;
     private UUID moved;
     private UUID teamT;
@@ -62,10 +63,12 @@ class TeamAnalyticsIntegrationTest extends PostgresIntegrationTestSupport {
         movedAuth = UUID.randomUUID();
         outsiderAuth = UUID.randomUUID();
         organizerAuth = UUID.randomUUID();
+        adminAuth = UUID.randomUUID();
         member = upsertProfile(memberAuth, "player");
         moved = upsertProfile(movedAuth, "player");
         upsertProfile(outsiderAuth, "player");
         UUID organizer = upsertProfile(organizerAuth, "organizer");
+        upsertProfile(adminAuth, "admin");
         UUID opponentPlayer = upsertProfile(UUID.randomUUID(), "player");
         List<UUID> heroes = jdbcTemplate.queryForList(
                 "select id from public.heroes order by dota_hero_id limit 3", UUID.class);
@@ -157,20 +160,28 @@ class TeamAnalyticsIntegrationTest extends PostgresIntegrationTestSupport {
     }
 
     @Test
-    void organizerSeesATeamOnlyInsideATournamentTheyManage() throws Exception {
+    void organizerIsRefusedEvenInsideATournamentTheyManage() throws Exception {
         mockMvc.perform(get("/api/teams/{teamId}/analytics", teamT)
                         .param("tournamentId", firstTournament.toString())
                         .header("Authorization", bearer(organizerAuth)))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(get("/api/teams/{teamId}/benchmarks", teamT)
+                        .param("tournamentId", firstTournament.toString())
+                        .header("Authorization", bearer(organizerAuth)))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void adminSeesATeamOnlyInsideOneTournament() throws Exception {
+        mockMvc.perform(get("/api/teams/{teamId}/analytics", teamT)
+                        .param("tournamentId", firstTournament.toString())
+                        .header("Authorization", bearer(adminAuth)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.scope.access").value("organizer"))
                 .andExpect(jsonPath("$.data.scope.tournamentId").value(firstTournament.toString()))
                 .andExpect(jsonPath("$.data.summary.games").value(3));
-        mockMvc.perform(get("/api/teams/{teamId}/analytics", teamT).header("Authorization", bearer(organizerAuth)))
+        mockMvc.perform(get("/api/teams/{teamId}/analytics", teamT).header("Authorization", bearer(adminAuth)))
                 .andExpect(status().isBadRequest());
-        mockMvc.perform(get("/api/teams/{teamId}/analytics", teamU)
-                        .param("tournament_id", secondTournament.toString())
-                        .header("Authorization", bearer(organizerAuth)))
-                .andExpect(status().isForbidden());
     }
 
     @Test

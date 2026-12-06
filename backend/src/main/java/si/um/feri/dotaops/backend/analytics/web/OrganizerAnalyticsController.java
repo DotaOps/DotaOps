@@ -19,6 +19,10 @@ import si.um.feri.dotaops.backend.analytics.domain.AnalyticsScopeRequest;
 import si.um.feri.dotaops.backend.analytics.service.RoleBasedAnalyticsService;
 import si.um.feri.dotaops.backend.common.api.ApiResponse;
 
+/**
+ * Tournament operations analytics. Admin-only since 6 December 2026 (organizers get no analytics); the paths keep the
+ * {@code /api/organizer} prefix the admin analytics page already calls.
+ */
 @Validated
 @RestController
 @RequestMapping("/api/organizer")

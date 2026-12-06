@@ -51,6 +51,7 @@ class BenchmarkIntegrationTest extends PostgresIntegrationTestSupport {
     private UUID memberAuth;
     private UUID outsiderAuth;
     private UUID organizerAuth;
+    private UUID adminAuth;
     private UUID soloAuth;
     private List<UUID> heroes;
 
@@ -59,9 +60,11 @@ class BenchmarkIntegrationTest extends PostgresIntegrationTestSupport {
         String suffix = Long.toString(ThreadLocalRandom.current().nextLong(1_000_000L, 9_999_999L));
         heroes = jdbcTemplate.queryForList("select id from public.heroes order by dota_hero_id limit 10", UUID.class);
         organizerAuth = UUID.randomUUID();
+        adminAuth = UUID.randomUUID();
         outsiderAuth = UUID.randomUUID();
         soloAuth = UUID.randomUUID();
         UUID organizer = upsertProfile(organizerAuth, "organizer");
+        upsertProfile(adminAuth, "admin");
         upsertProfile(outsiderAuth, "player");
 
         tournament = jdbcTemplate.queryForObject(
@@ -121,10 +124,10 @@ class BenchmarkIntegrationTest extends PostgresIntegrationTestSupport {
     }
 
     @Test
-    void organizerSeesTheTeamRankedAgainstTheSamePositionWithMidRankTies() throws Exception {
+    void adminSeesTheTeamRankedAgainstTheSamePositionWithMidRankTies() throws Exception {
         mockMvc.perform(get("/api/teams/{teamId}/benchmarks", teams.get(0))
                         .param("tournamentId", tournament.toString())
-                        .header("Authorization", bearer(organizerAuth)))
+                        .header("Authorization", bearer(adminAuth)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.scope.access").value("organizer"))
                 .andExpect(jsonPath("$.data.minimumCohort").value(8))
@@ -144,8 +147,13 @@ class BenchmarkIntegrationTest extends PostgresIntegrationTestSupport {
                 .andExpect(jsonPath("$.data.players[1].metrics[8].value").isEmpty())
                 .andExpect(jsonPath("$.data.players[1].metrics[8].percentile").isEmpty())
                 .andExpect(jsonPath("$.data.players[1].metrics[8].state").value("INSUFFICIENT_DATA"));
-        mockMvc.perform(get("/api/teams/{teamId}/benchmarks", teams.get(0)).header("Authorization", bearer(organizerAuth)))
+        mockMvc.perform(get("/api/teams/{teamId}/benchmarks", teams.get(0)).header("Authorization", bearer(adminAuth)))
                 .andExpect(status().isBadRequest());
+        // Organizers get no analytics (6 December 2026), not even for a tournament they manage.
+        mockMvc.perform(get("/api/teams/{teamId}/benchmarks", teams.get(0))
+                        .param("tournamentId", tournament.toString())
+                        .header("Authorization", bearer(organizerAuth)))
+                .andExpect(status().isForbidden());
     }
 
     @Test
