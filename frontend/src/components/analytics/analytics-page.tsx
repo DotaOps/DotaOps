@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState } from "react";
 
 import { PanelLoading } from "@/components/analytics/personal/personal-panel-states";
@@ -83,7 +84,12 @@ export function AnalyticsPage({
         <div className="ui-page ui-page-wide an-page">
           <PageHeader title="Analytics" />
           <EmptyState
-            detail="Analytics are available for player, organizer and admin accounts."
+            action={
+              <Link className="ui-button ui-button-ghost ui-button-sm" href="/stats">
+                Open public stats
+              </Link>
+            }
+            detail="Analytics are available for player, organizer and admin accounts. Hero, player and team stats of public tournaments are open to everyone."
             title="Analytics aren't available for this account."
           />
         </div>

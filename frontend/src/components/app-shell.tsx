@@ -8,6 +8,7 @@ import {
   Menu,
   ScrollText,
   Swords,
+  Table2,
   Trophy,
   UserPlus,
   UserRound,
@@ -38,6 +39,7 @@ const navItems: Array<{
 }> = [
   { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
   { href: "/turnirji", label: "Tournaments", icon: Trophy },
+  { href: "/stats", label: "Stats", icon: Table2 },
   { href: "/organizator", label: "Organizer", icon: Brackets, organizerOnly: true },
   { href: "/ekipe", label: "My Team", icon: UsersRound, hideForOrganizer: true },
   { href: "/analitika", label: "Analytics", icon: BarChart3 },
@@ -52,6 +54,7 @@ const publicContentNavItems: Array<{
   label: string;
 }> = [
   { href: "/turnirji", label: "Tournaments", icon: Trophy },
+  { href: "/stats", label: "Stats", icon: Table2 },
   { href: "/draft-simulation", label: "Draft Simulation", icon: Swords },
   { href: "/login", label: "Login", icon: LogIn },
   { href: "/register", label: "Register", icon: UserPlus }
