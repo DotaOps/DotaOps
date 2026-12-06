@@ -175,7 +175,7 @@ Trust-boundary pravila:
 
 Backend mora uporabljati najmanj privilegirano strežniško DB identiteto. Tudi kadar trenutna JDBC identiteta tehnično obide RLS, mora Spring pred repository klicem uveljaviti isto ali strožjo application pogodbo.
 
-Migracije RLS vključijo na aplikacijskih tabelah in več javnih analytics viewov uporablja security-invoker. V35 je browser Data API vlogam odvzel business DML, V36 pa utrdi Organizer/Captain object in sensitive-state politike kot defense-in-depth. Public read/minimal-disclosure in sistematični funkcijski ACL-i iz poglavja 15 ostajajo ločeni dolg naloge 06.
+Migracije RLS vključijo na aplikacijskih tabelah in več javnih analytics viewov uporablja security-invoker. V35 je browser Data API vlogam odvzel business DML, V36 pa utrdi Organizer/Captain object in sensitive-state politike kot defense-in-depth. V41 vlogama `anon` in `authenticated` odvzame vse pravice nad viewi `v_*` in `public_match_import_status` ter nad materialized viewi `mv_*`; bere jih samo backend (§8.3). Public read/minimal-disclosure in sistematični funkcijski ACL-i iz poglavja 15 ostajajo ločeni dolg naloge 06.
 
 ## 8. Neposredna uporaba Supabase
 
@@ -239,7 +239,10 @@ V36 in pripadajoča Spring authorization pravila uveljavijo naslednjo mejo:
 - Admin override je povsod izrecen; globalni `is_organizer_or_admin` shortcut ni del aktivnega policy modela.
 - Neposredne captain politike ne izražajo pravice do transferja lastništva, protected membership mutacij ali organizerjevega registration statusa. Ti prehodi ostanejo Spring Boot workflowi.
 - Implicitni profilni provisioning in frontend fallback ignorirata role metadata ter uporabita PLAYER. Izrecna PLAYER/ORGANIZER izbira ostane validiran onboarding request v avtenticirani seji; email-confirmation varianta brez takojšnje seje potrebuje še varen post-confirm UX korak in do takrat ostane PLAYER.
-- Dokler naloga 07 ne uvede requester/managed-match povezave, Spring dovoljuje create/retry importa samo eksplicitnemu ADMIN-u; RLS globalnega Organizer bypassa nima.
+- Samostojni import (`POST /api/match-imports`) Spring dovoljuje samo eksplicitnemu ADMIN-u. Povezan import (#157, `/api/organizer/matches/{matchId}/games`) in retry povezanega importa dovoljuje tudi globalnemu ORGANIZER-ju z manage capabilityjem za turnir tekme; drugim vrne retry 404. RLS globalnega Organizer bypassa nima.
+- Uvoz lastnih tekem (`POST /api/me/match-imports/recent`) in seznam lastnih importov (`GET /api/me/match-imports`) dovoljuje Spring samo vlogi PLAYER. Backend vzame OpenDota account iz profila klicatelja (nikoli iz zahteve), zato igralec ne more uvoziti tujega računa. Seznam vrne samo importe, ki jih je zahteval igralec, in importe, v katerih je igralec povezan z vrstico igralca (enako pravilo kot branje importa). Rate limit: 3 zahteve na igralca v 10 minutah in skupni limit na IP. Napako OpenDote backend vrne kot 503 `PROVIDER_UNAVAILABLE` brez podrobnosti ponudnika.
+- Team Analytics V1 (`GET /api/teams/{teamId}/analytics`) in team benchmarki: PLAYER vidi samo ekipo, katere aktivni član ali kapetan je; ADMIN vidi ekipo samo z obveznim `tournamentId` in samo igre tega turnirja. Spring pusti endpoint vlogama PLAYER in ADMIN, članstvo preveri `TeamAnalyticsService`. Standalone igre nikoli ne štejejo za ekipo.
+- ORGANIZER od 6. 12. 2026 nima analitike, ker vodi turnirje in ni igralec: Spring mu vrne `403` na `/api/teams/*/analytics`, `/api/teams/*/benchmarks`, `/api/analytics/compare/**`, `/api/organizer/analytics` in `/api/organizer/tournaments/*/analytics`, servisi pa ga zavrnejo še enkrat. Javne statistike (`/api/public/**`) ostanejo odprte vsem, lookupi z imeni turnirjev in igralcev pa organizerju ostanejo.
 
 V36 ne vrne nobenega browser business DML granta. Vseh 23 poslovnih tabel ostane pod RLS, V35 `PUBLIC`/`anon`/`authenticated` DML invariant pa ostane avtoritativen.
 
@@ -312,11 +315,11 @@ Tournament_staff **owner** in **organizer** sta object capabilities. Za ne-admin
 | Raw import diagnostics/payload | NE | NE; dobi le sanitiziran status/error code | NE | NE; dobi le potrebni managed status | DA — operativni, auditiran scope |
 | Personal Analytics | NE | DA — self | DA — self | NE | Samo namenski, auditiran admin/support scope |
 | Hero Mastery | NE | DA — self/private | DA — self/private | NE | Samo namenski, auditiran admin/support scope |
-| Player Compare | Samo izrecno public podatki | DA — self + druga stran samo v neodvisno dovoljenem public/object kontekstu | Enako; teammate relation ne odpre all-history | Samo public ali managed-tournament context | DA — namenski auditiran scope |
-| Protected Team Analytics | NE | DA — active member svoje ekipe | DA — lastna ekipa | Samo podatki znotraj managed tournament contexta | DA |
+| Player Compare | Samo izrecno public podatki | DA — katerakoli dva igralca nad public turnirskimi igrami; soigralca dodatno nad igrami skupne ekipe | Enako; teammate relation ne odpre all-history | NE (od 6. 12. 2026) | DA — namenski auditiran scope |
+| Protected Team Analytics | NE | DA — active member svoje ekipe | DA — lastna ekipa | NE (od 6. 12. 2026) | DA |
 | Public Team Analytics | DA — agregati iz public-eligible tekem | DA | DA | DA | DA |
-| Tournament Analytics | DA — public endpoint/public lifecycle | DA — public | DA — public oziroma dovoljen registered-team projection | DA — public ali private samo za managed tournament | DA |
-| Organizer Analytics | NE | NE | NE | DA — samo zbirka managed tournaments | DA — globalni admin scope |
+| Tournament Analytics | DA — public endpoint/public lifecycle | DA — public | DA — public oziroma dovoljen registered-team projection | DA — samo public (private od 6. 12. 2026 ne) | DA |
+| Organizer Analytics | NE | NE | NE | NE (od 6. 12. 2026) | DA — globalni admin scope |
 | Public Analytics | DA — samo public lifecycle in privacy-approved source | DA | DA | DA | DA |
 | Analytics refresh/maintenance | NE | NE | NE | NE | DA — namenski backend/admin endpoint |
 
@@ -349,7 +352,7 @@ Tournament_staff **owner** in **organizer** sta object capabilities. Za ne-admin
 | **MatchImport** | Requester/self profile ali manager povezanega match/tournamenta; public le izrecno sanitiziran status | Enak ali strožji scope kot read/create; poljubni import ID nikoli ni dovoljenje |
 | **Notification** | recipient_profile_id = actor.profileId; admin diagnostics | Recipient samo dovoljeni read marker prek Springa; processing/admin samo admin |
 | **Storage object** | Public asset ali signed read po object scope-u | Profile owner, team captain ali tournament manager za canonical path; admin; vedno backend issuance/confirm |
-| **Protected Analytics** | Self, active member, managed tournament ali namenski admin scope glede na tip | Analytics maintenance samo admin; filtri ne smejo razširiti actorjevega osnovnega scope-a |
+| **Protected Analytics** | Self, active member ali namenski admin scope glede na tip; ORGANIZER nič (od 6. 12. 2026) | Analytics maintenance samo admin; filtri ne smejo razširiti actorjevega osnovnega scope-a |
 
 Povezani ID se vedno razreši strežniško. Na primer match import mora strežniško določiti requesterja, profile, match, match_game in tournament; browser ne sme zamenjati ID-ja in s tem pridobiti širšega dostopa.
 
@@ -379,7 +382,7 @@ Authorization ni samo row ownership. Vključuje tudi dovoljeno akcijo in stanje.
 | Tournaments | is_public = true in status registration, published, live ali finished; minimalna vsebina, pravila, urnik, format, javne povezave | Draft/private/archive, polne settings, staff, manager workflow | Internal metadata, audit in security operativa |
 | Registrations | Samo approved team identity, seed po objavi javnega bracketa ter sanitiziran roster snapshot | Captain/team member summary; manager full application; check-in status, contact_email, application message, metadata, reviewer podatki in notes niso public | Raw audit, abuse in operational metadata |
 | Groups/bracket/standings | Struktura in rezultati public-eligible turnirja | Draft structure in manager controls | Lock/concurrency/audit operativa |
-| Matches/match games | Public schedule, teams, status, score, winner in varni normalizirani statistični podatki | Manager notes, cancellation reason, private setup, import linkage/status | raw_summary/raw_response, provider payload, notranji error in diagnostics |
+| Matches/match games | Public schedule, teams, status, score, winner in varni normalizirani statistični podatki; javna stran odločene igre `/stats/matches/{dotaMatchId}` (scoreboard, draft, napredne metrike, časovnica) | Manager notes, cancellation reason, private setup, import linkage/status | raw_summary/raw_response, provider payload, notranji error in diagnostics |
 | Match imports/events | Le izrecno sanitiziran public match status/error code, če endpoint to potrebuje | Requester ali manager: status, timestamps in varno sporočilo | requested_by kadar ni potreben, raw_response, normalized payload, event payload, provider error, retry diagnostics |
 | Heroes | id, display/localized name, public image/reference fields | Ni posebnega private user scope-a | Sync source, maintenance in error operativa |
 | Notifications | Ni public | Recipient vidi samo lastni subject/message, status in read marker | Outbox payload, channel delivery, attempts, last_error, processing diagnostics |
@@ -389,6 +392,10 @@ Authorization ni samo row ownership. Vključuje tudi dovoljeno akcijo in stanje.
 | Auth/session | Ni public | Uporabnik lahko vidi le potrebno lastno session stanje | Gesla, refresh/access tokeni, Steam session secret/JTI, service keys, IP/security podatki |
 
 Odločitev za 1.0 je konkretna: numeric SteamID64 in OpenDota account ID nista del generičnega public Profile DTO-ja. Morebitna prihodnja opt-in javna gaming identiteta zahteva namenski sanitiziran DTO in spremembo te pogodbe; trenutni whole-row ali široki ProfileResponse ni taka odločitev.
+
+Javni seznam iger igralca na njegovi javni strani vsebuje samo odločene igre public-eligible turnirjev (analytics contract §12, dopolnitev 6. 12. 2026). Standalone igre in igre nejavnih turnirjev se tam ne pokažejo, Steam/OpenDota account ID pa tudi tu ni javen.
+
+Javne strani heroja, igralca in ekipe (`/stats/heroes/{slug}`, `/stats/players/{profileId}`, `/stats/teams/{slug}`, faza 4 javne analitike) štejejo samo iste javne igre. Stran obstaja samo za entiteto z javno sledjo; profil ali ekipa brez nje (na primer samo s standalone igrami ali igrami nejavnih turnirjev) in neznan ključ vrneta `404`, zato se zasebni profil ali ekipa ne razkrije. Nikoli ne pokažejo Steam/OpenDota account ID-jev ali drugih polj profila razen javnega imena. Stran ekipe ne bere `team_members` (članstvo ni javno): pokaže igralce, kot so igrali, in označi postavo zadnje igre. Stran igre nima povezave na OpenDota, ker tamkajšnje strani igre kažejo account ID-je.
 
 Public roster nikoli ne vključuje neaktivne membership zgodovine, invitee emailov, join-request sporočil ali manual-player notes. Public registration nikoli ne vključuje contact_email, application message, metadata ali internih reviewer polj.
 
@@ -406,6 +413,17 @@ Canonical pravilo je **minimal disclosure**.
 8. Public analytics sme iz private source-a objaviti samo dovoljen agregat, ki ne razkrije prepovedanega individualnega ali operativnega podatka.
 9. Public response je paginiran in podvržen abuse/rate omejitvam; odsotnost prijave ni odsotnost zaščite.
 10. Supabase Data API base table ni public application API pogodba. Public application API je Spring Boot endpoint z minimalnim DTO-jem.
+
+Stanje pravil 3, 4 in 6 v bazi (6. 12. 2026, V40): RLS helper `private.can_read_tournament` in javni viewi `v_player_metrics`, `v_team_metrics`, `v_hero_metrics`, `v_tournament_metrics` in `public_match_import_status` poleg `is_public = true` zahtevajo še status registration, published, live ali finished. Draft ali archived turnir z `is_public = true` ter njegove skupine, prijave, tekme, igre in vrstice igralcev zato niso berljivi prek Supabase Data API-ja, niti za anon niti za prijavljenega uporabnika brez vloge v turnirju. Organizer, admin in kapetan prijavljene ekipe svoj nejavni turnir še vedno berejo, javni viewi pa tudi njim kažejo samo javne turnirje. Backend isto pravilo uporablja prek `PublicTournamentVisibility`; `PublicTournamentLifecycleDatabaseIntegrationTest` preveri vsak status proti bazi.
+
+Stanje pravila 9 (6. 12. 2026): vsi `/api/public/**` endpointi gredo skozi `RequestRateLimiter`, privzeto 600 zahtev na minuto in IP naslov (`DOTAOPS_PUBLIC_API_REQUESTS_PER_MINUTE`); čez mejo je odgovor `429` s `code: RATE_LIMITED`, preden se izvede poizvedba. IP naslov določi `ClientIpAddressResolver`: `X-Forwarded-For` in `X-Real-IP` upošteva samo na zahtevi, ki pride z zaupanja vrednega proxyja (`DOTAOPS_TRUSTED_PROXIES`, privzeto samo loopback), verigo pa bere z desne, tako da vrednost, ki jo odjemalec doda sam, ne šteje. Frontend strežnik brez stalnega naslova (Vercel) obiskovalca poimenuje v `X-DotaOps-Client-IP`, ki velja samo s skupnim ključem `DOTAOPS_PROXY_KEY` (vsaj 32 znakov, samo na strežniku, nikoli v brskalniku). Samostojno gostovan Next.js strežnik obdrži `X-Forwarded-For`, ki ga pošlje obiskovalec, zato tam ključa ne nastavimo; njegove server-side zahteve se štejejo pod njegov naslov. Isti razreševalec uporabljata tudi omejitvi za Steam prijavo in importe. Obstoječi javni analytics endpointi omejijo `limit` na 100; stabilen paging in allowlista za sortiranje prideta z javnimi tabelami ([public-analytics-plan.md](public-analytics-plan.md), faza 2).
+
+Stanje pravila 9 za nove javne endpointe (faze 2–5 javne analitike, 6. 12. 2026; pogodba v [public-analytics-api.md](public-analytics-api.md)):
+
+- `GET /api/public/stats/heroes`, `/players` in `/teams` so paginirani (`page` od 0, `size` 1–200, privzeto 50). `sort` sprejme samo ključ iz allowliste stolpcev tabele, neznan ključ ali smer je `400`; vrstni red je stabilen (stolpec, nato ime po code pointu, nato id). Iskanje `q` ima največ 60 znakov.
+- `GET /api/public/games` je paginiran (`size` 1–200, privzeto 25) in ima fiksen vrstni red brez parametra `sort`.
+- Stran igre (`/api/public/games/{dotaMatchId}`) in strani heroja, igralca in ekipe (`/api/public/stats/{heroes,players,teams}/{ključ}`) vrnejo en objekt. Ključ se preveri (Dota match ID 1–20 števk, slug največ 80 znakov, profil UUID; sicer `400`). Igralci in ekipe na strani heroja ter nasprotnikovi picki in bani na strani ekipe so omejeni na deset vnosov.
+- Vsi, tudi `/api/public/stats/filters`, so pod `/api/public/**` in gredo skozi isti `RequestRateLimiter`. Uspešni odgovori `PublicStatsController` in `PublicGamesController` pošljejo `Cache-Control: public, max-age=60`. Starejši `/api/public/analytics/*` endpointi te glave nimajo in ohranijo omejitev `limit` na 100.
 
 Globalna vloga, Steam/OpenDota ID in sync timestamps niso avtomatsko javni samo zato, ker so trenutno v istem ProfileResponse. Manual-player note ni javna samo zato, ker je trenutno del public-shaped team ali tournament response-a.
 
@@ -446,9 +464,9 @@ To poglavje določa varnostno mejo. Ne določa podrobne source/filter/lifecycle 
 - **Personal Analytics:** samo self/private profile scope.
 - **Hero Mastery:** samo self/private scope, dokler ta pogodba ne uvede ločenega opt-in public player analytics produkta.
 - **Protected Team Analytics:** samo aktivni član konkretne ekipe; Captain ne dobi podatkov druge ekipe. Public Team Analytics vsebuje le agregate public-eligible tekem.
-- **Tournament Analytics:** public endpoint samo za public-eligible lifecycle; manager endpoint samo za managed tournament; ADMIN globalno prek namenskega toka.
-- **Organizer Analytics:** samo turnirji, za katere ima ORGANIZER dokazano manage capability.
-- **Compare:** vsaka stran primerjave mora biti neodvisno dovoljena v istem public, self, team ali tournament kontekstu. Trenutno skupno članstvo ne sme avtomatsko odpreti private all-history drugega igralca.
+- **Tournament Analytics:** public endpoint samo za public-eligible lifecycle; private endpoint samo ADMIN prek namenskega toka.
+- **Organizer Analytics:** od 6. 12. 2026 samo ADMIN. ORGANIZER vodi turnirje in nima analitike (ne osebne, team, compare ne organizer pregleda); turnir upravlja na strani Organizer.
+- **Compare:** samo PLAYER in ADMIN. Vsaka stran primerjave mora biti neodvisno dovoljena v istem public, self, team ali tournament kontekstu. Trenutno skupno članstvo ne sme avtomatsko odpreti private all-history drugega igralca. Od 6. decembra 2026 lahko PLAYER primerja katerakoli dva igralca, vendar le nad public turnirskimi igrami (enake številke, kot jih kažejo javne analytics strani); če deli ekipo z obema, dobi namesto tega protected scope samo nad igrami te skupne ekipe.
 - **Public Analytics:** samo podatki, dovoljeni z istim tournament lifecycle in privacy contractom kot public API. is_public brez statusa ni dovolj.
 - Request filter, profileId, teamId ali tournamentId lahko scope samo zoži. Nikoli ga ne sme razširiti preko actorjeve osnovne authorization odločitve.
 - Raw OpenDota payload, import event payload in operativna analytics diagnostika niso public analytics.
@@ -466,7 +484,7 @@ Spodnje vrzeli so potrjena neskladja trenutne implementacije s canonical modelom
 | G-05 | **RAZREŠENO:** RLS in Spring Captain capability zahtevata PLAYER, current captain ID, aktivno članstvo in nedisbandano ekipo; direct protected ownership/membership/registration state politike so fail-closed | V35 še vedno prepreči browser DML, V36 pa isto mejo izrazi tudi kot defense-in-depth | **RAZREŠENO — 05 / #144** |
 | G-06 | **RAZREŠENO:** frontend globalni role tipi ne vsebujejo Captain, metadata fallback je vedno PLAYER, backend implicitni provisioning pa iz metadata ne dodeli vloge | Client metadata ne odpre privileged UI ali application authority | **RAZREŠENO — 05 / #144** |
 | G-07 | Public RLS vrača whole-row profile/team/tournament/registration podatke; ProfileResponse vključuje gaming ID-je, role in sync čase; manual-player note je public-shaped; neaktivna članstva ostanejo vidna | Kršitev minimal disclosure in field classification | **06 / #145** |
-| G-08 | DB public tournament/read helperji in public analytics viewi uporabljajo predvsem is_public, ne canonical lifecycle; backend public analytics prav tako ne preveri vedno statusa | Draft ali drug nedovoljen lifecycle lahko uhaja prek Data API/analytics poti | **06 / #145** in **07 / #146** |
+| G-08 | **RAZREŠENO:** backend javne analytics poizvedbe uporabljajo `PublicTournamentVisibility` (#171), V40 pa isti pogoj statusa doda v `private.can_read_tournament` in javne `v_*` viewe | Draft ali archived turnir z `is_public = true` ne uhaja več prek Data API ali analytics poti | **RAZREŠENO — 06 / #145** (baza) in **32 / #171** (backend) |
 | G-09 | V34 authenticated vrne USAGE na private schema, starejše funkcije pa nimajo sistematičnega REVOKE EXECUTE FROM PUBLIC; SECURITY DEFINER analytics refresh je posebej občutljiv | Potrjena DB-role least-privilege vrzel; private ni izpostavljena PostgREST schema, zato to ni trditev o potrjenem remote RPC exploitu | **06 / #145** |
 | G-10 | Import status/events lahko bere vsak authenticated; create/retry ni zanesljivo vezan na requesterja ali managed match/tournament | IDOR in cross-organizer import scope | **07 / #146** |
 | G-11 | Compare dovoljuje protected podatke za trenutna teammate-a brez omejitve na konkretni team/tournament context | Private all-history drugega playerja se lahko razkrije zaradi samega članstva | **07 / #146** |

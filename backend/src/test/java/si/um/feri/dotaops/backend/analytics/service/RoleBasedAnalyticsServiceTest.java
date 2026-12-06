@@ -36,6 +36,7 @@ import si.um.feri.dotaops.backend.tournament.repository.TournamentRepository;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -755,9 +756,9 @@ class RoleBasedAnalyticsServiceTest {
     }
 
     @Test
-    void organizerAnalyticsReturnOwnedTournamentCounts() {
-        when(currentUserProvider.requireActor()).thenReturn(actor(ProfileRole.ORGANIZER));
-        when(roleBasedAnalyticsRepository.findOrganizerCounts(eq(PROFILE_ID), eq(false), any(AnalyticsFilters.class)))
+    void adminAnalyticsReturnAllTournamentCounts() {
+        when(currentUserProvider.requireActor()).thenReturn(actor(ProfileRole.ADMIN));
+        when(roleBasedAnalyticsRepository.findOrganizerCounts(eq(PROFILE_ID), eq(true), any(AnalyticsFilters.class)))
                 .thenReturn(new RoleBasedAnalyticsRepository.OrganizerAnalyticsCounts(3, 2, 1, 2, 4, 5));
 
         var response = service.organizerAnalytics();
@@ -769,23 +770,28 @@ class RoleBasedAnalyticsServiceTest {
     }
 
     @Test
-    void organizerCannotViewAnalyticsForAnotherTournament() {
+    void organizerGetsNoTournamentOperationsAnalytics() {
+        // Organizers run tournaments and get no analytics (6 December 2026), not even for a tournament they manage.
         when(currentUserProvider.requireActor()).thenReturn(actor(ProfileRole.ORGANIZER));
         when(tournamentRepository.findById(TOURNAMENT_ID)).thenReturn(Optional.of(tournament()));
-        when(tournamentRepository.canManage(TOURNAMENT_ID, PROFILE_ID, false)).thenReturn(false);
+        when(tournamentRepository.canManage(TOURNAMENT_ID, PROFILE_ID, false)).thenReturn(true);
 
+        assertThatThrownBy(() -> service.organizerAnalytics())
+                .isInstanceOf(AccessDeniedException.class)
+                .hasMessage("Admin profile role is required.");
         assertThatThrownBy(() -> service.organizerTournamentAnalytics(TOURNAMENT_ID))
                 .isInstanceOf(AccessDeniedException.class)
-                .hasMessage("Only tournament organizers can view private tournament analytics.");
+                .hasMessage("Admin profile role is required.");
 
+        verify(roleBasedAnalyticsRepository, never()).findOrganizerCounts(any(), anyBoolean(), any());
         verify(roleBasedAnalyticsRepository, never()).findTournamentOperationalMetrics(any());
     }
 
     @Test
-    void organizerTournamentAnalyticsUseRealOperationalCountsAndEmptyMetricLists() {
-        when(currentUserProvider.requireActor()).thenReturn(actor(ProfileRole.ORGANIZER));
+    void adminTournamentAnalyticsUseRealOperationalCountsAndEmptyMetricLists() {
+        when(currentUserProvider.requireActor()).thenReturn(actor(ProfileRole.ADMIN));
         when(tournamentRepository.findById(TOURNAMENT_ID)).thenReturn(Optional.of(tournament()));
-        when(tournamentRepository.canManage(TOURNAMENT_ID, PROFILE_ID, false)).thenReturn(true);
+        when(tournamentRepository.canManage(TOURNAMENT_ID, PROFILE_ID, true)).thenReturn(true);
         when(roleBasedAnalyticsRepository.findTournamentOperationalMetrics(eq(TOURNAMENT_ID), any(AnalyticsFilters.class)))
                 .thenReturn(new RoleBasedAnalyticsRepository.TournamentOperationalMetrics(
                         4,
@@ -1025,7 +1031,8 @@ class RoleBasedAnalyticsServiceTest {
                 MATCH_GAME_ID,
                 "7894561230",
                 PLAYED_AT,
-                new BigDecimal("8.67"));
+                new BigDecimal("8.67"),
+                null);
     }
 
     private PlayerHeroPerformanceResponse secondHeroPerformance() {
@@ -1056,7 +1063,8 @@ class RoleBasedAnalyticsServiceTest {
                 MATCH_GAME_ID,
                 "7894561230",
                 PLAYED_AT,
-                new BigDecimal("12.00"));
+                new BigDecimal("12.00"),
+                null);
     }
 
     private PlayerHeroPerformanceResponse heroPerformance(
@@ -1094,7 +1102,8 @@ class RoleBasedAnalyticsServiceTest {
                 MATCH_GAME_ID,
                 "7894561230",
                 PLAYED_AT,
-                new BigDecimal(avgKda));
+                new BigDecimal(avgKda),
+                null);
     }
 
     private Team team() {
@@ -1141,6 +1150,7 @@ class RoleBasedAnalyticsServiceTest {
                         8),
                 0,
                 NOW,
-                NOW);
+                NOW,
+                null);
     }
 }

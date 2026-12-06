@@ -1,0 +1,435 @@
+{
+  "modelVersion": "wp-2026-1",
+  "modelType": "logistic_regression",
+  "target": "radiant_win",
+  "createdAtUtc": "2026-12-06T11:12:57Z",
+  "bias": 0.032528573048654835,
+  "features": [
+    {
+      "name": "gold_lead",
+      "weight": 2.148643174835012
+    },
+    {
+      "name": "xp_lead",
+      "weight": 0.8339537224028518
+    },
+    {
+      "name": "minute",
+      "weight": -0.039066081256683566
+    },
+    {
+      "name": "gold_lead_x_minute",
+      "weight": -0.2561435108983732
+    },
+    {
+      "name": "xp_lead_x_minute",
+      "weight": -0.14823171673629476
+    },
+    {
+      "name": "tower_lead",
+      "weight": 0.043324279937070435
+    },
+    {
+      "name": "barracks_lead",
+      "weight": 0.26053577318765786
+    },
+    {
+      "name": "aegis",
+      "weight": 0.1278895033611656
+    }
+  ],
+  "training": {
+    "season": "2026",
+    "dataset": "replay:2026:v1",
+    "source": "OpenDota match payloads of the replay cache: radiant_gold_adv, radiant_xp_adv, objectives, radiant_win",
+    "games": 905,
+    "rows": 40725,
+    "radiantWinGames": 459,
+    "events": [
+      {
+        "leagueId": 19719,
+        "event": "The International 2026",
+        "games": 147,
+        "rows": 6953
+      },
+      {
+        "leagueId": 19696,
+        "event": "DreamLeague Season 29",
+        "games": 185,
+        "rows": 8469
+      },
+      {
+        "leagueId": 19101,
+        "event": "BLAST SLAM VII",
+        "games": 102,
+        "rows": 4534
+      },
+      {
+        "leagueId": 19785,
+        "event": "Esports World Cup 2026",
+        "games": 157,
+        "rows": 6887
+      },
+      {
+        "leagueId": 20009,
+        "event": "1win Essence II",
+        "games": 60,
+        "rows": 2487
+      },
+      {
+        "leagueId": 19102,
+        "event": "BLAST SLAM VIII",
+        "games": 87,
+        "rows": 3890
+      },
+      {
+        "leagueId": 20395,
+        "event": "PARI UNIVERSE by FISSURE",
+        "games": 84,
+        "rows": 3738
+      },
+      {
+        "leagueId": 20208,
+        "event": "BLAST SLAM IX",
+        "games": 83,
+        "rows": 3767
+      }
+    ],
+    "featureSet": "baseObjectives",
+    "l2": 0.001,
+    "l2Form": "mean log loss over rows + l2 / 2 * sum of squared weights; the bias is not penalised",
+    "solver": "Newton's method (IRLS) from zeros with step halving, until no parameter moves by more than 1e-10",
+    "iterations": 7
+  },
+  "validation": {
+    "scheme": "leave one event out: eight folds by league_id, no game in both training and test; held-out predictions pooled",
+    "accuracyRule": "a probability of 0.5 or more counts as a Radiant win",
+    "chosenModel": "baseObjectives",
+    "folds": [
+      {
+        "leagueId": 19719,
+        "event": "The International 2026",
+        "games": 147,
+        "rows": 6953,
+        "brier": 0.182008,
+        "logLoss": 0.542609,
+        "accuracy": 0.726593
+      },
+      {
+        "leagueId": 19696,
+        "event": "DreamLeague Season 29",
+        "games": 185,
+        "rows": 8469,
+        "brier": 0.179888,
+        "logLoss": 0.53033,
+        "accuracy": 0.726296
+      },
+      {
+        "leagueId": 19101,
+        "event": "BLAST SLAM VII",
+        "games": 102,
+        "rows": 4534,
+        "brier": 0.169037,
+        "logLoss": 0.500211,
+        "accuracy": 0.735995
+      },
+      {
+        "leagueId": 19785,
+        "event": "Esports World Cup 2026",
+        "games": 157,
+        "rows": 6887,
+        "brier": 0.166082,
+        "logLoss": 0.492727,
+        "accuracy": 0.741687
+      },
+      {
+        "leagueId": 20009,
+        "event": "1win Essence II",
+        "games": 60,
+        "rows": 2487,
+        "brier": 0.209593,
+        "logLoss": 0.609584,
+        "accuracy": 0.651387
+      },
+      {
+        "leagueId": 19102,
+        "event": "BLAST SLAM VIII",
+        "games": 87,
+        "rows": 3890,
+        "brier": 0.168026,
+        "logLoss": 0.498565,
+        "accuracy": 0.733933
+      },
+      {
+        "leagueId": 20395,
+        "event": "PARI UNIVERSE by FISSURE",
+        "games": 84,
+        "rows": 3738,
+        "brier": 0.16073,
+        "logLoss": 0.482197,
+        "accuracy": 0.772873
+      },
+      {
+        "leagueId": 20208,
+        "event": "BLAST SLAM IX",
+        "games": 83,
+        "rows": 3767,
+        "brier": 0.204425,
+        "logLoss": 0.586923,
+        "accuracy": 0.689143
+      }
+    ],
+    "models": {
+      "baseObjectives": {
+        "description": "candidate (b): candidate (a) plus tower_lead, barracks_lead and aegis",
+        "features": [
+          "gold_lead",
+          "xp_lead",
+          "minute",
+          "gold_lead_x_minute",
+          "xp_lead_x_minute",
+          "tower_lead",
+          "barracks_lead",
+          "aegis"
+        ],
+        "overall": {
+          "rows": 40725,
+          "brier": 0.177899,
+          "logLoss": 0.525337,
+          "accuracy": 0.727023
+        },
+        "buckets": {
+          "0-9": {
+            "rows": 9050,
+            "brier": 0.237289,
+            "logLoss": 0.667229,
+            "accuracy": 0.602431,
+            "games": 905
+          },
+          "10-19": {
+            "rows": 9037,
+            "brier": 0.19713,
+            "logLoss": 0.576746,
+            "accuracy": 0.703663,
+            "games": 905
+          },
+          "20-29": {
+            "rows": 8770,
+            "brier": 0.150275,
+            "logLoss": 0.456234,
+            "accuracy": 0.771038,
+            "games": 901
+          },
+          "30+": {
+            "rows": 13868,
+            "brier": 0.144081,
+            "logLoss": 0.442939,
+            "accuracy": 0.795717,
+            "games": 825
+          }
+        }
+      },
+      "constant50": {
+        "description": "baseline: a constant 50 %",
+        "features": [],
+        "overall": {
+          "rows": 40725,
+          "brier": 0.25,
+          "logLoss": 0.693147,
+          "accuracy": 0.49299
+        },
+        "buckets": {
+          "0-9": {
+            "rows": 9050,
+            "brier": 0.25,
+            "logLoss": 0.693147,
+            "accuracy": 0.507182,
+            "games": 905
+          },
+          "10-19": {
+            "rows": 9037,
+            "brier": 0.25,
+            "logLoss": 0.693147,
+            "accuracy": 0.506584,
+            "games": 905
+          },
+          "20-29": {
+            "rows": 8770,
+            "brier": 0.25,
+            "logLoss": 0.693147,
+            "accuracy": 0.505587,
+            "games": 901
+          },
+          "30+": {
+            "rows": 13868,
+            "brier": 0.25,
+            "logLoss": 0.693147,
+            "accuracy": 0.466902,
+            "games": 825
+          }
+        }
+      },
+      "goldSign": {
+        "description": "baseline: the side ahead in gold wins (1 or 0 by the sign of gold_lead, 0.5 at an even lead); log loss is not defined",
+        "features": [
+          "gold_lead"
+        ],
+        "overall": {
+          "rows": 40725,
+          "brier": 0.270166,
+          "logLoss": null,
+          "accuracy": 0.72582
+        },
+        "buckets": {
+          "0-9": {
+            "rows": 9050,
+            "brier": 0.372597,
+            "logLoss": null,
+            "accuracy": 0.609392,
+            "games": 905
+          },
+          "10-19": {
+            "rows": 9037,
+            "brier": 0.294816,
+            "logLoss": null,
+            "accuracy": 0.705101,
+            "games": 905
+          },
+          "20-29": {
+            "rows": 8770,
+            "brier": 0.224886,
+            "logLoss": null,
+            "accuracy": 0.775143,
+            "games": 901
+          },
+          "30+": {
+            "rows": 13868,
+            "brier": 0.215893,
+            "logLoss": null,
+            "accuracy": 0.784107,
+            "games": 825
+          }
+        }
+      },
+      "goldOnly": {
+        "description": "baseline: logistic regression on gold_lead, minute and gold_lead_x_minute",
+        "features": [
+          "gold_lead",
+          "minute",
+          "gold_lead_x_minute"
+        ],
+        "overall": {
+          "rows": 40725,
+          "brier": 0.179122,
+          "logLoss": 0.528916,
+          "accuracy": 0.723217
+        },
+        "buckets": {
+          "0-9": {
+            "rows": 9050,
+            "brier": 0.236173,
+            "logLoss": 0.664898,
+            "accuracy": 0.603646,
+            "games": 905
+          },
+          "10-19": {
+            "rows": 9037,
+            "brier": 0.196519,
+            "logLoss": 0.575383,
+            "accuracy": 0.705323,
+            "games": 905
+          },
+          "20-29": {
+            "rows": 8770,
+            "brier": 0.149287,
+            "logLoss": 0.454906,
+            "accuracy": 0.774344,
+            "games": 901
+          },
+          "30+": {
+            "rows": 13868,
+            "brier": 0.149422,
+            "logLoss": 0.4567,
+            "accuracy": 0.780574,
+            "games": 825
+          }
+        }
+      }
+    },
+    "objectiveFeatures": {
+      "rule": "tower_lead, barracks_lead and aegis are adopted only when they lower both the pooled cross-validated log loss and the Brier score of the base model",
+      "adopted": true,
+      "chosenModel": "baseObjectives",
+      "base": {
+        "logLoss": 0.529368,
+        "brier": 0.179412
+      },
+      "baseObjectives": {
+        "logLoss": 0.525337,
+        "brier": 0.177899
+      }
+    },
+    "calibration": [
+      {
+        "bin": "0.0-0.1",
+        "rows": 4255,
+        "meanPredicted": 0.041908,
+        "observedRadiantWinRate": 0.06087
+      },
+      {
+        "bin": "0.1-0.2",
+        "rows": 2791,
+        "meanPredicted": 0.149503,
+        "observedRadiantWinRate": 0.14296
+      },
+      {
+        "bin": "0.2-0.3",
+        "rows": 2883,
+        "meanPredicted": 0.249642,
+        "observedRadiantWinRate": 0.231703
+      },
+      {
+        "bin": "0.3-0.4",
+        "rows": 3648,
+        "meanPredicted": 0.352208,
+        "observedRadiantWinRate": 0.330318
+      },
+      {
+        "bin": "0.4-0.5",
+        "rows": 6298,
+        "meanPredicted": 0.458449,
+        "observedRadiantWinRate": 0.419339
+      },
+      {
+        "bin": "0.5-0.6",
+        "rows": 7860,
+        "meanPredicted": 0.538811,
+        "observedRadiantWinRate": 0.5743
+      },
+      {
+        "bin": "0.6-0.7",
+        "rows": 3815,
+        "meanPredicted": 0.646865,
+        "observedRadiantWinRate": 0.65557
+      },
+      {
+        "bin": "0.7-0.8",
+        "rows": 2830,
+        "meanPredicted": 0.748208,
+        "observedRadiantWinRate": 0.75689
+      },
+      {
+        "bin": "0.8-0.9",
+        "rows": 2756,
+        "meanPredicted": 0.850253,
+        "observedRadiantWinRate": 0.854499
+      },
+      {
+        "bin": "0.9-1.0",
+        "rows": 3589,
+        "meanPredicted": 0.956397,
+        "observedRadiantWinRate": 0.945389
+      }
+    ]
+  }
+}

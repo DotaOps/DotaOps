@@ -1,0 +1,44 @@
+/* The "G1 G2 G3" game links of a series row on the public tournament page (tournament-views.tsx). */
+.td-game-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 4px;
+}
+
+.td-game-link {
+  padding: 1px 6px 0;
+  border: 1px solid var(--ops-line-soft);
+  border-bottom-width: 2px;
+  border-radius: 4px;
+  color: var(--ops-text);
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1.5;
+  text-decoration: none;
+  transition: background-color 120ms ease;
+}
+
+/* The winning side, subtly: Radiant green, Dire red. The title names the winning team. */
+.td-game-link.is-radiant {
+  border-bottom-color: rgba(110, 231, 168, 0.6);
+}
+
+.td-game-link.is-dire {
+  border-bottom-color: rgba(255, 84, 78, 0.6);
+}
+
+.td-game-link:hover {
+  background: var(--ops-surface-elevated);
+}
+
+.td-game-link:focus-visible {
+  outline: 2px solid var(--ops-primary);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .td-game-link {
+    transition: none;
+  }
+}

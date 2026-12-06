@@ -3,10 +3,13 @@ import { defineConfig } from "cypress";
 // Demo-only fallbacks match the local seed users. Production credentials must be supplied via env.
 const demoPlayerEmail = process.env.CYPRESS_DEMO_PLAYER_EMAIL ?? "demo.player1@dotaops.local";
 const demoOrganizerEmail = process.env.CYPRESS_DEMO_ORGANIZER_EMAIL ?? "demo.organizer@dotaops.local";
+// No admin is seeded; without this the admin-only tests skip themselves.
+const demoAdminEmail = process.env.CYPRESS_DEMO_ADMIN_EMAIL ?? "";
 const demoPassword = process.env.CYPRESS_DEMO_PASSWORD ?? "DotaOpsDemo123!"; // NOSONAR: local demo seed fallback, not a production credential.
 
 export default defineConfig({
   env: {
+    DEMO_ADMIN_EMAIL: demoAdminEmail,
     DEMO_ORGANIZER_EMAIL: demoOrganizerEmail,
     DEMO_PASSWORD: demoPassword,
     DEMO_PLAYER_EMAIL: demoPlayerEmail

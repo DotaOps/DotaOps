@@ -26,7 +26,8 @@ public record TournamentDetailResponse(
         String prizePool,
         String description,
         String rules,
-        TournamentSettingsDto settings
+        TournamentSettingsDto settings,
+        String imageUrl
 ) {
 
     public TournamentDetailResponse(
@@ -72,7 +73,8 @@ public record TournamentDetailResponse(
                 prizePool,
                 description,
                 rules,
-                settings);
+                settings,
+                null);
     }
 
     public static TournamentDetailResponse from(Tournament tournament) {
@@ -97,6 +99,7 @@ public record TournamentDetailResponse(
                 tournament.prizePool(),
                 tournament.description(),
                 tournament.rules(),
-                TournamentSettingsDto.from(tournament.settings()));
+                TournamentSettingsDto.from(tournament.settings()),
+                tournament.imageUrl());
     }
 }

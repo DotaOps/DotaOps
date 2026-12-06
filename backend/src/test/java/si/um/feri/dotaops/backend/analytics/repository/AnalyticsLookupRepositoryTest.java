@@ -9,6 +9,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
 
 import si.um.feri.dotaops.backend.analytics.domain.AnalyticsFilters;
+import si.um.feri.dotaops.backend.tournament.domain.PublicTournamentVisibility;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -37,11 +38,15 @@ class AnalyticsLookupRepositoryTest {
 
         assertThat(jdbcTemplate.sql).contains("from public.match_players mp");
         assertThat(jdbcTemplate.sql).contains("join public.matches m on m.id = coalesce(mg.match_id, mp.match_id)");
-        assertThat(jdbcTemplate.sql).contains("where t.is_public = true");
+        assertThat(jdbcTemplate.sql).contains("where " + PublicTournamentVisibility.sqlCondition("t"));
         assertThat(jdbcTemplate.sql).contains("p.role = 'player'::public.dotaops_user_role");
         assertThat(jdbcTemplate.sql).contains("lower(coalesce(p.display_name, '')) like ? escape");
         assertThat(jdbcTemplate.sql).contains("lower(coalesce(p.nickname, '')) like ? escape");
-        assertThat(jdbcTemplate.sql).contains("coalesce(p.opendota_account_id::text, '') like ? escape");
+        // A team name finds the team's players.
+        assertThat(jdbcTemplate.sql).contains("lower(coalesce(tm.name, '')) like ? escape");
+        // An account id matches only in full, never as part of a longer number.
+        assertThat(jdbcTemplate.sql).contains("coalesce(p.opendota_account_id::text, '') = ?");
+        assertThat(jdbcTemplate.sql).doesNotContain("opendota_account_id::text, '') like");
         assertThat(jdbcTemplate.sql).contains("analytics_games_count desc");
         assertThat(jdbcTemplate.sql).contains("p.avatar_url");
         assertThat(jdbcTemplate.sql).contains("p.opendota_account_id");
@@ -57,6 +62,7 @@ class AnalyticsLookupRepositoryTest {
                         PROFILE_ID,
                         "%aegis%",
                         "%aegis%",
+                        "aegis",
                         "%aegis%",
                         TOURNAMENT_ID,
                         TEAM_ID,
@@ -66,7 +72,6 @@ class AnalyticsLookupRepositoryTest {
                         "aegis",
                         "aegis",
                         "aegis",
-                        "aegis%",
                         "aegis%",
                         "aegis%",
                         10);
@@ -105,7 +110,6 @@ class AnalyticsLookupRepositoryTest {
                         "aegis ace",
                         "aegis ace",
                         "aegis ace",
-                        "aegis ace%",
                         "aegis ace%",
                         "aegis ace%",
                         5);

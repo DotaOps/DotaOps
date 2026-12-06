@@ -107,14 +107,10 @@ public class AnalyticsQueryService {
                 .toList();
     }
 
+    /** One row per hero over every tournament in scope, most played first; the tournament fields are null. */
     @Transactional(readOnly = true)
-    public List<HeroMetricsResponse> heroMetricsForTeams(
-            UUID firstTeamId,
-            UUID secondTeamId,
-            AnalyticsFilters filters,
-            boolean publicOnly
-    ) {
-        return analyticsRepository.findHeroMetricsForTeams(firstTeamId, secondTeamId, filters, publicOnly)
+    public List<HeroMetricsResponse> protectedHeroTotals(AnalyticsFilters filters) {
+        return analyticsRepository.findProtectedHeroTotals(filters)
                 .stream()
                 .map(HeroMetricsResponse::from)
                 .toList();
@@ -169,19 +165,6 @@ public class AnalyticsQueryService {
                 .stream()
                 .findFirst()
                 .map(TournamentMetricsResponse::from);
-    }
-
-    @Transactional(readOnly = true)
-    public List<HeroMetricsResponse> sharedHeroesForPlayers(
-            UUID firstProfileId,
-            UUID secondProfileId,
-            AnalyticsFilters filters,
-            boolean publicOnly
-    ) {
-        return analyticsRepository.findSharedHeroesForPlayers(firstProfileId, secondProfileId, filters, publicOnly)
-                .stream()
-                .map(HeroMetricsResponse::from)
-                .toList();
     }
 
     @Transactional(readOnly = true)

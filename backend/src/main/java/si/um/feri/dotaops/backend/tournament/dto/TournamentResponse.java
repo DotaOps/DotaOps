@@ -31,7 +31,8 @@ public record TournamentResponse(
         OffsetDateTime publishedAt,
         TournamentSettingsDto settings,
         OffsetDateTime createdAt,
-        OffsetDateTime updatedAt
+        OffsetDateTime updatedAt,
+        String imageUrl
 ) {
 
     public TournamentResponse(
@@ -87,7 +88,8 @@ public record TournamentResponse(
                 publishedAt,
                 settings,
                 createdAt,
-                updatedAt);
+                updatedAt,
+                null);
     }
 
     public static TournamentResponse from(Tournament tournament) {
@@ -117,6 +119,7 @@ public record TournamentResponse(
                 tournament.publishedAt(),
                 TournamentSettingsDto.from(tournament.settings()),
                 tournament.createdAt(),
-                tournament.updatedAt());
+                tournament.updatedAt(),
+                tournament.imageUrl());
     }
 }

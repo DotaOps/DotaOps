@@ -21,6 +21,7 @@ import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 
 import si.um.feri.dotaops.backend.BackendApplication;
+import si.um.feri.dotaops.backend.analytics.domain.ComparisonSideCoverage;
 import si.um.feri.dotaops.backend.analytics.service.AnalyticsComparisonService;
 import si.um.feri.dotaops.backend.auth.domain.AuthenticatedProfile;
 import si.um.feri.dotaops.backend.auth.domain.ProfileRole;
@@ -55,6 +56,8 @@ class AnalyticsComparisonControllerTest {
     private static final UUID PROFILE_B_ID = UUID.fromString("33333333-3333-4333-8333-333333333333");
     private static final UUID HERO_ID = UUID.fromString("44444444-4444-4444-8444-444444444444");
     private static final UUID MATCH_ID = UUID.fromString("55555555-5555-4555-8555-555555555555");
+    private static final UUID TEAM_A_ID = UUID.fromString("66666666-6666-4666-8666-666666666666");
+    private static final UUID TEAM_B_ID = UUID.fromString("77777777-7777-4777-8777-777777777777");
 
     @Autowired
     private MockMvc mockMvc;
@@ -90,9 +93,60 @@ class AnalyticsComparisonControllerTest {
                 .andExpect(jsonPath("$.data.headlineComparison.profileA.avgNetWorth").value(20500.0))
                 .andExpect(jsonPath("$.data.headlineComparison.delta.avgGpm").value(40.0))
                 .andExpect(jsonPath("$.data.sharedHeroComparisons[0].heroName").value("Anti-Mage"))
+                .andExpect(jsonPath("$.data.sharedHeroComparisons[0].iconUrl").value("https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/antimage.png"))
+                .andExpect(jsonPath("$.data.profileAHeroDetails[0].iconUrl").value("https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/antimage.png"))
                 .andExpect(jsonPath("$.data.sharedHeroComparisons[0].delta.kda").value(1.1))
                 .andExpect(jsonPath("$.data.enrichedMatchHistory[0].profileA.heroName").value("Anti-Mage"))
-                .andExpect(jsonPath("$.data.warnings[0].code").value("LOW_SHARED_HERO_SAMPLE"));
+                .andExpect(jsonPath("$.data.warnings[0].code").value("LOW_SHARED_HERO_SAMPLE"))
+                .andExpect(jsonPath("$.data.summary.status").value("INSUFFICIENT_DATA"))
+                .andExpect(jsonPath("$.data.summary.scope.kind").value("PUBLIC"))
+                .andExpect(jsonPath("$.data.summary.sideA.series").value("A"))
+                .andExpect(jsonPath("$.data.summary.sideA.eligibleGames").value(8))
+                .andExpect(jsonPath("$.data.summary.sideB.state").value("INSUFFICIENT_DATA"))
+                .andExpect(jsonPath("$.data.sharedHeroes").doesNotExist())
+                .andExpect(jsonPath("$.data.profileAHeroPerformance").doesNotExist());
+    }
+
+    @Test
+    void compareTeamsReturnsSeparateHeroSeriesForEachTeam() throws Exception {
+        when(analyticsComparisonService.compareTeams(eq(TEAM_A_ID), eq(TEAM_B_ID), any()))
+                .thenReturn(new TeamComparisonResponse(
+                        TEAM_A_ID,
+                        TEAM_B_ID,
+                        new AnalyticsComparisonFiltersResponse(null, null, null, null, null, null, 10, "public"),
+                        summary(TEAM_A_ID, TEAM_B_ID, 6, 7),
+                        null,
+                        null,
+                        List.of(),
+                        null,
+                        List.of(teamHero(TEAM_A_ID, 4, 6)),
+                        List.of(teamHero(TEAM_B_ID, 2, 7)),
+                        List.of(),
+                        List.of()));
+
+        mockMvc.perform(get("/api/analytics/compare/teams")
+                        .queryParam("teamAId", TEAM_A_ID.toString())
+                        .queryParam("teamBId", TEAM_B_ID.toString())
+                        .header("Authorization", bearerToken()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.summary.status").value("COMPARABLE"))
+                .andExpect(jsonPath("$.data.teamAHeroes[0].teamId").value(TEAM_A_ID.toString()))
+                .andExpect(jsonPath("$.data.teamAHeroes[0].teamGames").value(6))
+                .andExpect(jsonPath("$.data.teamBHeroes[0].teamId").value(TEAM_B_ID.toString()))
+                .andExpect(jsonPath("$.data.teamBHeroes[0].gamesPlayed").value(2))
+                .andExpect(jsonPath("$.data.heroMetrics").doesNotExist());
+    }
+
+    @Test
+    void compareRequiresAuthentication() throws Exception {
+        mockMvc.perform(get("/api/analytics/compare/teams")
+                        .queryParam("teamAId", TEAM_A_ID.toString())
+                        .queryParam("teamBId", TEAM_B_ID.toString()))
+                .andExpect(status().isUnauthorized());
+        mockMvc.perform(get("/api/analytics/compare/players")
+                        .queryParam("profileAId", PROFILE_A_ID.toString())
+                        .queryParam("profileBId", PROFILE_B_ID.toString()))
+                .andExpect(status().isUnauthorized());
     }
 
     @Test
@@ -109,7 +163,6 @@ class AnalyticsComparisonControllerTest {
                                 null,
                                 "Radiant Wolves",
                                 "https://cdn.example.test/avatar.png",
-                                123456789L,
                                 8,
                                 true,
                                 "8 imported analytics matches"))));
@@ -123,7 +176,7 @@ class AnalyticsComparisonControllerTest {
                 .andExpect(jsonPath("$.data.candidates[0].displayName").value("Aegis Ace"))
                 .andExpect(jsonPath("$.data.candidates[0].nickname").value("aegis_ace"))
                 .andExpect(jsonPath("$.data.candidates[0].avatarUrl").value("https://cdn.example.test/avatar.png"))
-                .andExpect(jsonPath("$.data.candidates[0].opendotaAccountId").value(123456789))
+                .andExpect(jsonPath("$.data.candidates[0].opendotaAccountId").doesNotExist())
                 .andExpect(jsonPath("$.data.candidates[0].analyticsGamesCount").value(8))
                 .andExpect(jsonPath("$.data.candidates[0].hasAnalyticsData").value(true))
                 .andExpect(jsonPath("$.data.candidates[0].label").value("8 imported analytics matches"))
@@ -148,6 +201,22 @@ class AnalyticsComparisonControllerTest {
                 .andExpect(jsonPath("$.data.candidates").isEmpty());
     }
 
+    private static ComparisonSummaryResponse summary(UUID sideAId, UUID sideBId, int gamesA, int gamesB) {
+        return ComparisonSummaryResponse.of(
+                new ComparisonScopeResponse("PUBLIC", "public", null, null, "Public tournament games only."),
+                ComparisonSideResponse.from(
+                        "A", new ComparisonSideCoverage(sideAId, "Side A", gamesA, 0, 0), 5),
+                ComparisonSideResponse.from(
+                        "B", new ComparisonSideCoverage(sideBId, "Side B", gamesB, 0, 0), 5));
+    }
+
+    private static TeamHeroMetricsResponse teamHero(UUID teamId, int games, int teamGames) {
+        return new TeamHeroMetricsResponse(
+                teamId, HERO_ID, 1, "antimage", "Anti-Mage", null, teamGames, games, games, 0,
+                new BigDecimal("100.00"), new BigDecimal("50.00"), new BigDecimal("4.00"),
+                null, null, null, null, null, null);
+    }
+
     private static PlayerComparisonResponse comparisonResponse() {
         PlayerComparisonMetricResponse profileA = metric(PROFILE_A_ID, "Carry One", "620.00", "5.50");
         PlayerComparisonMetricResponse profileB = metric(PROFILE_B_ID, "Carry Two", "580.00", "4.40");
@@ -156,11 +225,9 @@ class AnalyticsComparisonControllerTest {
                 PROFILE_A_ID,
                 PROFILE_B_ID,
                 new AnalyticsComparisonFiltersResponse(null, null, null, null, null, null, 10, "public"),
+                summary(PROFILE_A_ID, PROFILE_B_ID, 8, 3),
                 null,
                 null,
-                List.of(),
-                List.of(),
-                List.of(),
                 List.of(),
                 List.of(),
                 new PlayerComparisonHeadlineResponse(
@@ -199,7 +266,8 @@ class AnalyticsComparisonControllerTest {
                                 new BigDecimal("50.00"),
                                 new BigDecimal("30.00"),
                                 new BigDecimal("3000.00"),
-                                new BigDecimal("600.00")))),
+                                new BigDecimal("600.00")),
+                        "https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/antimage.png")),
                 List.of(comparisonMatch()),
                 List.of(new PlayerComparisonWarningResponse(
                         "LOW_SHARED_HERO_SAMPLE",
@@ -262,7 +330,8 @@ class AnalyticsComparisonControllerTest {
                 null,
                 "7777777777",
                 OffsetDateTime.parse("2026-06-01T00:00:00Z"),
-                new BigDecimal("9.00"));
+                new BigDecimal("9.00"),
+                "https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/antimage.png");
     }
 
     private static PlayerComparisonHeroStatsResponse heroStats(UUID profileId, int games, String kda) {

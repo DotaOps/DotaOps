@@ -97,6 +97,8 @@ npm run e2e
 
 Ce spremenljivke niso nastavljene, Cypress uporabi lokalne demo-seed vrednosti iz `frontend/cypress.config.ts`. Te fallback vrednosti so namenjene samo lokalnemu demo okolju.
 
+Admin racuna seed nima, zato se admin testi (primerjava ekip v admin analitiki) preskocijo, dokler ne nastavite `$env:CYPRESS_DEMO_ADMIN_EMAIL`. Organizer od 6. 12. 2026 nima analitike.
+
 Za interaktivni Cypress runner:
 
 ```powershell
@@ -255,7 +257,7 @@ Sync je idempotenten: ponovni zagon ne podvoji herojev, ampak obstojece zapise p
 
 ### Match import lifecycle
 
-Import OpenDota match podatkov sprozis z avtenticiranim organizer/admin uporabnikom:
+Samostojni import OpenDota igre sprozi admin:
 
 ```http
 POST /api/match-imports
@@ -266,11 +268,39 @@ Content-Type: application/json
 }
 ```
 
-Import je idempotenten po `dotaMatchId`: isti OpenDota match id uporablja isti `match_imports` zapis in ne ustvarja podvojenih importov. Sinhroni backend flow zapise statuse `queued`, `processing`, nato `ready` ali `error`. Ce je import ze `ready` ali `processing`, POST vrne obstojeci zapis brez ponovnega uvoza. Ce je import v `error`, isti POST izvede nadzorovan retry na istem `match_imports.id`; na voljo je tudi:
+Import je idempotenten po `dotaMatchId`: isti OpenDota match id uporablja isti `match_imports` zapis in ne ustvarja podvojenih importov. POST import samo postavi v vrsto (`queued`) in takoj vrne zapis; igro prenese in shrani ozadni worker (#159). Ce je import ze `queued`, `processing` ali `ready`, POST vrne obstojeci zapis brez ponovnega uvoza. Ce je import v `error`, ga isti POST ponovno postavi v vrsto na istem `match_imports.id`; na voljo je tudi:
 
 ```http
 POST /api/match-imports/{id}/retry
 ```
+
+Retry sme admin ali globalni ORGANIZER, ki upravlja turnir, s katerim je import povezan.
+
+#### Ozadni worker
+
+`MatchImportWorker` vsakih `dotaops.imports.worker.poll-interval` (privzeto 5 s) prevzame najvec `batch-size` zapadlih importov. Prevzem uporablja `FOR UPDATE SKIP LOCKED`, `lease_expires_at` in `claim_token`, zato vec instanc backend-a ne obdela istega importa, prevzem obstalega workerja pa po izteku lease-a prevzame drug. Zacasne napake providerja (`RATE_LIMITED`, `PROVIDER_UNAVAILABLE`, `PROVIDER_TIMEOUT`) gredo nazaj v vrsto z eksponentnim backoffom (`retry-backoff`, najvec `max-retry-backoff`) do `max-attempts`; ostale napake import takoj koncajo v `error`. Import, katerega lease vedno znova poteka, se po `max-attempts` konca s `PROCESSING_ABANDONED`. Zahtevki na OpenDota so razmaknjeni vsaj za `min-request-interval`. Import, katerega Dota match id ni stevilka, worker ne prevzame, ampak ga konca z `MATCH_NOT_FOUND` (API takih ne ustvari). Worker izklopis z `DOTAOPS_IMPORT_WORKER_ENABLED=false` (testi in replay ga poganjajo eksplicitno).
+
+#### Vir podatkov in surovi payload
+
+Worker igro privzeto prenese z OpenDota (`DOTAOPS_IMPORT_PAYLOAD_SOURCE=live`). Z `cache` jo prebere iz lokalnega surovega cache-a, ki ga napolni `tools/replay/fetch.py` (mapa `DOTAOPS_REPLAY_CACHE_DIR`, privzeto `../replay-cache`; pogodba je opisana v `tools/replay/README.md`). Datoteka, katere SHA-256 se ne ujema z `index.jsonl`, je zavrnjena z `INVALID_PROVIDER_RESPONSE`, manjkajoca igra pa z `MATCH_NOT_FOUND`. `DOTAOPS_IMPORT_RAW_RETENTION=full` (privzeto) shrani celoten payload v bazo; `stub` namesto surovega odgovora in `raw_player` shrani le provenance (vir, cache kljuc, SHA-256, OpenDota verzija), surovi podatki pa ostanejo v cache-u. Provenance je v obeh primerih zapisan v `match_imports.metadata`. Produkcija uporablja `live` in `full`, replay sezone `cache` in `stub`.
+
+#### Replay profesionalne sezone
+
+Profil `replay` nalozi sezono iz `tools/replay/manifests/<sezona>.json` v lokalno bazo (ekipe, igralci, turnirji, serije) in vse igre uvozi prek workerja iz surovega cache-a, nato se ustavi. Ukaz zavrne bazo, ki ni na tem racunalniku. Navodila in pravila so v `tools/replay/README.md`.
+
+#### Povezovanje iger s serijo (#157)
+
+Upravitelj turnirja (globalni ORGANIZER z owner/organizer pravico ali ADMIN) poveze OpenDota igro z igro serije:
+
+```http
+GET    /api/organizer/matches/{matchId}/games
+POST   /api/organizer/matches/{matchId}/games          {"dotaMatchId": "...", "gameNumber": 2, "radiantTeamId": "..."}
+POST   /api/organizer/matches/{matchId}/games/series   {"dotaMatchIds": ["...", "..."]}
+PUT    /api/organizer/matches/{matchId}/games/{gameNumber}/sides   {"radiantTeamId": "..."}
+DELETE /api/organizer/matches/{matchId}/games/{gameNumber}
+```
+
+`gameNumber` in `radiantTeamId` sta neobvezna; brez stevilke igra dobi naslednjo prosto stevilko serije. Worker ob obdelavi doloci strani: najprej po `teams.opendota_team_id` iz payloada, nato po vsaj 3 od 5 igralcev v roster snapshotu prijave, nato po izbiri organizatorja. Ce strani ni mogoce dolociti, import konca z `SIDE_RESOLUTION_FAILED` in organizator izbere strani s `PUT .../sides`, kar import ponovno postavi v vrsto. Ekipe v payloadu, ki niso ekipi tekme, ali izbira, ki nasprotuje OpenDota team id-jem, vrnejo `SIDE_CONFLICT`. `match_games.side_source` hrani nacin dolocitve (`opendota_team`, `roster`, `organizer`).
 
 Frontend lahko spremlja trenutno stanje in zgodovino:
 

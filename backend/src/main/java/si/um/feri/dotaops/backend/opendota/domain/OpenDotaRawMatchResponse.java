@@ -24,6 +24,10 @@ public record OpenDotaRawMatchResponse(
         Integer radiantScore,
         @JsonProperty("dire_score")
         Integer direScore,
+        @JsonProperty("radiant_team_id")
+        Long radiantTeamId,
+        @JsonProperty("dire_team_id")
+        Long direTeamId,
         List<OpenDotaRawPlayerResponse> players,
         @JsonIgnore
         JsonNode rawPayload
@@ -43,6 +47,8 @@ public record OpenDotaRawMatchResponse(
                 lobbyType,
                 radiantScore,
                 direScore,
+                radiantTeamId,
+                direTeamId,
                 players,
                 rawPayload);
     }

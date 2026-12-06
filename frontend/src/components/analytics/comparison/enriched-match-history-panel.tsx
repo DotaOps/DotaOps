@@ -1,3 +1,8 @@
+"use client";
+
+import Link from "next/link";
+import { useMemo } from "react";
+
 import { MatchHistoryList } from "@/components/analytics/analytics-tables";
 import {
   countMetricValue,
@@ -5,12 +10,16 @@ import {
   matchTeamsLabel,
   safeMetricNumber
 } from "@/components/analytics/analytics-formatters";
-import { SectionHeader } from "@/components/section-header";
+import { usePublicGames } from "@/hooks/use-public-games";
 import {
   type AnalyticsMatchHistory,
   type PlayerComparisonMatch,
   type PlayerComparisonMatchPlayer
 } from "@/lib/analytics-data";
+import { publicGamesQuery } from "@/lib/public-games-data";
+import { publicGamePath } from "@/lib/public-games-model";
+
+import "@/components/analytics/comparison/comparison.css";
 
 function comparisonMatchResult(player: PlayerComparisonMatchPlayer | null) {
   if (!player) {
@@ -60,13 +69,18 @@ function EnrichedMatchHistoryTable({
   matches: PlayerComparisonMatch[];
   rightName: string;
 }>) {
+  // A game has a page only when it is public: those are the first player's public games.
+  const profileId = matches.find((match) => match.profileA?.profileId)?.profileA?.profileId ?? null;
+  const publicGames = usePublicGames(profileId ? publicGamesQuery({ profileId }) : null);
+  const publicIds = useMemo(() => new Set(publicGames?.map((game) => game.dotaMatchId)), [publicGames]);
+
   if (matches.length === 0) {
     return <MatchHistoryList emptyText="No shared matches returned." matches={fallbackMatches} />;
   }
 
   return (
     <div className="analytics-real-table-wrap">
-      <table className="analytics-real-table">
+      <table className="analytics-real-table cmp-fit an-stack an-stack-roomy">
         <thead>
           <tr>
             <th>Match</th>
@@ -79,12 +93,22 @@ function EnrichedMatchHistoryTable({
           {matches.slice(0, 12).map((match, index) => (
             <tr key={`${match.matchId ?? match.dotaMatchId ?? "match"}-${match.matchGameId ?? index}`}>
               <td>
-                <strong>{match.dotaMatchId ? `Dota ${match.dotaMatchId}` : match.matchId ?? "Match unavailable"}</strong>
+                {match.dotaMatchId && publicIds.has(match.dotaMatchId) ? (
+                  <Link
+                    className="cmp-game-link"
+                    href={publicGamePath(match.dotaMatchId)}
+                    prefetch={false}
+                  >
+                    <strong>Dota {match.dotaMatchId}</strong>
+                  </Link>
+                ) : (
+                  <strong>{match.dotaMatchId ? `Dota ${match.dotaMatchId}` : match.matchId ?? "Match unavailable"}</strong>
+                )}
                 <span>{formatAnalyticsDateTime(match.playedAt)}</span>
               </td>
-              <td>{comparisonMatchPlayerCell(match.profileA, leftName)}</td>
-              <td>{comparisonMatchPlayerCell(match.profileB, rightName)}</td>
-              <td>
+              <td data-label={leftName}>{comparisonMatchPlayerCell(match.profileA, leftName)}</td>
+              <td data-label={rightName}>{comparisonMatchPlayerCell(match.profileB, rightName)}</td>
+              <td data-label="Context">
                 <strong>{match.tournamentName ?? "Tournament unavailable"}</strong>
                 <span>{matchTeamsLabel({
                   teamAId: match.teamAId,
@@ -115,18 +139,19 @@ export function EnrichedMatchHistoryPanel({
   rightName: string;
 }>) {
   return (
-    <div className="analytics-terminal-panel analytics-data-panel ops-panel">
-      <SectionHeader
-        eyebrow="Recent matches"
-        title="Shared Match History"
-        description="Matches where both compared players appear in normalized analytics data."
-      />
+    <section className="an-subsection">
+      <div className="ui-section-head">
+        <div>
+          <h3 className="ui-section-title">Shared games</h3>
+          <p className="ui-section-desc">Games both players played in, newest first.</p>
+        </div>
+      </div>
       <EnrichedMatchHistoryTable
         fallbackMatches={fallbackMatches}
         leftName={leftName}
         matches={matches}
         rightName={rightName}
       />
-    </div>
+    </section>
   );
 }

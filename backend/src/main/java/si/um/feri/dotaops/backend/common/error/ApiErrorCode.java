@@ -8,5 +8,6 @@ public enum ApiErrorCode {
     RATE_LIMITED,
     CONFLICT,
     RESOURCE_NOT_FOUND,
+    PROVIDER_UNAVAILABLE,
     INTERNAL_ERROR
 }

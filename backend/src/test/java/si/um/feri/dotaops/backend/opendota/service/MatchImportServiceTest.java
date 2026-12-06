@@ -5,46 +5,36 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.mockito.ArgumentCaptor;
-import org.mockito.InOrder;
 import org.springframework.security.access.AccessDeniedException;
 
-import si.um.feri.dotaops.backend.analytics.service.AnalyticsRefreshService;
 import si.um.feri.dotaops.backend.auth.domain.AuthenticatedActor;
 import si.um.feri.dotaops.backend.auth.domain.ProfileRole;
 import si.um.feri.dotaops.backend.auth.service.CurrentUserProvider;
 import si.um.feri.dotaops.backend.common.error.BadRequestException;
 import si.um.feri.dotaops.backend.common.error.RateLimitExceededException;
+import si.um.feri.dotaops.backend.common.error.ResourceNotFoundException;
 import si.um.feri.dotaops.backend.common.security.RequestRateLimiter;
 import si.um.feri.dotaops.backend.opendota.domain.MatchImport;
 import si.um.feri.dotaops.backend.opendota.domain.MatchImportEvent;
 import si.um.feri.dotaops.backend.opendota.domain.MatchImportStatus;
-import si.um.feri.dotaops.backend.opendota.domain.NormalizedMatchImport;
 import si.um.feri.dotaops.backend.opendota.domain.OpenDotaErrorCode;
-import si.um.feri.dotaops.backend.opendota.domain.OpenDotaRawMatchResponse;
-import si.um.feri.dotaops.backend.opendota.domain.OpenDotaRawPlayerResponse;
 import si.um.feri.dotaops.backend.opendota.repository.MatchImportRepository;
 import si.um.feri.dotaops.backend.opendota.web.CreateMatchImportRequest;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyList;
-import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
-import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+/** Queueing, retry permissions and read scope. Fetching and storing is covered by {@link MatchImportProcessorTest}. */
 class MatchImportServiceTest {
 
     private static final UUID IMPORT_ID = UUID.fromString("11111111-1111-4111-8111-111111111111");
@@ -53,19 +43,11 @@ class MatchImportServiceTest {
 
     private final MatchImportRepository matchImportRepository = mock(MatchImportRepository.class);
     private final CurrentUserProvider currentUserProvider = mock(CurrentUserProvider.class);
-    private final OpenDotaClient openDotaClient = mock(OpenDotaClient.class);
     private final RequestRateLimiter requestRateLimiter = mock(RequestRateLimiter.class);
-    private final AnalyticsRefreshService analyticsRefreshService = mock(AnalyticsRefreshService.class);
-    private final ObjectMapper objectMapper = new ObjectMapper();
-    private final OpenDotaMatchNormalizationService normalizationService = new OpenDotaMatchNormalizationService(
-            objectMapper);
     private final MatchImportService service = new MatchImportService(
             matchImportRepository,
             currentUserProvider,
-            openDotaClient,
-            requestRateLimiter,
-            normalizationService,
-            analyticsRefreshService);
+            requestRateLimiter);
 
     @BeforeEach
     void setUp() {
@@ -73,250 +55,51 @@ class MatchImportServiceTest {
     }
 
     @Test
-    void importMatchCreatesProcessingRecordFetchesOpenDotaAndStoresReadyPayload() throws Exception {
-        MatchImport queued = matchImport(MatchImportStatus.QUEUED, null);
-        MatchImport processing = matchImport(MatchImportStatus.PROCESSING, null);
-        MatchImport ready = matchImport(MatchImportStatus.READY, null);
+    void importMatchQueuesANewImportWithoutFetchingInTheRequest() {
         when(currentUserProvider.requireActor()).thenReturn(actor(ProfileRole.ADMIN));
         when(matchImportRepository.findByDotaMatchId(DOTA_MATCH_ID)).thenReturn(Optional.empty());
-        when(matchImportRepository.createQueued(DOTA_MATCH_ID, REQUESTED_BY)).thenReturn(queued);
-        when(matchImportRepository.markProcessing(
-                IMPORT_ID,
-                REQUESTED_BY,
-                "Match import processing started."))
-                .thenReturn(Optional.of(processing));
-        when(openDotaClient.fetchMatch(Long.parseLong(DOTA_MATCH_ID))).thenReturn(rawMatch());
-        when(matchImportRepository.markReady(eq(IMPORT_ID), any(NormalizedMatchImport.class)))
-                .thenReturn(Optional.of(ready));
-        when(matchImportRepository.findEvents(IMPORT_ID)).thenReturn(events(
-                MatchImportStatus.QUEUED,
-                MatchImportStatus.PROCESSING,
-                MatchImportStatus.READY));
+        when(matchImportRepository.createQueued(DOTA_MATCH_ID, REQUESTED_BY))
+                .thenReturn(matchImport(MatchImportStatus.QUEUED, null));
+        when(matchImportRepository.findEvents(IMPORT_ID)).thenReturn(events(MatchImportStatus.QUEUED));
 
         var response = service.importMatch(new CreateMatchImportRequest(DOTA_MATCH_ID), "203.0.113.10");
 
-        assertThat(response.status()).isEqualTo(MatchImportStatus.READY);
-        assertThat(response.events())
-                .extracting(event -> event.eventType())
-                .containsExactly(MatchImportStatus.QUEUED, MatchImportStatus.PROCESSING, MatchImportStatus.READY);
+        assertThat(response.status()).isEqualTo(MatchImportStatus.QUEUED);
+        assertThat(response.events()).extracting(event -> event.eventType()).containsExactly(MatchImportStatus.QUEUED);
         verify(requestRateLimiter).checkMatchImport(REQUESTED_BY, "203.0.113.10");
-        InOrder lifecycle = inOrder(matchImportRepository);
-        lifecycle.verify(matchImportRepository).createQueued(DOTA_MATCH_ID, REQUESTED_BY);
-        lifecycle.verify(matchImportRepository).markProcessing(
-                IMPORT_ID,
-                REQUESTED_BY,
-                "Match import processing started.");
-        lifecycle.verify(matchImportRepository).markReady(eq(IMPORT_ID), any(NormalizedMatchImport.class));
-        ArgumentCaptor<NormalizedMatchImport> normalizationCaptor = ArgumentCaptor.forClass(NormalizedMatchImport.class);
-        verify(matchImportRepository).markReady(eq(IMPORT_ID), normalizationCaptor.capture());
-        assertThat(normalizationCaptor.getValue().players()).hasSize(1);
-        assertThat(normalizationCaptor.getValue().players().getFirst().dotaHeroId()).isOne();
-        assertThat(normalizationCaptor.getValue().players().getFirst().dotaAccountId()).isEqualTo(39734273L);
-        assertThat(normalizationCaptor.getValue().players().getFirst().winner()).isTrue();
-        assertThat(normalizationCaptor.getValue().matchGame().rawResponse()).contains("\"match_id\":7894561230");
-        assertThat(normalizationCaptor.getValue().matchGame().normalizedPayload()).contains("\"playersNormalized\":1");
-        verify(analyticsRefreshService).requestRefreshAfterSuccessfulImport(DOTA_MATCH_ID);
+        verify(matchImportRepository).createQueued(DOTA_MATCH_ID, REQUESTED_BY);
     }
 
     @Test
-    void importMatchReturnsExistingReadyImportWithoutFetchingAgain() {
-        MatchImport ready = matchImport(MatchImportStatus.READY, null);
+    void importMatchReturnsReadyQueuedAndProcessingImportsUnchanged() {
         when(currentUserProvider.requireActor()).thenReturn(actor(ProfileRole.ADMIN));
-        when(matchImportRepository.findByDotaMatchId(DOTA_MATCH_ID)).thenReturn(Optional.of(ready));
-        when(matchImportRepository.findEvents(IMPORT_ID)).thenReturn(events(MatchImportStatus.READY));
 
-        var response = service.importMatch(new CreateMatchImportRequest(DOTA_MATCH_ID), "203.0.113.10");
+        for (MatchImportStatus status : List.of(MatchImportStatus.READY, MatchImportStatus.QUEUED, MatchImportStatus.PROCESSING)) {
+            when(matchImportRepository.findByDotaMatchId(DOTA_MATCH_ID)).thenReturn(Optional.of(matchImport(status, null)));
 
-        assertThat(response.status()).isEqualTo(MatchImportStatus.READY);
-        assertThat(response.events()).hasSize(1);
+            var response = service.importMatch(new CreateMatchImportRequest(DOTA_MATCH_ID), "203.0.113.10");
+
+            assertThat(response.status()).isEqualTo(status);
+        }
+
         verify(requestRateLimiter, never()).checkMatchImport(eq(REQUESTED_BY), anyString());
-        verify(openDotaClient, never()).fetchMatch(Long.parseLong(DOTA_MATCH_ID));
-        verify(analyticsRefreshService, never()).requestRefreshAfterSuccessfulImport(anyString());
+        verify(matchImportRepository, never()).createQueued(anyString(), any());
+        verify(matchImportRepository, never()).requeue(any(), any(), anyString());
     }
 
     @Test
-    void importMatchReturnsExistingProcessingImportWithoutStartingSecondImport() {
-        MatchImport processing = matchImport(MatchImportStatus.PROCESSING, null);
+    void importMatchRequeuesAFailedImportInsteadOfCreatingADuplicate() {
         when(currentUserProvider.requireActor()).thenReturn(actor(ProfileRole.ADMIN));
-        when(matchImportRepository.findByDotaMatchId(DOTA_MATCH_ID)).thenReturn(Optional.of(processing));
-        when(matchImportRepository.findEvents(IMPORT_ID)).thenReturn(events(
-                MatchImportStatus.QUEUED,
-                MatchImportStatus.PROCESSING));
+        when(matchImportRepository.findByDotaMatchId(DOTA_MATCH_ID)).thenReturn(Optional.of(
+                matchImport(MatchImportStatus.ERROR, OpenDotaErrorCode.RATE_LIMITED, "Rate limited.")));
+        when(matchImportRepository.requeue(IMPORT_ID, REQUESTED_BY, "Match import requested again; queued."))
+                .thenReturn(Optional.of(matchImport(MatchImportStatus.QUEUED, null)));
 
         var response = service.importMatch(new CreateMatchImportRequest(DOTA_MATCH_ID), "203.0.113.10");
 
-        assertThat(response.status()).isEqualTo(MatchImportStatus.PROCESSING);
-        verify(requestRateLimiter, never()).checkMatchImport(eq(REQUESTED_BY), anyString());
-        verify(matchImportRepository, never()).markProcessing(any(), any(), anyString());
-        verify(openDotaClient, never()).fetchMatch(Long.parseLong(DOTA_MATCH_ID));
-        verify(analyticsRefreshService, never()).requestRefreshAfterSuccessfulImport(anyString());
-    }
-
-    @Test
-    void importMatchMapsRateLimitToErrorStatus() {
-        MatchImport queued = matchImport(MatchImportStatus.QUEUED, null);
-        MatchImport processing = matchImport(MatchImportStatus.PROCESSING, null);
-        MatchImport error = matchImport(
-                MatchImportStatus.ERROR,
-                OpenDotaErrorCode.RATE_LIMITED,
-                "OpenDota rate limit exceeded.");
-        when(currentUserProvider.requireActor()).thenReturn(actor(ProfileRole.ADMIN));
-        when(matchImportRepository.findByDotaMatchId(DOTA_MATCH_ID)).thenReturn(Optional.empty());
-        when(matchImportRepository.createQueued(DOTA_MATCH_ID, REQUESTED_BY)).thenReturn(queued);
-        when(matchImportRepository.markProcessing(
-                IMPORT_ID,
-                REQUESTED_BY,
-                "Match import processing started."))
-                .thenReturn(Optional.of(processing));
-        when(openDotaClient.fetchMatch(Long.parseLong(DOTA_MATCH_ID))).thenThrow(new OpenDotaClientException(
-                OpenDotaErrorCode.RATE_LIMITED,
-                "OpenDota rate limit exceeded."));
-        when(matchImportRepository.markError(
-                IMPORT_ID,
-                OpenDotaErrorCode.RATE_LIMITED,
-                "OpenDota rate limit exceeded."))
-                .thenReturn(Optional.of(error));
-        when(matchImportRepository.findEvents(IMPORT_ID)).thenReturn(events(
-                MatchImportStatus.QUEUED,
-                MatchImportStatus.PROCESSING,
-                MatchImportStatus.ERROR));
-
-        var response = service.importMatch(new CreateMatchImportRequest(DOTA_MATCH_ID), "203.0.113.10");
-
-        assertThat(response.status()).isEqualTo(MatchImportStatus.ERROR);
-        assertThat(response.errorCode()).isEqualTo(OpenDotaErrorCode.RATE_LIMITED);
-        assertThat(response.errorMessage()).isEqualTo("OpenDota rate limit exceeded.");
-        assertThat(response.events().getLast().eventType()).isEqualTo(MatchImportStatus.ERROR);
-    }
-
-    @Test
-    void importMatchMapsNotFoundToErrorStatus() {
-        MatchImport queued = matchImport(MatchImportStatus.QUEUED, null);
-        MatchImport processing = matchImport(MatchImportStatus.PROCESSING, null);
-        MatchImport error = matchImport(
-                MatchImportStatus.ERROR,
-                OpenDotaErrorCode.MATCH_NOT_FOUND,
-                "OpenDota match was not found.");
-        when(currentUserProvider.requireActor()).thenReturn(actor(ProfileRole.ADMIN));
-        when(matchImportRepository.findByDotaMatchId(DOTA_MATCH_ID)).thenReturn(Optional.empty());
-        when(matchImportRepository.createQueued(DOTA_MATCH_ID, REQUESTED_BY)).thenReturn(queued);
-        when(matchImportRepository.markProcessing(
-                IMPORT_ID,
-                REQUESTED_BY,
-                "Match import processing started."))
-                .thenReturn(Optional.of(processing));
-        when(openDotaClient.fetchMatch(Long.parseLong(DOTA_MATCH_ID))).thenThrow(new OpenDotaClientException(
-                OpenDotaErrorCode.MATCH_NOT_FOUND,
-                "OpenDota match was not found."));
-        when(matchImportRepository.markError(
-                IMPORT_ID,
-                OpenDotaErrorCode.MATCH_NOT_FOUND,
-                "OpenDota match was not found."))
-                .thenReturn(Optional.of(error));
-        when(matchImportRepository.findEvents(IMPORT_ID)).thenReturn(events(
-                MatchImportStatus.QUEUED,
-                MatchImportStatus.PROCESSING,
-                MatchImportStatus.ERROR));
-
-        var response = service.importMatch(new CreateMatchImportRequest(DOTA_MATCH_ID), "203.0.113.10");
-
-        assertThat(response.status()).isEqualTo(MatchImportStatus.ERROR);
-        assertThat(response.errorCode()).isEqualTo(OpenDotaErrorCode.MATCH_NOT_FOUND);
-        assertThat(response.errorMessage()).isEqualTo("OpenDota match was not found.");
-    }
-
-    @Test
-    void importMatchMapsUnexpectedFailureToSafeErrorMessage() {
-        MatchImport queued = matchImport(MatchImportStatus.QUEUED, null);
-        MatchImport processing = matchImport(MatchImportStatus.PROCESSING, null);
-        MatchImport error = matchImport(MatchImportStatus.ERROR, null, "Match import failed unexpectedly.");
-        when(currentUserProvider.requireActor()).thenReturn(actor(ProfileRole.ADMIN));
-        when(matchImportRepository.findByDotaMatchId(DOTA_MATCH_ID)).thenReturn(Optional.empty());
-        when(matchImportRepository.createQueued(DOTA_MATCH_ID, REQUESTED_BY)).thenReturn(queued);
-        when(matchImportRepository.markProcessing(
-                IMPORT_ID,
-                REQUESTED_BY,
-                "Match import processing started."))
-                .thenReturn(Optional.of(processing));
-        when(openDotaClient.fetchMatch(Long.parseLong(DOTA_MATCH_ID))).thenThrow(new IllegalStateException(
-                "internal details with api_key=secret"));
-        when(matchImportRepository.markError(
-                IMPORT_ID,
-                null,
-                "Match import failed unexpectedly."))
-                .thenReturn(Optional.of(error));
-        when(matchImportRepository.findEvents(IMPORT_ID)).thenReturn(events(MatchImportStatus.ERROR));
-
-        var response = service.importMatch(new CreateMatchImportRequest(DOTA_MATCH_ID), "203.0.113.10");
-
-        assertThat(response.status()).isEqualTo(MatchImportStatus.ERROR);
-        assertThat(response.errorCode()).isNull();
-        assertThat(response.errorMessage()).isEqualTo("Match import failed unexpectedly.");
-    }
-
-    @Test
-    void retryExistingErrorImportDoesNotCreateDuplicateImportAndReplacesPlayersOnce() throws Exception {
-        MatchImport existingError = matchImport(MatchImportStatus.ERROR, OpenDotaErrorCode.RATE_LIMITED, "Rate limited.");
-        MatchImport processing = matchImport(MatchImportStatus.PROCESSING, null);
-        MatchImport ready = matchImport(MatchImportStatus.READY, null);
-        when(currentUserProvider.requireActor()).thenReturn(actor(ProfileRole.ADMIN));
-        when(matchImportRepository.findByDotaMatchId(DOTA_MATCH_ID)).thenReturn(Optional.of(existingError));
-        when(matchImportRepository.markProcessing(
-                IMPORT_ID,
-                REQUESTED_BY,
-                "Match import retry requested; processing restarted."))
-                .thenReturn(Optional.of(processing));
-        when(openDotaClient.fetchMatch(Long.parseLong(DOTA_MATCH_ID))).thenReturn(rawMatch());
-        when(matchImportRepository.markReady(eq(IMPORT_ID), any(NormalizedMatchImport.class)))
-                .thenReturn(Optional.of(ready));
-        when(matchImportRepository.findEvents(IMPORT_ID)).thenReturn(events(
-                MatchImportStatus.ERROR,
-                MatchImportStatus.PROCESSING,
-                MatchImportStatus.READY));
-
-        var response = service.importMatch(new CreateMatchImportRequest(DOTA_MATCH_ID), "203.0.113.10");
-
-        assertThat(response.status()).isEqualTo(MatchImportStatus.READY);
+        assertThat(response.status()).isEqualTo(MatchImportStatus.QUEUED);
         assertThat(response.id()).isEqualTo(IMPORT_ID);
         verify(matchImportRepository, never()).createQueued(anyString(), any());
-        verify(matchImportRepository).markProcessing(
-                IMPORT_ID,
-                REQUESTED_BY,
-                "Match import retry requested; processing restarted.");
-        ArgumentCaptor<NormalizedMatchImport> normalizationCaptor = ArgumentCaptor.forClass(NormalizedMatchImport.class);
-        verify(matchImportRepository).markReady(eq(IMPORT_ID), normalizationCaptor.capture());
-        assertThat(normalizationCaptor.getValue().players()).hasSize(1);
-        verify(analyticsRefreshService).requestRefreshAfterSuccessfulImport(DOTA_MATCH_ID);
-    }
-
-    @Test
-    void importMatchStaysReadyWhenAnalyticsRefreshSchedulingFails() throws Exception {
-        MatchImport queued = matchImport(MatchImportStatus.QUEUED, null);
-        MatchImport processing = matchImport(MatchImportStatus.PROCESSING, null);
-        MatchImport ready = matchImport(MatchImportStatus.READY, null);
-        when(currentUserProvider.requireActor()).thenReturn(actor(ProfileRole.ADMIN));
-        when(matchImportRepository.findByDotaMatchId(DOTA_MATCH_ID)).thenReturn(Optional.empty());
-        when(matchImportRepository.createQueued(DOTA_MATCH_ID, REQUESTED_BY)).thenReturn(queued);
-        when(matchImportRepository.markProcessing(
-                IMPORT_ID,
-                REQUESTED_BY,
-                "Match import processing started."))
-                .thenReturn(Optional.of(processing));
-        when(openDotaClient.fetchMatch(Long.parseLong(DOTA_MATCH_ID))).thenReturn(rawMatch());
-        when(matchImportRepository.markReady(eq(IMPORT_ID), any(NormalizedMatchImport.class)))
-                .thenReturn(Optional.of(ready));
-        when(matchImportRepository.findEvents(IMPORT_ID)).thenReturn(events(
-                MatchImportStatus.QUEUED,
-                MatchImportStatus.PROCESSING,
-                MatchImportStatus.READY));
-        doThrow(new IllegalStateException("executor rejected"))
-                .when(analyticsRefreshService)
-                .requestRefreshAfterSuccessfulImport(DOTA_MATCH_ID);
-
-        var response = service.importMatch(new CreateMatchImportRequest(DOTA_MATCH_ID), "203.0.113.10");
-
-        assertThat(response.status()).isEqualTo(MatchImportStatus.READY);
-        verify(analyticsRefreshService).requestRefreshAfterSuccessfulImport(DOTA_MATCH_ID);
     }
 
     @Test
@@ -340,23 +123,10 @@ class MatchImportServiceTest {
 
         verify(requestRateLimiter, never()).checkMatchImport(eq(REQUESTED_BY), anyString());
         verify(matchImportRepository, never()).findByDotaMatchId(DOTA_MATCH_ID);
-        verify(openDotaClient, never()).fetchMatch(Long.parseLong(DOTA_MATCH_ID));
     }
 
     @Test
-    void retryImportRejectsOrganizerBeforeLoadingImport() {
-        when(currentUserProvider.requireActor()).thenReturn(actor(ProfileRole.ORGANIZER));
-
-        assertThatThrownBy(() -> service.retryImport(IMPORT_ID, "203.0.113.10"))
-                .isInstanceOf(AccessDeniedException.class)
-                .hasMessage("Only admins can import matches.");
-
-        verify(matchImportRepository, never()).findById(IMPORT_ID);
-        verify(openDotaClient, never()).fetchMatch(anyLong());
-    }
-
-    @Test
-    void importMatchRateLimitsBeforeCreatingProcessingRecordOrFetchingOpenDota() {
+    void importMatchRateLimitsBeforeCreatingTheImport() {
         when(currentUserProvider.requireActor()).thenReturn(actor(ProfileRole.ADMIN));
         when(matchImportRepository.findByDotaMatchId(DOTA_MATCH_ID)).thenReturn(Optional.empty());
         doThrow(new RateLimitExceededException("Too many match import requests for this user. Try again later."))
@@ -370,7 +140,94 @@ class MatchImportServiceTest {
                 .hasMessage("Too many match import requests for this user. Try again later.");
 
         verify(matchImportRepository, never()).createQueued(anyString(), any());
-        verify(openDotaClient, never()).fetchMatch(Long.parseLong(DOTA_MATCH_ID));
+    }
+
+    @Test
+    void organizerManagingTheLinkedTournamentCanRetryAFailedImport() {
+        when(currentUserProvider.requireActor()).thenReturn(actor(ProfileRole.ORGANIZER));
+        when(matchImportRepository.findById(IMPORT_ID)).thenReturn(Optional.of(
+                matchImport(MatchImportStatus.ERROR, OpenDotaErrorCode.SIDE_RESOLUTION_FAILED, "Pick the sides.")));
+        when(matchImportRepository.canRead(IMPORT_ID, REQUESTED_BY, true)).thenReturn(true);
+        when(matchImportRepository.isManagedBy(IMPORT_ID, REQUESTED_BY)).thenReturn(true);
+        when(matchImportRepository.requeue(IMPORT_ID, REQUESTED_BY, "Retry requested; queued."))
+                .thenReturn(Optional.of(matchImport(MatchImportStatus.QUEUED, null)));
+
+        var response = service.retryImport(IMPORT_ID, "203.0.113.10");
+
+        assertThat(response.status()).isEqualTo(MatchImportStatus.QUEUED);
+        verify(requestRateLimiter).checkMatchImport(REQUESTED_BY, "203.0.113.10");
+    }
+
+    @Test
+    void organizerWhoCanOnlyReadAnImportCannotRetryIt() {
+        when(currentUserProvider.requireActor()).thenReturn(actor(ProfileRole.ORGANIZER));
+        when(matchImportRepository.findById(IMPORT_ID)).thenReturn(Optional.of(matchImport(MatchImportStatus.ERROR, null)));
+        when(matchImportRepository.canRead(IMPORT_ID, REQUESTED_BY, true)).thenReturn(true);
+        when(matchImportRepository.isManagedBy(IMPORT_ID, REQUESTED_BY)).thenReturn(false);
+
+        assertThatThrownBy(() -> service.retryImport(IMPORT_ID, "203.0.113.10"))
+                .isInstanceOf(AccessDeniedException.class);
+        verify(matchImportRepository, never()).requeue(any(), any(), anyString());
+    }
+
+    @Test
+    void retryIsNotFoundForProfilesThatCannotReadTheImport() {
+        when(currentUserProvider.requireActor()).thenReturn(actor(ProfileRole.PLAYER));
+        when(matchImportRepository.findById(IMPORT_ID)).thenReturn(Optional.of(matchImport(MatchImportStatus.ERROR, null)));
+        when(matchImportRepository.canRead(IMPORT_ID, REQUESTED_BY, false)).thenReturn(false);
+
+        assertThatThrownBy(() -> service.retryImport(IMPORT_ID, "203.0.113.10"))
+                .isInstanceOf(ResourceNotFoundException.class);
+        verify(matchImportRepository, never()).requeue(any(), any(), anyString());
+    }
+
+    @Test
+    void retryOfAnImportThatIsAlreadyInTheQueueChangesNothing() {
+        when(currentUserProvider.requireActor()).thenReturn(actor(ProfileRole.ADMIN));
+        when(matchImportRepository.findById(IMPORT_ID)).thenReturn(Optional.of(matchImport(MatchImportStatus.PROCESSING, null)));
+
+        var response = service.retryImport(IMPORT_ID, "203.0.113.10");
+
+        assertThat(response.status()).isEqualTo(MatchImportStatus.PROCESSING);
+        verify(matchImportRepository, never()).requeue(any(), any(), anyString());
+        verify(requestRateLimiter, never()).checkMatchImport(any(), anyString());
+    }
+
+    @Test
+    void importReadsAreHiddenFromProfilesWithoutObjectScope() {
+        when(currentUserProvider.requireActor()).thenReturn(actor(ProfileRole.PLAYER));
+        when(matchImportRepository.findById(IMPORT_ID))
+                .thenReturn(Optional.of(matchImport(MatchImportStatus.READY, null)));
+        when(matchImportRepository.findByDotaMatchId(DOTA_MATCH_ID))
+                .thenReturn(Optional.of(matchImport(MatchImportStatus.READY, null)));
+        when(matchImportRepository.canRead(IMPORT_ID, REQUESTED_BY, false)).thenReturn(false);
+
+        assertThatThrownBy(() -> service.getImport(IMPORT_ID)).isInstanceOf(ResourceNotFoundException.class);
+        assertThatThrownBy(() -> service.getImportByDotaMatchId(DOTA_MATCH_ID))
+                .isInstanceOf(ResourceNotFoundException.class);
+        assertThatThrownBy(() -> service.getImportEvents(IMPORT_ID)).isInstanceOf(ResourceNotFoundException.class);
+        verify(matchImportRepository, never()).findEvents(IMPORT_ID);
+    }
+
+    @Test
+    void importReadsAreReturnedWhenRepositoryConfirmsObjectScope() {
+        when(currentUserProvider.requireActor()).thenReturn(actor(ProfileRole.ORGANIZER));
+        when(matchImportRepository.findById(IMPORT_ID))
+                .thenReturn(Optional.of(matchImport(MatchImportStatus.READY, null)));
+        when(matchImportRepository.canRead(IMPORT_ID, REQUESTED_BY, true)).thenReturn(true);
+
+        assertThat(service.getImport(IMPORT_ID).id()).isEqualTo(IMPORT_ID);
+        assertThat(service.getImportEvents(IMPORT_ID)).isEmpty();
+    }
+
+    @Test
+    void adminReadsImportsWithoutObjectScopeLookup() {
+        when(currentUserProvider.requireActor()).thenReturn(actor(ProfileRole.ADMIN));
+        when(matchImportRepository.findById(IMPORT_ID))
+                .thenReturn(Optional.of(matchImport(MatchImportStatus.READY, null)));
+
+        assertThat(service.getImport(IMPORT_ID).id()).isEqualTo(IMPORT_ID);
+        verify(matchImportRepository, never()).canRead(any(), any(), org.mockito.ArgumentMatchers.anyBoolean());
     }
 
     private static AuthenticatedActor actor(ProfileRole role) {
@@ -421,64 +278,5 @@ class MatchImportServiceTest {
                         REQUESTED_BY,
                         now.plusSeconds(index)))
                 .toList();
-    }
-
-    private OpenDotaRawMatchResponse rawMatch() throws Exception {
-        JsonNode rawPayload = objectMapper.readTree("""
-                {
-                  "match_id": 7894561230,
-                  "duration": 1900,
-                  "radiant_win": true,
-                  "players": [
-                    {
-                      "account_id": 39734273,
-                      "player_slot": 0,
-                      "hero_id": 1,
-                      "kills": 8,
-                      "deaths": 2,
-                      "assists": 12
-                    }
-                  ]
-                }
-                """);
-        JsonNode rawPlayer = rawPayload.path("players").get(0);
-
-        return new OpenDotaRawMatchResponse(
-                7894561230L,
-                1900,
-                null,
-                true,
-                null,
-                null,
-                null,
-                null,
-                List.of(new OpenDotaRawPlayerResponse(
-                        39734273L,
-                        0,
-                        1,
-                        8,
-                        2,
-                        12,
-                        null,
-                        null,
-                        null,
-                        null,
-                        null,
-                        null,
-                        null,
-                        null,
-                        null,
-                        null,
-                        null,
-                        null,
-                        null,
-                        null,
-                        null,
-                        null,
-                        null,
-                        null,
-                        null,
-                        rawPlayer)),
-                rawPayload);
     }
 }
