@@ -170,6 +170,19 @@ fit on the whole season, written as the backend's model file. A rerun gives the 
 changes. `score --match <id>` prints one cached game's line. The method and the validation numbers are in
 [analytics-win-probability.md](../../docs/analytics-win-probability.md).
 
+## Demo content
+
+```powershell
+python -I tools/replay/content.py --season 2026 --db-url jdbc:postgresql://127.0.0.1:54322/dotaops_reference
+```
+
+`content.py` writes `content/<season>.sql`: a description, prize pool and photo for every replayed tournament and a
+short bio for every replayed player. The tournament texts are written by hand in the script, from the reports listed
+next to each event; the photos are links to those reports' share images, nothing is copied. The bios come from the
+replayed games only (teams, position, games, wins, heroes, titles and finals), without pronouns. The replay resets
+these columns on every run, so `scripts/hosted-demo.ps1` applies the file after it (Reference and Load). None of them
+is in the fingerprint. Run the script again after a change to the manifest or the event texts.
+
 ## Reset
 
 There is no script that removes only the replayed dataset yet. Tournaments carry `settings.dataset`

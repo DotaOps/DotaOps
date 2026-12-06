@@ -4,9 +4,10 @@ Loads and checks the hosted demo database (docs/hosted-demo.md).
 
 .DESCRIPTION
 Reference  Builds a clean local copy of the demo in its own database on the local Supabase stack (fresh migrations,
-           full replay), runs recompute_db.py and recompute_advanced.py on it and stores its fingerprint
+           full replay, then the season's demo content from tools/replay/content/<season>.sql), runs recompute_db.py and recompute_advanced.py on it and stores its fingerprint
            (tools/replay/fingerprint.sql) as the expected value. Touches only that database.
-Load       Runs the replay against the hosted database (migrations included), then Check. Needs -ConfirmHostedLoad.
+Load       Runs the replay against the hosted database (migrations included), applies the season's demo content, then
+           Check. Needs -ConfirmHostedLoad.
 Check      Read-only: fingerprint and size of the hosted database, compared with the reference fingerprint.
 
 The hosted connection comes only from the environment, never from a file:
@@ -50,6 +51,9 @@ $replayDir = Join-Path $repoRoot "tools/replay"
 $manifest = Join-Path $replayDir "manifests/$Season.json"
 $fingerprintSql = Join-Path $replayDir "fingerprint.sql"
 $hardeningSql = Join-Path $repoRoot "supabase/post_flyway_hardening.sql"
+# Tournament descriptions, photos and prize pools and the players' bios (tools/replay/content.py). The replay resets
+# them on every run, so they are applied after it; they are not part of the fingerprint.
+$contentSql = Join-Path $replayDir "content/$Season.sql"
 $referenceFile = Join-Path $replayDir "reports/fingerprint-$Season-reference.txt"
 if (-not $CacheDir) {
     $CacheDir = Join-Path $repoRoot "replay-cache"
@@ -243,6 +247,9 @@ select count(*) from pg_namespace where nspname in ('auth', 'storage', 'extensio
         Invoke-Replay -JdbcUrl $jdbc -User "postgres" -Password "postgres" -AllowRemote $false -OrganizerId ""
         Write-Host ("Replay finished in {0:n0} s." -f ((Get-Date) - $started).TotalSeconds)
         Invoke-Psql -Conninfo "dbname=$ReferenceDatabase user=postgres" -SqlFile $hardeningSql -Quiet | Out-Null
+        if (Test-Path -LiteralPath $contentSql) {
+            Invoke-Psql -Conninfo "dbname=$ReferenceDatabase user=postgres" -SqlFile $contentSql -Quiet | Out-Null
+        }
 
         Invoke-WithEnv @{ SUPABASE_DB_USER = "postgres"; SUPABASE_DB_PASSWORD = "postgres" } {
             & python -I (Join-Path $replayDir "recompute_db.py") --season $Season --db-url $jdbc
@@ -274,6 +281,10 @@ select count(*) from pg_namespace where nspname in ('auth', 'storage', 'extensio
         Write-Host "Applying supabase/post_flyway_hardening.sql..."
         Invoke-WithEnv @{ PGPASSWORD = $env:DOTAOPS_HOSTED_DB_PASSWORD } {
             Invoke-Psql -Conninfo $target.Conninfo -SqlFile $hardeningSql -Quiet | Out-Null
+            if (Test-Path -LiteralPath $contentSql) {
+                Write-Host "Applying tools/replay/content/$Season.sql (descriptions, photos, bios)..."
+                Invoke-Psql -Conninfo $target.Conninfo -SqlFile $contentSql -Quiet | Out-Null
+            }
         }
         Invoke-HostedCheck $target
     }

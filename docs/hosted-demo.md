@@ -150,8 +150,8 @@ Raw payload columns can't be dropped for more space: with `stub` they hold under
 
 `scripts/hosted-demo.ps1` (PowerShell 5.1 or 7) has three actions:
 
-- **Reference** builds the clean load locally in its own database `dotaops_reference` on the local stack, as in section 2.2. It then runs `recompute_db.py` and `recompute_advanced.py` and writes the fingerprint to `tools/replay/reports/fingerprint-<season>-reference.txt`. It touches only that database.
-- **Load** runs the replay against the hosted database, applies `supabase/post_flyway_hardening.sql`, then runs Check. It needs `-ConfirmHostedLoad`.
+- **Reference** builds the clean load locally in its own database `dotaops_reference` on the local stack, as in section 2.2, and applies the season's demo content (`tools/replay/content/<season>.sql`). It then runs `recompute_db.py` and `recompute_advanced.py` and writes the fingerprint to `tools/replay/reports/fingerprint-<season>-reference.txt`. It touches only that database.
+- **Load** runs the replay against the hosted database, applies `supabase/post_flyway_hardening.sql` and the season's demo content, then runs Check. It needs `-ConfirmHostedLoad`.
 - **Check** is read-only. It prints the hosted database's size and largest tables, and compares the fingerprint with the reference. It exits 1 on a mismatch or when the size exceeds `-SizeLimitMb` (default 450).
 
 `tools/replay/fingerprint.sql` prints a row count and an MD5 per part:
@@ -193,7 +193,7 @@ The cache defaults to `replay-cache/` at the repository root. From a worktree, p
 
 The project is new and empty, or one that may be wiped (section 6).
 
-1. **First load.** This applies V1–V42, loads the season and refreshes the views:
+1. **First load.** This applies V1–V43 (V43 adds the tournament photo column), loads the season and refreshes the views:
 
    ```powershell
    .\scripts\hosted-demo.ps1 -Action Load -ConfirmHostedLoad
