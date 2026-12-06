@@ -370,7 +370,6 @@ export interface PlayerComparisonCandidate {
   hasAnalyticsData: boolean;
   label: string | null;
   nickname: string | null;
-  opendotaAccountId: number | null;
   profileId: string;
   teamId: string | null;
   teamName: string | null;
@@ -1222,7 +1221,6 @@ function mapPlayerComparisonCandidate(value: unknown): PlayerComparisonCandidate
     hasAnalyticsData: Boolean(item.hasAnalyticsData),
     label: nullableText(item.label),
     nickname: nullableText(item.nickname),
-    opendotaAccountId: nullableNumber(item.opendotaAccountId),
     profileId: text(item.profileId, "unknown-player"),
     teamId: nullableText(item.teamId),
     teamName: nullableText(item.teamName)

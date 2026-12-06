@@ -31,6 +31,7 @@ import si.um.feri.dotaops.backend.profile.repository.UpdateProfileCommand;
 import si.um.feri.dotaops.backend.profile.web.AvatarUploadResponse;
 import si.um.feri.dotaops.backend.profile.web.CreateProfileRequest;
 import si.um.feri.dotaops.backend.profile.web.ProfileResponse;
+import si.um.feri.dotaops.backend.profile.web.PublicProfileResponse;
 import si.um.feri.dotaops.backend.profile.web.UpdateProfileRequest;
 import si.um.feri.dotaops.backend.storage.service.StoredImage;
 import si.um.feri.dotaops.backend.storage.service.SupabaseImageStorageService;
@@ -59,14 +60,14 @@ public class ProfileService {
     }
 
     @Transactional(readOnly = true)
-    public PageResponse<ProfileResponse> listProfiles(String search, int page, int size) {
+    public PageResponse<PublicProfileResponse> listProfiles(String search, int page, int size) {
         int safePage = Math.max(page, 0);
         int safeSize = Math.min(Math.max(size, 1), 100);
         long offset = (long) safePage * safeSize;
 
-        List<ProfileResponse> profiles = profileRepository.findProfiles(search, safeSize, offset)
+        List<PublicProfileResponse> profiles = profileRepository.findProfiles(search, safeSize, offset)
                 .stream()
-                .map(ProfileResponse::from)
+                .map(PublicProfileResponse::from)
                 .toList();
         long total = profileRepository.countProfiles(search);
 
@@ -77,18 +78,18 @@ public class ProfileService {
     }
 
     @Transactional(readOnly = true)
-    public ProfileResponse getProfile(UUID profileId) {
+    public PublicProfileResponse getProfile(UUID profileId) {
         return profileRepository.findById(profileId)
-                .map(ProfileResponse::from)
+                .map(PublicProfileResponse::from)
                 .orElseThrow(() -> new ResourceNotFoundException("Profile", "id", profileId));
     }
 
     @Transactional(readOnly = true)
-    public ProfileResponse getProfileByNickname(String nickname) {
+    public PublicProfileResponse getProfileByNickname(String nickname) {
         String normalizedNickname = normalizeRequired(nickname);
 
         return profileRepository.findByNickname(normalizedNickname)
-                .map(ProfileResponse::from)
+                .map(PublicProfileResponse::from)
                 .orElseThrow(() -> new ResourceNotFoundException("Profile", "nickname", normalizedNickname));
     }
 
