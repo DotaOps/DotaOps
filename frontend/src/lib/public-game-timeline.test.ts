@@ -10,6 +10,7 @@ import {
   killTitle,
   leadText,
   minuteTickStep,
+  minuteX,
   nearestPoint,
   niceYScale,
   objectiveTitle,
@@ -154,9 +155,20 @@ describe("buildTimelineChart", () => {
     assert.equal(xp.points[40].value, (40 - 12) * 450);
   });
 
+  it("places minutes with minuteX, which other charts share", () => {
+    const { durationSeconds, objectives, players, timeline } = game();
+    const chart = buildTimelineChart(timeline, objectives, players, durationSeconds, { series: "gold", width: 1000 });
+
+    for (const point of chart.points) {
+      assert.equal(point.x, minuteX(point.minute, chart.plot, chart.maxMinute));
+    }
+    // Past the axis, a minute sits on the right edge.
+    assert.equal(minuteX(chart.maxMinute + 5, chart.plot, chart.maxMinute), chart.plot.right);
+  });
+
   it("has no line without a curve, and no lanes without markers", () => {
     const chart = buildTimelineChart(
-      { kills: [], radiantGoldAdv: [], radiantXpAdv: [], teamfights: [] },
+      { kills: [], radiantGoldAdv: [], radiantXpAdv: [], teamfights: [], winProbability: null },
       [],
       [],
       null,

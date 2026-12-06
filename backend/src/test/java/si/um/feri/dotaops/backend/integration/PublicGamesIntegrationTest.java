@@ -1,5 +1,6 @@
 package si.um.feri.dotaops.backend.integration;
 
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
@@ -18,6 +19,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.RequestBuilder;
 import org.springframework.test.web.servlet.ResultActions;
 
+import si.um.feri.dotaops.backend.analytics.service.WinProbabilityModel;
 import si.um.feri.dotaops.backend.auth.service.SupabaseJwtTestSupport;
 
 import static org.hamcrest.Matchers.contains;
@@ -55,6 +57,9 @@ class PublicGamesIntegrationTest extends PostgresIntegrationTestSupport {
 
     @Autowired
     private MockMvc mockMvc;
+
+    @Autowired
+    private WinProbabilityModel winProbabilityModel;
 
     @Test
     void listShowsPublicGamesNewestFirstWithBothSides() {
@@ -239,6 +244,12 @@ class PublicGamesIntegrationTest extends PostgresIntegrationTestSupport {
                     .andExpect(jsonPath("$.data.timeline.teamfights", hasSize(1)))
                     .andExpect(jsonPath("$.data.timeline.teamfights[0].radiantGoldDelta").value(1200))
                     .andExpect(jsonPath("$.data.timeline.teamfights[0].direXpDelta").value(nullValue()))
+                    // Win probability: one value per minute, scored from the stored arrays (objectives come later).
+                    .andExpect(jsonPath("$.data.timeline.winProbability.modelVersion")
+                            .value(WinProbabilityModel.MODEL_VERSION))
+                    .andExpect(jsonPath("$.data.timeline.winProbability.radiant").value(contains(
+                            winProbabilityModel.score(List.of(0, 100, -200), List.of(0, 50, 80), List.of())
+                                    .radiant().stream().map(BigDecimal::doubleValue).toArray())))
                     // Slot 0: kills before 10:00 count (599 does, 600 does not).
                     .andExpect(jsonPath("$.data.players[0].laning.kills10").value(2))
                     .andExpect(jsonPath("$.data.players[0].laning.deaths10").value(0))

@@ -200,6 +200,14 @@ Phase 1 comes before the pages because the hosted load depends on it, and becaus
 - **Exit check.** `recompute_details.py` (new) matches **256,721 of 256,721** values over 880 hero, 658 player and 146 team pages, and its exit check, which follows every row of every table in every tournament to its page and to that entity's games, matches **9,366 of 9,366**; unknown and malformed keys answer 404 and 400 from the API. In the browser, a players-table row with a tournament and patch filter opens the player page on the same scope with the same 18 games. `recompute_stats.py` matches 193,404 of 193,404 (with the slug fields) and `recompute_games.py` still 2,383,202 of 2,383,202. The backend suite passes (855 tests), the frontend type check, lint and unit tests (189), and the replay unit tests (109). Latency p95 is at most 70 ms locally ([analytics-validation-results.md](analytics-validation-results.md)).
 - **Local data.** `LinkedMatchImportIntegrationTest` commits its rows, so every full backend run leaves seven public "Linked Import" tournaments with games in the local database (229 so far). They show in the local tournament filter and in the unfiltered scope (1,092 games instead of 905). The hosted demo is not affected.
 
+### Phase 5 progress (6 December 2026)
+
+- **Model.** `tools/replay/win_probability.py` (numpy, in the tracked replay tools rather than the ignored `DotaOps-prediction/`) trains a logistic regression on one row per game per minute of the raw cache (905 games, 40,725 rows), with a fixed L2 of 0.001, fitted by Newton's method, deterministic. The model file is `backend/src/main/resources/analytics/win-probability/wp-2026-1.json`; features, file format and score formula are in [public-analytics-api.md](public-analytics-api.md) §20.
+- **Validation.** Leave one event out, eight folds. The shipped model (gold and XP lead, minute, their interactions, towers, barracks, Aegis) scores Brier 0.1779, log loss 0.5253 and accuracy 72.7 %, against 0.2500 / 0.6931 for a constant 50 % and 0.1791 / 0.5289 for a gold-only model; "the side ahead in gold wins" has the same accuracy (72.6 %) but a Brier of 0.2702. Towers, barracks and Aegis were adopted by the rule fixed beforehand (they lower both pooled numbers); the gain comes from minutes 30+. Calibration is within four points in every bin, so no extra pro games were needed. Full tables in [analytics-win-probability.md](analytics-win-probability.md).
+- **Serving.** `WinProbabilityModel` loads the file at startup (an unknown or repeated feature stops the application) and `PublicGamesService` adds `timeline.winProbability` (`modelVersion`, Radiant's chance per minute) to every full game page, scored from the stored curves and objectives; `null` without curves.
+- **Page.** A win chance strip under the lead chart with a 50 % line, the label "Win chance · DotaOps model (wp-2026-1)" and a note that it is not a Valve or OpenDota value; one hover readout for both charts; a "Radiant win %" column in the per-minute table, the first column to drop on narrow screens. No sideways scroll at 1440, 1024, 768 or 375 px.
+- **Exit check.** `recompute_games.py` scores every full game page in Python from the raw cache and the model file: **40,725 of 40,725** minute values match the API, all exactly; the game pages match 2,426,642 of 2,426,642 values. The backend suite passes (862 tests), the frontend type check, lint and unit tests (211), and the replay unit tests (153).
+
 ## 9. Validation and evaluation
 
 - **Recompute:** the Python scripts read only the raw cache and the manifest, and compare with the public API: every table value, every game page value and the new V42 values. Counts must match exactly, means after the documented rounding.
@@ -240,7 +248,7 @@ Phase 1 comes before the pages because the hosted load depends on it, and becaus
 | Decision | When |
 | --- | --- |
 | Lane verdict thresholds (how large a gold difference at minute 10 counts as won) | Decided in phase 3: even under 500 gold per player of a side, no verdict for uneven lanes ([analytics-metric-dictionary.md](analytics-metric-dictionary.md)) |
-| Extra pro games for model training | Phase 5, only if the calibration on the season is poor |
+| Extra pro games for model training | Decided in phase 5: not needed, the cross-validated calibration is within four points in every bin ([analytics-win-probability.md](analytics-win-probability.md)) |
 | An outbound OpenDota link on game pages | Decided in phase 3: no link |
 
 ## 13. Risks

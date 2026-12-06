@@ -109,7 +109,7 @@ Independent checks, each with exit code 0 when every value matches:
 | `recompute_advanced.py` | raw cache against the #170 advanced metric columns and the V42 game-page data | local database, read-only |
 | `recompute_picks.py` | raw cache against hero picks per team and player (public API) and picks and bans per team (`match_game_draft`) | running backend |
 | `recompute_stats.py` | manifest and raw cache against the public stats tables and filters (`/api/public/stats/*`) | running backend |
-| `recompute_games.py` | manifest, raw cache and constants against the public games list and every game page (`/api/public/games/*`) | running backend |
+| `recompute_games.py` | manifest, raw cache, constants and the win probability model against the public games list and every game page (`/api/public/games/*`) | running backend |
 | `recompute_details.py` | manifest and raw cache against every hero, player and team page (`/api/public/stats/{heroes,players,teams}/{key}`) and the way from each table row to its page and games | running backend |
 
 ```powershell
@@ -137,8 +137,13 @@ python -I tools/replay/recompute_games.py --season 2026 --api http://127.0.0.1:8
 
 `recompute_games.py` checks every field of every game page of the season (draft, objectives, scoreboard, items,
 vision, laning, builds, timeline and lane verdicts), the games list inside each tournament with its order, paging and
-filters, and the 404, 400 and cache answers. It uses the same scope rule and `--unscoped` as `recompute_stats.py`;
-`--league` checks one event, and the report goes to `reports/recompute-games-<season>.json` (or `--json <file>`).
+filters, and the 404, 400 and cache answers. It also scores the win probability line of every full game page from
+the model file (`--model <file>`, default `backend/src/main/resources/analytics/win-probability/wp-2026-1.json`) as
+contract section 20 describes, in its own "win probability" area: the model version and the number of minutes must
+match exactly, and each value within 0.01; it prints the exact matches too (`win probability line: <within>/<values> within 0.01, <exact> exact`).
+A missing model file or a feature name it does not know stops the run. It uses the same scope rule and `--unscoped`
+as `recompute_stats.py`; `--league` checks one event, and the report goes to
+`reports/recompute-games-<season>.json` (or `--json <file>`).
 
 ```powershell
 python -I tools/replay/recompute_details.py --season 2026 --api http://127.0.0.1:8080
@@ -150,6 +155,20 @@ lineup, plus samples with patch and time filters. Its exit check follows each ta
 list of that hero, player or team. It also checks the 404, 400 and cache answers. A full run is about 3,300 requests
 (6–7 minutes under the rate limit); it uses the same scope rule and `--unscoped` as `recompute_stats.py`, `--league`
 checks one event, and the report goes to `reports/recompute-details-<season>.json` (or `--json <file>`).
+
+## Win probability model
+
+```powershell
+python -I tools/replay/win_probability.py train --cache replay-cache --manifest tools/replay/manifests/2026.json `
+  --output backend/src/main/resources/analytics/win-probability/wp-2026-1.json `
+  --report tools/replay/reports/win-probability-2026.json
+```
+
+`win_probability.py` trains the game page's win probability line (public analytics phase 5) from the raw cache only:
+one row per game per minute, leave-one-event-out validation, the baselines and the choice of features, then the final
+fit on the whole season, written as the backend's model file. A rerun gives the same weights; only `createdAtUtc`
+changes. `score --match <id>` prints one cached game's line. The method and the validation numbers are in
+[analytics-win-probability.md](../../docs/analytics-win-probability.md).
 
 ## Reset
 

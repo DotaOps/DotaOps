@@ -6,8 +6,10 @@ Tiny hand-built payloads and a fake client; no network, no database, no cache.
 from __future__ import annotations
 
 import copy
+import json
 import math
 import sys
+import tempfile
 import unittest
 from collections import Counter
 from datetime import datetime, timezone
@@ -40,6 +42,13 @@ CONSTANTS = {
     "ability_ids": {"5000": "h1_q", "6000": "special_bonus_x"},
     "patch": [{"id": 60, "name": "7.41"}, {"id": 61, "name": "7.41"}, {"id": 62, "name": "7.42"}],
 }
+# A small model in the model file's shape (contract section 20); never the real file.
+MODEL = {"modelVersion": "wp-test-1", "modelType": "logistic_regression", "target": "radiant_win", "bias": -0.2,
+         "features": [{"name": "gold_lead", "weight": 1.0}, {"name": "xp_lead", "weight": 0.5},
+                      {"name": "minute", "weight": 0.1}, {"name": "gold_lead_x_minute", "weight": 0.2},
+                      {"name": "xp_lead_x_minute", "weight": 0.0}, {"name": "tower_lead", "weight": 0.3},
+                      {"name": "barracks_lead", "weight": 0.4}, {"name": "aegis", "weight": 0.6}],
+         "training": {}, "validation": {}}
 
 
 def player(index, hero, account, gold10=2000, **change):
@@ -83,7 +92,7 @@ def manifest(*listed):
             "players": {str(account): f"p{account}" for accounts in ROSTER.values() for account in accounts}}
 
 
-def context(listed_manifest, payloads):
+def context(listed_manifest, payloads, model=None):
     games = []
     for event in listed_manifest["events"]:
         for listed in event["series"]:
@@ -96,7 +105,7 @@ def context(listed_manifest, payloads):
                        tournaments={LEAGUE: {"id": rs.replay_id(f"tournament:{LEAGUE}"), "slug": "cup",
                                              "title": "Cup", "startsAt": None, "status": "finished"}},
                        patch_names={}, skipped=[])
-    return rg.build_context(listed_manifest, season, payloads.__getitem__, CONSTANTS, HEROES)
+    return rg.build_context(listed_manifest, season, payloads.__getitem__, CONSTANTS, HEROES, model)
 
 
 def page_of(payloads, match_id, listed_manifest=None):
@@ -113,6 +122,8 @@ def jsonify(value):
         return jsonify(value.options[0])
     if isinstance(value, rg.Skip):
         return None
+    if isinstance(value, rg.WinLine):
+        return jsonify(value.line)
     if isinstance(value, datetime):
         return value.strftime("%Y-%m-%dT%H:%M:%SZ")
     if isinstance(value, dict):
@@ -485,6 +496,202 @@ class ComparisonTest(unittest.TestCase):
             "players[2].items.main[0]", "players[0].build.purchases[] fields", "players[1].kills", "players[] fields",
             "laning.lanes[0].verdict", "timeline.kills", "series.games[1].current", "startedAt", "fields")],
             ["items", "builds", "scoreboard", "scoreboard", "lane cards", "timeline", "series", "header", "header"])
+
+
+def building(time, key):
+    return {"time": time, "type": "building_kill", "key": key}
+
+
+def aegis(time, slot=None):
+    return {"time": time, "type": "CHAT_MESSAGE_AEGIS", **({} if slot is None else {"player_slot": slot})}
+
+
+def objectives_of(*entries):
+    """The page's objectives (expected_objectives) of a parsed payload with these OpenDota entries."""
+    return rg.expected_objectives(payload(1, objectives=list(entries)))
+
+
+class WinProbabilityFeaturesTest(unittest.TestCase):
+    def test_leads_minute_and_their_products(self):
+        rows = rg.win_features([0, 1000, -2500, 5000], [0, 500, -1000], [])
+        self.assertEqual(len(rows), 3, "n is the shorter of the two arrays")
+        self.assertEqual((rows[1]["gold_lead"], rows[1]["xp_lead"], rows[1]["minute"]), (0.1, 0.05, 0.1))
+        self.assertEqual(rows[2], {"gold_lead": -0.25, "xp_lead": -0.1, "minute": 0.2,
+                                   "gold_lead_x_minute": -0.25 * 0.2, "xp_lead_x_minute": -0.1 * 0.2,
+                                   "tower_lead": 0, "barracks_lead": 0, "aegis": 0})
+        self.assertEqual(sorted(rows[0]), sorted(rg.WIN_FEATURES), "every known feature, nothing else")
+
+    def test_towers_and_barracks_count_for_the_side_that_gains_them(self):
+        objectives = objectives_of(
+            building(60, "npc_dota_goodguys_tower1_bot"),  # Radiant's tower falls: Dire gains it
+            building(120, "npc_dota_badguys_tower1_top"),
+            building(121, "npc_dota_badguys_tower2_mid"),
+            building(180, "npc_dota_badguys_melee_rax_mid"),  # Dire's barracks: Radiant gains it
+            building(240, "npc_dota_goodguys_range_rax_bot"),
+            building(240, "npc_dota_goodguys_range_rax_top"),
+            building(300, "npc_dota_badguys_fort"),  # the ancient is neither
+            {"time": 30, "type": "CHAT_MESSAGE_ROSHAN_KILL", "team": 2})
+        rows = rg.win_features([0] * 6, [0] * 6, objectives)
+        self.assertEqual([row["tower_lead"] for row in rows], [0, -1, 0, 1, 1, 1],
+                         "an objective counts from its own second (timeSeconds <= 60 m)")
+        self.assertEqual([row["barracks_lead"] for row in rows], [0, 0, 0, 1, -1, -1])
+
+    def test_aegis_window_is_open_at_300_seconds_and_closed_at_the_event(self):
+        objectives = objectives_of(aegis(0, 130), aegis(300, 2))  # Dire at second 0, Radiant at second 300
+        rows = rg.win_features([0] * 11, [0] * 11, objectives)
+        self.assertEqual([row["aegis"] for row in rows], [-1, -1, -1, -1, -1, 1, 1, 1, 1, 1, 0],
+                         "second 0 counts at minute 0 and is out at minute 5; second 300 counts at minute 5 "
+                         "(60 m - 300 < t <= 60 m) and is out at minute 10")
+
+    def test_the_latest_aegis_decides_and_a_null_side_gives_zero(self):
+        objectives = objectives_of(aegis(100, 2), aegis(170), aegis(160, 130), aegis(400, 3), aegis(400, 131))
+        rows = rg.win_features([0] * 8, [0] * 8, objectives)
+        self.assertEqual([rows[m]["aegis"] for m in (1, 2, 3, 7)], [0, 1, 0, -1],
+                         "minute 2: Radiant at 100; minute 3: the latest (170) has no side; minute 7: two in the "
+                         "same second, the later one in seq order")
+
+
+class WinProbabilityScoreTest(unittest.TestCase):
+    def setUp(self):
+        self.model = rg.win_model(MODEL)
+
+    def test_hand_computed_value(self):
+        features = {"gold_lead": 0.5, "xp_lead": 0.2, "minute": 1.0, "gold_lead_x_minute": 0.5,
+                    "xp_lead_x_minute": 0.2, "tower_lead": 2, "barracks_lead": 1, "aegis": 1}
+        # z = -0.2 + 0.5 + 0.1 + 0.1 + 0.1 + 0 + 0.6 + 0.4 + 0.6 = 2.2; 1 / (1 + e^-2.2) = 0.900249...
+        self.assertEqual(rg.radiant_chance(self.model, features), Decimal("90.02"))
+
+    def test_line_from_the_arrays_and_objectives(self):
+        objectives = objectives_of(building(100, "npc_dota_badguys_tower1_top"),
+                                   building(200, "npc_dota_badguys_tower1_bot"),
+                                   building(500, "npc_dota_badguys_melee_rax_top"), aegis(590, 1))
+        line = rg.expected_win_line(self.model, [0] * 10 + [5000], [0] * 10 + [2000, 9999], objectives)
+        self.assertEqual(line["modelVersion"], "wp-test-1")
+        self.assertEqual(len(line["radiant"]), 11)
+        self.assertEqual(line["radiant"][0], Decimal("45.02"), "z = bias = -0.2: 45.0166...")
+        self.assertEqual(line["radiant"][10], Decimal("90.02"), "the hand-computed minute above")
+
+    def test_half_way_rounds_away_from_zero(self):
+        self.assertEqual(rg.round_percent(50.125), Decimal("50.13"), "exactly half; round() would give 50.12")
+        self.assertEqual(rg.round_percent(0.125), Decimal("0.13"))
+        self.assertEqual(rg.round_percent(2.675), Decimal("2.68"),
+                         "read from the shortest form 2.675 (BigDecimal.valueOf), not the binary 2.67499...")
+        self.assertEqual(rg.round_percent(50.0), Decimal("50.00"))
+        self.assertEqual(rg.round_percent(1e-05), Decimal("0.00"))
+
+    def test_extreme_scores_do_not_overflow(self):
+        low = rg.win_model({"modelVersion": "x", "bias": -1000, "features": []})
+        high = rg.win_model({"modelVersion": "x", "bias": 1000, "features": []})
+        self.assertEqual((rg.radiant_chance(low, {}), rg.radiant_chance(high, {})),
+                         (Decimal("0.00"), Decimal("100.00")))
+
+    def test_null_when_either_lead_array_is_empty(self):
+        self.assertIsNone(rg.expected_win_line(self.model, [], [100, 200], []))
+        self.assertIsNone(rg.expected_win_line(self.model, [100], [], []))
+        self.assertIsNone(rg.expected_win_line(self.model, [], [], []))
+        payloads = {1: payload(1, radiant_gold_adv=[0, 100, 200])}  # no XP lead in the payload
+        page = page_of(payloads, 1)[1]
+        self.assertEqual(page["timeline"]["radiantXpAdv"], [])
+        ctx = context(manifest(series("s1", [1])), payloads, self.model)
+        page = rg.expected_page(ctx, ctx.games[1], payloads[1])
+        self.assertEqual(page["timeline"]["winProbability"], rg.WinLine(None))
+
+    def test_model_file_reading(self):
+        self.assertEqual([name for name, _ in self.model.features], [f["name"] for f in MODEL["features"]],
+                         "the file's order")
+        self.assertEqual(self.model.bias, -0.2)
+        for broken, message in (({**MODEL, "features": [{"name": "net_worth_lead", "weight": 1.0}]}, "net_worth_lead"),
+                                ({**MODEL, "features": [{"name": "aegis", "weight": True}]}, "weight"),
+                                ({**MODEL, "bias": None}, "bias"), ({**MODEL, "modelVersion": ""}, "modelVersion")):
+            with self.assertRaisesRegex(ValueError, message):
+                rg.win_model(broken)
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "wp-test-1.json"
+            path.write_text(json.dumps(MODEL), encoding="utf-8")
+            self.assertEqual(rg.load_win_model(path), self.model)
+
+
+class WinProbabilityComparisonTest(unittest.TestCase):
+    def setUp(self):
+        self.payloads = {1: payload(1, radiant_gold_adv=[0, 300, 900, -400, 1200], radiant_xp_adv=[0, 100, 200, 300],
+                                    objectives=[building(100, "npc_dota_badguys_tower1_top")]),
+                         2: payload(2, version=None, start=1_000_100)}
+        self.ctx = context(manifest(series("s1", [1, 2])), self.payloads, rg.win_model(MODEL))
+        self.page = rg.expected_page(self.ctx, self.ctx.games[1], self.payloads[1])
+
+    def compared(self, actual, page=None):
+        checker = rg.Checker()
+        checker.compare("game 1", "", page or self.page, actual)
+        found = {area: [m["field"] for m in tally.mismatches] for area, tally in checker.tallies.items()
+                 if tally.mismatches}
+        return checker, found
+
+    def test_tolerance_and_exact_count(self):
+        tally = rg.WinTally()
+        for actual in (Decimal("50.62"), Decimal("50.620"), Decimal("50.63"), Decimal("50.61"), 50.625,
+                       Decimal("50.64"), Decimal("50.6"), True, None, "50.62", Decimal("NaN")):
+            tally.value("t", "v", Decimal("50.62"), actual)
+        self.assertEqual((tally.values, tally.within, tally.exact, len(tally.mismatches)), (11, 5, 2, 6),
+                         "a difference of exactly 0.01 is within; a boolean, a string or NaN never is")
+        self.assertEqual(tally.summary(), "5/11 within 0.01, 2 exact")
+
+    def test_a_matching_line_is_compared_once_in_its_own_area(self):
+        line = self.page["timeline"]["winProbability"]
+        self.assertEqual((line.line["modelVersion"], len(line.line["radiant"])), ("wp-test-1", 4))
+        checker, found = self.compared(jsonify(self.page))
+        self.assertEqual(found, {})
+        tally = checker.tallies["win probability"]
+        self.assertEqual((tally.values, tally.within, tally.exact, tally.compared), (4, 4, 4, 4 + 3),
+                         "the minute values, the field set, the model version and the length")
+
+    def test_values_within_and_beyond_the_tolerance(self):
+        actual = jsonify(self.page)
+        radiant = actual["timeline"]["winProbability"]["radiant"]
+        radiant[1] += Decimal("0.01")
+        radiant[2] -= Decimal("0.02")
+        checker, found = self.compared(actual)
+        self.assertEqual(found, {"win probability": ["timeline.winProbability.radiant[2]"]})
+        tally = checker.tallies["win probability"]
+        self.assertEqual((tally.values, tally.within, tally.exact), (4, 3, 2))
+
+    def test_model_version_and_length_must_be_exact(self):
+        actual = jsonify(self.page)
+        actual["timeline"]["winProbability"]["modelVersion"] = "wp-2026-1"
+        actual["timeline"]["winProbability"]["radiant"].append(Decimal("50.00"))
+        _, found = self.compared(actual)
+        self.assertEqual(found, {"win probability": ["timeline.winProbability.modelVersion",
+                                                     "timeline.winProbability.radiant length"]})
+
+    def test_an_api_without_the_key_is_one_clear_mismatch(self):
+        actual = jsonify(self.page)
+        del actual["timeline"]["winProbability"]
+        checker, found = self.compared(actual)
+        self.assertEqual(found, {"win probability": ["timeline.winProbability"]},
+                         "not also a timeline field-set mismatch")
+        mismatch = checker.tallies["win probability"].mismatches[0]
+        self.assertIn("no winProbability key", mismatch["actual"])
+        self.assertEqual(checker.tallies["win probability"].absent, 1)
+
+    def test_null_line_against_an_object_and_a_partial_page(self):
+        actual = jsonify(self.page)
+        page = copy.deepcopy(self.page)
+        page["timeline"]["winProbability"] = rg.WinLine(None)
+        _, found = self.compared(actual, page)
+        self.assertEqual(found, {"win probability": ["timeline.winProbability"]})
+        actual["timeline"]["winProbability"] = None
+        self.assertEqual(self.compared(actual, page)[1], {})
+
+        partial = rg.expected_page(self.ctx, self.ctx.games[2], self.payloads[2])
+        self.assertIsNone(partial["timeline"])
+        checker, found = self.compared(jsonify(partial), partial)
+        self.assertEqual((found, checker.tallies["win probability"].compared), ({}, 0), "no line to check")
+
+    def test_without_a_model_the_line_is_not_checked(self):
+        ctx = context(manifest(series("s1", [1, 2])), self.payloads)
+        page = rg.expected_page(ctx, ctx.games[1], self.payloads[1])
+        checker, found = self.compared(jsonify(page), page)
+        self.assertEqual(found, {})
+        self.assertEqual(checker.not_checked[rg.NO_MODEL], 1)
 
 
 if __name__ == "__main__":

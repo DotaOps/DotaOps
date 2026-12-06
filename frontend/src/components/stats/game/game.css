@@ -1051,6 +1051,38 @@ a.gm-series-game:hover {
   font-size: 0.8125rem;
 }
 
+/* Win probability: a strip under the lead chart in the same box, on its minute axis. The label starts where the plot
+   does (TIMELINE_MARGIN_LEFT). */
+.gm-wp {
+  border-top: 1px solid var(--ops-line-soft);
+}
+
+.gm-wp-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 12px;
+  margin: 0;
+  padding: 10px 14px 0 58px;
+}
+
+.gm-wp-label {
+  color: var(--ops-text);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.gm-wp-note {
+  color: var(--ops-muted);
+  font-size: 0.75rem;
+}
+
+.gm-narrow-note-xs {
+  display: none;
+  margin: 6px 0 0;
+  font-size: 0.75rem;
+}
+
 .gm-details summary {
   width: fit-content;
   color: var(--ops-muted);
@@ -1626,6 +1658,14 @@ a.gm-series-game:hover {
 @container gm-section (max-width: 460px) {
   .gm-hide-xs {
     display: none;
+  }
+
+  .gm-narrow-note-xs {
+    display: block;
+  }
+
+  .gm-wp-head {
+    padding-left: 14px;
   }
 
   .ui-table.gm-table th,

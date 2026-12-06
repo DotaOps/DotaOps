@@ -2,9 +2,9 @@ import { getPagedApi } from "@/lib/api";
 import { mapPublicGame } from "@/lib/public-game-parse";
 
 /**
- * One public game (`GET /api/public/games/{dotaMatchId}`, docs/public-analytics-api.md sections 10, 12–14). Every
- * number may be `null`: missing is never zero, and the page shows a dash. A `PARTIAL` game has no timeline, no builds
- * and no kills or deaths at minute 10; an unparsed one also has no advanced values and no laning.
+ * One public game (`GET /api/public/games/{dotaMatchId}`, docs/public-analytics-api.md sections 10, 12–14 and 20).
+ * Every number may be `null`: missing is never zero, and the page shows a dash. A `PARTIAL` game has no timeline, no
+ * builds and no kills or deaths at minute 10; an unparsed one also has no advanced values and no laning.
  */
 
 export type GameSide = "RADIANT" | "DIRE";
@@ -210,12 +210,28 @@ export interface GameTeamfight {
   startSeconds: number;
 }
 
+/**
+ * Radiant's estimated chance to win at each minute (docs/public-analytics-api.md section 20). A DotaOps model, not a
+ * Valve or OpenDota value.
+ */
+export interface GameWinProbability {
+  /** The model that made the line, for example `wp-2026-1`. */
+  modelVersion: string;
+  /**
+   * One value per minute from the horn, from 0 to 100; `null` for an entry that is not a number in that range. Dire's
+   * chance is 100 minus Radiant's.
+   */
+  radiant: Array<number | null>;
+}
+
 export interface GameTimeline {
   kills: GameKill[];
   /** Radiant's gold earned minus Dire's, one value per minute from the horn (not net worth). */
   radiantGoldAdv: number[];
   radiantXpAdv: number[];
   teamfights: GameTeamfight[];
+  /** `null` when the game has no gold or XP lead, or the field is missing or malformed. */
+  winProbability: GameWinProbability | null;
 }
 
 export type GameLaneName = "TOP" | "MID" | "BOT";

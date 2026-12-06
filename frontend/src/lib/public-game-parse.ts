@@ -21,6 +21,7 @@ import type {
   GameTeamRef,
   GameTeamfight,
   GameTimeline,
+  GameWinProbability,
   PublicGame
 } from "./public-game-data";
 
@@ -345,6 +346,31 @@ function teamfight(value: Json): GameTeamfight | null {
   };
 }
 
+/** A chance from 0 to 100; anything else is `null`. */
+function chance(value: unknown) {
+  const parsed = num(value);
+  return parsed !== null && parsed >= 0 && parsed <= 100 ? parsed : null;
+}
+
+/**
+ * The win probability line. A bad entry is `null` in its minute (the line has a gap there); without a model version,
+ * without a list, or without a single usable value there is no line.
+ */
+function winProbability(value: unknown): GameWinProbability | null {
+  if (!isRecord(value) || !Array.isArray(value.radiant)) {
+    return null;
+  }
+
+  const modelVersion = text(value.modelVersion);
+  const radiant = value.radiant.map(chance);
+
+  if (!modelVersion || radiant.every((entry) => entry === null)) {
+    return null;
+  }
+
+  return { modelVersion, radiant };
+}
+
 function timeline(value: unknown): GameTimeline | null {
   if (!isRecord(value)) {
     return null;
@@ -354,7 +380,8 @@ function timeline(value: unknown): GameTimeline | null {
     kills: records(value.kills).flatMap((entry) => kill(entry) ?? []),
     radiantGoldAdv: intList(value.radiantGoldAdv),
     radiantXpAdv: intList(value.radiantXpAdv),
-    teamfights: records(value.teamfights).flatMap((entry) => teamfight(entry) ?? [])
+    teamfights: records(value.teamfights).flatMap((entry) => teamfight(entry) ?? []),
+    winProbability: winProbability(value.winProbability)
   };
 }
 

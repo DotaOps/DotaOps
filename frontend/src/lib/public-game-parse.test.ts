@@ -138,6 +138,59 @@ describe("mapPublicGame", () => {
     assert.equal(game.timeline?.radiantGoldAdv.length, 41);
   });
 
+  it("maps the win probability line", () => {
+    const line = mapPublicGame(fullGameJson()).timeline?.winProbability;
+
+    assert.ok(line);
+    assert.equal(line.modelVersion, "wp-2026-1");
+    assert.equal(line.radiant.length, 41);
+    assert.equal(line.radiant[0], 50.75);
+    assert.equal(line.radiant[40], 99.15);
+  });
+
+  it("has no win probability when it is null or missing (a backend before phase 5)", () => {
+    const empty = fullGameJson();
+    (empty.timeline as Record<string, unknown>).winProbability = null;
+    const missing = fullGameJson();
+    delete (missing.timeline as Record<string, unknown>).winProbability;
+
+    assert.equal(mapPublicGame(empty).timeline?.winProbability, null);
+    assert.equal(mapPublicGame(missing).timeline?.winProbability, null);
+    // The rest of the timeline is unaffected.
+    assert.equal(mapPublicGame(missing).timeline?.radiantGoldAdv.length, 41);
+  });
+
+  it("turns bad win probability entries into gaps: not numbers, out of 0 to 100", () => {
+    const json = fullGameJson();
+    (json.timeline as Record<string, unknown>).winProbability = {
+      modelVersion: "wp-2026-1",
+      radiant: [50.62, null, "48.9", "many", -0.5, 100.01, Number.NaN, 0, 100, true, { value: 3 }]
+    };
+    const line = mapPublicGame(json).timeline?.winProbability;
+
+    assert.deepEqual(line?.radiant, [50.62, null, 48.9, null, null, null, null, 0, 100, null, null]);
+  });
+
+  it("has no win probability when the object is malformed", () => {
+    const cases: unknown[] = [
+      "wp-2026-1",
+      [50, 51],
+      { modelVersion: "wp-2026-1" },
+      { modelVersion: "wp-2026-1", radiant: "50,51" },
+      { modelVersion: "wp-2026-1", radiant: [] },
+      { modelVersion: "wp-2026-1", radiant: [null, "x", 140] },
+      { radiant: [50, 51] },
+      { modelVersion: "  ", radiant: [50, 51] },
+      { modelVersion: 1, radiant: [50, 51] }
+    ];
+
+    for (const value of cases) {
+      const json = fullGameJson();
+      (json.timeline as Record<string, unknown>).winProbability = value;
+      assert.equal(mapPublicGame(json).timeline?.winProbability, null, JSON.stringify(value));
+    }
+  });
+
   it("derives the side from the slot when the field is missing, and drops rows without a slot", () => {
     const json = fullGameJson();
     const players = json.players as Array<Record<string, unknown>>;
