@@ -7,7 +7,7 @@ realne podatke iz baze. Ce podatkov ni, backend vrne `null`, `0` ali prazne sezn
 
 ## Inventar endpointov
 
-Stanje 4. 12. 2026, preverjeno proti kontrolerjem v `backend/.../analytics/web`, `MeMatchImportController` in
+Stanje 4. 12. 2026 (benchmarki dodani 6. 12. 2026), preverjeno proti kontrolerjem v `backend/.../analytics/web`, `MeMatchImportController` in
 `SecurityConfig`. Vsi so `GET`, razen kjer je navedeno drugace.
 
 | Endpoint | Dostop | Kontroler | Opis |
@@ -19,10 +19,12 @@ Stanje 4. 12. 2026, preverjeno proti kontrolerjem v `backend/.../analytics/web`,
 | `/api/me/analytics/insights` | `PLAYER` | `MeAnalyticsController` | Deterministicni insighti |
 | `/api/me/analytics/snapshot` | `PLAYER` | `MePersonalAnalyticsController` | Osebni posnetek (#163) |
 | `/api/me/analytics/form` | `PLAYER` | `MePersonalAnalyticsController` | Zadnja forma 5/10/20 (#164) |
+| `/api/me/analytics/benchmarks` | `PLAYER` | `MePersonalAnalyticsController` | Osebni benchmarki, OpenDota percentili (#165) |
 | `/api/me/team/analytics` | `PLAYER` | `MeAnalyticsController` | Analitika trenutne ekipe |
 | `POST /api/me/match-imports/recent` | `PLAYER` | `MeMatchImportController` | "Import my recent matches" (vrne `202`) |
 | `/api/me/match-imports` | `PLAYER` | `MeMatchImportController` | Seznam igralcevih lastnih importov |
 | `/api/teams/{teamId}/analytics` | `PLAYER`, `ORGANIZER`, `ADMIN` | `TeamAnalyticsController` | Team Analytics V1 (#169) |
+| `/api/teams/{teamId}/benchmarks` | `PLAYER`, `ORGANIZER`, `ADMIN` | `TeamAnalyticsController` | Benchmarki po poziciji (#165) |
 | `/api/organizer/analytics` | `ORGANIZER`, `ADMIN` | `OrganizerAnalyticsController` | Pregled upravljanih turnirjev |
 | `/api/organizer/tournaments/{tournamentId}/analytics` | `ORGANIZER`, `ADMIN` | `OrganizerAnalyticsController` | Analitika enega turnirja |
 | `/api/analytics/compare/teams` | prijavljen | `AnalyticsComparisonController` | Compare V2, ekipa proti ekipi (#167) |

@@ -577,6 +577,8 @@ isti turnir ali eksplicitno tekmovanje
 
 Trditev, kot je »Top 10 %«, brez imenovanega cohorta, denominatorja, obdobja in sample minimuma ni dovoljena. Self standalone podatki se ne primerjajo z application cohortom, razen če sta oba vira namensko definirana kot isti primerljivi benchmark dataset. Implementacija pripada **tasku 26 / #165**.
 
+Implementirana kohorta (6. 12. 2026) in metoda sta v [analytics-benchmarks.md](analytics-benchmarks.md): osebni pogled uporablja OpenDota per-hero percentile (mediana zadnjih 10/20/50 lastnih iger), ekipni pogled pa DotaOps kohorto iste pozicije v istem turnirju oziroma vseh vidnih turnirjih, z mid-rank percentili, vsaj 5 igrami na igralca in vsaj 8 igralci v kohorti. Kohorti se ne mesata.
+
 ## 21. Performance/read-model policy
 
 Privzeta izvedbena pot za DotaOps 1.0 ostaja live SQL nad normaliziranimi tabelami. Obstoječi `mv_player_metrics`, `mv_team_metrics`, `mv_hero_metrics`, `mv_tournament_metrics`, `v_*` viewi in `private.refresh_dotaops_analytics()` so legacy/compatibility objekti; njihov obstoj jih ne naredi canonical source-a.
