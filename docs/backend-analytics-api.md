@@ -5,6 +5,44 @@
 Ta dokument opisuje backend pogodbo za FE-15 analytics. Vsi endpointi vracajo samo
 realne podatke iz baze. Ce podatkov ni, backend vrne `null`, `0` ali prazne sezname.
 
+## Inventar endpointov
+
+Stanje 4. 12. 2026, preverjeno proti kontrolerjem v `backend/.../analytics/web`, `MeMatchImportController` in
+`SecurityConfig`. Vsi so `GET`, razen kjer je navedeno drugace.
+
+| Endpoint | Dostop | Kontroler | Opis |
+| --- | --- | --- | --- |
+| `/api/me/analytics` | `PLAYER` | `MeAnalyticsController` | Metrike in hero agregati trenutnega igralca |
+| `/api/me/analytics/progress` | `PLAYER` | `MeAnalyticsController` | Surove match-level vrednosti |
+| `/api/me/analytics/heroes` | `PLAYER` | `MeAnalyticsController` | Hero pool trenutnega igralca (`limit` privzeto 25) |
+| `/api/me/analytics/heroes/{heroId}/mastery` | `PLAYER` | `MeAnalyticsController` | Hero mastery porocilo |
+| `/api/me/analytics/insights` | `PLAYER` | `MeAnalyticsController` | Deterministicni insighti |
+| `/api/me/analytics/snapshot` | `PLAYER` | `MePersonalAnalyticsController` | Osebni posnetek (#163) |
+| `/api/me/analytics/form` | `PLAYER` | `MePersonalAnalyticsController` | Zadnja forma 5/10/20 (#164) |
+| `/api/me/team/analytics` | `PLAYER` | `MeAnalyticsController` | Analitika trenutne ekipe |
+| `POST /api/me/match-imports/recent` | `PLAYER` | `MeMatchImportController` | "Import my recent matches" (vrne `202`) |
+| `/api/me/match-imports` | `PLAYER` | `MeMatchImportController` | Seznam igralcevih lastnih importov |
+| `/api/teams/{teamId}/analytics` | `PLAYER`, `ORGANIZER`, `ADMIN` | `TeamAnalyticsController` | Team Analytics V1 (#169) |
+| `/api/organizer/analytics` | `ORGANIZER`, `ADMIN` | `OrganizerAnalyticsController` | Pregled upravljanih turnirjev |
+| `/api/organizer/tournaments/{tournamentId}/analytics` | `ORGANIZER`, `ADMIN` | `OrganizerAnalyticsController` | Analitika enega turnirja |
+| `/api/analytics/compare/teams` | prijavljen | `AnalyticsComparisonController` | Compare V2, ekipa proti ekipi (#167) |
+| `/api/analytics/compare/players` | prijavljen | `AnalyticsComparisonController` | Compare V2, igralec proti igralcu (#167) |
+| `/api/analytics/compare/players/candidates` | prijavljen | `AnalyticsComparisonController` | Iskanje kandidatov za primerjavo |
+| `/api/public/analytics/players` | javno | `PublicAnalyticsController` | Javne metrike igralcev |
+| `/api/public/analytics/teams` | javno | `PublicAnalyticsController` | Javne metrike ekip |
+| `/api/public/analytics/heroes` | javno | `PublicAnalyticsController` | Javne hero metrike |
+| `/api/public/analytics/tournaments` | javno | `PublicAnalyticsController` | Javne metrike turnirjev |
+| `/api/public/analytics/tournaments/{tournamentId}` | javno | `PublicAnalyticsController` | Javne metrike enega turnirja |
+| `/api/organizer/lookups/tournaments` | `ORGANIZER`, `ADMIN` | `AnalyticsLookupController` | Upravljani turnirji |
+| `/api/me/lookups/teams` | `PLAYER` (service) | `AnalyticsLookupController` | Igralceve aktivne ekipe |
+| `/api/teams/{teamId}/lookups/players` | prijavljen | `AnalyticsLookupController` | Igralci ekipe |
+| `/api/lookups/heroes` | javno | `AnalyticsLookupController` | Referencni heroji |
+| `POST /api/admin/analytics/refresh` | `ADMIN` | `AdminAnalyticsController` | Rocni refresh `mv_*` pogledov |
+
+"Prijavljen" pomeni katerokoli veljavno sejo; podrobna pravila scope-a doloci service (opisano spodaj). Endpointi za
+organizerjev import iger (`/api/organizer/matches/{matchId}/games`) in splosni `/api/match-imports` niso analytics
+endpointi in tu niso opisani.
+
 ## Filtri
 
 Skupni filtri, kjer so smiselni:
@@ -74,6 +112,30 @@ samostojne igre (`match_games.match_id` je prazen), ker igralec bere samo svoje 
 Dostop: samo `ROLE_PLAYER`; skupni filtri razen `limit`; drug `profileId` vrne `403`.
 Polna pogodba, stanja (`EMPTY`, `INSUFFICIENT_DATA`, `PARTIAL`, `OK`) in pravila stetja so v
 [personal-analytics-snapshot-api.md](personal-analytics-snapshot-api.md).
+
+`GET /api/me/analytics/heroes` vraca hero pool trenutnega igralca (seznam `PlayerHeroPerformanceResponse`).
+Dostop: samo `ROLE_PLAYER`; skupni filtri, `limit` privzeto `25`, najvec `100`. Poizvedba je vezana na
+turnirske igre (`matches` in `tournaments` sta inner join), zato standalone igre iz "Import my recent
+matches" tu se niso vidne (glej Znane omejitve).
+
+### Lastni importi (`/api/me/match-imports`)
+
+`POST /api/me/match-imports/recent` ("Import my recent matches", plan 3.2) prebere zadnjih 50 javnih iger
+igralcevega povezanega Steam racuna z OpenDota in jih postavi v vrsto kot standalone importe za worker. Nove igre
+se dodajo, neuspesni importi se ponovno postavijo v vrsto, ze znane igre se preskocijo.
+
+- Dostop: samo `ROLE_PLAYER`. Odgovor je `202 ACCEPTED` z `found`, `queued`, `requeued`, `alreadyImported`.
+  `found = 0` pomeni, da OpenDota ne vrne javnih iger (zasebni podatki v Dota klientu ali brez iger).
+- `409 CONFLICT`: profil ne obstaja, Steam racun ni povezan ali iz njega ni mogoce dobiti Dota account id-ja.
+- `429`: rate limit (`RequestRateLimiter`): 3 klici na uporabnika v 10 minutah in 30 import zahtev na IP v minuti,
+  ker en klic stane do 50 OpenDota zahtev.
+- `503 PROVIDER_UNAVAILABLE`: OpenDota seznama iger ne vrne.
+
+`GET /api/me/match-imports` vrne najvec 100 igralcevih lastnih importov: `id`, `dotaMatchId`, `status`,
+`errorCode`, `gameStartedAt`, `detail`, `parseOutcome`, `createdAt`, `completedAt`. `detail` je `full` (igra je
+parsana, napredne metrike so prisotne), `basic` (shranjena brez parsa), `waiting_for_parse` (worker caka na
+OpenDota parse) ali `null`, dokler igra ni shranjena. `parseOutcome` je `parsed`, `timeout` ali `request_failed`
+iz `match_imports.metadata.parse`, sicer `null`.
 
 `GET /api/me/analytics/heroes/{heroId}/mastery` vraca podrobno hero mastery porocilo
 za trenutnega prijavljenega igralca in izbranega heroja.
@@ -216,6 +278,23 @@ Response vsebuje:
 - `heroMetrics`
 - `teamComparison`
 - `recentImports`
+
+## Javna analitika
+
+`GET /api/public/analytics/players`, `/teams`, `/heroes`, `/tournaments` in `/tournaments/{tournamentId}`
+
+Dostop: javno (brez prijave). Seznami sprejmejo skupne filtre (`limit` privzeto `10`, najvec `100`) in stejejo
+samo igre javnih turnirjev (`tournaments.is_public = true`). `/tournaments/{tournamentId}` vrne en turnir ali
+`404 NOT_FOUND`. Replay sezone (vsi turnirji so javni) je zato v celoti viden tudi tu; `recompute.py` v
+`tools/replay/` primerja prav te endpointe s surovim cache-om.
+
+## Admin refresh
+
+`POST /api/admin/analytics/refresh`
+
+Dostop: samo `ROLE_ADMIN`. Sinhrono pozene `private.refresh_dotaops_analytics()` (osvezi `mv_*` poglede) in vrne
+`status` (`COMPLETED` ali `FAILED`), `reason`, `requestedAt`, `completedAt`, `durationMs` in `message`.
+Napaka baze ne vrne `5xx`, ampak `status = FAILED`.
 
 ## Lookup endpointi
 
@@ -376,6 +455,24 @@ Odstranjeno v V2: `profileAHeroPerformance`, `profileBHeroPerformance`, `sharedH
 `recentMatches` vrne samo tekme/igre, kjer sta oba primerjana igralca prisotna v
 normaliziranih match player podatkih.
 
+## Kandidati za primerjavo igralcev
+
+`GET /api/analytics/compare/players/candidates`
+
+Query parametri: `query` (ali `q`, `search`, najvec 80 znakov; sprejme tudi OpenDota player URL),
+`tournamentId`, `teamId`, `heroId`, `from`, `to` (s camelCase/snake_case aliasi) in `limit` (privzeto `10`,
+najvec `20`).
+
+Dostop sledi pravilom primerjave:
+
+- admin: vsi analizirani igralci,
+- organizer: zahteva `tournamentId` turnirja, ki ga upravlja,
+- player z `teamId` svoje aktivne ekipe: soigralci iz te ekipe,
+- player brez tega: analizirani igralci v public-safe scope-u (brez filtra `teamId`),
+- ostali: `403`.
+
+Response: `query`, `exactMatch`, `ambiguous`, `candidates`.
+
 ## Error primeri
 
 - `401 UNAUTHORIZED`: manjkajoc ali neveljaven JWT/Steam session za protected route.
@@ -404,6 +501,11 @@ import filtre in active roster lookup:
 - Podatki so odvisni od normaliziranih `match_players`, `match_games`, `matches` in
   `match_imports` vrstic. Ce import ni zakljucen ali igralci niso povezani s profili,
   agregati ostanejo prazni/default.
+- `/api/me/analytics/heroes` in hero mastery berejo samo turnirske igre (inner join na `matches` in
+  `tournaments`), zato standalone importi tam manjkajo, in manjkajoce K/D/A spremenijo v `0`
+  (`coalesce(mp.kills, 0)`). Snapshot in forma (#163, #164) tega problema nimata.
+- Napredne metrike (#170: pozicije, laning, vision, objektivi, draft) so v bazi, vendar jih noben analytics
+  endpoint se ne vraca. Snapshot uporabi samo `match_games.opendota_parse_version` za stetje parsanih iger.
 
 ## Testi
 

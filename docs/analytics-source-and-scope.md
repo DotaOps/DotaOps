@@ -63,6 +63,15 @@ Raw provider podatki, na primer `match_games.raw_response`, `match_imports.raw_r
 
 Frontend analytics nikoli ne bere ali razlaga raw OpenDota JSON neposredno. Raw oziroma diagnostični payload ni public analytics.
 
+**Raw retention za replayane igre (dopolnitev 4. 12. 2026, plan odločitev 7).** Importer ima dve nastavitvi: vir payloada `dotaops.imports.payload.source` (`live` = OpenDota API, `cache` = replay cache) in raw retention `dotaops.imports.payload.raw-retention` (`full` ali `stub`). Produkcija in lastni importi uporabljajo `live` + `full`: raw payload ostane v bazi kot zgoraj. Replay pro sezone (profil `replay`) uporablja `cache` + `stub`:
+
+- raw JSON vsake igre ostane samo v gzipanem, verzioniranem replay cache-u (`replay-cache/matches/<id>.json.gz` z `index.jsonl`, pogodba v `tools/replay/README.md`); importer ga ob branju preveri s SHA-256;
+- baza hrani provenance: `rawRetention`, `payloadSource`, `cacheKey`, `sha256`, `payloadVersion` (OpenDota parse verzija, ko obstaja) in `fetchedAt` v `match_imports.metadata`; isti stub nadomesti `match_imports.raw_response` in `match_games.raw_response`, vsak `match_players.raw_player` pa je stub z `rawRetention`, `playerSlot` in `cacheKey`;
+- normalizirani stolpci (`normalized_payload`, `raw_summary` in vsi analytics stolpci) so enaki kot pri `full`, zato stub ne spremeni nobene analytics vrednosti;
+- ponovna normalizacija replayane igre bere payload iz cache-a (`DOTAOPS_REPLAY_REIMPORT=true`), ne iz baze.
+
+Ker noben analytics, dashboard, team ali tournament kod raw stolpcev ne bere, je to dovoljena izjema od pravila »raw za ponovljivo ponovno normalizacijo«: ponovljivost zagotavlja cache s checksumom, ne baza.
+
 Trenutni Spring Boot analytics endpointi uporabljajo `AnalyticsRepository` in live `JdbcTemplate` SQL nad normaliziranimi tabelami. `AnalyticsRefreshService` tudi izrecno obravnava materialized-view refresh kot nepotreben za live SQL endpointe. Obstoj `mv_*`, `v_*` ali refresh funkcije zato ne spremeni source-of-truth odločitve.
 
 ## 3. Normalized analytics model
@@ -104,6 +113,44 @@ match_players.match_game_id
 Primarni čas igre je `match_games.started_at`. Za preverjen legacy application zapis je lahko fallback dejanski `matches.started_at`, če predstavlja začetek te igre oziroma je to izrecno dokumentirano. `created_at`, import request/completion čas in scheduled čas niso gameplay čas in se ne smejo tiho uporabljati za trende ali time-range pripadnost.
 
 Če canonical played-at čas manjka, je zapis lahko v overall self diagnostiki označen kot partial, ne sme pa vstopiti v time-filtered trend, recent-form ali benchmark cohort.
+
+### 3.5 Inferirane pozicije, confidence in `null` pravila
+
+Dopolnitev 4. 12. 2026 (plan poglavje 5, odločitvi 14 in 17; #170, migracija V39). Pozicija 1–5 ni provider podatek, ampak jo importer izpelje za vsako ekipo v vsaki igri (`PositionInference`) in jo zapiše v `match_players.position` in `match_players.position_confidence`. Definicije, enote in razponi vseh naprednih stolpcev so v [analytics-metric-dictionary.md](analytics-metric-dictionary.md).
+
+**Pravila inferenca** (vhod: OpenDota `lane_role`, `is_roaming`, `net_worth`, `last_hits` petih igralcev ekipe):
+
+| Pogoj | Pozicija |
+| --- | --- |
+| `lane_role = 2` (mid) | 2 |
+| `lane_role = 1` (safe lane), najvišji net worth | 1 |
+| `lane_role = 1`, ostali | 5 |
+| `lane_role = 3` (off lane), najvišji net worth | 3 |
+| `lane_role = 3`, ostali | 4 |
+| roaming ali `lane_role = 4` (jungle) | 4, ali 5, če je 4 že zasedena (po vrstnem redu farme) |
+
+Izenačen net worth razreši `last_hits`, nato `player_slot`. Če ekipa po teh pravilih nima natanko enega igralca na vsaki poziciji, vsaka pozicija obdrži igralca z največ farme, ostali pa dobijo proste pozicije po vrstnem redu farme.
+
+**Confidence:**
+
+- `high`: standardna razporeditev dva-ena-dva (dva safe, en mid, dva off, brez roamerja) brez izenačenega net wortha;
+- `medium`: čista razporeditev v drugih primerih, npr. z roamerjem ali z razrešenim izenačenjem;
+- `low`: uporabljen je bil farm-order fallback.
+
+**`null` pravila:**
+
+- Igra je neparsana, ko je `match_games.opendota_parse_version` `null`. Za neparsano igro so `position`, `position_confidence` in vse ostale napredne metrike (laning, vision, boji, objektivi, draft) `null`; edina izjema so `benchmarks`, ki jih OpenDota vrne tudi brez parsa.
+- Če katerikoli od petih igralcev ekipe nima veljavnega `lane_role` (1–4) ali ekipa nima petih igralcev, cela ekipa v tej igri nima pozicij (`null`), tudi v parsani igri.
+- `position_confidence` je `null` natanko takrat, ko je `position` `null`.
+- Vrednost izven veljavnega razpona ali napačnega tipa postane `null`. Manjkajoča vrednost se NE SME pretvoriti v `0`, `low` ali privzeto pozicijo.
+
+**Uporaba v analitiki:**
+
+- Agregat ali cohort, ki grupira po poziciji, MORA uporabiti samo `high` in `medium`; `low` je dovoljen samo kot diagnostika ali z izrecno oznako.
+- Igra brez pozicije je za takšen agregat izključena in se poroča kot coverage/exclusion razlog, ne kot posebna pozicija.
+- Pozicija je izpeljana vrednost za eno igro, ne uradna vloga igralca; `team_members.role` ostane nespremenjen.
+
+Stanje 4. 12. 2026: pozicije so zapisane za vse igre replayane sezone 2026 (9.050 vrstic: 57 % `high`, 40 % `medium`, 3 % `low`), `tools/replay/recompute_advanced.py` jih neodvisno izračuna iz raw cache-a z lastno implementacijo pravil in se ujema v vseh vrednostih. Noben analytics endpoint jih še ne vrača; prvi uporabnik bodo benchmark cohorti (#165).
 
 ## 4. Standalone vs application-linked games
 
