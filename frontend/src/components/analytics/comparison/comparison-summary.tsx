@@ -57,7 +57,7 @@ function SideCard({ side }: Readonly<{ side: ComparisonSide }>) {
         <span>
           <strong>{side.eligibleGames.toLocaleString("en-US")}</strong> {side.eligibleGames === 1 ? "game" : "games"}
         </span>
-        <span className={side.state === "OK" ? "ui-pill ui-pill-ok" : "ui-pill ui-pill-warn"}>
+        <span className={side.state === "OK" ? "ui-pill ui-pill-ok" : "ui-pill"}>
           {SIDE_STATE_LABEL[side.state]}
         </span>
       </div>
@@ -147,46 +147,52 @@ export function ABMetricTable({
   testId?: string;
 }>) {
   return (
-    <div className="ui-card ui-card-flush ui-table-wrap" data-testid={testId}>
-      <table className="ui-table cmp-table an-stack">
-        {caption ? <caption className="an-caption">{caption}</caption> : null}
-        <thead>
-          <tr>
-            <th scope="col">Metric</th>
-            <th className="ui-num cmp-a" scope="col">
-              <span className="cmp-th">
-                <SeriesMark series="A" />
-                {nameA}
-              </span>
-            </th>
-            <th className="ui-num cmp-b" scope="col">
-              <span className="cmp-th">
-                <SeriesMark series="B" />
-                {nameB}
-              </span>
-            </th>
-            <th className="ui-num" scope="col">
-              A − B
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((row) => (
-            <tr key={row.label}>
-              <th scope="row">{row.label}</th>
-              <td className="ui-num" data-label={`A · ${nameA}`}>
-                {formatMetric(row.a, row.digits ?? 1, row.suffix)}
-              </td>
-              <td className="ui-num" data-label={`B · ${nameB}`}>
-                {formatMetric(row.b, row.digits ?? 1, row.suffix)}
-              </td>
-              <td className={`ui-num ${leadClass(row.delta, row.lowerIsBetter) ?? ""}`} data-label="A − B">
-                {formatDelta(row.delta, row.digits ?? 1, row.suffix)}
-              </td>
+    <>
+      <div className="ui-card ui-card-flush ui-table-wrap" data-testid={testId}>
+        <table className="ui-table cmp-table an-stack">
+          {caption ? <caption className="an-caption">{caption}</caption> : null}
+          <thead>
+            <tr>
+              <th scope="col">Metric</th>
+              <th className="ui-num cmp-a" scope="col">
+                <span className="cmp-th">
+                  <SeriesMark series="A" />
+                  {nameA}
+                </span>
+              </th>
+              <th className="ui-num cmp-b" scope="col">
+                <span className="cmp-th">
+                  <SeriesMark series="B" />
+                  {nameB}
+                </span>
+              </th>
+              <th className="ui-num" scope="col">
+                A − B
+              </th>
             </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+          </thead>
+          <tbody>
+            {rows.map((row) => (
+              <tr key={row.label}>
+                <th scope="row">{row.label}</th>
+                <td className="ui-num" data-label={`A · ${nameA}`}>
+                  {formatMetric(row.a, row.digits ?? 1, row.suffix)}
+                </td>
+                <td className="ui-num" data-label={`B · ${nameB}`}>
+                  {formatMetric(row.b, row.digits ?? 1, row.suffix)}
+                </td>
+                <td className={`ui-num ${leadClass(row.delta, row.lowerIsBetter) ?? ""}`} data-label="A − B">
+                  {formatDelta(row.delta, row.digits ?? 1, row.suffix)}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p className="cmp-delta-legend">
+        A − B: <span className="cmp-lead-a">green</span> means {nameA} is ahead, <span className="cmp-lead-b">red</span> means{" "}
+        {nameB} is ahead. For deaths, lower is better.
+      </p>
+    </>
   );
 }

@@ -771,3 +771,157 @@
     display: none;
   }
 }
+
+/*
+ * Hero detail (Heroes tab with a hero picked): the same cards, stats and tables as Me. Colour only says good (green)
+ * or bad (red); everything else stays neutral.
+ */
+.an-hero {
+  display: grid;
+  gap: 16px;
+}
+
+.an-hero-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.an-hero-verdict {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px 14px;
+  padding-block: 16px;
+}
+
+.an-hero-verdict p {
+  flex: 1 1 320px;
+  margin: 0;
+  font-size: 0.9375rem;
+}
+
+.an-hero-averages {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 120px), 1fr));
+  gap: 20px 24px;
+}
+
+.an-hero-averages-plain {
+  display: grid;
+}
+
+.an-hero-averages .ui-stat-value {
+  font-size: 1.375rem;
+}
+
+.an-better {
+  color: var(--ops-green);
+}
+
+.an-worse {
+  color: var(--ops-primary);
+}
+
+.ui-table td.an-better,
+.ui-table td.an-worse {
+  font-weight: 600;
+}
+
+.an-verdict-cell {
+  text-align: right;
+}
+
+.an-cell-sub {
+  display: block;
+  margin-top: 2px;
+  color: var(--ops-muted);
+  font-size: 0.75rem;
+  font-weight: 400;
+}
+
+.an-notes {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.an-notes li {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  padding: 14px 20px;
+}
+
+.an-notes li + li {
+  border-top: 1px solid var(--ops-line-soft);
+}
+
+.an-notes p {
+  margin: 0;
+}
+
+.an-sparks {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
+  gap: 16px;
+}
+
+.an-spark {
+  gap: 10px;
+  margin: 0;
+  padding: 16px 20px;
+}
+
+.an-spark figcaption {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.an-spark figcaption strong {
+  font-size: 1.125rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.an-spark svg {
+  width: 100%;
+  height: 56px;
+  overflow: visible;
+}
+
+.an-spark polyline {
+  fill: none;
+  stroke: var(--ops-muted);
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+
+.an-spark line {
+  stroke: var(--ops-muted);
+  stroke-linecap: round;
+  stroke-width: 7;
+  vector-effect: non-scaling-stroke;
+}
+
+.an-spark line.is-win {
+  stroke: var(--ops-green);
+}
+
+.an-spark line.is-loss {
+  stroke: var(--ops-primary);
+}
+
+.an-spark-axis {
+  font-size: 0.75rem;
+}
+
+@media (max-width: 560px) {
+  .an-notes li {
+    flex-direction: column;
+    gap: 8px;
+    padding: 12px 16px;
+  }
+}
