@@ -2,12 +2,18 @@ package si.um.feri.dotaops.backend.integration;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
+import java.util.HexFormat;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
 
@@ -80,6 +86,7 @@ class ReplayLoaderIntegrationTest extends PostgresIntegrationTestSupport {
 
         firstHero = random.nextInt(100_000, 2_000_000_000);
         writeHeroes();
+        writeConstants();
         long firstGame = random.nextLong(8_000_000_000L, 9_000_000_000_000L);
         games = new long[] {firstGame, firstGame + 1, firstGame + 2};
         organizerProfileId = upsertProfile(UUID.randomUUID(), "organizer");
@@ -102,6 +109,16 @@ class ReplayLoaderIntegrationTest extends PostgresIntegrationTestSupport {
         assertThat(first.gamesReady()).isEqualTo(3);
         assertThat(first.winnerMismatches()).isZero();
         assertThat(first.gamesWithoutHeroes()).as("heroes synced from the cache's heroes.json").isZero();
+        assertThat(List.of(first.itemsSynced(), first.abilitiesSynced(), first.patchesSynced()))
+                .as("catalogs synced from the cache's constants").containsExactly(1, 1, 1);
+        assertThat(jdbcTemplate.queryForObject(
+                "select name || '|' || cost || '|' || image_url from public.items where dota_item_id = 1", String.class))
+                .isEqualTo("Blink Dagger|2250|https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/items/blink.png");
+        assertThat(jdbcTemplate.queryForObject(
+                "select key || '|' || is_talent from public.abilities where dota_ability_id = 5003", String.class))
+                .isEqualTo("antimage_mana_break|false");
+        assertThat(jdbcTemplate.queryForObject("select name from public.patches where dota_patch_id = 60", String.class))
+                .isEqualTo("7.41");
         assertThat(first.clean()).as(String.join("\n", first.lines())).isTrue();
         assertThat(first.problems()).anyMatch(problem -> problem.contains("stored without a winner"));
 
@@ -178,6 +195,40 @@ class ReplayLoaderIntegrationTest extends PostgresIntegrationTestSupport {
             Files.writeString(CACHE.resolve("heroes.json"), "[" + String.join(",", heroes) + "]");
         } catch (IOException exception) {
             throw new UncheckedIOException(exception);
+        }
+    }
+
+    /**
+     * Constants in the layout of {@code cache.py}, with the real values of one item, ability and patch, so the upsert
+     * leaves a synced catalog as it is.
+     */
+    private void writeConstants() {
+        Map<String, String> bodies = new LinkedHashMap<>();
+        bodies.put("items", """
+                {"blink": {"id": 1, "dname": "Blink Dagger", "cost": 2250,
+                           "img": "/apps/dota2/images/dota_react/items/blink.png?t=1593393829403"}}""");
+        bodies.put("item_ids", "{\"1\": \"blink\"}");
+        bodies.put("abilities", """
+                {"antimage_mana_break": {"dname": "Mana Break",
+                                         "img": "/apps/dota2/images/dota_react/abilities/antimage_mana_break.png"}}""");
+        bodies.put("ability_ids", "{\"5003\": \"antimage_mana_break\"}");
+        bodies.put("patch", "[{\"name\": \"7.41\", \"date\": \"2026-03-24T00:50:59.580Z\", \"id\": 60}]");
+        try {
+            Path dir = Files.createDirectories(CACHE.resolve("constants"));
+            List<String> index = new ArrayList<>();
+            for (Map.Entry<String, String> body : bodies.entrySet()) {
+                byte[] bytes = body.getValue().getBytes(StandardCharsets.UTF_8);
+                Files.write(dir.resolve(body.getKey() + ".json"), bytes);
+                index.add("\"%s\": {\"sha256\": \"%s\", \"bytes\": %d}".formatted(
+                        body.getKey(),
+                        HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes)),
+                        bytes.length));
+            }
+            Files.writeString(dir.resolve("index.json"), "{" + String.join(",", index) + "}");
+        } catch (IOException exception) {
+            throw new UncheckedIOException(exception);
+        } catch (NoSuchAlgorithmException exception) {
+            throw new IllegalStateException(exception);
         }
     }
 

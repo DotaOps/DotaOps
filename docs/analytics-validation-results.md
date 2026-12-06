@@ -31,6 +31,13 @@ What section 7 asks for, and where it is checked:
 **Mismatches on the season: none.** Pro data has no cancelled games, partial games or missing start times, so the
 edge cases below are covered by hand-built fixtures instead.
 
+**Rerun after V42 (6 December 2026, public analytics phase 1).** The season was reprocessed from the cache with
+normalizer version 3. `recompute_advanced.py` now also checks the patch, the gold and XP advantage curves, every
+player's per-minute series, purchases and skill order, the 48,780 hero kills (victim slots included) and the 5,132
+teamfights: **253,400 of 253,400** values match. `recompute_db.py`: 50,413 of 50,413. `recompute.py` and
+`recompute_picks.py` were not rerun, because they need a running backend; the reprocess changed no value they read
+(`recompute_db.py` covers the same base tables).
+
 ## 2. Edge-case fixture
 
 Integration tests on the local database, through the HTTP endpoints. Most cases are in

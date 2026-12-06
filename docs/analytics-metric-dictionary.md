@@ -1,21 +1,26 @@
-# Analytics metric dictionary (advanced metrics, #170)
+# Analytics metric dictionary (advanced metrics, #170, and game-page data)
 
 Typed metrics that the OpenDota importer stores since normalizer version 2 (migration V39). They are the input for
-Tournament, Organizer, Match and Insight analytics (#171–#174) and for the benchmarks (#165). Production queries read
-these columns, never paths inside `raw_response` or `raw_player`.
+Tournament, Organizer, Match and Insight analytics (#171–#174) and for the benchmarks (#165). Normalizer version 3
+(migration V42) adds the data of the public game page ([public-analytics-plan.md](public-analytics-plan.md) §6): the
+patch, per-minute curves, per-player series and builds, kills and teamfights, and the item, ability and patch
+catalogs. Production queries read these columns, never paths inside `raw_response` or `raw_player`.
 
 ## Common rules
 
 - **Source.** OpenDota's `/matches/{id}` payload. Parsed games carry `version` (the parse version); the importer
   stores it in `match_games.opendota_parse_version`.
-- **Unparsed games.** When `version` is absent, every metric below is `null`, except the benchmarks, which OpenDota
-  computes from basic stats.
+- **Unparsed games.** When `version` is absent, every metric below is `null` and the V42 tables have no rows for the
+  game, except the benchmarks, which OpenDota computes from basic stats, and the patch, which OpenDota derives from
+  the start time.
 - **Missing is not zero.** A value that is absent, has the wrong type, or is outside its valid range is stored as
   `null`. Aggregates skip `null` and report the sample they used. In the 2026 replay, 4 of 9,050 player rows had a
-  teamfight participation above 1, and 4 had negative stun time; both are stored as `null`.
+  teamfight participation above 1, and 4 had negative stun time; both are stored as `null`. A list (a per-minute
+  series, the purchases, the skill order) is valid only as a whole: one bad entry makes it `null`. Kills and
+  teamfights skip a bad entry instead.
 - **Idempotent.** Reimporting a game replaces its values and its draft and objective rows. An unparsed reimport
   clears values that an earlier parsed payload supplied. `match_games.analytics_normalizer_version` records which
-  normalizer wrote them (currently 2).
+  normalizer wrote them (2 = V39 values, 3 = also the V42 values).
 - **Reprocess.** Replayed games are reprocessed from the raw cache with `DOTAOPS_REPLAY_REIMPORT=true`. Other games
   keep their values until they are imported again.
 - **Validation.** `tools/replay/recompute_advanced.py` recomputes every value from the raw cache with its own code and
@@ -32,7 +37,7 @@ these columns, never paths inside `raw_response` or `raw_player`.
 | `is_roaming` | `is_roaming` | boolean | share of games |
 | `last_hits_10` | `lh_t[10]` | last hits at minute 10, ≥ 0; `null` if the game has no minute-10 sample | mean |
 | `denies_10` | `dn_t[10]` | denies at minute 10, ≥ 0 | mean |
-| `gold_10` | `gold_t[10]` | gold at minute 10, ≥ 0 | mean |
+| `gold_10` | `gold_t[10]` | total gold earned by minute 10 (not net worth, see the series below), ≥ 0 | mean |
 | `xp_10` | `xp_t[10]` | experience at minute 10, ≥ 0 | mean |
 | `lane_efficiency_pct` | `lane_efficiency_pct` | percent of OpenDota's lane benchmark, ≥ 0 (can exceed 100) | mean |
 | `observers_placed` | `obs_placed` | count, ≥ 0 | sum, per-game mean |
@@ -62,6 +67,9 @@ In the 2026 replay the split is 57% `high`, 40% `medium` and 3% `low`.
 | `opendota_parse_version` | `version` | positive integer; `null` = unparsed |
 | `analytics_normalizer_version` | the importer | positive integer |
 | `first_blood_seconds` | `first_blood_time` | game seconds, ≥ 0 |
+| `patch_id` | `patch` | OpenDota patch id, ≥ 0; the name is in `patches`. Kept for unparsed games |
+| `radiant_gold_adv` | `radiant_gold_adv` | integer array, one value per minute from the horn: Radiant's sum of `gold_t` minus Dire's (checked on every minute of the 2026 season). Gold earned, not net worth |
+| `radiant_xp_adv` | `radiant_xp_adv` | integer array, one value per minute: Radiant's XP lead |
 
 ## Draft (`match_game_draft`, one row per pick or ban)
 
@@ -87,7 +95,67 @@ Aggregation: pick and ban counts and rates per hero, first-phase bans, and pick 
 Events of other types, or with no usable time, are skipped. A side that cannot be determined is stored as `null`.
 Aggregation: counts per side and time to the first objective of each type.
 
+## Per player series and build (`match_player_timelines`, V42)
+
+One row per player row of a parsed game (`match_player_id` is the key; `match_game_id` and `player_slot` are kept for
+joins). Arrays are read only for one game page, so they are not split into rows.
+
+| Column | Source field | Unit, rule |
+| --- | --- | --- |
+| `gold_t` | `gold_t` | total gold earned at the start of each minute, ≥ 0. It never falls, so it is not net worth; the payload has no net worth per minute |
+| `xp_t` | `xp_t` | experience per minute, ≥ 0 |
+| `lh_t`, `dn_t` | `lh_t`, `dn_t` | last hits and denies per minute, ≥ 0 |
+| `purchase_times`, `purchase_item_keys` | `purchase_log[].time`, `purchase_log[].key` | parallel arrays in time order (stable for purchases in the same second). Seconds from the horn, −600 to 36,000 (starting items are negative). Item keys match `[a-z0-9_]{1,80}` and join `items.key` |
+| `ability_upgrade_ids` | `ability_upgrades_arr` | the ability id learned at each level, in order, > 0; joins `abilities.dota_ability_id`. Talents are abilities with `is_talent` |
+
+Series have at most 600 entries, the purchases at most 1,000, the skill order at most 50. The payload has no hero
+damage per minute, so the game page cannot show hero damage at minute 10.
+
+## Kills (`match_game_kills`, V42, one row per hero kill)
+
+| Column | Source | Rule |
+| --- | --- | --- |
+| `seq` | the importer | order by time, then killer slot, then the killer's log order |
+| `time_seconds` | `players[].kills_log[].time` | −600 to 36,000 |
+| `killer_slot` | the player whose `kills_log` lists the kill | |
+| `victim_slot` | `kills_log[].key` (`npc_dota_hero_*`) | the slot of the game's player on that hero (matched through `heroes.name`); `null` when no player matches |
+
+Only hero units count: kills of other units in the log (in 2026 only Lone Druid's bear, 648 times) are left out. The
+payload has no assist log, so there are kills and deaths at minute 10 but no assists. A kill of a hero on the
+killer's own side (a deny) keeps its victim slot; the 2026 season has 28.
+
+## Teamfights (`match_game_teamfights`, V42, one row per OpenDota teamfight)
+
+| Column | Source | Rule |
+| --- | --- | --- |
+| `seq` | payload order | |
+| `start_seconds`, `end_seconds` | `teamfights[].start`, `.end` | −600 to 36,000, end ≥ start; a fight that fails this is left out |
+| `last_death_seconds` | `.last_death` | same range, else `null` |
+| `deaths` | `.deaths` | ≥ 0, OpenDota's count for the fight |
+| `radiant_gold_delta`, `dire_gold_delta` | `.players[].gold_delta` | sum over the side's players; `null` when the per-player list does not have one integer entry per payload player |
+| `radiant_xp_delta`, `dire_xp_delta` | `.players[].xp_delta` | as above |
+
+OpenDota's `deaths` does not always equal the sum of the per-player deaths (447 of 5,132 fights in 2026), so no
+per-side death count is stored.
+
+## Catalogs (`items`, `abilities`, `patches`, V42)
+
+Filled from OpenDota's constants (`items`, `item_ids`, `abilities`, `ability_ids`, `patch`), which `fetch.py` stores
+in the raw cache with checksums; the replay syncs them before it imports. The id maps (`item_ids`, `ability_ids`)
+decide which rows exist; names, costs and images come from `items` and `abilities` by key and stay `null` when the
+key has none (recipes, for example). Image URLs are Valve's CDN paths from the constants, without the query string.
+
+| Table | Key | Columns |
+| --- | --- | --- |
+| `items` | `dota_item_id` (> 0), unique `key` | `name`, `cost`, `image_url` |
+| `abilities` | `dota_ability_id` (> 0), unique `key` | `name`, `is_talent` (key starts with `special_bonus_`), `image_url` |
+| `patches` | `dota_patch_id` (≥ 0), unique `name` | `released_at` |
+
+Game rows carry no foreign key to the catalogs: an item, ability or patch id that the catalog does not know yet is
+kept and shown as unknown. Rows are never deleted by a sync.
+
 ## Access
 
 The new tables have the same read rule as `match_games` (`private.can_read_match`). Browsers cannot write them
-(V35). The new columns get the same column-level `select` grants as the existing match columns.
+(V35). The new columns get the same column-level `select` grants as the existing match columns. The V42 catalogs are
+reference data that anyone may read, like `heroes`; only the backend writes them.

@@ -36,10 +36,13 @@ import si.um.feri.dotaops.backend.config.properties.MatchImportWorkerProperties;
 import si.um.feri.dotaops.backend.config.properties.MatchPayloadProperties;
 import si.um.feri.dotaops.backend.opendota.domain.MatchImportStatus;
 import si.um.feri.dotaops.backend.opendota.repository.MatchImportRepository;
+import si.um.feri.dotaops.backend.opendota.service.CatalogSyncService;
+import si.um.feri.dotaops.backend.opendota.service.CatalogSyncService.CatalogSyncResult;
 import si.um.feri.dotaops.backend.opendota.service.HeroSyncService;
 import si.um.feri.dotaops.backend.opendota.service.LinkedMatchImportService;
 import si.um.feri.dotaops.backend.opendota.service.MatchImportProcessor;
 import si.um.feri.dotaops.backend.opendota.service.OpenDotaClient;
+import si.um.feri.dotaops.backend.opendota.service.OpenDotaConstantsCache;
 import si.um.feri.dotaops.backend.replay.ReplayManifest.Event;
 import si.um.feri.dotaops.backend.replay.ReplayManifest.Game;
 import si.um.feri.dotaops.backend.replay.ReplayManifest.Membership;
@@ -77,6 +80,7 @@ public class ReplayLoader {
     private final MatchImportWorkerProperties workerProperties;
     private final MatchPayloadProperties payloadProperties;
     private final HeroSyncService heroSyncService;
+    private final CatalogSyncService catalogSyncService;
     private final OpenDotaClient openDotaClient;
     private final AnalyticsRefreshService analyticsRefreshService;
     private final DatabaseActorContext databaseActorContext;
@@ -92,6 +96,7 @@ public class ReplayLoader {
             MatchImportWorkerProperties workerProperties,
             MatchPayloadProperties payloadProperties,
             HeroSyncService heroSyncService,
+            CatalogSyncService catalogSyncService,
             OpenDotaClient openDotaClient,
             AnalyticsRefreshService analyticsRefreshService,
             DatabaseActorContext databaseActorContext,
@@ -104,6 +109,7 @@ public class ReplayLoader {
         this.workerProperties = workerProperties;
         this.payloadProperties = payloadProperties;
         this.heroSyncService = heroSyncService;
+        this.catalogSyncService = catalogSyncService;
         this.openDotaClient = openDotaClient;
         this.analyticsRefreshService = analyticsRefreshService;
         this.databaseActorContext = databaseActorContext;
@@ -134,6 +140,7 @@ public class ReplayLoader {
 
         ReplayReport report = new ReplayReport(manifest.dataset());
         syncHeroes(report);
+        syncCatalogs(report);
         // The bot is written before the actor context names it: audit rows reference the acting profile.
         transactionTemplate.executeWithoutResult(status -> repository.upsertBotProfile(BOT_PROFILE_ID));
 
@@ -513,6 +520,21 @@ public class ReplayLoader {
         } catch (IOException exception) {
             throw new UncheckedIOException("Could not read " + heroes, exception);
         }
+    }
+
+    /**
+     * Upserts the item, ability and patch catalogs from the constants in the raw cache, written by {@code fetch.py}.
+     * Games import without them; their item and ability ids then show as unknown until the catalogs are synced.
+     */
+    private void syncCatalogs(ReplayReport report) {
+        OpenDotaConstantsCache constants = new OpenDotaConstantsCache(payloadProperties.cacheDirectory());
+        constants.read().ifPresentOrElse(
+                read -> {
+                    CatalogSyncResult result = catalogSyncService.sync(read);
+                    report.catalogsSynced(result.items(), result.abilities(), result.patches());
+                },
+                () -> report.problem("%s has no constants index; the item, ability and patch catalogs are not synced (run fetch.py)"
+                        .formatted(constants.directory())));
     }
 
     private void linkGame(GameLink link, boolean reimport, ReplayReport report) {

@@ -51,7 +51,12 @@ class PublicTournamentLifecycleDatabaseIntegrationTest extends PostgresIntegrati
             new Read("matches", "tournament_id", Fixture::tournamentId, 1),
             new Read("match_games", "match_id", Fixture::matchId, 1),
             new Read("match_imports", "match_id", Fixture::matchId, 1),
-            new Read("match_players", "match_id", Fixture::matchId, 2));
+            new Read("match_players", "match_id", Fixture::matchId, 2),
+            new Read("match_game_draft", "match_game_id", Fixture::gameId, 1),
+            new Read("match_game_objectives", "match_game_id", Fixture::gameId, 1),
+            new Read("match_player_timelines", "match_game_id", Fixture::gameId, 2),
+            new Read("match_game_kills", "match_game_id", Fixture::gameId, 1),
+            new Read("match_game_teamfights", "match_game_id", Fixture::gameId, 1));
 
     /** The analytics views, each with a tournament_id column. */
     private static final List<String> VIEWS = List.of(
@@ -296,15 +301,53 @@ class PublicTournamentLifecycleDatabaseIntegrationTest extends PostgresIntegrati
                 gameId);
         insertPlayer(importId, matchId, gameId, teamA, captain, heroA, true);
         insertPlayer(importId, matchId, gameId, teamB, otherPlayer, heroB, false);
+        insertGameFacts(gameId);
 
         return new Fixture(
                 tournamentId,
                 groupId,
                 matchId,
+                gameId,
                 organizerAuthUserId,
                 adminAuthUserId,
                 captainAuthUserId,
                 strangerAuthUserId);
+    }
+
+    /** One row in each V39 and V42 per-game table, so their read rule is checked with the game's. */
+    private void insertGameFacts(UUID gameId) {
+        jdbcTemplate.update(
+                """
+                insert into public.match_game_draft (match_game_id, draft_order, is_pick, team_side, dota_hero_id)
+                values (?, 0, true, 'RADIANT', 1)
+                """,
+                gameId);
+        jdbcTemplate.update(
+                """
+                insert into public.match_game_objectives (match_game_id, seq, time_seconds, objective, team_side)
+                values (?, 0, 600, 'tower', 'RADIANT')
+                """,
+                gameId);
+        jdbcTemplate.update(
+                """
+                insert into public.match_player_timelines (match_player_id, match_game_id, player_slot, gold_t)
+                select mp.id, mp.match_game_id, mp.player_slot, array[600, 1200]
+                from public.match_players mp
+                where mp.match_game_id = ?
+                """,
+                gameId);
+        jdbcTemplate.update(
+                """
+                insert into public.match_game_kills (match_game_id, seq, time_seconds, killer_slot, victim_slot)
+                values (?, 0, 500, 0, 128)
+                """,
+                gameId);
+        jdbcTemplate.update(
+                """
+                insert into public.match_game_teamfights (match_game_id, seq, start_seconds, end_seconds, deaths)
+                values (?, 0, 480, 520, 3)
+                """,
+                gameId);
     }
 
     private UUID insertTeam(String name, String slug, UUID captainProfileId) {
@@ -388,6 +431,7 @@ class PublicTournamentLifecycleDatabaseIntegrationTest extends PostgresIntegrati
             UUID tournamentId,
             UUID groupId,
             UUID matchId,
+            UUID gameId,
             UUID organizerAuthUserId,
             UUID adminAuthUserId,
             UUID captainAuthUserId,
