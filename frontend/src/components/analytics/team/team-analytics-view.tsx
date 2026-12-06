@@ -18,9 +18,11 @@ import {
   StateBadge,
   StateNote
 } from "@/components/analytics/personal/personal-panel-states";
+import { SeriesGameLinks, usePublicSeriesGames, type SeriesGamesById } from "@/components/tournaments/series-game-links";
 import { EmptyState, Section } from "@/components/ui/ui";
 import { useAnalyticsResource } from "@/hooks/use-analytics-resource";
 import { ApiRequestError } from "@/lib/api";
+import { publicGamesQuery } from "@/lib/public-games-data";
 import {
   getTeamAnalytics,
   teamAnalyticsQuery,
@@ -135,7 +137,11 @@ function TeamForm({ analytics }: Readonly<{ analytics: TeamAnalytics }>) {
   );
 }
 
-function SeriesList({ analytics }: Readonly<{ analytics: TeamAnalytics }>) {
+/** The series, newest first; a series with public games links them ("G1 G2 G3"), the others have no links. */
+function SeriesList({
+  analytics,
+  seriesGames
+}: Readonly<{ analytics: TeamAnalytics; seriesGames: SeriesGamesById | null }>) {
   if (analytics.series.length === 0) {
     return <p className="ui-muted">No series in this selection.</p>;
   }
@@ -153,6 +159,7 @@ function SeriesList({ analytics }: Readonly<{ analytics: TeamAnalytics }>) {
             {series.tournamentName ?? "Tournament unknown"}
             {series.roundName ? ` · ${series.roundName}` : null} · {formatPlayedAt(series.playedAt)}
           </span>
+          <SeriesGameLinks games={seriesGames?.get(series.matchId.toLowerCase())} />
         </li>
       ))}
     </ul>
@@ -304,7 +311,11 @@ function Tournaments({ analytics }: Readonly<{ analytics: TeamAnalytics }>) {
   );
 }
 
-function TeamAnalyticsContent({ analytics, title }: Readonly<{ analytics: TeamAnalytics; title: string }>) {
+function TeamAnalyticsContent({
+  analytics,
+  seriesGames,
+  title
+}: Readonly<{ analytics: TeamAnalytics; seriesGames: SeriesGamesById | null; title: string }>) {
   const reasons = partialReasons(analytics);
   const description =
     analytics.scope.access === "organizer"
@@ -345,7 +356,7 @@ function TeamAnalyticsContent({ analytics, title }: Readonly<{ analytics: TeamAn
         <HeroPool analytics={analytics} />
       </Section>
       <Section title="Series">
-        <SeriesList analytics={analytics} />
+        <SeriesList analytics={analytics} seriesGames={seriesGames} />
       </Section>
       <Tournaments analytics={analytics} />
     </>
@@ -368,6 +379,10 @@ export function TeamAnalyticsView({
     key: `${teamId}${teamAnalyticsQuery(filters)}`,
     load: (signal) => getTeamAnalytics(teamId, filters, signal)
   });
+  // Links to the public game pages of the series; private tournaments have none.
+  const seriesGames = usePublicSeriesGames(
+    enabled ? publicGamesQuery({ teamId, tournamentId: filters.tournamentId }) : null
+  );
 
   if (resource.status === "error") {
     return <PanelError message={resource.error ?? teamAnalyticsErrorMessage(null)} onRetry={resource.reload} />;
@@ -379,7 +394,7 @@ export function TeamAnalyticsView({
 
   return (
     <>
-      <TeamAnalyticsContent analytics={resource.data} title={title} />
+      <TeamAnalyticsContent analytics={resource.data} seriesGames={seriesGames} title={title} />
       {resource.data.state === "EMPTY" ? null : (
         <TeamBenchmarksPanel enabled={enabled} filters={filters} teamId={teamId} />
       )}

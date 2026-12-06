@@ -1,3 +1,8 @@
+"use client";
+
+import Link from "next/link";
+import { useMemo } from "react";
+
 import { MatchHistoryList } from "@/components/analytics/analytics-tables";
 import {
   countMetricValue,
@@ -6,11 +11,16 @@ import {
   safeMetricNumber
 } from "@/components/analytics/analytics-formatters";
 import { SectionHeader } from "@/components/section-header";
+import { usePublicGames } from "@/hooks/use-public-games";
 import {
   type AnalyticsMatchHistory,
   type PlayerComparisonMatch,
   type PlayerComparisonMatchPlayer
 } from "@/lib/analytics-data";
+import { publicGamesQuery } from "@/lib/public-games-data";
+import { publicGamePath } from "@/lib/public-games-model";
+
+import "@/components/analytics/comparison/comparison.css";
 
 function comparisonMatchResult(player: PlayerComparisonMatchPlayer | null) {
   if (!player) {
@@ -60,6 +70,11 @@ function EnrichedMatchHistoryTable({
   matches: PlayerComparisonMatch[];
   rightName: string;
 }>) {
+  // A game has a page only when it is public: those are the first player's public games.
+  const profileId = matches.find((match) => match.profileA?.profileId)?.profileA?.profileId ?? null;
+  const publicGames = usePublicGames(profileId ? publicGamesQuery({ profileId }) : null);
+  const publicIds = useMemo(() => new Set(publicGames?.map((game) => game.dotaMatchId)), [publicGames]);
+
   if (matches.length === 0) {
     return <MatchHistoryList emptyText="No shared matches returned." matches={fallbackMatches} />;
   }
@@ -79,7 +94,17 @@ function EnrichedMatchHistoryTable({
           {matches.slice(0, 12).map((match, index) => (
             <tr key={`${match.matchId ?? match.dotaMatchId ?? "match"}-${match.matchGameId ?? index}`}>
               <td>
-                <strong>{match.dotaMatchId ? `Dota ${match.dotaMatchId}` : match.matchId ?? "Match unavailable"}</strong>
+                {match.dotaMatchId && publicIds.has(match.dotaMatchId) ? (
+                  <Link
+                    className="cmp-game-link"
+                    href={publicGamePath(match.dotaMatchId)}
+                    prefetch={false}
+                  >
+                    <strong>Dota {match.dotaMatchId}</strong>
+                  </Link>
+                ) : (
+                  <strong>{match.dotaMatchId ? `Dota ${match.dotaMatchId}` : match.matchId ?? "Match unavailable"}</strong>
+                )}
                 <span>{formatAnalyticsDateTime(match.playedAt)}</span>
               </td>
               <td data-label={leftName}>{comparisonMatchPlayerCell(match.profileA, leftName)}</td>

@@ -298,3 +298,27 @@
 .cmp-delta-key.is-b {
   color: var(--ops-primary);
 }
+
+/* A shared match with a public game page: its Dota id is the link. */
+.cmp-game-link {
+  display: inline-block;
+  border-radius: 2px;
+  color: inherit;
+  text-decoration: none;
+}
+
+.cmp-game-link strong {
+  text-decoration: underline;
+  text-decoration-color: var(--ops-muted);
+  text-underline-offset: 3px;
+}
+
+.cmp-game-link:hover strong {
+  color: var(--ops-primary);
+  text-decoration-color: currentColor;
+}
+
+.cmp-game-link:focus-visible {
+  outline: 2px solid var(--ops-primary);
+  outline-offset: 2px;
+}
