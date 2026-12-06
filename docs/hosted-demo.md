@@ -4,7 +4,7 @@ Prepared on 4 December 2026 for phase 5 of [analytics-data-plan.md](analytics-da
 
 ## 1. Verdict
 
-**A clean replay fits the 500 MB free plan with room to spare.** A fresh database with all 39 migrations and the full 2026 season (8 events, 905 games, `stub` retention) is **132 MB** on the local stack. On a new hosted project, which starts at about 40–60 MB according to Supabase, expect roughly **170–185 MB**, plus about 0.5 MB per game the PLAYER account imports later. That is about 35–40% of the quota.
+**A clean replay fits the 500 MB free plan with room to spare.** A fresh database with all 42 migrations and the full 2026 season (8 events, 905 games, `stub` retention, the V42 game-page data) is **163 MB** on the local stack (rebuilt on 6 December 2026; 132 MB before V42). On a new hosted project, which starts at about 40–60 MB according to Supabase, expect roughly **190–215 MB**, plus about 0.5 MB per game the PLAYER account imports later. That is about 40% of the quota.
 
 The local development database (335 MB) is not a good guide. Three quarters of it is test leftovers and the audit trail of repeated reprocessing (section 2.1).
 
@@ -55,7 +55,7 @@ Use this figure for the PLAYER account's own imports, which use `live` + `full`.
 Measured on a throwaway database in the local container, built like a new project:
 
 1. Supabase's own schemas (`auth`, `storage`, `extensions`, …) restored without the app's schemas.
-2. Flyway V1–V39.
+2. Flyway V1–V39 (V1–V42 since the rebuild of 6 December 2026, below).
 3. The full replay.
 
 `scripts/hosted-demo.ps1 -Action Reference` repeats exactly this (section 4.1). Three independent loads gave the same result.
@@ -69,6 +69,11 @@ Measured on a throwaway database in the local container, built like a new projec
 - Validation on the clean load:
   - `recompute_db.py`: 50,413 of 50,413 values match.
   - `recompute_advanced.py`: 185,525 of 185,525 values match.
+
+**Rebuilt on 6 December 2026** with V40–V42 and the public analytics work (phases 0–5): the replay took 85 s, the
+database is **163 MB** (`audit_log` 82 MB, `match_players` 18 MB, `match_player_timelines` 18 MB, `match_game_kills`
+11 MB), `recompute_db.py` matches 50,413 of 50,413 values and `recompute_advanced.py`, now with the V42 data,
+253,400 of 253,400. The table below is from the 132 MB load before V42.
 
 | Table | Rows | Heap | TOAST | Indexes | Total |
 | --- | ---: | ---: | ---: | ---: | ---: |
@@ -103,9 +108,8 @@ Where the space goes:
 | Item | Size |
 | --- | ---: |
 | New project, empty (Supabase docs) | 40–60 MB |
-| Clean replay without the local Supabase schemas (132 − 11) | ~121 MB |
-| V42 game-page data (public analytics phase 1; measured locally on 6 December 2026: timelines 18 MB, kills 11 MB, teamfights 1 MB, catalogs 1 MB, curves 0.4 MB) | ~31 MB |
-| **Total after the load** | **~195–215 MB** |
+| Clean replay with the V42 game-page data, without the local Supabase schemas (163 − 11; rebuilt 6 December 2026) | ~152 MB |
+| **Total after the load** | **~190–215 MB** |
 | Own imports of the PLAYER account, full retention | ~0.5 MB per game (50 games ≈ 25 MB) |
 | A second load run (organizer staff, section 4.3) | under 1 MB |
 | Free-plan limit | 500 MB |
@@ -153,9 +157,10 @@ Raw payload columns can't be dropped for more space: with `stub` they hold under
 `tools/replay/fingerprint.sql` prints a row count and an MD5 per part:
 
 - tournaments, series, games, player rows, draft, objectives, teams, memberships, pro profiles;
+- the V42 game-page data: the patch and both curves per game, player timelines, kills, teamfights, and the heroes, items, abilities and patches catalogs;
 - the four `mv_*` views.
 
-The hashes cover business columns only: no generated ids, load timestamps or `refreshed_at`. Two loads from the same manifest, cache and backend version give equal fingerprints. The views count only tournament games, so the PLAYER account's own imports don't change them.
+The hashes cover business columns only: no generated ids, load timestamps or `refreshed_at`. Two loads from the same manifest, cache and backend version give equal fingerprints. The views count only tournament games, so the PLAYER account's own imports don't change them. A manual hero sync from OpenDota (`HeroSyncController`) can change the heroes part; the replay itself syncs heroes from the cache.
 
 All actions need the local stack running: psql runs inside the `supabase_db_dotaops` container. The hosted connection comes only from the environment. Set it in the shell for the session, never in a file:
 
@@ -171,7 +176,7 @@ $env:DOTAOPS_HOSTED_DB_USER = "postgres.<project-ref>"
 $env:DOTAOPS_HOSTED_DB_PASSWORD = Read-Host "Database password"
 ```
 
-The cache defaults to `replay-cache/` at the repository root. From a worktree, pass `-CacheDir` or set `DOTAOPS_REPLAY_CACHE_DIR`.
+The cache defaults to `replay-cache/` at the repository root. From a worktree, pass `-CacheDir` or set `DOTAOPS_REPLAY_CACHE_DIR`. The replay runs with `mvnw spring-boot:run` in `backend/` and compiles into `backend/target`; if another backend runs from that folder, pass `-BackendDir` with a separate copy of `backend/`.
 
 ### 4.2 Before the load (local)
 
@@ -188,7 +193,7 @@ The cache defaults to `replay-cache/` at the repository root. From a worktree, p
 
 The project is new and empty, or one that may be wiped (section 6).
 
-1. **First load.** This applies V1–V39, loads the season and refreshes the views:
+1. **First load.** This applies V1–V42, loads the season and refreshes the views:
 
    ```powershell
    .\scripts\hosted-demo.ps1 -Action Load -ConfirmHostedLoad
@@ -219,7 +224,7 @@ The project is new and empty, or one that may be wiped (section 6).
 
    Locally this rerun took 12 s and changed nothing but the 8 staff rows. Over the pooler, expect 5–10 minutes.
 5. **Validate.**
-   - `Check` must report a matching fingerprint (13 parts) and a size under 450 MB. This carries the reference's recompute results (50,413 and 185,525 values) over to the hosted copy.
+   - `Check` must report a matching fingerprint (21 parts) and a size under 450 MB. This carries the reference's recompute results (50,413 and 253,400 values) over to the hosted copy.
    - Then run the API-level recompute against the backend that serves the hosted data. It reads only the cache and the API, so it needs no database access. Set the token first:
 
    ```powershell
@@ -231,8 +236,40 @@ The project is new and empty, or one that may be wiped (section 6).
    ```
 
    It should match 12,505 of 12,505 values, as on the local stack.
+   - Then the public analytics checks (public analytics plan, phase 6). They need no token and read only the cache and
+     the API. The hosted database holds only the season, so `--unscoped` checks the season-wide scopes too. They go
+     through the public rate limit (600 requests a minute) and wait when they reach it: about 250, 1,030 and 3,950
+     requests, so roughly 15 minutes in all.
+
+   ```powershell
+   python -I tools/replay/recompute_stats.py --season 2026 --api <backend url> --unscoped --allow-remote-api
+   ```
+
+   ```powershell
+   python -I tools/replay/recompute_games.py --season 2026 --api <backend url> --unscoped --allow-remote-api
+   ```
+
+   ```powershell
+   python -I tools/replay/recompute_details.py --season 2026 --api <backend url> --unscoped --allow-remote-api
+   ```
+
+   On the clean local reference they matched 248,679, 2,426,814 (with all 40,725 win probability minutes) and
+   331,273 values ([analytics-validation-results.md](analytics-validation-results.md)); the hosted copy must match
+   all of them too.
+   - The guest Cypress specs against the hosted frontend, from `frontend/` (`API_URL` is the backend the frontend
+     calls, with `/api`):
+
+   ```powershell
+   npx cypress run --spec "cypress/e2e/public-stats*.cy.ts" --config baseUrl=<frontend url> --env API_URL=<backend url>/api
+   ```
+
+   - Latency of the public endpoints, for the thesis table: `tools/replay/latency.py` with `--tournament`, `--game`,
+     `--hero-slug` and `--team-slug` as in [analytics-validation-results.md](analytics-validation-results.md)
+     section 3.
 6. **Smoke test in the browser**, against the hosted frontend:
-   - Logged out: the public tournaments list shows the 8 replayed events with finished series.
+   - Logged out: the public tournaments list shows the 8 replayed events with finished series. `/stats` shows the
+     tables, and the TI 2026 grand final's game 5 (`/stats/matches/8960991322`) opens with its win chance line. The
+     walk-through is [demo-script.md](demo-script.md), part 1.
    - As the organizer: organizer analytics lists the 8 events. Team analytics for Team Liquid at The International 2026 shows 21 games (11–10), 5–3 in series, and Ace and Nisha as former players.
    - As the PLAYER (Steam): the personal page loads, and "Import my recent matches" queues games that become ready.
    - Run `Check` once more after the own imports, to see the size.
@@ -270,7 +307,7 @@ Nothing below has been done. Each step reaches an outside system.
    - The free plan allows two active projects, so resuming or creating may require pausing another.
    - Paused projects can be restored for 90 days after pausing.
    - Also choose the project's region, close to where the backend will run, because the load is latency-bound.
-2. **Loading the data** (`-Action Load`, twice). This writes public OpenDota pro data under real handles to the hosted database. Decision 4 of the plan allows it; `release-baseline.md` still needs its amendment (plan section 8).
+2. **Loading the data** (`-Action Load`, twice). This writes public OpenDota pro data under real handles to the hosted database. Decision 4 of the plan allows it, and `release-baseline.md` §9.1 records it (amendments of 4 and 6 December 2026: real handles, and the season public to guests on `/stats`).
 3. **The two logins.** Registering the organizer account, and setting the backend's Steam and Supabase secrets wherever the backend runs. Also point the Vercel frontend at the demo project.
 4. **Publishing the raw cache** as a GitHub Release asset (plan section 2, defaults). The hosted load does **not** need it: the load runs from your machine, which has the cache.
 5. Optional, only if space gets tight: the audit trim in section 2.4. It deletes audit rows.
@@ -282,6 +319,6 @@ Open item, not covered here: where the backend runs during the defense. The fron
 1. **Wake the project.** In the dashboard, resume the project if it is paused. Free projects pause after about a week of low activity, and Supabase emails a warning first. Any visit or API traffic in the week before keeps it awake.
 2. **Start the backend** against the hosted project and check `GET /actuator/health`.
 3. **Size and data:** run `.\scripts\hosted-demo.ps1 -Action Check`. It needs the local stack running for its psql. It should show a matching fingerprint and a size under 450 MB, far from the 500 MB read-only limit.
-4. **Smoke test**, as in section 4.3, step 6: public tournaments, the organizer's team analytics for Team Liquid at TI 2026, and the PLAYER's personal page. Import the latest games, and check that the import list shows them as full or basic.
+4. **Smoke test**, as in section 4.3, step 6: public tournaments, `/stats` and a game page as a guest, the organizer's team analytics for Team Liquid at TI 2026, and the PLAYER's personal page. Import the latest games, and check that the import list shows them as full or basic. Then walk through [demo-script.md](demo-script.md) once.
 5. **Keep the logins at hand:** the organizer password is in your password manager, and you are signed in to Steam on the defense machine.
 6. If anything fails: the load is idempotent, so `-Action Load -ConfirmHostedLoad` repairs a partial load in 5–10 minutes. A project that went read-only needs the steps in section 2.4.

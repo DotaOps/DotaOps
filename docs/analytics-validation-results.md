@@ -90,6 +90,28 @@ plan's fallback (extra pro games for training) was not needed. The backend score
 minute values match, all of them exactly (the tolerance is 0.01). With the line's version and lengths the game pages
 now match **2,426,642 of 2,426,642** values. The replay unit tests pass (153).
 
+**Full rerun on a clean, season-only database (6 December 2026, public analytics phase 6).**
+`scripts/hosted-demo.ps1 -Action Reference` built `dotaops_reference` as a new hosted project would be: Supabase's
+own schemas, Flyway V1–V42, the full replay (85 s), 163 MB. It holds exactly the 905 games of the season, so the
+season-wide scopes that the local development database skips ran too (`--unscoped`), against a backend on that
+database:
+
+| Script | Compared with | Values | Matched |
+| --- | --- | ---: | ---: |
+| `recompute_db.py` | `mv_*` views, `matches` | 50,413 | 50,413 |
+| `recompute_advanced.py` | advanced columns, positions, draft, objectives, V42 data | 253,400 | 253,400 |
+| `recompute.py` | public series, team, player and tournament analytics | 12,505 | 12,505 |
+| `recompute_picks.py` | hero picks (API), picks and bans (`match_game_draft`) | 26,384 | 26,384 |
+| `recompute_stats.py` | the three tables and the filters, per tournament and season-wide | 248,679 | 248,679 |
+| `recompute_games.py` | every game page, the games list, the win probability line | 2,426,814 | 2,426,814 |
+| `recompute_details.py` | every hero, player and team page, per tournament and season-wide, and the exit check | 331,273 | 331,273 |
+| **Total** | | **3,349,468** | **3,349,468 (100%)** |
+
+The win probability line matched on all 40,725 minutes, every one exactly. `recompute_details.py` compared 1,006
+hero, 821 player and 184 team pages and followed 11,328 values of its exit check. The reference fingerprint
+(`tools/replay/reports/fingerprint-2026-reference.txt`, 21 parts since V42) is what the hosted load is checked
+against ([hosted-demo.md](hosted-demo.md)).
+
 ## 2. Edge-case fixture
 
 Integration tests on the local database, through the HTTP endpoints. Most cases are in
@@ -197,6 +219,34 @@ the tournament is BLAST SLAM VII; Axe, AMMAR_THE_F and Team Falcons):
 
 The tournament list is the slow one because it aggregates every public tournament; the local database also holds
 about 300 public tournaments left by test runs. The hosted demo will have only the 8 replayed ones.
+
+Public endpoints on the clean reference (6 December 2026, public analytics phase 6): the season-only database
+`dotaops_reference` with a backend on port 8098, otherwise the same setup; "season" is the unfiltered scope of the
+905 games, the tournament is TI 2026, the game page is TI game 8960991322 with its win probability line, and the
+detail pages are Juggernaut, Yatoro and Team Spirit:
+
+| Endpoint | p50 ms | p95 ms |
+| --- | ---: | ---: |
+| `GET /api/public/analytics/players` | 23.8 | 33.0 |
+| `GET /api/public/analytics/teams` | 9.7 | 32.2 |
+| `GET /api/public/analytics/heroes` | 30.1 | 32.7 |
+| `GET /api/public/analytics/tournaments` | 61.4 | 65.1 |
+| `GET /api/public/analytics/tournaments/{id}` | 27.3 | 33.2 |
+| `GET /api/public/stats/heroes` (season) | 38.2 | 49.8 |
+| `GET /api/public/stats/players` (season) | 21.1 | 43.3 |
+| `GET /api/public/stats/teams` (season) | 34.8 | 47.6 |
+| `GET /api/public/stats/{heroes,players,teams}` (TI) | 5.0–29.2 | 30.7–33.4 |
+| `GET /api/public/stats/filters` | 30.9 | 45.8 |
+| `GET /api/public/games` (season) | 30.6 | 36.0 |
+| `GET /api/public/games` (TI, size 200) | 33.3 | 46.4 |
+| `GET /api/public/games/{dotaMatchId}` | 29.4 | 38.9 |
+| `GET /api/public/stats/heroes/{slug}` (season) | 44.7 | 50.4 |
+| `GET /api/public/stats/players/{profileId}` (season) | 45.7 | 47.2 |
+| `GET /api/public/stats/teams/{slug}` (season) | 77.7 | 92.5 |
+| `GET /api/public/stats/{heroes,players,teams}/{key}` (TI) | 11.0–29.9 | 32.3–41.0 |
+
+Every public endpoint answers within 100 ms at p95. The tournament list drops from about 300 ms to 65 ms without the
+test leftovers. The win probability line adds no measurable time to the game page (p95 38.9 ms, 41.2 ms in phase 3).
 
 ## 4. How to rerun
 

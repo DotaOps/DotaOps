@@ -316,6 +316,37 @@ class PublicGamesIntegrationTest extends PostgresIntegrationTestSupport {
         });
     }
 
+    /** Plan section 9 edge cases on the page itself: nine participants, no draft, an unlinked player, no curves. */
+    @Test
+    void gamesWithMissingPartsOpenWithWhatTheyHave() {
+        rolledBack(f -> {
+            // G3: nine player rows (B's fifth player missing) and no draft rows.
+            perform(get("/api/public/games/" + f.g3))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.data.state").value("PARTIAL"))
+                    .andExpect(jsonPath("$.data.players", hasSize(9)))
+                    .andExpect(jsonPath("$.data.players[*].slot").value(contains(0, 1, 2, 3, 4, 128, 129, 130, 131)))
+                    .andExpect(jsonPath("$.data.draft", hasSize(0)))
+                    .andExpect(jsonPath("$.data.timeline").value(nullValue()));
+
+            // G1: the player in slot 132 has no profile; the row keeps its hero and shows no player.
+            perform(get("/api/public/games/" + f.g1))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.data.players[9].slot").value(132))
+                    .andExpect(jsonPath("$.data.players[9].player").value(nullValue()))
+                    .andExpect(jsonPath("$.data.players[9].hero.id").value(f.heroes.get(9).toString()));
+
+            // A full game whose gold curve is empty keeps its timeline but has no win probability line.
+            jdbcTemplate.update("update public.match_games set radiant_gold_adv = '{}' where dota_match_id = ?", f.g1);
+            perform(get("/api/public/games/" + f.g1))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.data.state").value("FULL"))
+                    .andExpect(jsonPath("$.data.timeline.radiantGoldAdv", hasSize(0)))
+                    .andExpect(jsonPath("$.data.timeline.radiantXpAdv").value(contains(0, 50, 80)))
+                    .andExpect(jsonPath("$.data.timeline.winProbability").value(nullValue()));
+        });
+    }
+
     private ResultActions perform(RequestBuilder request) throws Exception {
         return mockMvc.perform(request);
     }
