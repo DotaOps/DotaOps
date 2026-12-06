@@ -1,9 +1,11 @@
 "use client";
 
+import Link from "next/link";
+
 import { HeroIcon } from "@/components/analytics/hero-icon";
 import { GameSection, SrOnly } from "@/components/stats/game/game-parts";
 import type { GameDraftEntry, GameSide, PublicGame } from "@/lib/public-game-data";
-import { heroLabel, sideLabel, teamLabel } from "@/lib/public-game-format";
+import { gameHeroHref, heroLabel, sideLabel, teamLabel } from "@/lib/public-game-format";
 import { classNames } from "@/lib/utils";
 
 function entryName(entry: GameDraftEntry) {
@@ -28,9 +30,9 @@ function DraftRow({ entries, kind }: Readonly<{ entries: GameDraftEntry[]; kind:
           {entries.map((entry, index) => {
             const number = step(entry);
             const title = `${number !== null ? `${number}. ` : ""}${kind === "pick" ? "Pick" : "Ban"}: ${entryName(entry)}`;
-
-            return (
-              <li className={classNames("gm-draft-entry", kind === "ban" && "is-ban")} key={`${entry.order ?? "x"}-${index}`} title={title}>
+            const href = gameHeroHref(entry.hero);
+            const content = (
+              <>
                 <HeroIcon iconUrl={entry.hero?.iconUrl ?? null} name={entry.hero?.name ?? null} size={kind === "pick" ? 40 : 32} />
                 {number !== null ? (
                   <span aria-hidden="true" className="gm-draft-step">
@@ -38,6 +40,18 @@ function DraftRow({ entries, kind }: Readonly<{ entries: GameDraftEntry[]; kind:
                   </span>
                 ) : null}
                 <SrOnly>{title}</SrOnly>
+              </>
+            );
+
+            return (
+              <li className={classNames("gm-draft-entry", kind === "ban" && "is-ban")} key={`${entry.order ?? "x"}-${index}`} title={title}>
+                {href ? (
+                  <Link className="gm-draft-link" href={href} prefetch={false}>
+                    {content}
+                  </Link>
+                ) : (
+                  content
+                )}
               </li>
             );
           })}
@@ -62,7 +76,7 @@ function DraftSide({ entries, game, side }: Readonly<{ entries: GameDraftEntry[]
   );
 }
 
-/** Picks and bans of each side, in draft order (the small number is the step of the draft). */
+/** Picks and bans of each side, in draft order (the small number is the step of the draft); a hero links to its page. */
 export function GameDraft({ game }: Readonly<{ game: PublicGame }>) {
   const unknownSide = game.draft.filter((entry) => entry.side === null);
 

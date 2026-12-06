@@ -10,7 +10,11 @@ cached patch constants only, never the database or the Java code, it computes ev
   scope.games and scope.gamesWithDraft, page metadata of every page (size=200), the default sort (games desc) and a
   second page size (page=1, size=20) against the same order;
 - GET /api/public/stats/filters: the season's tournaments, patches, teams and heroes with their fields, and each
-  list's order (a hero's id must be the heroId the heroes table gives it).
+  list's order (a hero's id must be the heroId the heroes table gives it); a team entry has exactly id, name, tag,
+  slug and logoUrl.
+
+The links of phase 4 (contract section 15) are part of the rows: the players row's teamSlug is the slug of its teamId,
+the teams row and each /filters team carry the team's slug.
 
 Scopes. Inside each tournament of the season (exact on any database): the tournament alone; with patchId 60 and 61
 (each patch of the season; a patch the tournament did not play gives an empty result); positions 1 and 5 (heroes and
@@ -65,6 +69,9 @@ Readings of this script where neither the contract nor those notes decide (liste
 - A replayed team whose name collides with another's gets " (<team id>)" depending on load order, so either name
   candidate of ReplayNaming is accepted. heroId is a random uuid in the catalog: it is checked to be present and the
   same for a hero in every response, nothing more.
+- A team's slug is the first of ReplayNaming.slugCandidates(name, "team-<OpenDota team id>") (team_slugs); when its
+  name is one of two candidates or two teams' first slugs collide, every candidate is accepted. A team that holds a
+  slug from before the replay pushes the replayed team to its next candidate and shows up as a mismatch.
 - Season-wide scopes expect the public dataset to be exactly the replayed season (see Scopes). Profiles and teams that
   existed before the replay keep their own ids and show up as missing rows (as in recompute.py).
 
@@ -117,11 +124,12 @@ TEAM_SUMS = ROW_AVERAGES[:7]
 HERO_FIELDS = ("heroId", "dotaHeroId", "name", "slug", "iconUrl", "imageUrl", "games", "wins", "losses", "winRate",
                "radiantGames", "radiantWinRate", "direGames", "direWinRate", "pickRate", "bans", "banRate",
                "contestRate", "kda") + tuple(field for field, _ in ROW_AVERAGES)
-PLAYER_FIELDS = ("profileId", "name", "teamId", "teamName", "teamLogoUrl", "games", "wins", "losses", "winRate",
-                 "mostPlayedPosition", "kda") + tuple(field for field, _ in ROW_AVERAGES)
-TEAM_FIELDS = ("teamId", "name", "tag", "logoUrl", "games", "wins", "losses", "winRate", "series", "seriesWins",
+PLAYER_FIELDS = ("profileId", "name", "teamId", "teamName", "teamSlug", "teamLogoUrl", "games", "wins", "losses",
+                 "winRate", "mostPlayedPosition", "kda") + tuple(field for field, _ in ROW_AVERAGES)
+TEAM_FIELDS = ("teamId", "name", "tag", "slug", "logoUrl", "games", "wins", "losses", "winRate", "series", "seriesWins",
                "seriesLosses") + tuple(field for field, _ in TEAM_SUMS) + (
                "avgDurationSeconds", "avgDurationWinsSeconds", "avgDurationLossesSeconds")
+FILTER_TEAM_FIELDS = ("id", "name", "tag", "slug", "logoUrl")
 TABLES = {  # table: (fields, id field, default minGames)
     "heroes": (HERO_FIELDS, "heroId", 0),
     "players": (PLAYER_FIELDS, "profileId", 1),
@@ -240,6 +248,30 @@ def slugify(text) -> str:
     return slug if len(slug) <= 80 else slug[:80].rstrip("-")
 
 
+def slug_candidates(name: str, fallback: str) -> list[str]:
+    """ReplayNaming.slugCandidates: the slug of the name, then with the fallback key appended (at most 80)."""
+    slug = slugify(name)
+    if not slug:
+        return [fallback]
+    limit = 80 - len(fallback) - 1
+    return [slug, (slug if len(slug) <= limit else slug[:limit].rstrip("-")) + "-" + fallback]
+
+
+def team_slugs(names: dict) -> dict:
+    """The slug of every replayed team (ReplayLoader: the first slug candidate of its stored name that no other team
+    holds, fallback team-<OpenDota team id>). names: OpenDota team id -> name or OneOf. When a name is one of two
+    candidates, or two teams' first slugs collide, the slug depends on load order and every candidate is accepted."""
+    candidates = {}
+    for team_id, name in names.items():
+        slugs = []
+        for option in (name.options if isinstance(name, OneOf) else (name,)):
+            slugs += [slug for slug in slug_candidates(option, f"team-{team_id}") if slug not in slugs]
+        candidates[team_id] = slugs
+    first = Counter(slugs[0] for slugs in candidates.values())
+    return {team_id: OneOf(*slugs) if isinstance(names[team_id], OneOf) or first[slugs[0]] > 1 else slugs[0]
+            for team_id, slugs in candidates.items()}
+
+
 def manifest_text(value):
     """ReplayManifest.text(): a non-blank string, trimmed; otherwise null."""
     return value.strip() if isinstance(value, str) and value.strip() else None
@@ -309,7 +341,7 @@ class Season:
     games: list
     series_winner: dict  # (league id, series key) -> OpenDota team id or None
     heroes: dict  # dota hero id -> catalog fields
-    teams: dict  # OpenDota team id -> {"name", "tag", "logoUrl"}
+    teams: dict  # OpenDota team id -> {"name", "tag", "logoUrl", "slug"}
     players: dict  # account id -> expected public name
     tournaments: dict  # league id -> {"id", "slug", "title", "startsAt", "status"}
     patch_names: dict  # patch id -> name
@@ -388,7 +420,7 @@ def build_game(payload: dict, league_id: int, series: dict) -> Game | str:
 
 
 def team_info(manifest: dict) -> dict[int, dict]:
-    """Name, tag and logo of every team as the replay writes them: the latest event's values win."""
+    """Name, tag, logo and slug of every team as the replay writes them: the latest event's values win."""
     latest: dict[int, dict] = {}
     for event in sorted(manifest["events"], key=lambda e: (e.get("starts_at") is not None, e.get("starts_at") or "")):
         for team in event["teams"]:
@@ -402,6 +434,8 @@ def team_info(manifest: dict) -> dict[int, dict]:
             "tag": manifest_text(team.get("tag")),
             "logoUrl": manifest_text(team.get("logo_url")),
         }
+    for team_id, slug in team_slugs({team_id: entry["name"] for team_id, entry in info.items()}).items():
+        info[team_id]["slug"] = slug
     return info
 
 
@@ -575,7 +609,7 @@ def expected_players(season: Season, filters: Filters) -> tuple[dict, dict]:
         result[profile_id] = {
             "profileId": profile_id, "name": season.players[account],
             "teamId": replay_id(f"team:{team}") if team is not None else None,
-            "teamName": info.get("name"), "teamLogoUrl": info.get("logoUrl"),
+            "teamName": info.get("name"), "teamSlug": info.get("slug"), "teamLogoUrl": info.get("logoUrl"),
             **outcome(rows), "mostPlayedPosition": most_played_position(rows), **row_averages(rows),
         }
     return at_least(result, filters, "players"), scope_counts(games)
@@ -774,14 +808,17 @@ def compare_filters(api: Api, tally: Tally, season: Season, exact: bool, hero_id
 
     actual_teams = data.get("teams") or []
     check_order(tally, scope + " | teams", actual_teams, "id", None)
+    if actual_teams:  # exactly the contract's fields (section 7)
+        tally.check(scope + " | teams", "fields", sorted(FILTER_TEAM_FIELDS),
+                    sorted({key for team in actual_teams for key in team}))
     remaining_teams = {team.get("id"): team for team in actual_teams}
     for team_id, team in expected["teams"].items():
         actual = remaining_teams.pop(team_id, None)
         if actual is None:
             tally.missing(f"{scope} | {shown(team['name'])}", "team")
             continue
-        for field, value in (("name", team["name"]), ("tag", team["tag"]), ("logoUrl", team["logoUrl"])):
-            tally.check(f"{scope} | {shown(team['name'])}", field, value, actual.get(field))
+        for field in ("name", "tag", "slug", "logoUrl"):
+            tally.check(f"{scope} | {shown(team['name'])}", field, team[field], actual.get(field))
 
     actual_heroes = data.get("heroes") or []
     check_order(tally, scope + " | heroes", actual_heroes, "id", None)

@@ -10,6 +10,8 @@ import { EmptyState } from "@/components/ui/ui";
 import type { GameAbilityRef, GameItemRef, GamePlayer, GameSide } from "@/lib/public-game-data";
 import {
   abilityLabel,
+  gameHeroHref,
+  gamePlayerHref,
   heroLabel,
   itemLabel,
   itemTitle,
@@ -93,18 +95,50 @@ export function SideTag({ side }: Readonly<{ side: GameSide }>) {
   );
 }
 
-/** The hero icon with the player's name and the hero's name under it; an unlinked player says so. */
+/**
+ * The hero icon with the player's name and the hero's name under it; an unlinked player says so. The player's name
+ * links to the player page; with `heroLink`, the hero's icon and name link to the hero page. A missing page is plain
+ * text.
+ */
 export function PlayerIdentity({
+  heroLink = false,
   player,
   size = 28,
   sub = "hero"
-}: Readonly<{ player: GamePlayer; size?: number; sub?: "hero" | "none" }>) {
+}: Readonly<{ heroLink?: boolean; player: GamePlayer; size?: number; sub?: "hero" | "none" }>) {
+  const heroName = heroLabel(player.hero);
+  const playerName = playerLabel(player.player);
+  const heroHref = heroLink ? gameHeroHref(player.hero) : null;
+  const playerHref = gamePlayerHref(player.player);
+  const icon = <HeroIcon iconUrl={player.hero?.iconUrl ?? null} name={player.hero?.name ?? null} size={size} />;
+  // With the hero's name shown, that name is the hero link for the keyboard and screen readers; the icon is only a
+  // larger target for the pointer.
+  const iconLinkProps = sub === "hero" ? ({ "aria-hidden": true, tabIndex: -1 } as const) : { "aria-label": heroName };
+
   return (
-    <span className="gm-identity-cell" title={`${heroLabel(player.hero)} · ${playerLabel(player.player)}`}>
-      <HeroIcon iconUrl={player.hero?.iconUrl ?? null} name={player.hero?.name ?? null} size={size} />
+    <span className="gm-identity-cell" title={`${heroName} · ${playerName}`}>
+      {heroHref ? (
+        <Link className="gm-identity-icon" href={heroHref} prefetch={false} {...iconLinkProps}>
+          {icon}
+        </Link>
+      ) : (
+        icon
+      )}
       <span className="gm-identity-text">
-        <span className={classNames("gm-player-name", !player.player && "is-unlinked")}>{playerLabel(player.player)}</span>
-        {sub === "hero" ? <span className="gm-hero-name">{heroLabel(player.hero)}</span> : null}
+        {playerHref ? (
+          <Link className="gm-player-name gm-entity-link" href={playerHref} prefetch={false}>
+            {playerName}
+          </Link>
+        ) : (
+          <span className={classNames("gm-player-name", !player.player && "is-unlinked")}>{playerName}</span>
+        )}
+        {sub !== "hero" ? null : heroHref ? (
+          <Link className="gm-hero-name gm-entity-link" href={heroHref} prefetch={false}>
+            {heroName}
+          </Link>
+        ) : (
+          <span className="gm-hero-name">{heroName}</span>
+        )}
       </span>
     </span>
   );

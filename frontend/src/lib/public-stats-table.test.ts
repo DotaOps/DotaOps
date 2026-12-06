@@ -8,15 +8,24 @@ import {
   TEAM_STATS_COLUMNS,
   formatStatsDuration,
   formatStatsValue,
+  heroRowHref,
+  playerRowHrefs,
   statsColorScale,
   statsCsvFileName,
   statsDelimited,
+  statsLinkScope,
   statsTint,
   statsViewColumns,
   statsViewOf,
+  teamRowHref,
   type StatsColumn
 } from "./public-stats-table.ts";
-import { STATS_SORT_KEYS, STATS_VIEW_IDS, type StatsTableTab } from "./public-stats-url-state.ts";
+import {
+  STATS_SORT_KEYS,
+  STATS_VIEW_IDS,
+  parseStatsUrl,
+  type StatsTableTab
+} from "./public-stats-url-state.ts";
 
 interface Row {
   avgDeaths: number | null;
@@ -246,5 +255,55 @@ describe("column views", () => {
   it("fall back to the first view for an unknown id", () => {
     assert.equal(statsViewOf("teams", "sides").id, "overview");
     assert.equal(statsViewOf("players", "farm").id, "farm");
+  });
+});
+
+describe("name links", () => {
+  const TOURNAMENT = "5d2f1a9c-0b3e-4c7d-8e6f-1a2b3c4d5e6f";
+  const TEAM = "7a6b5c4d-3e2f-4a1b-9c8d-7e6f5a4b3c2d";
+  const PROFILE = "9b8a7c6d-5e4f-4321-8765-43210fedcba9";
+  const SCOPED = `?tournamentId=${TOURNAMENT}&patchId=60&from=2026-08-01T00%3A00%3A00Z&to=2026-09-01T00%3A00%3A00Z`;
+
+  it("carry the tournament, patch and time range of the URL, and none of the other filters, sort or page", () => {
+    const state = parseStatsUrl(
+      new URLSearchParams(
+        `tab=players&tournamentId=${TOURNAMENT}&patchId=60&from=2026-08-01&to=2026-09-01&teamId=${TEAM}` +
+          "&position=2&q=ame&minGames=5&sort=kda&direction=asc&page=3&view=combat"
+      )
+    );
+    const scope = statsLinkScope(state);
+
+    assert.deepEqual(scope, {
+      from: "2026-08-01T00:00:00Z",
+      patchId: 60,
+      to: "2026-09-01T00:00:00Z",
+      tournamentId: TOURNAMENT
+    });
+    assert.equal(heroRowHref({ slug: "anti-mage" }, scope), `/stats/heroes/anti-mage${SCOPED}`);
+    assert.deepEqual(playerRowHrefs({ profileId: PROFILE, teamSlug: "team-falcons" }, scope), {
+      player: `/stats/players/${PROFILE}${SCOPED}`,
+      team: `/stats/teams/team-falcons${SCOPED}`
+    });
+    assert.equal(teamRowHref({ slug: "team-falcons" }, scope), `/stats/teams/team-falcons${SCOPED}`);
+  });
+
+  it("are plain paths without filters", () => {
+    const scope = statsLinkScope(parseStatsUrl(new URLSearchParams("tab=teams")));
+
+    assert.equal(teamRowHref({ slug: "team-falcons" }, scope), "/stats/teams/team-falcons");
+    assert.equal(heroRowHref({ slug: "axe" }, statsLinkScope(parseStatsUrl(new URLSearchParams("patchId=0")))), "/stats/heroes/axe?patchId=0");
+  });
+
+  it("are null without a page: no slug, an unlinked player, a player without a team", () => {
+    const scope = statsLinkScope(parseStatsUrl(new URLSearchParams(`tournamentId=${TOURNAMENT}`)));
+
+    assert.equal(heroRowHref({ slug: null }, scope), null);
+    assert.equal(heroRowHref({ slug: "Anti Mage" }, scope), null);
+    assert.deepEqual(playerRowHrefs({ profileId: null, teamSlug: null }, scope), { player: null, team: null });
+    assert.deepEqual(playerRowHrefs({ profileId: PROFILE, teamSlug: null }, scope), {
+      player: `/stats/players/${PROFILE}?tournamentId=${TOURNAMENT}`,
+      team: null
+    });
+    assert.equal(teamRowHref({ slug: null }, scope), null);
   });
 });

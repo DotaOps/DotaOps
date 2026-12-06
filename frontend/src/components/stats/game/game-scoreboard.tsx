@@ -119,7 +119,7 @@ function SideBoard({ game, side }: Readonly<{ game: PublicGame; side: GameSide }
               {players.map((player) => (
                 <tr key={player.slot}>
                   <th className="gm-identity" scope="row">
-                    <PlayerIdentity player={player} />
+                    <PlayerIdentity heroLink player={player} />
                   </th>
                   {COLUMNS.map((column) => (
                     <td

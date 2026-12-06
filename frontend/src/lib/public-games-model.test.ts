@@ -147,6 +147,23 @@ describe("publicGameRow", () => {
     assert.equal(row.ariaLabel, "Open game 8412345678: Team Falcons 31 : 22 Dire, Team Falcons won, 2026-09-14 15:02 UTC");
   });
 
+  it("links a team name to its team page with the list's scope, and not a side without a team or slug", () => {
+    const item = mapOne();
+
+    assert.equal(item.radiant.team?.slug, "team-falcons");
+    assert.equal(publicGameRow(item).radiant.href, "/stats/teams/team-falcons");
+    assert.equal(
+      publicGameRow(item, { from: "2026-08-01T00:00:00Z", patchId: 60, to: null, tournamentId: "t-1" }).radiant.href,
+      "/stats/teams/team-falcons?tournamentId=t-1&patchId=60&from=2026-08-01T00%3A00%3A00Z"
+    );
+    // The Dire side of the fixture has no team; a team without a slug (older backend) has no page either.
+    assert.equal(publicGameRow(item).dire.href, null);
+    assert.equal(
+      publicGameRow(mapOne({ dire: { players: [], score: 1, team: { id: "TEAM-B", name: "Team B" } } })).dire.href,
+      null
+    );
+  });
+
   it("shows dashes for missing values, never 0", () => {
     const row = publicGameRow(
       mapOne({ dire: { players: [], score: null, team: null }, durationSeconds: null, patch: null, startedAt: null })

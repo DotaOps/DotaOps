@@ -51,6 +51,13 @@ ENDPOINTS = [
     ("games list", "/api/public/games", {}, PUBLIC),
     ("games list (tournament)", "/api/public/games", {"tournamentId": "{tournament}", "size": "200"}, PUBLIC),
     ("game page", "/api/public/games/{game}", {}, PUBLIC),
+    # The detail pages (sections 15-18): whole dataset, then one tournament.
+    ("hero page", "/api/public/stats/heroes/{hero_slug}", {}, PUBLIC),
+    ("player page", "/api/public/stats/players/{player}", {}, PUBLIC),
+    ("team page", "/api/public/stats/teams/{team_slug}", {}, PUBLIC),
+    ("hero page (tournament)", "/api/public/stats/heroes/{hero_slug}", {"tournamentId": "{tournament}"}, PUBLIC),
+    ("player page (tournament)", "/api/public/stats/players/{player}", {"tournamentId": "{tournament}"}, PUBLIC),
+    ("team page (tournament)", "/api/public/stats/teams/{team_slug}", {"tournamentId": "{tournament}"}, PUBLIC),
     ("organizer analytics", "/api/organizer/analytics", {"tournamentId": "{tournament}", "limit": "100"}, STAFF),
     ("organizer tournament", "/api/organizer/tournaments/{tournament}/analytics", {"limit": "100"}, STAFF),
     ("team analytics (organizer)", "/api/teams/{team}/analytics", {"tournamentId": "{tournament}"}, STAFF),
@@ -129,6 +136,8 @@ def main() -> int:
     parser.add_argument("--player-b", help="second profile id for compare")
     parser.add_argument("--player-team", help="a team the player token's account is an active member of")
     parser.add_argument("--game", help="Dota match id of a public game (game page)")
+    parser.add_argument("--hero-slug", help="slug of a hero with public games (hero page)")
+    parser.add_argument("--team-slug", help="slug of a team with public games (team page)")
     parser.add_argument("--runs", type=int, default=30)
     parser.add_argument("--warmup", type=int, default=3)
     parser.add_argument("--only", action="append", help="only endpoints whose name contains this text")
@@ -140,7 +149,7 @@ def main() -> int:
     ids = {key: value for key, value in {
         "tournament": args.tournament, "team": args.team, "team_b": args.team_b,
         "player": args.player, "player_b": args.player_b, "player_team": args.player_team,
-        "game": args.game,
+        "game": args.game, "hero_slug": args.hero_slug, "team_slug": args.team_slug,
     }.items() if value}
     tokens = {
         PUBLIC: None,

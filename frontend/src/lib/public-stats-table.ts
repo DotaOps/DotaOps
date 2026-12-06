@@ -1,9 +1,11 @@
 import type { HeroStatsRow, PlayerStatsRow, TeamStatsRow } from "@/lib/public-stats-data";
-import type { StatsTableTab } from "@/lib/public-stats-url-state";
+import type { StatsTableTab, StatsUrlState } from "@/lib/public-stats-url-state";
+
+import { heroPagePath, playerPagePath, teamPagePath, type StatsDetailScope } from "./public-stats-paths.ts";
 
 /**
- * Columns, formatting, value coloring and export of the /stats tables. Pure and without value imports, so it is
- * unit-tested directly.
+ * Columns, formatting, value coloring, export and name links of the /stats tables. Pure, with only `.ts`-suffixed value
+ * imports, so it is unit-tested directly.
  */
 
 export type StatsColumnKind = "text" | "count" | "rate" | "decimal" | "duration" | "position";
@@ -516,4 +518,30 @@ export function statsDelimited<Row>(
 export function statsCsvFileName(tab: StatsTableTab, now: Date) {
   const noun = tab === "heroes" ? "hero" : tab === "players" ? "player" : "team";
   return `dotaops-${noun}-stats-${now.toISOString().slice(0, 10)}.csv`;
+}
+
+/**
+ * The scope a link from /stats carries to a hero, player or team page: the tournament, patch and time range of the
+ * URL, so the page opens on the same games. The team, position, search and minimum-games filters, the sort and the
+ * page stay on /stats.
+ */
+export function statsLinkScope(
+  state: Pick<StatsUrlState, "from" | "patchId" | "to" | "tournamentId">
+): StatsDetailScope {
+  return { from: state.from, patchId: state.patchId, to: state.to, tournamentId: state.tournamentId };
+}
+
+/** The hero page of a Heroes row; `null` (plain text) for a hero without a valid slug. */
+export function heroRowHref(row: Pick<HeroStatsRow, "slug">, scope: StatsDetailScope) {
+  return heroPagePath(row.slug, scope);
+}
+
+/** The player and team pages of a Players row; each `null` (plain text) without a profile id or a team slug. */
+export function playerRowHrefs(row: Pick<PlayerStatsRow, "profileId" | "teamSlug">, scope: StatsDetailScope) {
+  return { player: playerPagePath(row.profileId, scope), team: teamPagePath(row.teamSlug, scope) };
+}
+
+/** The team page of a Teams row; `null` (plain text) for a team without a valid slug. */
+export function teamRowHref(row: Pick<TeamStatsRow, "slug">, scope: StatsDetailScope) {
+  return teamPagePath(row.slug, scope);
 }

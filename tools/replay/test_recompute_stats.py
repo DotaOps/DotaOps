@@ -19,9 +19,9 @@ import recompute_stats as rs  # noqa: E402
 A, B, C = 111, 222, 333
 LEAGUE = 1
 ROSTER = {A: [100, 101, 102, 103, 104], B: [200, 201, 202, 203, 204], C: [300, 301, 302, 303, 304]}
-TEAMS = {A: {"name": "Alpha", "tag": "A", "logoUrl": None},
-         B: {"name": "Beta", "tag": "B", "logoUrl": "https://example.invalid/b.png"},
-         C: {"name": "Gamma", "tag": None, "logoUrl": None}}
+TEAMS = {A: {"name": "Alpha", "tag": "A", "logoUrl": None, "slug": "alpha"},
+         B: {"name": "Beta", "tag": "B", "logoUrl": "https://example.invalid/b.png", "slug": "beta"},
+         C: {"name": "Gamma", "tag": None, "logoUrl": None, "slug": "gamma"}}
 HEROES = [{"id": hero, "name": f"npc_dota_hero_h{hero}", "localized_name": f" Hero {hero} "}
           for hero in list(range(1, 21)) + [50, 51]]
 # Safe, safe, mid, off, off; by net worth this is positions 1, 5, 2, 3, 4 at high confidence.
@@ -116,6 +116,22 @@ class ValueRules(unittest.TestCase):
         self.assertEqual((hero["name"], hero["slug"]), ("Windranger", "windrunner"))
         self.assertTrue(hero["iconUrl"].endswith("/heroes/icons/windrunner.png"))
         self.assertEqual(rs.ascii_lower("ÄBc"), "Äbc")
+
+    def test_team_slugs_follow_replay_naming(self):
+        self.assertEqual(rs.slug_candidates("Team Liquid", "team-2163"), ["team-liquid", "team-liquid-team-2163"])
+        self.assertEqual(rs.slug_candidates("!!!", "team-7"), ["team-7"])
+        self.assertEqual(len(rs.slug_candidates("x" * 80, "team-123")[1]), 80)
+        slugs = rs.team_slugs({1: "Team Spirit", 2: "Team-Spirit", 3: rs.OneOf("LGD", "LGD (3)"), 4: "Liquid"})
+        self.assertEqual(slugs[1], rs.OneOf("team-spirit", "team-spirit-team-1"))
+        self.assertEqual(slugs[2], rs.OneOf("team-spirit", "team-spirit-team-2"))
+        self.assertEqual(slugs[3], rs.OneOf("lgd", "lgd-team-3", "lgd-3", "lgd-3-team-3"))
+        self.assertEqual(slugs[4], "liquid")
+        manifest = {"events": [{"starts_at": "2026-01-01", "teams": [
+            {"opendota_team_id": 5, "name": " Équipe  One ", "tag": "E1", "logo_url": " "},
+            {"opendota_team_id": 6, "name": "Equipe One", "tag": None, "logo_url": None}]}]}
+        info = rs.team_info(manifest)
+        self.assertEqual((info[5]["name"], info[5]["logoUrl"]), ("Équipe One", None))
+        self.assertEqual(info[6]["slug"], rs.OneOf("equipe-one", "equipe-one-team-6"), "first slugs collide")
 
     def test_series_winner_needs_the_majority(self):
         self.assertEqual(rs.decided_winner(series("s", A, B, winner=A, score={A: 2, B: 1})), A)
@@ -215,6 +231,7 @@ class PlayerTableTest(unittest.TestCase):
         self.assertEqual((player["games"], player["wins"], player["winRate"]), (2, 1, Decimal("50.00")))
         self.assertEqual(player["mostPlayedPosition"], 1)  # positions 1 and 3 once each
         self.assertEqual((player["name"], player["teamName"], player["teamId"]), ("p100", "Alpha", rs.replay_id(f"team:{A}")))
+        self.assertEqual(player["teamSlug"], "alpha", "the slug of its teamId")
         g3 = payload(3, A, B, True, list(range(1, 11)), 3000, changes=swap)
         rows, _ = rs.expected_players(season_of((g1, series("s1", A, B)), (g2, series("s2", A, B)),
                                                 (g3, series("s3", A, B))), rs.Filters())
@@ -252,6 +269,7 @@ class TeamTableTest(unittest.TestCase):
         self.assertEqual(scope, {"games": 2, "gamesWithDraft": 0})
         alpha = rows[rs.replay_id(f"team:{A}")]
         self.assertEqual((alpha["games"], alpha["wins"], alpha["series"]), (1, 1, 1))
+        self.assertEqual((alpha["slug"], sorted(alpha)), ("alpha", sorted(rs.TEAM_FIELDS)))
         self.assertEqual(rs.expected_heroes(season, rs.Filters())[0][1]["games"], 2, "heroes keep the partial game")
 
     def test_series_are_counted_from_the_manifest(self):
@@ -408,6 +426,13 @@ class ChecksTest(unittest.TestCase):
         tally = rs.Tally()
         rs.compare_filters(FiltersApi(), tally, season, exact=False)
         self.assertEqual([m["field"] for m in tally.mismatches], ["tag"])
+        data["teams"][0]["tag"] = TEAMS[A]["tag"]
+        data["teams"][1]["slug"] = "wrong"
+        del data["teams"][2]["slug"]
+        data["teams"][2]["captainId"] = "x"
+        tally = rs.Tally()
+        rs.compare_filters(FiltersApi(), tally, season, exact=False)
+        self.assertEqual(sorted(m["field"] for m in tally.mismatches), ["fields", "slug", "slug"])
 
     def test_filter_heroes_are_the_played_heroes_by_name_with_the_table_ids(self):
         season = three_games()

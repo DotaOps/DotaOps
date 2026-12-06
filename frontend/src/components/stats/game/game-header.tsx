@@ -7,6 +7,7 @@ import {
   formatGameClock,
   formatGameDate,
   gameOfSeriesLabel,
+  gameTeamHref,
   roundLabel,
   sideLabel,
   stageLabel,
@@ -15,18 +16,26 @@ import {
 import { sideWon } from "@/lib/public-game-scoreboard";
 import { classNames } from "@/lib/utils";
 
+/** A side's logo, name (a link to the team page when the team has one), side and winner mark. */
 function TeamBlock({ game, side }: Readonly<{ game: PublicGame; side: GameSide }>) {
   const info = side === "RADIANT" ? game.radiant : game.dire;
   const name = teamLabel(info.team, side);
+  const href = gameTeamHref(info.team);
   const won = sideWon(game, side);
 
   return (
     <div className={classNames("gm-team", side === "RADIANT" ? "is-radiant" : "is-dire", won === true && "is-winner")}>
       <TeamLogo logoUrl={info.team?.logoUrl ?? null} name={name} size={48} />
       <div className="gm-team-text">
-        <span className="gm-team-name" title={name}>
-          {name}
-        </span>
+        {href ? (
+          <Link className="gm-team-name gm-team-link gm-entity-link" href={href} prefetch={false} title={name}>
+            {name}
+          </Link>
+        ) : (
+          <span className="gm-team-name" title={name}>
+            {name}
+          </span>
+        )}
         <span className="gm-team-sub">
           <span className={classNames("gm-side-tag", side === "RADIANT" ? "is-radiant" : "is-dire")}>{sideLabel(side)}</span>
           {won === true ? <span className="ui-pill ui-pill-ok gm-winner-pill">Winner</span> : null}

@@ -13,9 +13,12 @@ import {
   formatShare,
   formatSigned,
   formatSlash,
+  gameHeroHref,
   gameOfSeriesLabel,
   gamePageDescription,
   gamePageTitle,
+  gamePlayerHref,
+  gameTeamHref,
   itemLabel,
   itemTitle,
   laneCodeLabel,
@@ -148,5 +151,34 @@ describe("page title and description", () => {
       gamePageDescription(game),
       "The International 2026 · Game 2 of 3 · Kill score 41–29 · Team Radiant won in 41:05."
     );
+  });
+});
+
+describe("links to the hero, player and team pages", () => {
+  it("are plain paths without a scope", () => {
+    const game = mapPublicGame(fullGameJson());
+    const carry = game.players.find((player) => player.slot === 0);
+
+    assert.equal(gameTeamHref(game.radiant.team), "/stats/teams/team-radiant");
+    assert.equal(gameTeamHref(game.dire.team), "/stats/teams/team-dire");
+    assert.equal(gameHeroHref(carry?.hero ?? null), "/stats/heroes/anti-mage");
+    assert.equal(gamePlayerHref(carry?.player ?? null), "/stats/players/10000000-0000-4000-8000-000000000000");
+    assert.deepEqual(
+      game.draft.map((entry) => gameHeroHref(entry.hero)),
+      ["/stats/heroes/axe", null, "/stats/heroes/anti-mage", "/stats/heroes/juggernaut", "/stats/heroes/invoker"]
+    );
+  });
+
+  it("are null without a page: an unlinked player, an unknown hero, a side without a team or slug", () => {
+    const game = mapPublicGame(fullGameJson());
+    const unlinked = game.players.find((player) => player.slot === 132);
+
+    assert.equal(unlinked?.player, null);
+    assert.equal(gamePlayerHref(unlinked?.player ?? null), null);
+    assert.equal(gamePlayerHref({ name: "No profile", profileId: null }), null);
+    assert.equal(gameHeroHref(null), null);
+    assert.equal(gameHeroHref({ dotaHeroId: 1, iconUrl: null, id: null, imageUrl: null, name: "Anti-Mage", slug: null }), null);
+    assert.equal(gameTeamHref(null), null);
+    assert.equal(gameTeamHref({ id: null, logoUrl: null, name: "Team", slug: "Not A Slug", tag: null }), null);
   });
 });

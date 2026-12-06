@@ -59,6 +59,18 @@ contract now states the one reading the first run left open: the difference from
 minus the rounded average (the two readings differ on 83 values). `recompute_stats.py` now also checks the hero list
 of `/filters`: **190,927 of 190,927** values match. The replay unit tests pass (88).
 
+**Detail pages (6 December 2026, public analytics phase 4).** `recompute_details.py` (new) opens the page of every
+hero, player and team of each of the 8 tournaments (880 hero, 658 player and 146 team pages, with `tournamentId`) and
+compares every field with the raw cache and the manifest: the table row, positions and unassigned games, a hero's
+players and teams, a player's teams, heroes and positions, a team's players with the latest lineup, hero pool and
+opponents' picks and bans, plus samples with patch 60 and 61 and a time window, and the 404, 400 and cache answers.
+**256,721 of 256,721** values match. Its exit check follows every row of every table to its page (same key, `200`,
+`row` equal to the table item) and to the games list of that hero, player or team (game count and order): **9,366 of
+9,366**. `recompute_stats.py`, extended to the new slug fields (`teamSlug`, the teams row `slug`, `/filters` team
+`slug`), matches **193,404 of 193,404**, and `recompute_games.py` still **2,383,202 of 2,383,202**. The replay unit
+tests pass (109). The hero sync never stored `primary_attr` and `attack_type`; it does now (`HeroSyncService`), and
+the local catalog was filled from `heroes.json` in the cache.
+
 ## 2. Edge-case fixture
 
 Integration tests on the local database, through the HTTP endpoints. Most cases are in
@@ -152,6 +164,18 @@ heroes):
 | `GET /api/public/games/{dotaMatchId}` | 26.9 | 41.2 |
 | `GET /api/public/stats/filters` | 45.3 | 60.3 |
 
+Detail pages (6 December 2026, public analytics phase 4, same setup; "all" is the unfiltered scope of 1,086 games,
+the tournament is BLAST SLAM VII; Axe, AMMAR_THE_F and Team Falcons):
+
+| Endpoint | p50 ms | p95 ms |
+| --- | ---: | ---: |
+| `GET /api/public/stats/heroes/{slug}` (all) | 48.7 | 70.2 |
+| `GET /api/public/stats/players/{profileId}` (all) | 42.6 | 52.0 |
+| `GET /api/public/stats/teams/{slug}` (all) | 49.5 | 67.4 |
+| `GET /api/public/stats/heroes/{slug}` (tournament) | 31.2 | 49.6 |
+| `GET /api/public/stats/players/{profileId}` (tournament) | 11.6 | 32.1 |
+| `GET /api/public/stats/teams/{slug}` (tournament) | 30.1 | 37.4 |
+
 The tournament list is the slow one because it aggregates every public tournament; the local database also holds
 about 300 public tournaments left by test runs. The hosted demo will have only the 8 replayed ones.
 
@@ -166,6 +190,7 @@ python -I tools/replay/recompute_advanced.py --season 2026
 python -I tools/replay/recompute_picks.py --season 2026 --api http://127.0.0.1:8080
 python -I tools/replay/recompute_stats.py --season 2026 --api http://127.0.0.1:8080
 python -I tools/replay/recompute_games.py --season 2026 --api http://127.0.0.1:8080
+python -I tools/replay/recompute_details.py --season 2026 --api http://127.0.0.1:8080
 python -I -m unittest discover -s tools/replay -p "test_*.py"
 ```
 

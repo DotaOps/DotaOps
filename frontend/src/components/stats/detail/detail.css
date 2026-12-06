@@ -1,0 +1,979 @@
+/* /stats/heroes/[slug], /stats/players/[profileId], /stats/teams/[slug]: the public detail pages. Composes the ui-* kit
+   and the look of /stats and the game page; only these pages' layout lives here.
+
+   No table scrolls sideways. Every section is a size container, and columns marked dt-hide-lg, -md, -sm and -xs drop
+   out when their section is under 900, 600, 460 and 360px (container queries at the end). Names are cut with an
+   ellipsis. Long lists scroll down inside their own area. */
+
+.ui-page.dt-page {
+  width: min(1320px, 100%);
+  gap: 28px;
+}
+
+.dt-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Header */
+.dt-header {
+  display: grid;
+  min-width: 0;
+  gap: 14px;
+}
+
+.dt-crumbs {
+  font-size: 0.875rem;
+}
+
+.dt-crumb-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--ops-muted);
+  text-decoration: none;
+  transition: color 120ms ease;
+}
+
+.dt-crumb-link:hover {
+  color: var(--ops-text);
+}
+
+.dt-identity {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  gap: 18px;
+}
+
+/* HeroIcon sets a square size inline; the header shows the 16:9 portrait whole. */
+.dt-portrait {
+  display: inline-flex;
+  flex: none;
+}
+
+.dt-portrait .an-hero-icon {
+  width: 128px !important;
+  height: 72px !important;
+  border-radius: 6px;
+  font-size: 1.125rem;
+}
+
+.dt-portrait .an-hero-icon img {
+  object-fit: contain;
+}
+
+.dt-avatar {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  border: 1px solid var(--ops-line-soft);
+  border-radius: 50%;
+  background: var(--ops-surface-elevated);
+  color: var(--ops-muted);
+  font-size: 1.25rem;
+  font-weight: 650;
+}
+
+.dt-team-logo {
+  display: inline-flex;
+  flex: none;
+}
+
+.dt-team-logo .st-team-logo {
+  border-radius: 8px;
+  font-size: 1.125rem;
+}
+
+.dt-identity-text {
+  display: grid;
+  min-width: 0;
+  gap: 8px;
+}
+
+.dt-title {
+  overflow-wrap: anywhere;
+}
+
+.dt-identity-facts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  margin: 0;
+  color: var(--ops-muted);
+  font-size: 0.875rem;
+}
+
+.dt-identity-facts > span + span::before {
+  margin-right: 8px;
+  content: "·";
+}
+
+.dt-identity-team {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  min-width: 0;
+  gap: 6px;
+}
+
+.dt-identity-team .dt-name {
+  display: inline-flex;
+  max-width: 100%;
+  color: var(--ops-text);
+}
+
+.dt-roles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.dt-roles .ui-pill {
+  padding: 2px 9px;
+  font-size: 0.75rem;
+}
+
+/* Scope */
+.dt-scope {
+  display: grid;
+  min-width: 0;
+  gap: 12px;
+  padding: 14px 16px;
+  border: 1px solid var(--ops-line-soft);
+  border-radius: 8px;
+  background: var(--ops-surface);
+}
+
+.dt-scope-text {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+  margin: 0;
+  font-size: 0.875rem;
+}
+
+.dt-scope-label {
+  color: var(--ops-muted);
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.dt-scope-value {
+  min-width: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.dt-scope-count {
+  font-size: 0.8125rem;
+}
+
+.dt-scope-fields {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+}
+
+.dt-field {
+  display: grid;
+  flex: 1 1 200px;
+  min-width: 0;
+  max-width: 320px;
+  gap: 6px;
+}
+
+.dt-field .ui-input {
+  min-height: 36px;
+  padding: 6px 10px;
+  font-size: 0.875rem;
+}
+
+.dt-chip {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  min-height: 36px;
+  gap: 4px;
+  padding: 0 4px 0 12px;
+  border: 1px solid var(--ops-line);
+  border-radius: 999px;
+  background: var(--ops-bg);
+  color: var(--ops-text);
+  font-size: 0.875rem;
+}
+
+.dt-chip-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dt-chip-remove {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: var(--ops-muted);
+  cursor: pointer;
+}
+
+.dt-chip-remove:hover {
+  background: var(--ops-surface-elevated);
+  color: var(--ops-text);
+}
+
+.dt-chip-remove:focus-visible,
+.dt-crumb-link:focus-visible,
+.dt-name-link:focus-visible,
+.dt-game-link:focus-visible {
+  outline: 2px solid var(--ops-primary);
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+
+.dt-scope-reset {
+  min-height: 36px;
+}
+
+.dt-scope-note {
+  margin: 0;
+  font-size: 0.8125rem;
+}
+
+/* Sections */
+.dt-body {
+  display: grid;
+  min-width: 0;
+  gap: 28px;
+  transition: opacity 120ms ease;
+}
+
+.dt-body.is-busy {
+  opacity: 0.6;
+}
+
+.dt-section {
+  display: grid;
+  align-content: start;
+  min-width: 0;
+  gap: 12px;
+  container: dt-section / inline-size;
+  scroll-margin-top: 88px;
+}
+
+.dt-section-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+}
+
+.dt-count {
+  padding: 1px 8px;
+  font-size: 0.75rem;
+}
+
+.dt-section-desc {
+  max-width: 90ch;
+  margin-top: -6px;
+}
+
+.dt-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 460px), 1fr));
+  align-items: start;
+  min-width: 0;
+  gap: 28px 32px;
+}
+
+.dt-mini-title {
+  margin: 4px 0 0;
+  color: var(--ops-muted);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.dt-empty-note {
+  margin: 0;
+  padding: 14px 16px;
+  border: 1px dashed var(--ops-line-soft);
+  border-radius: 8px;
+}
+
+.dt-table-note {
+  margin: 0;
+  font-size: 0.8125rem;
+}
+
+.dt-error {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+/* Numbers */
+.dt-numbers {
+  display: grid;
+  min-width: 0;
+  gap: 20px;
+}
+
+.dt-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 12px;
+  margin: 0;
+}
+
+.dt-tile {
+  display: grid;
+  align-content: start;
+  min-width: 0;
+  gap: 6px;
+  padding: 14px 16px;
+  border: 1px solid var(--ops-line-soft);
+  border-radius: 8px;
+  background: var(--ops-surface);
+}
+
+.dt-tile dt {
+  color: var(--ops-muted);
+  font-size: 0.75rem;
+  font-weight: 500;
+}
+
+.dt-tile dd {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+}
+
+.dt-tile-value {
+  overflow-wrap: anywhere;
+  font-size: 1.5rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1;
+}
+
+.dt-tile-sub {
+  color: var(--ops-muted);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.dt-facts-group {
+  display: grid;
+  min-width: 0;
+  gap: 10px;
+}
+
+.dt-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 12px 20px;
+  margin: 0;
+}
+
+.dt-facts div {
+  display: grid;
+  min-width: 0;
+  gap: 2px;
+}
+
+.dt-facts dt {
+  color: var(--ops-muted);
+  font-size: 0.75rem;
+  font-weight: 500;
+}
+
+.dt-facts dd {
+  margin: 0;
+  font-size: 0.9375rem;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Fewer than five games: dimmed, as the small samples of /stats. */
+.dt-numbers.is-small-sample .dt-tile-value,
+.dt-numbers.is-small-sample .dt-facts dd {
+  color: rgba(240, 238, 238, 0.45);
+}
+
+/* Names */
+.dt-name {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  max-width: 100%;
+  gap: 8px;
+}
+
+.dt-name-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dt-name-link {
+  color: inherit;
+  text-decoration: none;
+}
+
+a.dt-name-link:hover .dt-name-text,
+a.dt-game-team-name:hover {
+  text-decoration: underline;
+  text-decoration-color: var(--ops-muted);
+  text-underline-offset: 3px;
+}
+
+.dt-name.is-muted {
+  color: var(--ops-muted);
+}
+
+.dt-name.is-unlinked {
+  color: var(--ops-muted);
+  font-style: italic;
+}
+
+/* Tables */
+.dt-table-wrap {
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid var(--ops-line-soft);
+  border-radius: 8px;
+  background: var(--ops-surface);
+  transition: opacity 120ms ease;
+}
+
+.dt-table-wrap.is-busy {
+  opacity: 0.6;
+}
+
+.dt-table-wrap.is-scroll {
+  max-height: min(70vh, 520px);
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.dt-table-wrap.is-scroll:focus-visible {
+  outline: 2px solid var(--ops-primary);
+  outline-offset: 2px;
+}
+
+/* The scrollbar of /stats: a slim rounded thumb that starts below the sticky header and turns the accent color while
+   dragged. Chromium and Safari take the ::-webkit-scrollbar rules; Firefox the standard properties. */
+.dt-table-wrap.is-scroll::-webkit-scrollbar {
+  width: 14px;
+}
+
+.dt-table-wrap.is-scroll::-webkit-scrollbar-track {
+  margin: var(--dt-head-height, 34px) 0 4px;
+  border-left: 1px solid var(--ops-line-soft);
+  background: rgba(255, 255, 255, 0.015);
+}
+
+.dt-table-wrap.is-scroll::-webkit-scrollbar-thumb {
+  min-height: 48px;
+  border: 4px solid transparent;
+  border-radius: 999px;
+  background-color: rgba(240, 238, 238, 0.2);
+  background-clip: padding-box;
+}
+
+.dt-table-wrap.is-scroll::-webkit-scrollbar-thumb:hover {
+  background-color: rgba(240, 238, 238, 0.34);
+}
+
+.dt-table-wrap.is-scroll::-webkit-scrollbar-thumb:active {
+  background-color: var(--ops-primary);
+}
+
+.dt-table-wrap.is-scroll::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+@supports not selector(::-webkit-scrollbar) {
+  .dt-table-wrap.is-scroll {
+    scrollbar-width: thin;
+    scrollbar-color: rgba(240, 238, 238, 0.28) transparent;
+  }
+}
+
+.dt-table {
+  width: 100%;
+  font-size: 0.8125rem;
+}
+
+.ui-table.dt-table th,
+.ui-table.dt-table td {
+  padding: 8px 10px;
+  white-space: nowrap;
+}
+
+/* Headers may wrap onto two lines instead of widening their column. */
+.ui-table.dt-table thead th {
+  font-size: 0.75rem;
+  line-height: 1.25;
+  vertical-align: bottom;
+  white-space: normal;
+}
+
+.dt-table-wrap.is-scroll thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--ops-surface);
+  /* A collapsed border does not travel with a sticky cell; a shadow does. */
+  box-shadow: inset 0 -1px 0 var(--ops-line-soft);
+}
+
+/* The name column takes a share of the width and cuts long names; max-width: 0 keeps it from widening the table. */
+.dt-table .dt-name-col {
+  width: 34%;
+  max-width: 0;
+}
+
+.dt-table .dt-name-col.dt-name-col-2 {
+  width: 24%;
+}
+
+.ui-table.dt-table .dt-group-row th {
+  padding: 6px 10px;
+  background: var(--ops-surface-low);
+  color: var(--ops-text);
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-align: left;
+}
+
+.ui-table.dt-table tbody tr.dt-group-row:hover {
+  background: transparent;
+}
+
+.dt-table tbody tr.is-small-sample td,
+.dt-table tbody td.is-dim {
+  color: rgba(240, 238, 238, 0.45);
+}
+
+.dt-table tbody tr.is-small-sample img {
+  opacity: 0.5;
+}
+
+.dt-abbr {
+  text-decoration: none;
+  cursor: help;
+}
+
+/* Games. A fixed layout: the fixed-width columns keep their width and the two sides share the rest, so long team names
+   are cut instead of widening the table. */
+.dt-games-table {
+  table-layout: fixed;
+}
+
+.dt-games-table .dt-games-when {
+  width: 100px;
+}
+
+.dt-games-table .dt-games-result {
+  width: 64px;
+}
+
+.dt-games-table .dt-games-score {
+  width: 80px;
+  text-align: center;
+}
+
+.dt-games-table .dt-games-event {
+  width: 22%;
+}
+
+.dt-games-table .dt-games-duration {
+  width: 72px;
+}
+
+.dt-games-table th.dt-games-radiant {
+  color: var(--ops-green);
+  text-align: right;
+}
+
+.dt-games-table th.dt-games-dire {
+  color: var(--ops-primary);
+}
+
+.dt-games-table td {
+  overflow: hidden;
+}
+
+.dt-game-row {
+  cursor: pointer;
+}
+
+.dt-game-line,
+.dt-game-sub {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dt-game-sub {
+  margin-top: 2px;
+  color: var(--ops-muted);
+  font-size: 0.75rem;
+}
+
+.dt-result {
+  color: var(--ops-muted);
+  font-size: 0.75rem;
+  font-weight: 650;
+}
+
+.dt-result.is-won {
+  color: var(--ops-green);
+}
+
+.dt-result.is-lost {
+  color: #ff8a85;
+}
+
+.dt-game-side {
+  display: grid;
+  justify-items: start;
+  min-width: 0;
+  gap: 6px;
+}
+
+.dt-game-side.is-end {
+  justify-items: end;
+}
+
+.dt-game-team {
+  display: flex;
+  align-items: center;
+  max-width: 100%;
+  min-width: 0;
+  gap: 6px;
+  color: var(--ops-muted);
+}
+
+.dt-game-side.is-focus .dt-game-team {
+  color: var(--ops-text);
+}
+
+.dt-game-side.is-winner .dt-game-team {
+  color: var(--ops-text);
+  font-weight: 650;
+}
+
+.dt-game-logo {
+  display: inline-flex;
+  flex: none;
+}
+
+.dt-game-team-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dt-game-trophy {
+  flex: none;
+  color: var(--ops-secondary);
+}
+
+.dt-game-heroes {
+  display: flex;
+  flex-wrap: wrap;
+  max-width: 100%;
+  gap: 4px;
+}
+
+.dt-game-side.is-end .dt-game-heroes {
+  justify-content: flex-end;
+}
+
+.dt-game-hero {
+  display: inline-flex;
+  flex: none;
+  border-radius: 4px;
+}
+
+/* The hero or player of the page, outlined so it doesn't rely on color alone. */
+.dt-game-hero.is-focus {
+  outline: 2px solid var(--ops-secondary);
+  outline-offset: 1px;
+}
+
+.dt-game-link {
+  color: var(--ops-text);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  text-decoration: none;
+}
+
+.dt-game-row:hover .dt-game-link,
+.dt-game-link:hover {
+  color: var(--ops-primary);
+}
+
+/* May wrap onto two lines in the narrow score column. */
+.dt-game-tag {
+  display: block;
+  margin-top: 4px;
+  color: var(--ops-muted);
+  font-size: 0.6875rem;
+  line-height: 1.2;
+  white-space: normal;
+}
+
+/* The result under the date, for the narrowest sections only (after .dt-game-sub, so it wins). */
+.dt-show-xs {
+  display: none;
+}
+
+.dt-pager {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.dt-pager-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* Loading */
+.dt-skeleton {
+  display: grid;
+  gap: 16px;
+}
+
+.dt-bone-crumbs {
+  width: 110px;
+  height: 18px;
+}
+
+.dt-bone-title {
+  width: min(420px, 85%);
+  height: 72px;
+}
+
+.dt-bone-scope {
+  height: 104px;
+}
+
+.dt-bone-numbers {
+  height: 180px;
+}
+
+.dt-bone-table {
+  height: 320px;
+}
+
+.dt-bone-games {
+  height: 360px;
+}
+
+/* Narrow sections: drop the marked columns, then tighten. Widths are the section's, not the window's. */
+@container dt-section (max-width: 900px) {
+  .dt-hide-lg {
+    display: none;
+  }
+
+  .dt-games-table .dt-games-when {
+    width: 96px;
+  }
+
+  /* HeroIcon sets its size inline; the list shrinks it here. */
+  .dt-game-hero .an-hero-icon {
+    width: 20px !important;
+    height: 20px !important;
+  }
+}
+
+@container dt-section (max-width: 600px) {
+  .dt-hide-md {
+    display: none;
+  }
+
+  .ui-table.dt-table th,
+  .ui-table.dt-table td {
+    padding: 7px 6px;
+  }
+
+  .dt-table .dt-name-col {
+    width: 38%;
+  }
+
+  .dt-games-table .dt-games-when {
+    width: 84px;
+  }
+
+  .dt-games-table .dt-games-result {
+    width: 52px;
+  }
+
+  .dt-games-table .dt-games-score {
+    width: 64px;
+  }
+
+  .dt-game-heroes {
+    gap: 2px;
+  }
+
+  .dt-game-hero .an-hero-icon {
+    width: 18px !important;
+    height: 18px !important;
+    font-size: 0.5625rem;
+  }
+
+  .dt-tile {
+    padding: 12px;
+  }
+
+  .dt-tile-value {
+    font-size: 1.25rem;
+  }
+}
+
+@container dt-section (max-width: 460px) {
+  .dt-hide-sm {
+    display: none;
+  }
+
+  .dt-table {
+    font-size: 0.75rem;
+  }
+
+  .ui-table.dt-table th,
+  .ui-table.dt-table td {
+    padding: 6px 5px;
+  }
+
+  .dt-table .dt-name-col {
+    width: 44%;
+  }
+
+  .dt-name {
+    gap: 6px;
+  }
+
+  .dt-games-table .dt-games-when {
+    width: 76px;
+  }
+
+  .dt-games-table .dt-games-score {
+    width: 56px;
+  }
+
+  .dt-game-logo {
+    display: none;
+  }
+
+  .dt-game-hero .an-hero-icon {
+    width: 16px !important;
+    height: 16px !important;
+  }
+
+  .dt-tiles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .dt-facts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px 14px;
+  }
+}
+
+@container dt-section (max-width: 360px) {
+  .dt-hide-xs {
+    display: none;
+  }
+
+  .dt-show-xs {
+    display: block;
+  }
+
+  .dt-games-table .dt-games-when {
+    width: 72px;
+  }
+
+  .dt-games-table .dt-games-score {
+    width: 52px;
+  }
+
+  .dt-game-heroes {
+    gap: 1px;
+  }
+
+  .dt-game-hero.is-focus {
+    outline-width: 1px;
+  }
+}
+
+@media (max-width: 560px) {
+  .dt-identity {
+    gap: 12px;
+  }
+
+  .dt-portrait .an-hero-icon {
+    width: 96px !important;
+    height: 54px !important;
+  }
+
+  .dt-avatar,
+  .dt-team-logo .st-team-logo {
+    width: 48px !important;
+    height: 48px !important;
+  }
+
+  .dt-avatar {
+    font-size: 1rem;
+  }
+
+  .dt-scope {
+    padding: 12px;
+  }
+
+  .dt-field {
+    max-width: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dt-body,
+  .dt-crumb-link,
+  .dt-table-wrap {
+    transition: none;
+  }
+}

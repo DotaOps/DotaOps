@@ -72,6 +72,8 @@ export interface PlayerStatsRow {
   teamId: string | null;
   teamLogoUrl: string | null;
   teamName: string | null;
+  /** The slug of `teamId`, the address of its team page; `null` without a team or from an older backend. */
+  teamSlug: string | null;
   winRate: number | null;
   wins: number | null;
 }
@@ -94,6 +96,8 @@ export interface TeamStatsRow {
   series: number | null;
   seriesLosses: number | null;
   seriesWins: number | null;
+  /** The address of the team page; `null` from an older backend. */
+  slug: string | null;
   tag: string | null;
   teamId: string | null;
   winRate: number | null;
@@ -151,6 +155,7 @@ export interface StatsTeamOption {
   id: string;
   logoUrl: string | null;
   name: string;
+  slug: string | null;
   tag: string | null;
 }
 
@@ -258,6 +263,7 @@ function mapPlayerRow(item: Record<string, unknown>): PlayerStatsRow {
     teamId: text(item.teamId),
     teamLogoUrl: text(item.teamLogoUrl),
     teamName: text(item.teamName),
+    teamSlug: text(item.teamSlug),
     winRate: num(item.winRate),
     wins: num(item.wins)
   };
@@ -282,6 +288,7 @@ function mapTeamRow(item: Record<string, unknown>): TeamStatsRow {
     series: num(item.series),
     seriesLosses: num(item.seriesLosses),
     seriesWins: num(item.seriesWins),
+    slug: text(item.slug),
     tag: text(item.tag),
     teamId: text(item.teamId),
     winRate: num(item.winRate),
@@ -366,7 +373,9 @@ export async function getPublicStatsFilters(signal?: AbortSignal): Promise<Stats
     teams: records(value.teams).flatMap((team) => {
       const id = text(team.id);
       const name = text(team.name);
-      return id && name ? [{ id: id.toLowerCase(), logoUrl: text(team.logoUrl), name, tag: text(team.tag) }] : [];
+      return id && name
+        ? [{ id: id.toLowerCase(), logoUrl: text(team.logoUrl), name, slug: text(team.slug), tag: text(team.tag) }]
+        : [];
     }),
     tournaments: records(value.tournaments).flatMap((tournament) => {
       const id = text(tournament.id);

@@ -17,6 +17,7 @@ import {
   type StatsFilterOptions,
   type StatsTabResult
 } from "@/lib/public-stats-data";
+import { statsLinkScope } from "@/lib/public-stats-table";
 import {
   STATS_TABS,
   hasActiveStatsFilters,
@@ -68,6 +69,8 @@ export function PublicStatsPage({ initial }: Readonly<{ initial: PublicStatsInit
   const canonicalQuery = statsUrlQuery(state);
   const rangeIsValid = isValidStatsRange(state);
   const requestKey = statsApiPath(state);
+  // Hero, player and team links carry the tournament, patch and time range; the other filters stay on /stats.
+  const linkScope = useMemo(() => statsLinkScope(state), [state]);
 
   const navigate = useCallback(
     (next: StatsUrlState) => {
@@ -170,9 +173,9 @@ export function PublicStatsPage({ initial }: Readonly<{ initial: PublicStatsInit
         ) : table.status === "error" ? (
           <PanelError message={table.error ?? statsErrorMessage(null)} onRetry={table.reload} />
         ) : shownTable?.tab === "matches" ? (
-          <GamesResults controls={controls} result={shownTable} />
+          <GamesResults controls={controls} linkScope={linkScope} result={shownTable} />
         ) : shownTable ? (
-          <StatsResults controls={controls} result={shownTable} />
+          <StatsResults controls={controls} linkScope={linkScope} result={shownTable} />
         ) : (
           <div
             aria-busy="true"
