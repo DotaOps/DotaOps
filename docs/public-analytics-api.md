@@ -412,6 +412,7 @@ The tables link here too: the teams table row gets `slug` and the players table 
 {
   "data": {
     "player": {"profileId": "uuid", "name": "Player"},
+    "bio": "Carry for Team Falcons. 60 games across 5 events in 2026, with a 58% win rate.",
     "scope": {"games": 905, "gamesWithDraft": 903},
     "row": {"profileId": "uuid", "teamSlug": "team-falcons", "...": "section 5"},
     "teams": [{"team": {"id": "uuid", "...": "TeamRef"}, "games": 60, "wins": 35, "losses": 25, "winRate": 58.33,
@@ -425,7 +426,9 @@ The tables link here too: the teams table row gets `slug` and the players table 
 }
 ```
 
-- **`player`**: the public name only (section 9); nothing else of the profile.
+- **`player`**: the public name only (section 9).
+- **`bio`**: the profile's own bio, trimmed, the text a player writes for others to read; `null` when empty. Nothing
+  else of the profile is shown.
 - **`teams`**: the team history as played: every team the player has rows for, by `lastPlayedAt` descending (nulls
   last), then the team name. The times are the earliest and latest game time of those rows. `noTeamGames` counts the
   rows without a team.

@@ -286,6 +286,7 @@ export function mapPlayerDetail(value: unknown): PlayerDetail {
   }
 
   return {
+    bio: text(value.bio)?.trim() ?? null,
     heroes: records(value.heroes).map(
       (entry): PlayerDetailHero => ({
         ...record(entry),

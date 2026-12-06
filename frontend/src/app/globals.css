@@ -327,30 +327,6 @@ p {
   box-shadow: inset 3px 0 0 var(--red);
 }
 
-.sidebar-user-card {
-  display: grid;
-  grid-template-columns: 38px minmax(0, 1fr);
-  gap: 10px 12px;
-  align-items: center;
-  margin-top: auto;
-  padding: 14px;
-  border: 1px solid #ffffff18;
-  border-radius: var(--radius);
-  background: #ffffff0d;
-  color: #f7f7f8;
-  transition:
-    border-color 160ms ease,
-    background 160ms ease,
-    transform 160ms ease;
-}
-
-.sidebar-user-card:hover,
-.sidebar-user-card:focus-visible {
-  border-color: rgba(255, 179, 172, 0.48);
-  background: rgba(255, 255, 255, 0.075);
-  transform: translateY(-1px);
-}
-
 .sidebar-user-avatar {
   display: inline-grid;
   place-items: center;
@@ -360,44 +336,6 @@ p {
   border-radius: var(--radius);
   background: rgba(217, 74, 56, 0.14);
   color: #ffb3ac;
-}
-
-.sidebar-user-copy {
-  display: grid;
-  gap: 2px;
-  min-width: 0;
-}
-
-.sidebar-user-kicker,
-.sidebar-user-meta,
-.sidebar-user-badge {
-  color: #c8ccd4;
-  font-size: 0.68rem;
-  font-weight: 800;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-}
-
-.sidebar-user-copy strong {
-  overflow: hidden;
-  color: #ffffff;
-  font-size: 0.9rem;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.sidebar-user-meta {
-  color: #eabcb7;
-}
-
-.sidebar-user-badge {
-  grid-column: 1 / -1;
-  display: block;
-  margin-top: 4px;
-  padding-top: 10px;
-  border-top: 1px solid rgba(255, 255, 255, 0.08);
-  color: var(--ops-secondary);
-  font-size: 0.64rem;
 }
 
 .main-area {
@@ -986,10 +924,6 @@ textarea:focus {
 
 .button.ops-button-primary:hover {
   background: var(--ops-primary-strong);
-}
-
-.sidebar-user-card.ops-card {
-  background: var(--ops-surface-low);
 }
 
 .section-header .ops-label {
@@ -3992,15 +3926,247 @@ textarea:focus {
   text-transform: uppercase;
 }
 
-.public-tournament-grid {
+/* Featured tournaments: one link per card, the tournament photo on top (or the title's initials), then the analytics
+   preview's label, title and stats. */
+.public-feature-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 20px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.public-feature-grid > li {
+  display: flex;
+  min-width: 0;
+}
+
+.public-feature-card {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid var(--ops-line-soft);
+  border-radius: 8px;
+  background: var(--ops-surface);
+  color: var(--ops-text);
+  text-decoration: none;
+  transition:
+    border-color 160ms ease,
+    background 160ms ease;
+}
+
+.public-feature-card:hover {
+  border-color: rgba(255, 179, 172, 0.28);
+  background: var(--ops-surface-low);
+}
+
+.public-feature-card:focus-visible {
+  outline: 2px solid var(--ops-primary);
+  outline-offset: 2px;
+}
+
+.public-feature-media {
+  position: relative;
+  aspect-ratio: 16 / 7;
+  overflow: hidden;
+  background: var(--ops-surface-elevated);
+}
+
+/* Darkens the top for the status chip and fades the bottom into the card. */
+.public-feature-media::after {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    180deg,
+    rgba(0, 0, 0, 0.5) 0%,
+    rgba(0, 0, 0, 0) 36%,
+    rgba(0, 0, 0, 0) 64%,
+    rgba(19, 19, 19, 0.82) 100%
+  );
+  content: "";
+}
+
+img.public-feature-image {
+  object-fit: cover;
+  transition: transform 320ms ease;
+}
+
+.public-feature-card:hover img.public-feature-image {
+  transform: scale(1.03);
+}
+
+.public-feature-media .tournament-cover-fallback {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background:
+    radial-gradient(circle at 18% 0%, rgba(211, 47, 47, 0.42), transparent 55%),
+    radial-gradient(circle at 92% 100%, rgba(123, 209, 248, 0.1), transparent 45%),
+    linear-gradient(140deg, #2c1b1a, #141212 72%);
+  color: rgba(249, 220, 217, 0.82);
+  font-size: 2.25rem;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+}
+
+.public-feature-chip {
+  position: absolute;
+  z-index: 1;
+  top: 12px;
+  left: 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 9px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 999px;
+  background: rgba(10, 10, 10, 0.72);
+  color: var(--ops-text);
+  font-size: 0.6875rem;
+  font-weight: 700;
+  line-height: 1.4;
+  backdrop-filter: blur(6px);
+}
+
+.public-feature-chip::before {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  content: "";
+}
+
+.public-feature-chip-finished {
+  color: var(--ops-muted);
+}
+
+.public-feature-chip-live {
+  border-color: rgba(255, 84, 78, 0.45);
+  color: #ff8a84;
+}
+
+.public-feature-chip-registration {
+  border-color: rgba(125, 211, 168, 0.4);
+  color: #8fdcb4;
+}
+
+.public-feature-chip-upcoming {
+  border-color: rgba(123, 209, 248, 0.38);
+  color: #9adcf9;
+}
+
+.public-feature-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  padding: 14px 16px 16px;
+}
+
+.public-feature-label {
+  color: var(--ops-muted);
+  font-size: 0.75rem;
+  font-weight: 500;
+}
+
+.public-feature-title {
+  overflow: hidden;
+  color: var(--ops-text);
+  font-size: 1.25rem;
+  font-weight: 700;
+  line-height: 1.25;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.public-feature-details {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 14px;
+  margin-top: 4px;
+}
+
+.public-feature-desc {
+  display: -webkit-box;
+  overflow: hidden;
+  margin: 0;
+  color: var(--ops-muted);
+  font-size: 0.8125rem;
+  line-height: 1.5;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+
+.public-feature-foot {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: auto;
+  padding-top: 12px;
+  border-top: 1px solid var(--ops-line-soft);
+}
+
+.public-feature-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+  min-width: 0;
+  margin: 0;
+}
+
+.public-feature-stats div {
+  display: grid;
+  gap: 2px;
+}
+
+.public-feature-stats dt {
+  color: var(--ops-muted);
+  font-size: 0.6875rem;
+}
+
+.public-feature-stats dd {
+  margin: 0;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.public-feature-arrow {
+  flex: none;
+  color: var(--ops-muted);
+  transition:
+    color 160ms ease,
+    transform 160ms ease;
+}
+
+.public-feature-card:hover .public-feature-arrow {
+  color: var(--ops-text);
+  transform: translateX(2px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .public-feature-card,
+  img.public-feature-image,
+  .public-feature-arrow {
+    transition: none;
+  }
+
+  .public-feature-card:hover img.public-feature-image,
+  .public-feature-card:hover .public-feature-arrow {
+    transform: none;
+  }
 }
 
 .public-glass-card,
 .public-match-row,
-.public-tournament-card,
 .public-empty-card,
 .auth-card,
 .auth-register-benefits article {
@@ -4012,7 +4178,6 @@ textarea:focus {
 
 .public-glass-card,
 .public-match-row,
-.public-tournament-card,
 .public-empty-card {
   transition:
     border-color 180ms ease,
@@ -4022,93 +4187,11 @@ textarea:focus {
 
 @media (hover: hover) {
   .public-glass-card:hover,
-.public-match-row:hover,
-.public-tournament-card:hover {
+.public-match-row:hover {
     border-color: rgba(255, 179, 172, 0.22);
     background: rgba(24, 18, 18, 0.78);
     transform: translateY(-2px);
   }
-}
-
-.public-tournament-card {
-  position: relative;
-  display: grid;
-  grid-template-rows: auto auto auto 1fr auto;
-  gap: 15px;
-  min-height: 100%;
-  padding: 20px;
-  border-left: 3px solid #d32f2f;
-  overflow: hidden;
-  background:
-    linear-gradient(145deg, rgba(44, 27, 26, 0.84), rgba(10, 10, 10, 0.82)),
-    rgba(18, 18, 18, 0.68);
-}
-
-.public-tournament-card::before {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  background:
-    radial-gradient(circle at 18% 0%, rgba(211, 47, 47, 0.16), transparent 38%),
-    radial-gradient(circle at 95% 12%, rgba(123, 209, 248, 0.08), transparent 36%);
-  content: "";
-}
-
-.public-tournament-card > * {
-  position: relative;
-}
-
-.public-tournament-card-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 14px;
-  color: #ffb3ac;
-}
-
-.public-tournament-card-head span {
-  padding: 5px 9px;
-  border: 1px solid rgba(255, 179, 172, 0.28);
-  border-radius: 3px;
-  background: rgba(211, 47, 47, 0.16);
-  color: #f9dcd9;
-  font-size: 0.64rem;
-  font-weight: 900;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
-
-.public-tournament-card h3 {
-  display: -webkit-box;
-  min-height: 2.6em;
-  overflow: hidden;
-  color: #f9dcd9;
-  font-size: 1.2rem;
-  line-height: 1.3;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-}
-
-.public-tournament-card p {
-  display: -webkit-box;
-  overflow: hidden;
-  color: #e4beba;
-  line-height: 1.55;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-}
-
-.public-card-link {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  width: fit-content;
-  margin-top: auto;
-  color: #ffb3ac;
-  font-size: 0.75rem;
-  font-weight: 900;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
 }
 
 .public-empty-card {
@@ -4145,33 +4228,6 @@ textarea:focus {
 
 .public-glass-card {
   padding: 24px;
-}
-
-.public-stat-list {
-  display: grid;
-  gap: 14px;
-}
-
-.public-stat-list div {
-  display: flex;
-  justify-content: space-between;
-  gap: 14px;
-}
-
-.public-stat-list div {
-  padding-bottom: 10px;
-  border-bottom: 1px solid rgba(171, 137, 133, 0.24);
-}
-
-.public-stat-list dt {
-  color: #e4beba;
-}
-
-.public-stat-list dd {
-  margin: 0;
-  color: #ffb3ac;
-  font-family:
-    "JetBrains Mono", "SFMono-Regular", Consolas, "Liberation Mono", monospace;
 }
 
 .public-ops-section,
@@ -5126,8 +5182,7 @@ a.public-preview-card:hover .public-preview-arrow {
 .public-button-primary:hover,
 .public-button-secondary:hover,
 .public-glass-card:hover,
-.public-match-row:hover,
-.public-tournament-card:hover {
+.public-match-row:hover {
     transform: none;
     transition-duration: 1ms;
   }
@@ -5139,7 +5194,7 @@ a.public-preview-card:hover .public-preview-arrow {
     grid-template-columns: 1fr;
   }
 
-  .public-tournament-grid {
+  .public-feature-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
@@ -5192,7 +5247,7 @@ a.public-preview-card:hover .public-preview-arrow {
   }
 
   .public-match-row,
-.public-tournament-grid,
+.public-feature-grid,
 .auth-form-grid,
 .auth-role-grid,
 .auth-register-benefits {

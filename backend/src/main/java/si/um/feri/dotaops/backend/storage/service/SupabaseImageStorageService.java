@@ -78,6 +78,15 @@ public class SupabaseImageStorageService {
                 "png, jpeg or webp");
     }
 
+    public StoredImage storeTournamentImage(UUID tournamentId, MultipartFile image) {
+        return storeImage(
+                "tournaments/%s/image".formatted(tournamentId),
+                "Tournament image",
+                image,
+                ALLOWED_TEAM_IMAGE_CONTENT_TYPES,
+                "png, jpeg or webp");
+    }
+
     public StoredImage storeImage(String folderPath, MultipartFile image) {
         return storeImage(folderPath, "Image", image);
     }

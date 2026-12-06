@@ -345,17 +345,26 @@ public class AnalyticsRepository {
     }
 
     public List<HeroMetrics> findHeroMetrics(AnalyticsFilters filters) {
-        return findHeroMetrics(filters, true);
+        return findHeroMetrics(filters, true, true);
     }
 
     public List<HeroMetrics> findProtectedHeroMetrics(AnalyticsFilters filters) {
-        return findHeroMetrics(filters, false);
+        return findHeroMetrics(filters, false, true);
     }
 
-    private List<HeroMetrics> findHeroMetrics(AnalyticsFilters filters, boolean publicOnly) {
+    /** One row per hero over every tournament in scope; the tournament id and name are null. */
+    public List<HeroMetrics> findProtectedHeroTotals(AnalyticsFilters filters) {
+        return findHeroMetrics(filters, false, false);
+    }
+
+    private List<HeroMetrics> findHeroMetrics(AnalyticsFilters filters, boolean publicOnly, boolean perTournament) {
         QueryParts queryParts = filteredWhere(filters, "mp", "m");
         List<Object> parameters = new ArrayList<>(queryParts.parameters());
         parameters.add(filters.limit());
+        String tournamentColumns = perTournament
+                ? "m.tournament_id, t.title as tournament_name,"
+                : "null::uuid as tournament_id, null::text as tournament_name,";
+        String tournamentGrouping = perTournament ? ", m.tournament_id, t.title\n" : "\n";
 
         return jdbcTemplate.query(
                 """
@@ -366,8 +375,7 @@ public class AnalyticsRepository {
                   h.localized_name,
                   h.image_url,
                   h.icon_url,
-                  m.tournament_id,
-                  t.title as tournament_name,
+                  """ + tournamentColumns + """
                   count(*)::integer as games_played,
                   count(*) filter (where outcome.won is true)::integer as wins,
                   count(*) filter (where outcome.won is false)::integer as losses,
@@ -394,7 +402,7 @@ public class AnalyticsRepository {
                   and outcome.won is not null
                   and mp.hero_id is not null
                 """ + queryParts.sql() + """
-                group by h.id, h.dota_hero_id, h.name, h.localized_name, h.image_url, h.icon_url, m.tournament_id, t.title
+                group by h.id, h.dota_hero_id, h.name, h.localized_name, h.image_url, h.icon_url""" + tournamentGrouping + """
                 order by games_played desc, win_rate desc, h.localized_name asc
                 limit ?
                 """,

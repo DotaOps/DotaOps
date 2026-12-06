@@ -64,6 +64,7 @@ function PlayerHeader({ detail, scope }: Readonly<{ detail: PlayerDetail; scope:
           ) : null}
         </div>
       </div>
+      {detail.bio ? <p className="dt-bio">{detail.bio}</p> : null}
     </header>
   );
 }

@@ -1,4 +1,5 @@
 import { getPublicTournamentMetrics } from "@/lib/analytics-data";
+import { sortTournamentsForLanding } from "@/lib/homepage-featured";
 import { averageGameSeconds } from "@/lib/homepage-preview";
 import { getPublicStatsTab, type HeroStatsRow, type TeamStatsRow } from "@/lib/public-stats-data";
 import { DEFAULT_STATS_STATE, defaultStatsView } from "@/lib/public-stats-url-state";
@@ -21,15 +22,6 @@ export interface PublicHomepageData {
   upcomingTournaments: Tournament[];
 }
 
-function timestamp(value: string | null | undefined) {
-  if (!value) {
-    return Number.POSITIVE_INFINITY;
-  }
-
-  const parsed = Date.parse(value);
-  return Number.isFinite(parsed) ? parsed : Number.POSITIVE_INFINITY;
-}
-
 function isRegistrationOpen(tournament: Tournament, now: number) {
   if (tournament.status === "registration") {
     return true;
@@ -46,39 +38,6 @@ function isRegistrationOpen(tournament: Tournament, now: number) {
   const closes = closesAt === null || closesAt >= now;
 
   return opens && closes;
-}
-
-function statusPriority(status: Tournament["status"]) {
-  switch (status) {
-    case "live":
-      return 0;
-    case "registration":
-      return 1;
-    case "published":
-      return 2;
-    case "finished":
-      return 3;
-    default:
-      return 4;
-  }
-}
-
-function sortTournamentsForLanding(tournaments: Tournament[]) {
-  return [...tournaments].sort((left, right) => {
-    const priorityDiff = statusPriority(left.status) - statusPriority(right.status);
-
-    if (priorityDiff !== 0) {
-      return priorityDiff;
-    }
-
-    const startDiff = timestamp(left.startsAt) - timestamp(right.startsAt);
-
-    if (Number.isFinite(startDiff) && startDiff !== 0) {
-      return startDiff;
-    }
-
-    return `${left.title}-${left.id}`.localeCompare(`${right.title}-${right.id}`);
-  });
 }
 
 // The 100 tournaments the public analytics endpoint returns at most.

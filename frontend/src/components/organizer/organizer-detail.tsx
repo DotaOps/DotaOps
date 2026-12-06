@@ -10,6 +10,7 @@ import { OrganizerBracket } from "@/components/organizer/organizer-bracket";
 import { OrganizerForm } from "@/components/organizer/organizer-form";
 import { OrganizerMatches } from "@/components/organizer/organizer-matches";
 import { OrganizerRegistrations, type ReviewAction } from "@/components/organizer/organizer-registrations";
+import { OrganizerTournamentImage } from "@/components/organizer/organizer-tournament-image";
 import {
   apiProblem,
   canArchive,
@@ -30,7 +31,9 @@ import {
   archiveOrganizerTournament,
   getOrganizerTournament,
   publishOrganizerTournament,
+  removeOrganizerTournamentImage,
   updateOrganizerTournament,
+  uploadOrganizerTournamentImage,
   type OrganizerTournament
 } from "@/lib/organizer-tournament-data";
 import {
@@ -209,6 +212,12 @@ export function OrganizerDetail({
             isMutating={isMutating}
             key={tournament.updatedAt ?? tournament.id}
             onArchive={() => setConfirm("archive")}
+            onRemoveImage={() =>
+              run(() => removeOrganizerTournamentImage(tournament.id), "Photo removed.", "The photo couldn't be removed.")
+            }
+            onUploadImage={(file) =>
+              run(() => uploadOrganizerTournamentImage(tournament.id, file), "Photo updated.", "The photo couldn't be uploaded.")
+            }
             onSave={(form) =>
               run(() => updateOrganizerTournament(tournament.id, payloadFromForm(form)), "Changes saved.", "The changes couldn't be saved.")
             }
@@ -246,13 +255,17 @@ export function OrganizerDetail({
 function SettingsTab({
   isMutating,
   onArchive,
+  onRemoveImage,
   onSave,
+  onUploadImage,
   problem,
   tournament
 }: {
   isMutating: boolean;
   onArchive: () => void;
+  onRemoveImage: () => Promise<boolean>;
   onSave: (form: TournamentFormState) => Promise<boolean>;
+  onUploadImage: (file: File) => Promise<boolean>;
   problem: ApiProblem | null;
   tournament: OrganizerTournament;
 }) {
@@ -263,6 +276,15 @@ function SettingsTab({
 
   return (
     <div className="ui-stack org-stack-lg">
+      <OrganizerTournamentImage
+        disabled={isArchived}
+        imageUrl={tournament.imageUrl}
+        isMutating={isMutating}
+        onRemove={onRemoveImage}
+        onUpload={onUploadImage}
+        title={tournament.title}
+      />
+
       <OrganizerForm
         actions={
           <>

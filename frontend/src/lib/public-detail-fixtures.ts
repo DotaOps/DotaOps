@@ -126,6 +126,7 @@ export function emptyHeroDetailJson(): Json {
 /** A complete player page (§17), with games for two teams and some without a team. */
 export function playerDetailJson(): Json {
   return {
+    bio: "  Carry for Xtreme Gaming. 75 games across 6 events in 2026.  ",
     heroes: [
       { avgGpm: 650.2, avgXpm: 701.9, games: 12, hero: heroRef(1, "Anti-Mage", "anti-mage"), kda: 4.8, losses: 4, winRate: 66.67, wins: 8 },
       { avgGpm: null, avgXpm: null, games: 2, hero: heroRef(145, "Kez", null), kda: null, losses: 2, winRate: 0, wins: 0 }

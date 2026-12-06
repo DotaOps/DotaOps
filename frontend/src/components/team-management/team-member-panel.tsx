@@ -3,6 +3,7 @@
 import { X } from "lucide-react";
 import { useEffect, useState } from "react";
 
+import { HeroIcon } from "@/components/analytics/hero-icon";
 import { formatJoined, readableError, roleLabel } from "@/components/team-management/team-shared";
 import { initials } from "@/components/ui/ui";
 import { getTeamRosterProfile, type TeamMember, type TeamRosterProfile } from "@/lib/team-data";
@@ -119,11 +120,14 @@ export function TeamMemberPanel({
               <section className="ui-stack">
                 <h3 className="ui-label">Most played</h3>
                 <ul className="mt-heroes">
-                  {heroes.map((hero, index) => (
-                    <li key={`${hero.heroId ?? hero.heroName ?? "hero"}-${index}`}>
-                      <span>{hero.heroName ?? `Hero ${hero.heroId ?? "?"}`}</span>
-                      <span className="ui-muted ui-num">
-                        {hero.gamesPlayed ?? 0} games · {formatNumber(hero.winRate ?? 0, 0)}%
+                  {heroes.map((hero) => (
+                    <li key={hero.key}>
+                      <span className="mt-hero">
+                        <HeroIcon iconUrl={hero.iconUrl} name={hero.name} size={28} />
+                        <span className="mt-hero-name">{hero.name ?? "Unknown hero"}</span>
+                      </span>
+                      <span className="ui-muted ui-num mt-hero-record">
+                        {hero.gamesPlayed} {hero.gamesPlayed === 1 ? "game" : "games"} · {Math.round(hero.winRate)}%
                       </span>
                     </li>
                   ))}

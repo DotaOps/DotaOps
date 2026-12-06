@@ -118,6 +118,14 @@
   content: "·";
 }
 
+.dt-bio {
+  max-width: 72ch;
+  margin: 0;
+  color: var(--ops-muted);
+  font-size: 0.9375rem;
+  line-height: 1.55;
+}
+
 .dt-identity-team {
   display: inline-flex;
   flex-wrap: wrap;

@@ -245,8 +245,12 @@ public class PublicDetailRepository {
             }
         }
 
+        String bio = jdbcTemplate.queryForObject(
+                "select nullif(btrim(p.bio), '') from public.profiles p where p.id = ?", String.class, profileId);
+
         return new PublicPlayerDetail(
                 player,
+                bio,
                 row.scope(),
                 row.row(),
                 teamRows,
