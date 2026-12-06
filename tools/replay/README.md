@@ -88,7 +88,9 @@ $env:DOTAOPS_REPLAY_LEAGUES = "19719"   # optional; empty loads every event of t
    analytics, and, when `DOTAOPS_RECOMPUTE_TOKEN` holds a bearer token of a staff member of the tournament, the
    organizer analytics. Rounding follows the backend (two decimals, half away from zero). The report goes to
    `reports/recompute-<season>.json` with the share of matching values and every mismatch; the exit code is 1 when
-   any value differs.
+   any value differs. The public API allows 600 requests a minute per IP address by default
+   (`DOTAOPS_PUBLIC_API_REQUESTS_PER_MINUTE`); on a `429` the script waits for the next minute and tries again, up to
+   three times. `latency.py` does not wait, so raise the limit for the backend you measure.
 
 `seasons/<season>.json` lists the events and, per event, optional stage calendars: inclusive UTC date ranges
 (`{"name": "Group stage", "from": "2026-08-01", "to": "2026-08-04"}`). A series outside every range gets the stage

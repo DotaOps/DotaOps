@@ -286,9 +286,16 @@ Response vsebuje:
 `GET /api/public/analytics/players`, `/teams`, `/heroes`, `/tournaments` in `/tournaments/{tournamentId}`
 
 Dostop: javno (brez prijave). Seznami sprejmejo skupne filtre (`limit` privzeto `10`, najvec `100`) in stejejo
-samo igre javnih turnirjev (`tournaments.is_public = true`). `/tournaments/{tournamentId}` vrne en turnir ali
-`404 NOT_FOUND`. Replay sezone (vsi turnirji so javni) je zato v celoti viden tudi tu; `recompute.py` v
+samo odlocene, ne preklicane igre javnih turnirjev: `is_public = true` in status `registration`, `published`,
+`live` ali `finished` (skupni predikat `PublicTournamentVisibility`, od 6. 12. 2026, #171). Draft, archived in
+zasebni turnirji ter standalone igre niso nikoli vkljuceni. `/tournaments/{tournamentId}` vrne en turnir ali
+`404 NOT_FOUND`, tudi za turnir, ki ni javen. Tournament metrike in `mostPickedHeroes` stejejo samo odlocene igre.
+Replay sezone (vsi turnirji so javni in `finished`) je zato v celoti viden tudi tu; `recompute.py` v
 `tools/replay/` primerja prav te endpointe s surovim cache-om.
+
+Rate limit: vse `/api/public/**` poti skupaj dovolijo privzeto 600 zahtev na minuto in IP naslov
+(`DOTAOPS_PUBLIC_API_REQUESTS_PER_MINUTE`). Cez mejo je odgovor `429` s `code: RATE_LIMITED`, preden se izvede
+poizvedba. Isti predikat uporabljajo tudi public scope primerjav, iskanje kandidatov in benchmarki.
 
 ## Admin refresh
 
@@ -384,7 +391,8 @@ Dostop:
 
 - admin: protected agregati,
 - organizer: zahteva `tournamentId` in `canManage(tournamentId)`,
-- player: public-safe primerjava (`t.is_public`), ce je clan ene od primerjanih ekip,
+- player: public-safe primerjava (javni turnirji, isti predikat kot javna analitika), ce je clan ene od
+  primerjanih ekip,
   sicer `403`.
 
 Response vsebuje:
@@ -526,6 +534,10 @@ Relevantni testi:
 - `ComparisonSummaryResponseTest`
 - `AnalyticsComparisonIntegrationTest` (lokalna baza)
 - `PublicAnalyticsControllerTest`
+- `PublicApiRateLimitTest`, `RequestRateLimiterTest` (rate limit javnega API-ja)
+- `PublicTournamentVisibilityTest`
+- `AnalyticsEdgeCaseIntegrationTest` (lokalna baza; draft, archived in zasebni turnirji ter standalone igre niso
+  v nobenem javnem odgovoru)
 - `SecurityConfigTest`
 
 Zagon:

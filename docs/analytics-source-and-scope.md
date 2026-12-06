@@ -194,6 +194,8 @@ Standalone igra je dovoljena samo v dokumentiranem self Personal Analytics konte
 | Public Team Analytics | public-eligible application agregat | NE | internal `team_id` + application linkage | public, minimal disclosure | public tournament lifecycle + outcome-eligible igra |
 | Public Hero Analytics | public-eligible application agregat | NE | internal `hero_id` + application linkage | public, agregat | public tournament lifecycle + outcome-eligible igra |
 | Public Tournament Analytics | public-eligible application agregat | NE | `match_game → match → tournament` | public, minimal disclosure | `is_public` + dovoljen tournament status + eligible result facts |
+| Public Game Page | ena public-eligible application igra | NE | `match_game → match → tournament` | public, minimal disclosure; nejavna igra vrne `404` | public tournament lifecycle + odločena, ne preklicana igra |
+| Public detail strani (hero, igralec, ekipa) | public-eligible application agregat + seznam iger | NE | `hero_id`, `profile_id` ali `team_id` + application tournament linkage | public, minimal disclosure | public tournament lifecycle + outcome-eligible igra |
 
 ## 5. Personal Analytics scope
 
@@ -353,7 +355,9 @@ Public Analytics nikoli ne razkrije:
 
 Public Player Analytics je public-eligible aggregate/leaderboard, ne javni osebni history. Public Team, Hero in Tournament Analytics uporabljajo samo application-linked podatke istega eligible tournament parenta. Child fact ne more biti bolj javen od tournament parenta.
 
-Trenutni Java SQL in V24 `v_*` viewi preverjajo predvsem `t.is_public`, ne pa canonical statusa. To je **KNOWN GAP → task 06 / #145, task 07 / #146 in task 32 / #171**.
+Dopolnitev 6. 12. 2026 ([public-analytics-plan.md](public-analytics-plan.md)): odločena, ne preklicana igra javnega turnirja je javno dejstvo. Javna stran igre in seznam takih iger igralca, ekipe ali heroja sta zato javna. To ni javni osebni history: standalone igre ter igre draft, archived ali zasebnih turnirjev se ne pokažejo nikoli, nejavna igra pa vrne `404`, ne `403`.
+
+Stanje 6. 12. 2026 (#171): vse javne analytics poizvedbe v backendu (javne metrike, javni scope primerjav, iskanje kandidatov za primerjavo in benchmarki) uporabljajo skupni predikat `PublicTournamentVisibility` iz §16.3. Tournament metrike in most-picked heroji štejejo samo odločene igre. Ostaja vrzel na ravni baze: `private.can_read_tournament` in V24 `v_*` viewi preverjajo samo `is_public`, ne statusa. To je **KNOWN GAP → task 06 / #145**.
 
 ## 13. Canonical AnalyticsScope
 
@@ -483,7 +487,7 @@ AND tournaments.status IN (registration, published, live, finished)
 
 To je ista lifecycle pogodba, ki jo uporablja public tournament repository. `draft` in `archived` turnirja nista public analytics parenta. Znotraj sicer javnega turnirja se v performance analytics vključijo samo analytics-ready rezultati; scheduled/live/cancelled zapisi so lahko javni schedule, niso pa zaradi tega performance facts.
 
-Trenutni analytics SQL preverja predvsem `t.is_public = true` in nima enotnega import/game/match/outcome predikata. To je **KNOWN GAP → task 06 / #145, task 07 / #146 ter task 32 / #171**.
+Backend analytics SQL od 6. 12. 2026 (#171) gradi ta pogoj na enem mestu, `PublicTournamentVisibility.sqlCondition`, seznam statusov pa vzame iz `TournamentStatus.isPublicVisible`, tako da se ne more razlikovati od public tournament repositoryja. Javne poizvedbe k temu dodajo pogoje igre: povezava z matchem, znan izid in ne preklicana igra ali serija. Na ravni baze (`private.can_read_tournament`, V24 `v_*` viewi) pogoj še ni enak: **KNOWN GAP → task 06 / #145**. Enoten import/game/match/outcome predikat za vse scope-e ostaja **task 07 / #146**.
 
 ## 17. Data-quality rules
 
@@ -607,7 +611,8 @@ Trenutni Java API uporablja live SQL. Konkretni tournament hero N+1 in širši q
 | Trenutni Personal in Hero SQL zaradi inner joinov izločita vse standalone igre | canonical self dataset ni implementiran; snapshot/recent/mastery ostanejo ožji | tasks 24, 25, 27 / [#163](https://github.com/DotaOps/DotaOps/issues/163), [#164](https://github.com/DotaOps/DotaOps/issues/164), [#166](https://github.com/DotaOps/DotaOps/issues/166) |
 | `profileId`, team/tournament filter, `heroId`, URL state, equal time bounds in generični `limit` imajo neenotno semantiko | napačen ali neponovljiv scope, 403 in neveljavni tihi empty rezultati | task 22 / [#161](https://github.com/DotaOps/DotaOps/issues/161) |
 | Main dashboard eager nalaga sibling endpointe in nima splošne stale-response zaščite | starejši request lahko prepiše novega; ena napaka skrije veljavne podatke | task 23 / [#162](https://github.com/DotaOps/DotaOps/issues/162) |
-| Public analytics uporablja predvsem `is_public`, ne celotnega public tournament lifecycle-a | draft/archived ali neeligible podatki lahko preidejo v public aggregate | tasks 06, 07, 32 / [#145](https://github.com/DotaOps/DotaOps/issues/145), [#146](https://github.com/DotaOps/DotaOps/issues/146), [#171](https://github.com/DotaOps/DotaOps/issues/171) |
+| ~~Backend public analytics uporablja samo `is_public`, ne celotnega public tournament lifecycle-a~~ — odpravljeno 6. 12. 2026: skupni predikat `PublicTournamentVisibility` v vseh javnih poizvedbah | — | task 32 / [#171](https://github.com/DotaOps/DotaOps/issues/171) |
+| `private.can_read_tournament` in V24 `v_*` viewi (dostopni vlogi `anon`) preverjajo samo `is_public`, ne statusa | draft ali archived turnir z `is_public = true` je lahko berljiv neposredno prek Supabase API-ja, mimo backenda | task 06 / [#145](https://github.com/DotaOps/DotaOps/issues/145) |
 | Outcome-null, unfinished/cancelled in incomplete normalizacija niso enotno izključeni | `gamesPlayed != wins + losses`, lažni denominatorji in zavajajoči zero/empty rezultati | tasks 07, 24–35 / [#146](https://github.com/DotaOps/DotaOps/issues/146), [#163](https://github.com/DotaOps/DotaOps/issues/163)–[#174](https://github.com/DotaOps/DotaOps/issues/174) |
 | ~~Teammate relacija lahko odpre protected all-history Player Compare~~ — odpravljeno: teammate scope je omejen na skupno ekipo | — | task 07 / [#146](https://github.com/DotaOps/DotaOps/issues/146) |
 | ~~Team Compare združi hero metrike ekip A in B~~ — odpravljeno: hero agregati so ločeni po ekipi | — | task 28 / [#167](https://github.com/DotaOps/DotaOps/issues/167) |

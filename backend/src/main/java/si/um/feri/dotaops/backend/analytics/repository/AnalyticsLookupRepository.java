@@ -10,6 +10,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 
 import si.um.feri.dotaops.backend.analytics.domain.AnalyticsFilters;
+import si.um.feri.dotaops.backend.tournament.domain.PublicTournamentVisibility;
 
 @Repository
 public class AnalyticsLookupRepository {
@@ -539,7 +540,7 @@ public class AnalyticsLookupRepository {
     }
 
     private String tournamentVisibilityCondition(boolean publicOnly) {
-        return publicOnly ? "t.is_public = true" : "true";
+        return publicOnly ? PublicTournamentVisibility.sqlCondition("t") : "true";
     }
 
     private String playerNameCondition(boolean exact) {

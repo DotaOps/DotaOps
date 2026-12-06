@@ -198,7 +198,8 @@ The project is new and empty, or one that may be wiped (section 6).
    - `SUPABASE_DB_*` from the variables above;
    - the project's `SUPABASE_JWT_ISSUER` / `SUPABASE_JWKS_URI`;
    - `SUPABASE_SERVICE_ROLE_KEY`;
-   - the Steam settings in section 5.
+   - the Steam settings in section 5;
+   - the client-address settings for the public API rate limit: `DOTAOPS_TRUSTED_PROXIES` with the host's load balancer range, if the backend runs behind one, and, if the frontend runs on Vercel and the backend somewhere else, the same `DOTAOPS_PROXY_KEY` (32+ random characters) on the backend and in the Vercel environment (server-only, no `NEXT_PUBLIC_` prefix). Without the key, every server-rendered page counts against Vercel's address and guests share one budget ([security model](security-and-role-model.md) §12, rule 9).
 3. **Create the organizer login** (section 5) and look up its profile id in the SQL editor:
 
    ```sql

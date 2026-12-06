@@ -9,6 +9,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
 
 import si.um.feri.dotaops.backend.analytics.domain.AnalyticsFilters;
+import si.um.feri.dotaops.backend.tournament.domain.PublicTournamentVisibility;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -51,7 +52,7 @@ class AnalyticsRepositoryTest {
         assertThat(jdbcTemplate.sql).contains("from public.match_players mp");
         assertThat(jdbcTemplate.sql).contains("join public.matches m");
         assertThat(jdbcTemplate.sql).contains("join public.tournaments t");
-        assertThat(jdbcTemplate.sql).contains("where t.is_public = true");
+        assertThat(jdbcTemplate.sql).contains("where " + PublicTournamentVisibility.sqlCondition("t"));
         assertThat(jdbcTemplate.sql).doesNotContain("raw_response", "normalized_payload", "raw_player");
         assertThat(jdbcTemplate.parameters).containsExactly(10);
     }

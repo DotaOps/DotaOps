@@ -381,7 +381,7 @@ Authorization ni samo row ownership. Vključuje tudi dovoljeno akcijo in stanje.
 | Tournaments | is_public = true in status registration, published, live ali finished; minimalna vsebina, pravila, urnik, format, javne povezave | Draft/private/archive, polne settings, staff, manager workflow | Internal metadata, audit in security operativa |
 | Registrations | Samo approved team identity, seed po objavi javnega bracketa ter sanitiziran roster snapshot | Captain/team member summary; manager full application; check-in status, contact_email, application message, metadata, reviewer podatki in notes niso public | Raw audit, abuse in operational metadata |
 | Groups/bracket/standings | Struktura in rezultati public-eligible turnirja | Draft structure in manager controls | Lock/concurrency/audit operativa |
-| Matches/match games | Public schedule, teams, status, score, winner in varni normalizirani statistični podatki | Manager notes, cancellation reason, private setup, import linkage/status | raw_summary/raw_response, provider payload, notranji error in diagnostics |
+| Matches/match games | Public schedule, teams, status, score, winner in varni normalizirani statistični podatki; javna stran odločene igre (scoreboard, draft, napredne metrike, časovnica) | Manager notes, cancellation reason, private setup, import linkage/status | raw_summary/raw_response, provider payload, notranji error in diagnostics |
 | Match imports/events | Le izrecno sanitiziran public match status/error code, če endpoint to potrebuje | Requester ali manager: status, timestamps in varno sporočilo | requested_by kadar ni potreben, raw_response, normalized payload, event payload, provider error, retry diagnostics |
 | Heroes | id, display/localized name, public image/reference fields | Ni posebnega private user scope-a | Sync source, maintenance in error operativa |
 | Notifications | Ni public | Recipient vidi samo lastni subject/message, status in read marker | Outbox payload, channel delivery, attempts, last_error, processing diagnostics |
@@ -391,6 +391,8 @@ Authorization ni samo row ownership. Vključuje tudi dovoljeno akcijo in stanje.
 | Auth/session | Ni public | Uporabnik lahko vidi le potrebno lastno session stanje | Gesla, refresh/access tokeni, Steam session secret/JTI, service keys, IP/security podatki |
 
 Odločitev za 1.0 je konkretna: numeric SteamID64 in OpenDota account ID nista del generičnega public Profile DTO-ja. Morebitna prihodnja opt-in javna gaming identiteta zahteva namenski sanitiziran DTO in spremembo te pogodbe; trenutni whole-row ali široki ProfileResponse ni taka odločitev.
+
+Javni seznam iger igralca na njegovi javni strani vsebuje samo odločene igre public-eligible turnirjev (analytics contract §12, dopolnitev 6. 12. 2026). Standalone igre in igre nejavnih turnirjev se tam ne pokažejo, Steam/OpenDota account ID pa tudi tu ni javen.
 
 Public roster nikoli ne vključuje neaktivne membership zgodovine, invitee emailov, join-request sporočil ali manual-player notes. Public registration nikoli ne vključuje contact_email, application message, metadata ali internih reviewer polj.
 
@@ -408,6 +410,8 @@ Canonical pravilo je **minimal disclosure**.
 8. Public analytics sme iz private source-a objaviti samo dovoljen agregat, ki ne razkrije prepovedanega individualnega ali operativnega podatka.
 9. Public response je paginiran in podvržen abuse/rate omejitvam; odsotnost prijave ni odsotnost zaščite.
 10. Supabase Data API base table ni public application API pogodba. Public application API je Spring Boot endpoint z minimalnim DTO-jem.
+
+Stanje pravila 9 (6. 12. 2026): vsi `/api/public/**` endpointi gredo skozi `RequestRateLimiter`, privzeto 600 zahtev na minuto in IP naslov (`DOTAOPS_PUBLIC_API_REQUESTS_PER_MINUTE`); čez mejo je odgovor `429` s `code: RATE_LIMITED`, preden se izvede poizvedba. IP naslov določi `ClientIpAddressResolver`: `X-Forwarded-For` in `X-Real-IP` upošteva samo na zahtevi, ki pride z zaupanja vrednega proxyja (`DOTAOPS_TRUSTED_PROXIES`, privzeto samo loopback), verigo pa bere z desne, tako da vrednost, ki jo odjemalec doda sam, ne šteje. Frontend strežnik brez stalnega naslova (Vercel) obiskovalca poimenuje v `X-DotaOps-Client-IP`, ki velja samo s skupnim ključem `DOTAOPS_PROXY_KEY` (vsaj 32 znakov, samo na strežniku, nikoli v brskalniku). Samostojno gostovan Next.js strežnik obdrži `X-Forwarded-For`, ki ga pošlje obiskovalec, zato tam ključa ne nastavimo; njegove server-side zahteve se štejejo pod njegov naslov. Isti razreševalec uporabljata tudi omejitvi za Steam prijavo in importe. Obstoječi javni analytics endpointi omejijo `limit` na 100; stabilen paging in allowlista za sortiranje prideta z javnimi tabelami ([public-analytics-plan.md](public-analytics-plan.md), faza 2).
 
 Globalna vloga, Steam/OpenDota ID in sync timestamps niso avtomatsko javni samo zato, ker so trenutno v istem ProfileResponse. Manual-player note ni javna samo zato, ker je trenutno del public-shaped team ali tournament response-a.
 

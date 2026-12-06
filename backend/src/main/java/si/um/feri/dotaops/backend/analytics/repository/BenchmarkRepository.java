@@ -16,6 +16,7 @@ import org.springframework.stereotype.Repository;
 import si.um.feri.dotaops.backend.analytics.domain.BenchmarkCohortEntry;
 import si.um.feri.dotaops.backend.analytics.domain.PersonalBenchmarkValue;
 import si.um.feri.dotaops.backend.analytics.domain.TeamBenchmarkMetric;
+import si.um.feri.dotaops.backend.tournament.domain.PublicTournamentVisibility;
 
 /** The two benchmark populations of #165 (docs/analytics-benchmarks.md, sections 3 and 4). */
 @Repository
@@ -94,7 +95,8 @@ public class BenchmarkRepository {
             parameters.add(tournamentId);
         }
         if (!organizerPath) {
-            scope.append(" and (t.is_public or ").append(TEAM_PLAYED_IN_TOURNAMENT).append(")\n");
+            scope.append(" and (").append(PublicTournamentVisibility.sqlCondition("t"))
+                    .append(" or ").append(TEAM_PLAYED_IN_TOURNAMENT).append(")\n");
             parameters.add(teamId);
         }
         if (from != null) {
