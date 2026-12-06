@@ -1,0 +1,457 @@
+/* /stats: public hero, player and team tables. Composes the ui-* kit; only this page's layout lives here. */
+
+/* The tables are wide: use the whole content area, not the 1200px cap of .ui-page-wide. */
+.ui-page.st-page {
+  width: 100%;
+  gap: 24px;
+}
+
+.st-page .ui-page-subtitle {
+  max-width: 75ch;
+}
+
+.st-toolbar {
+  display: grid;
+  gap: 16px;
+}
+
+/* Filters */
+.st-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+}
+
+.st-field {
+  display: grid;
+  gap: 6px;
+  min-width: 150px;
+}
+
+.st-field .ui-input {
+  min-height: 36px;
+  padding: 6px 10px;
+  font-size: 0.875rem;
+}
+
+.st-field-search {
+  flex: 1 1 220px;
+  max-width: 320px;
+}
+
+.st-field-date {
+  min-width: 140px;
+}
+
+.st-field-narrow {
+  width: 104px;
+  min-width: 104px;
+}
+
+.st-search {
+  position: relative;
+  display: block;
+}
+
+.st-search svg {
+  position: absolute;
+  top: 50%;
+  left: 10px;
+  color: var(--ops-muted);
+  pointer-events: none;
+  transform: translateY(-50%);
+}
+
+.st-search .ui-input {
+  padding-left: 32px;
+}
+
+.st-reset {
+  align-self: flex-end;
+}
+
+.st-filter-note {
+  flex-basis: 100%;
+  margin: 0;
+}
+
+/* Summary and export */
+.st-body {
+  display: grid;
+  min-width: 0;
+}
+
+.st-results {
+  display: grid;
+  min-width: 0;
+  gap: 16px;
+}
+
+.st-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px 24px;
+}
+
+.st-summary-text {
+  display: grid;
+  gap: 4px;
+  max-width: 90ch;
+  font-size: 0.875rem;
+}
+
+.st-summary-text strong {
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+
+.st-loading-note {
+  font-weight: 400;
+}
+
+.st-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.st-notice:empty {
+  display: none;
+}
+
+/* Table */
+
+/* The table never scrolls sideways: a view shows at most nine columns, and columns marked st-hide-md and
+   st-hide-sm drop out when the results area (a size container) gets narrow. */
+.st-results {
+  container: stats-results / inline-size;
+}
+
+.st-viewbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  margin-bottom: -4px;
+}
+
+.st-views .ui-segment {
+  min-height: 26px;
+  padding: 0 10px;
+  font-size: 0.75rem;
+}
+
+.st-sort-note {
+  font-size: 0.8125rem;
+}
+
+.ui-table-wrap.st-table-wrap {
+  max-height: min(75vh, 960px);
+  overflow-x: hidden;
+  overflow-y: auto;
+  border: 1px solid var(--ops-line-soft);
+  border-radius: 8px;
+  background: var(--ops-surface);
+  transition: opacity 120ms ease;
+  overscroll-behavior: contain;
+}
+
+.ui-table-wrap.st-table-wrap.is-busy {
+  opacity: 0.6;
+}
+
+/* The scrollbar: a slim rounded thumb that floats inside its track, starts below the sticky header, and turns the
+   accent color while dragged. Chromium and Safari take the ::-webkit-scrollbar rules (Chromium ignores them once
+   scrollbar-color is set, hence the @supports); Firefox takes the standard properties. */
+.st-table-wrap::-webkit-scrollbar {
+  width: 14px;
+}
+
+.st-table-wrap::-webkit-scrollbar-track {
+  margin: var(--st-head-height, 38px) 0 4px;
+  border-left: 1px solid var(--ops-line-soft);
+  background: rgba(255, 255, 255, 0.015);
+}
+
+.st-table-wrap::-webkit-scrollbar-thumb {
+  min-height: 48px;
+  border: 4px solid transparent;
+  border-radius: 999px;
+  background-color: rgba(240, 238, 238, 0.2);
+  background-clip: padding-box;
+}
+
+.st-table-wrap::-webkit-scrollbar-thumb:hover {
+  background-color: rgba(240, 238, 238, 0.34);
+}
+
+.st-table-wrap::-webkit-scrollbar-thumb:active {
+  background-color: var(--ops-primary);
+}
+
+.st-table-wrap::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+@supports not selector(::-webkit-scrollbar) {
+  .st-table-wrap {
+    scrollbar-width: thin;
+    scrollbar-color: rgba(240, 238, 238, 0.28) transparent;
+  }
+}
+
+.st-table {
+  width: 100%;
+  font-size: 0.8125rem;
+}
+
+.ui-table.st-table th,
+.ui-table.st-table td {
+  padding: 8px 12px;
+  white-space: nowrap;
+}
+
+/* Headers may wrap onto two lines instead of widening their column. */
+.ui-table.st-table th {
+  white-space: normal;
+  line-height: 1.25;
+  vertical-align: bottom;
+}
+
+/* Sticky header row, so the labels stay while the rows scroll. */
+.st-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--ops-surface);
+  /* A collapsed border does not travel with a sticky cell; a shadow does. */
+  box-shadow: inset 0 -1px 0 var(--ops-line-soft);
+}
+
+.st-table .st-rank {
+  width: 44px;
+  color: var(--ops-muted);
+}
+
+/* The name column takes a fixed share of the width and cuts long names with an ellipsis; the number columns share
+   the rest. max-width: 0 keeps a long name from widening the table. */
+.st-table .st-identity {
+  width: 30%;
+  max-width: 0;
+}
+
+.st-sort {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  line-height: inherit;
+  text-align: inherit;
+  cursor: pointer;
+}
+
+.ui-num .st-sort {
+  justify-content: flex-end;
+}
+
+.st-sort svg {
+  flex: none;
+}
+
+.st-sort:hover,
+.st-sort.is-active {
+  color: var(--ops-text);
+}
+
+.st-sort:focus-visible {
+  outline: 2px solid var(--ops-primary);
+  outline-offset: 2px;
+}
+
+.st-sort-idle {
+  opacity: 0.35;
+}
+
+.st-name {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  gap: 8px;
+}
+
+.st-name-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.st-team-logo {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  overflow: hidden;
+  border-radius: 4px;
+  background: var(--ops-surface-elevated);
+  color: var(--ops-muted);
+  font-size: 0.625rem;
+  font-weight: 600;
+}
+
+.st-team-logo img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+/* Fewer than five games: dimmed, never colored. */
+.st-table tbody tr.is-small-sample td {
+  color: rgba(240, 238, 238, 0.45);
+}
+
+.st-table tbody tr.is-small-sample img {
+  opacity: 0.5;
+}
+
+/* Narrow results area: drop the marked columns and tighten the cells. The sort note names a sorted column that has
+   dropped out. */
+.st-show-md,
+.st-show-sm {
+  display: none;
+}
+
+@container stats-results (max-width: 860px) {
+  .st-hide-md {
+    display: none;
+  }
+
+  .st-sort-note.st-show-md {
+    display: inline;
+  }
+
+  .ui-table.st-table th,
+  .ui-table.st-table td {
+    padding: 7px 8px;
+  }
+
+  .st-table .st-identity {
+    width: 34%;
+  }
+}
+
+@container stats-results (max-width: 600px) {
+  .st-hide-sm {
+    display: none;
+  }
+
+  .st-sort-note.st-show-sm {
+    display: inline;
+  }
+
+  .st-table {
+    font-size: 0.75rem;
+  }
+
+  .ui-table.st-table th,
+  .ui-table.st-table td {
+    padding: 6px 6px;
+  }
+
+  .st-table .st-rank {
+    width: 30px;
+  }
+
+  .st-table .st-identity {
+    width: 38%;
+  }
+
+  .st-name {
+    gap: 6px;
+  }
+}
+
+@container stats-results (max-width: 420px) {
+  .st-table .st-rank {
+    display: none;
+  }
+
+  .st-table .st-identity {
+    width: 42%;
+  }
+}
+
+/* Paging */
+.st-pager {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.st-pager-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.st-page-size {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.st-page-size .ui-input {
+  width: auto;
+  min-height: 32px;
+  padding: 4px 8px;
+  font-size: 0.875rem;
+}
+
+/* Loading */
+.st-bone-title {
+  width: 160px;
+  height: 34px;
+}
+
+.st-bone-tabs {
+  width: 240px;
+  height: 40px;
+}
+
+.st-bone-filters {
+  height: 62px;
+}
+
+.st-bone-table {
+  height: 480px;
+}
+
+@media (max-width: 860px) {
+  .st-field,
+  .st-field-search {
+    flex: 1 1 140px;
+    max-width: none;
+  }
+
+  .st-actions {
+    justify-content: flex-start;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .st-table-wrap {
+    transition: none;
+  }
+}

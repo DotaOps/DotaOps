@@ -128,6 +128,13 @@ class SecurityConfigTest {
     }
 
     @Test
+    void publicStatsEndpointWorksWithoutJwt() throws Exception {
+        mockMvc.perform(get("/api/public/stats/security-test"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.result").value("public stats"));
+    }
+
+    @Test
     void protectedEndpointRequiresJwt() throws Exception {
         mockMvc.perform(get("/api/me/security-test"))
                 .andExpect(status().isUnauthorized())
@@ -511,6 +518,11 @@ class SecurityConfigTest {
         @GetMapping("/api/public/analytics/security-test")
         Map<String, String> publicAnalytics() {
             return Map.of("result", "public analytics");
+        }
+
+        @GetMapping("/api/public/stats/security-test")
+        Map<String, String> publicStats() {
+            return Map.of("result", "public stats");
         }
     }
 

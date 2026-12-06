@@ -100,13 +100,15 @@ $env:DOTAOPS_REPLAY_LEAGUES = "19719"   # optional; empty loads every event of t
 
 ## Verify
 
-Three independent checks, each with exit code 0 when every value matches:
+Independent checks, each with exit code 0 when every value matches:
 
 | Script | Compares | Needs |
 | --- | --- | --- |
 | `recompute.py` | manifest and raw cache against the public (and optionally organizer) API | running backend (step 5) |
 | `recompute_db.py` | base tables and manifest against the `mv_*` analytics views | local database, read-only |
 | `recompute_advanced.py` | raw cache against the #170 advanced metric columns and the V42 game-page data | local database, read-only |
+| `recompute_picks.py` | raw cache against hero picks per team and player (public API) and picks and bans per team (`match_game_draft`) | running backend |
+| `recompute_stats.py` | manifest and raw cache against the public stats tables and filters (`/api/public/stats/*`) | running backend |
 
 ```powershell
 python -I tools/replay/recompute_db.py --season 2026
@@ -116,6 +118,16 @@ python -I tools/replay/recompute_db.py --season 2026
 in its docstring. A game without a known winner is left out of games, wins and losses, and a missing value is never
 read as zero. The unit tests of the scripts run with
 `python -I -m unittest discover -s tools/replay -p "test_*.py" -v` (database tests skip without the local stack).
+
+```powershell
+python -I tools/replay/recompute_stats.py --season 2026 --api http://127.0.0.1:8080
+```
+
+`recompute_stats.py` checks every field, the scope counts, the paging and the default order of the heroes, players
+and teams tables, and the filter lists, inside each tournament of the season with patch, position, team and
+`minGames` filters; its docstring has the rules. Scopes without a tournament run only when the API's unfiltered scope
+has exactly the season's games, or with `--unscoped` for a database that holds only the season. `--json <file>`
+writes every mismatch; an API that is not on this machine needs `--allow-remote-api`.
 
 ## Reset
 

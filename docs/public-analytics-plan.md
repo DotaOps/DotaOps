@@ -25,7 +25,7 @@ Agreed in a planning session on 6 December 2026. It adds public analytics, visib
 
 Defaults chosen without a separate decision, open to change:
 
-- **Routes:** `/statistika` (tabs Heroes, Players, Teams, Matches), `/statistika/tekme/[dotaMatchId]`, `/statistika/heroji/[slug]`, `/statistika/igralci/[profileId]`, `/statistika/ekipe/[slug]`. A "Stats" entry is added to the guest and the signed-in navigation. `/analitika` stays the private page; its visitor message links to `/statistika`.
+- **Routes** (base path decided 6 December 2026: `/stats`, not `/statistika`): `/stats` (tabs Heroes, Players, Teams, Matches), `/stats/matches/[dotaMatchId]`, `/stats/heroes/[slug]`, `/stats/players/[profileId]`, `/stats/teams/[slug]`. A "Stats" entry is added to the guest and the signed-in navigation. `/analitika` stays the private page; its visitor message links to `/stats`.
 - **Existing public endpoints stay.** `/api/public/analytics/*` keeps its shape, because the homepage, the tournament page and `recompute.py` use it. Only its public filter changes (decision 1).
 - **Live SQL, no materialized views or caches** unless the latency measurements ask for them (contract §21). Responses of finished tournaments get HTTP cache headers.
 - **No new frontend dependency.** The frontend has no chart library; the timeline is drawn as SVG.
@@ -58,7 +58,7 @@ Defaults chosen without a separate decision, open to change:
 
 Endpoint names are working names. All are `GET`, public, and return a dedicated DTO with an allowlist of fields.
 
-### 5.1 Stats tables (`/statistika`)
+### 5.1 Stats tables (`/stats`)
 
 `/api/public/stats/heroes`, `/players`, `/teams`.
 
@@ -78,7 +78,7 @@ Endpoint names are working names. All are `GET`, public, and return a dedicated 
 
 `/api/public/games`: newest first, paged. Each row has the Dota match id, tournament, stage and round, date, duration, both teams, the kill score, the winner, and the ten heroes with player names. Filters: tournament, team, player, hero, date range, patch. The tournament page's series rows get links to their games.
 
-### 5.3 Game page (`/statistika/tekme/[dotaMatchId]`)
+### 5.3 Game page (`/stats/matches/[dotaMatchId]`)
 
 `/api/public/games/{dotaMatchId}`.
 
@@ -142,7 +142,7 @@ Sizes are relative (S, M, L). Each phase has an exit check.
 | --- | --- | --- | --- |
 | 0. Rules and foundations | S | Contract amendments (section 10). The shared public predicate, also applied to the four existing endpoints (#171). Paging, sort allowlist, rate limit and cache headers for public responses. | Tests show that draft, archived and private tournaments and standalone games never reach a public response. `recompute.py` still matches on the season. |
 | 1. Data depth | L | Constants fetched into the cache. Catalogs and V42. Normalizer version 3. Reprocess the season. `recompute_advanced.py` extended to every new value. | All 905 games have the new values, the recompute matches, and the database size is recorded. |
-| 2. Tables | M | Three table endpoints. `/statistika` with the Heroes, Players and Teams tabs, filters, sorting, coloring and export. Navigation entries. | A guest sees the three tables, and their values match a recompute from the raw cache. |
+| 2. Tables | M | Three table endpoints. `/stats` with the Heroes, Players and Teams tabs, filters, sorting, coloring and export. Navigation entries. | A guest sees the three tables, and their values match a recompute from the raw cache. |
 | 3. Match list and game page | L | Games list. Game endpoint. Scoreboard, draft, items, vision, objectives. Timeline chart. Laning cards and table. Builds tabs. Links from the tournament page, compare history and team analytics. | Every replayed game opens for a guest, an unparsed game shows partial labels, and a non-public game answers 404. |
 | 4. Detail pages | M | Hero, player and team endpoints and pages. Links from every table and game page. | From any table row a guest reaches the page and its games. |
 | 5. Win probability | M | Training script, validation, model file, backend scoring, the line on the timeline, the method document. | Validation numbers are recorded, and the scoring check matches. |
@@ -172,6 +172,14 @@ Phase 1 comes before the pages because the hosted load depends on it, and becaus
   - The payload has no `deaths_log`; kills come from each player's `kills_log`, and the victim is the game's player on the killed hero. Kills of other units (Lone Druid's bear) are left out.
   - The patch is stored also for unparsed games, because OpenDota derives it from the start time.
   - No per-side death count for teamfights: OpenDota's `deaths` differs from the sum of the per-player deaths in 447 of 5,132 fights.
+
+### Phase 2 progress (6 December 2026)
+
+- **Endpoints.** `GET /api/public/stats/heroes`, `/players`, `/teams` and `/filters` (`PublicStatsController`, `PublicStatsRepository`), contract in [public-analytics-api.md](public-analytics-api.md). One query per table returns the scope, the row count and a sorted page; sort keys come from an allowlist, `size` is at most 200, and responses carry `Cache-Control: public, max-age=60`. The old `/api/public/analytics/*` endpoints are unchanged.
+- **Page.** `/stats` with the Heroes, Players and Teams tabs, open to guests (`route-access.ts`) and in the guest and signed-in navigation. Filters, sort, page and tab live in the URL (page numbers there start at 1; dates are UTC, the "To" day is included). The server renders the first table, so a shared link opens with its numbers. Cells are colored within the loaded page (fewer deaths and losses are better; names, positions and durations are not colored); rows under 5 games are dimmed and left out of the scale. Copy (TSV) and CSV export cover the loaded page; cells that start with `=`, `+`, `-` or `@` get a leading apostrophe. The frontend now has `npm test` (Node's own test runner with type stripping, no new dependency; `allowImportingTsExtensions` in `tsconfig.json`).
+- **Exit check.** A guest gets the three tables (checked in the browser and from the server-rendered page without cookies). `recompute_stats.py` (new) matches **190,422 of 190,422** values against the raw cache, inside each of the 8 tournaments with patch, position, team and `minGames` filters; [analytics-validation-results.md](analytics-validation-results.md) has the counts and the latency (p95 at most 52 ms locally). The backend suite passes (842 tests), the frontend type check, lint and unit tests (38) pass.
+- **Not done here.** The `HeroIcon` change ("use `iconUrl` first"): `hero-icon.tsx` has uncommitted work of another session, so the icons of the newest heroes still try the bundled picture first (a 404, then `iconUrl`). The season-wide recompute runs only on a database that holds just the season (`--unscoped`); the local one also holds about 170 public games left by test runs, which also show in the local tournament filter.
+- **Visitors and `/analitika`.** The private analytics page now links to `/stats`, but a logged-out visitor is sent to the login page before reaching it, so the link shows only to signed-in accounts without analytics.
 
 ## 9. Validation and evaluation
 
@@ -212,7 +220,6 @@ Phase 1 comes before the pages because the hosted load depends on it, and becaus
 
 | Decision | When |
 | --- | --- |
-| Route names (`/statistika` or `/stats`) | Start of phase 2 |
 | Lane verdict thresholds (how large a gold difference at minute 10 counts as won) | Phase 3, recorded in the metric dictionary |
 | Extra pro games for model training | Phase 5, only if the calibration on the season is poor |
 | An outbound OpenDota link on game pages | Phase 3; the default is no link |

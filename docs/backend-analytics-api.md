@@ -35,6 +35,10 @@ Stanje 4. 12. 2026 (benchmarki dodani 6. 12. 2026), preverjeno proti kontrolerje
 | `/api/public/analytics/heroes` | javno | `PublicAnalyticsController` | Javne hero metrike |
 | `/api/public/analytics/tournaments` | javno | `PublicAnalyticsController` | Javne metrike turnirjev |
 | `/api/public/analytics/tournaments/{tournamentId}` | javno | `PublicAnalyticsController` | Javne metrike enega turnirja |
+| `/api/public/stats/heroes` | javno | `PublicStatsController` | Javna tabela herojev, stran `/stats` ([public-analytics-api.md](public-analytics-api.md)) |
+| `/api/public/stats/players` | javno | `PublicStatsController` | Javna tabela igralcev |
+| `/api/public/stats/teams` | javno | `PublicStatsController` | Javna tabela ekip |
+| `/api/public/stats/filters` | javno | `PublicStatsController` | Vrednosti filtrov strani `/stats` |
 | `/api/organizer/lookups/tournaments` | `ORGANIZER`, `ADMIN` | `AnalyticsLookupController` | Upravljani turnirji |
 | `/api/me/lookups/teams` | `PLAYER` (service) | `AnalyticsLookupController` | Igralceve aktivne ekipe |
 | `/api/teams/{teamId}/lookups/players` | prijavljen | `AnalyticsLookupController` | Igralci ekipe |
@@ -292,6 +296,11 @@ zasebni turnirji ter standalone igre niso nikoli vkljuceni. `/tournaments/{tourn
 `404 NOT_FOUND`, tudi za turnir, ki ni javen. Tournament metrike in `mostPickedHeroes` stejejo samo odlocene igre.
 Replay sezone (vsi turnirji so javni in `finished`) je zato v celoti viden tudi tu; `recompute.py` v
 `tools/replay/` primerja prav te endpointe s surovim cache-om.
+
+`GET /api/public/stats/heroes`, `/players`, `/teams` in `/filters` (6. 12. 2026, faza 2 javne analitike) imajo
+svojo pogodbo v [public-analytics-api.md](public-analytics-api.md): isti nabor iger, filtri po turnirju, casu,
+patchu, ekipi in poziciji, razvrscanje in strani na strezniku ter `Cache-Control: public, max-age=60`. Stari
+endpointi zgoraj ostanejo nespremenjeni.
 
 Rate limit: vse `/api/public/**` poti skupaj dovolijo privzeto 600 zahtev na minuto in IP naslov
 (`DOTAOPS_PUBLIC_API_REQUESTS_PER_MINUTE`). Cez mejo je odgovor `429` s `code: RATE_LIMITED`, preden se izvede
