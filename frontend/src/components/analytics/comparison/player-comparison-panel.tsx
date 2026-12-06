@@ -226,7 +226,6 @@ export function PlayerComparisonPanel({
         ? `${analyticsGamesCount.toLocaleString("en-US")} analytics games`
         : "Current profile",
       nickname: currentProfile.nickname,
-      opendotaAccountId: currentProfile.opendotaAccountId,
       profileId: currentProfileId,
       teamId: currentPlayerMetric?.teamId ?? candidateTeamFilter ?? null,
       teamName: currentPlayerMetric?.teamName ?? null

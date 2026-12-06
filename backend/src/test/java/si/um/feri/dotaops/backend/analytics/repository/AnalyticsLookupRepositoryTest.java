@@ -41,7 +41,9 @@ class AnalyticsLookupRepositoryTest {
         assertThat(jdbcTemplate.sql).contains("p.role = 'player'::public.dotaops_user_role");
         assertThat(jdbcTemplate.sql).contains("lower(coalesce(p.display_name, '')) like ? escape");
         assertThat(jdbcTemplate.sql).contains("lower(coalesce(p.nickname, '')) like ? escape");
-        assertThat(jdbcTemplate.sql).contains("coalesce(p.opendota_account_id::text, '') like ? escape");
+        // An account id matches only in full, never as part of a longer number.
+        assertThat(jdbcTemplate.sql).contains("coalesce(p.opendota_account_id::text, '') = ?");
+        assertThat(jdbcTemplate.sql).doesNotContain("opendota_account_id::text, '') like");
         assertThat(jdbcTemplate.sql).contains("analytics_games_count desc");
         assertThat(jdbcTemplate.sql).contains("p.avatar_url");
         assertThat(jdbcTemplate.sql).contains("p.opendota_account_id");
@@ -57,7 +59,7 @@ class AnalyticsLookupRepositoryTest {
                         PROFILE_ID,
                         "%aegis%",
                         "%aegis%",
-                        "%aegis%",
+                        "aegis",
                         TOURNAMENT_ID,
                         TEAM_ID,
                         HERO_ID,
@@ -66,7 +68,6 @@ class AnalyticsLookupRepositoryTest {
                         "aegis",
                         "aegis",
                         "aegis",
-                        "aegis%",
                         "aegis%",
                         "aegis%",
                         10);
@@ -105,7 +106,6 @@ class AnalyticsLookupRepositoryTest {
                         "aegis ace",
                         "aegis ace",
                         "aegis ace",
-                        "aegis ace%",
                         "aegis ace%",
                         "aegis ace%",
                         5);

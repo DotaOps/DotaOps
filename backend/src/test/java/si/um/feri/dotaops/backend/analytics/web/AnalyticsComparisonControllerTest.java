@@ -161,7 +161,6 @@ class AnalyticsComparisonControllerTest {
                                 null,
                                 "Radiant Wolves",
                                 "https://cdn.example.test/avatar.png",
-                                123456789L,
                                 8,
                                 true,
                                 "8 imported analytics matches"))));
@@ -175,7 +174,7 @@ class AnalyticsComparisonControllerTest {
                 .andExpect(jsonPath("$.data.candidates[0].displayName").value("Aegis Ace"))
                 .andExpect(jsonPath("$.data.candidates[0].nickname").value("aegis_ace"))
                 .andExpect(jsonPath("$.data.candidates[0].avatarUrl").value("https://cdn.example.test/avatar.png"))
-                .andExpect(jsonPath("$.data.candidates[0].opendotaAccountId").value(123456789))
+                .andExpect(jsonPath("$.data.candidates[0].opendotaAccountId").doesNotExist())
                 .andExpect(jsonPath("$.data.candidates[0].analyticsGamesCount").value(8))
                 .andExpect(jsonPath("$.data.candidates[0].hasAnalyticsData").value(true))
                 .andExpect(jsonPath("$.data.candidates[0].label").value("8 imported analytics matches"))

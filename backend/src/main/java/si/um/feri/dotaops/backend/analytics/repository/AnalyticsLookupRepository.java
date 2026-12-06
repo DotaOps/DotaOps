@@ -129,7 +129,6 @@ public class AnalyticsLookupRepository {
         parameters.add(normalizedQuery);
         parameters.add(startsWithPattern);
         parameters.add(startsWithPattern);
-        parameters.add(startsWithPattern);
         parameters.add(limit);
 
         return jdbcTemplate.query(
@@ -165,8 +164,7 @@ public class AnalyticsLookupRepository {
                       or lower(coalesce(p.nickname, '')) = ?
                       or coalesce(p.opendota_account_id::text, '') = ? then 0
                     when lower(coalesce(p.display_name, '')) like ? escape '\\'
-                      or lower(coalesce(p.nickname, '')) like ? escape '\\'
-                      or coalesce(p.opendota_account_id::text, '') like ? escape '\\' then 1
+                      or lower(coalesce(p.nickname, '')) like ? escape '\\' then 1
                     else 2
                   end,
                   analytics_games_count desc,
@@ -196,7 +194,6 @@ public class AnalyticsLookupRepository {
         parameters.add(normalizedQuery);
         parameters.add(normalizedQuery);
         parameters.add(normalizedQuery);
-        parameters.add(startsWithPattern);
         parameters.add(startsWithPattern);
         parameters.add(startsWithPattern);
         parameters.add(limit);
@@ -232,8 +229,7 @@ public class AnalyticsLookupRepository {
                       or lower(coalesce(p.nickname, '')) = ?
                       or coalesce(p.opendota_account_id::text, '') = ? then 0
                     when lower(coalesce(p.display_name, '')) like ? escape '\\'
-                      or lower(coalesce(p.nickname, '')) like ? escape '\\'
-                      or coalesce(p.opendota_account_id::text, '') like ? escape '\\' then 1
+                      or lower(coalesce(p.nickname, '')) like ? escape '\\' then 1
                     else 2
                   end,
                   analytics_games_count desc,
@@ -548,7 +544,7 @@ public class AnalyticsLookupRepository {
 
         return "(lower(coalesce(p.display_name, '')) like ? escape '\\' "
                 + "or lower(coalesce(p.nickname, '')) like ? escape '\\' "
-                + "or coalesce(p.opendota_account_id::text, '') like ? escape '\\')";
+                + "or coalesce(p.opendota_account_id::text, '') = ?)";
     }
 
     private void addNameParameters(
@@ -566,7 +562,8 @@ public class AnalyticsLookupRepository {
 
         parameters.add(queryPattern);
         parameters.add(queryPattern);
-        parameters.add(queryPattern);
+        // An account id matches only in full: a partial match would let anyone find a player's id digit by digit.
+        parameters.add(normalizedQuery);
     }
 
     private String escapedLikePattern(String value) {

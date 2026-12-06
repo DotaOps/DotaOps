@@ -236,7 +236,6 @@ class AnalyticsComparisonServiceTest {
         assertThat(response.candidates()).hasSize(1);
         assertThat(response.candidates().getFirst().profileId()).isEqualTo(OTHER_PROFILE_ID);
         assertThat(response.candidates().getFirst().displayName()).isEqualTo("Aegis Ace");
-        assertThat(response.candidates().getFirst().opendotaAccountId()).isEqualTo(123456789L);
         assertThat(response.candidates().getFirst().analyticsGamesCount()).isEqualTo(12);
         assertThat(response.candidates().getFirst().hasAnalyticsData()).isTrue();
     }
@@ -311,7 +310,7 @@ class AnalyticsComparisonServiceTest {
                 new AnalyticsFilters(null, null, null, null, 10));
 
         assertThat(response.query()).isEqualTo("123456789");
-        assertThat(response.candidates().getFirst().opendotaAccountId()).isEqualTo(123456789L);
+        assertThat(response.candidates().getFirst().profileId()).isEqualTo(OTHER_PROFILE_ID);
     }
 
     @Test
