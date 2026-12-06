@@ -138,8 +138,8 @@ python -I tools/replay/recompute_games.py --season 2026 --api http://127.0.0.1:8
 `recompute_games.py` checks every field of every game page of the season (draft, objectives, scoreboard, items,
 vision, laning, builds, timeline and lane verdicts), the games list inside each tournament with its order, paging and
 filters, and the 404, 400 and cache answers. It also scores the win probability line of every full game page from
-the model file (`--model <file>`, a file inside the repository, default
-`backend/src/main/resources/analytics/win-probability/wp-2026-1.json`) as
+the model file (`--model <file>`, one of the model files in
+`backend/src/main/resources/analytics/win-probability/`, default `wp-2026-1.json`) as
 contract section 20 describes, in its own "win probability" area: the model version and the number of minutes must
 match exactly, and each value within 0.01; it prints the exact matches too (`win probability line: <within>/<values> within 0.01, <exact> exact`).
 A missing model file or a feature name it does not know stops the run. It uses the same scope rule and `--unscoped`

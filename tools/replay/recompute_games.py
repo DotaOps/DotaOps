@@ -102,7 +102,6 @@ from __future__ import annotations
 import argparse
 import json
 import math
-import os
 import re
 import sys
 import time
@@ -138,9 +137,8 @@ ABILITY_KEY = re.compile(r"[a-z0-9_]{1,120}")
 TALENT_PREFIX = "special_bonus_"
 EARLIEST = datetime.min.replace(tzinfo=timezone.utc)
 MAX_REPORTED_MISMATCHES = 10000
-REPO_ROOT = os.path.realpath(HERE.parent.parent)
-DEFAULT_MODEL = (HERE.parent.parent / "backend" / "src" / "main" / "resources" / "analytics" / "win-probability"
-                 / "wp-2026-1.json")
+MODEL_DIR = HERE.parent.parent / "backend" / "src" / "main" / "resources" / "analytics" / "win-probability"
+DEFAULT_MODEL = MODEL_DIR / "wp-2026-1.json"
 WIN_FEATURES = ("gold_lead", "xp_lead", "minute", "gold_lead_x_minute", "xp_lead_x_minute", "tower_lead",
                 "barracks_lead", "aegis")
 WIN_TOLERANCE = Decimal("0.01")
@@ -447,6 +445,15 @@ def win_model(data) -> WinModel:
             raise ValueError(f"features[{index}]: unknown feature {name!r} (known: {', '.join(WIN_FEATURES)})")
         pairs.append((name, model_number(entry.get("weight"), f"features[{index}].weight")))
     return WinModel(version=version, bias=model_number(data.get("bias"), "bias"), features=tuple(pairs))
+
+
+def shipped_model(choice: Path) -> Path | None:
+    """The model file in the backend's model folder that --model names, or None: only shipped models are checked."""
+    wanted = Path(choice).resolve()
+    for candidate in sorted(MODEL_DIR.glob("*.json")):
+        if candidate.resolve() == wanted:
+            return candidate
+    return None
 
 
 def load_win_model(path: Path) -> WinModel:
@@ -1176,7 +1183,7 @@ def main() -> int:
                              "list has exactly the season's games)")
     parser.add_argument("--cache", default=str(RawCache().root))
     parser.add_argument("--model", type=Path, default=DEFAULT_MODEL,
-                        help="win probability model file (default: the backend's wp-2026-1.json)")
+                        help="win probability model file in the backend's model folder (default: wp-2026-1.json)")
     parser.add_argument("--json", type=Path,
                         help="write the report here instead of reports/recompute-games-<season>.json")
     parser.add_argument("--show", type=int, default=30, help="mismatches to print (default 30)")
@@ -1194,19 +1201,13 @@ def main() -> int:
     if not manifest_path.exists():
         print(f"{manifest_path} does not exist; run manifest.py build first", file=sys.stderr)
         return 2
-    model_path = os.path.realpath(args.model)
-    try:
-        inside_repo = os.path.commonpath([REPO_ROOT, model_path]) == REPO_ROOT
-    except ValueError:  # another drive
-        inside_repo = False
-    if not inside_repo:
-        print(f"{args.model} is outside the repository; the model file must be under {REPO_ROOT}", file=sys.stderr)
-        return 2
-    if not os.path.isfile(model_path):
-        print(f"{args.model} does not exist; pass the win probability model file with --model", file=sys.stderr)
+    model_path = shipped_model(args.model)
+    if model_path is None:
+        print(f"{args.model} is not a model file in {MODEL_DIR}; pass one of the backend's model files with --model",
+              file=sys.stderr)
         return 2
     try:
-        model = load_win_model(Path(model_path))
+        model = load_win_model(model_path)
     except (OSError, ValueError) as error:  # unreadable, not JSON, or an unknown feature
         print(f"{args.model}: {error}", file=sys.stderr)
         return 2
