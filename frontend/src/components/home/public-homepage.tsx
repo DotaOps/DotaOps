@@ -8,9 +8,12 @@ import {
   Trophy
 } from "lucide-react";
 import Link from "next/link";
+import { HeroIcon } from "@/components/analytics/hero-icon";
 import { AnimatedHomepageBackground } from "@/components/home/animated-homepage-background";
 import { HeaderProfileLink } from "@/components/header-profile-link";
+import { TeamLogo } from "@/components/stats/team-logo";
 import type { PublicHomepageData } from "@/lib/homepage-data";
+import { homepagePreviewCards, type HomePreviewCard } from "@/lib/homepage-preview";
 import type { Tournament } from "@/lib/types";
 
 function formatCount(value: number | null) {
@@ -38,20 +41,61 @@ function formatDate(value: string | null | undefined) {
   return `${month} ${day}, ${year}, ${hour}:${minute} UTC`;
 }
 
-function formatDuration(seconds: number | null) {
-  if (seconds === null) {
-    return "No data";
-  }
-
-  const minutes = Math.round(seconds / 60);
-  return `${minutes} min`;
-}
-
 function statusLabel(status: Tournament["status"]) {
   return status
     .split("_")
     .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
     .join(" ");
+}
+
+function PreviewMedia({ media }: Readonly<{ media: HomePreviewCard["media"] }>) {
+  switch (media.kind) {
+    case "hero":
+      return <HeroIcon iconUrl={media.imageUrl} name={media.name} size={54} />;
+    case "team":
+      return <TeamLogo logoUrl={media.logoUrl} name={media.name} size={54} />;
+    case "duration":
+      return (
+        <span aria-hidden="true" className="public-preview-glyph">
+          <Clock size={26} />
+        </span>
+      );
+  }
+}
+
+function PreviewCard({ card }: Readonly<{ card: HomePreviewCard }>) {
+  const body = (
+    <>
+      <span className="public-preview-media">
+        <PreviewMedia media={card.media} />
+      </span>
+      <span className="public-preview-text">
+        <span className="public-preview-label">{card.label}</span>
+        <strong className="public-preview-title">{card.title}</strong>
+        {card.note ? (
+          <span className="public-preview-note">{card.note}</span>
+        ) : (
+          <dl className="public-preview-stats">
+            {card.stats.map((stat) => (
+              <div key={stat.label}>
+                <dt>{stat.label}</dt>
+                <dd>{stat.value}</dd>
+              </div>
+            ))}
+          </dl>
+        )}
+      </span>
+      {card.href ? <ArrowRight aria-hidden="true" className="public-preview-arrow" size={16} /> : null}
+    </>
+  );
+
+  return card.href ? (
+    <Link className="public-preview-card" href={card.href}>
+      {body}
+    </Link>
+  ) : (
+    <article className="public-preview-card">{body}</article>
+  );
 }
 
 function registrationLabel(tournament: Tournament) {
@@ -96,30 +140,12 @@ export function PublicHomepage({
     }
   ];
   const featuredList = homepageData.featuredTournaments.slice(0, 6);
-  const analyticsHighlights = [
-    {
-      label: "Top hero",
-      value: homepageData.topHeroPreview?.localizedName ?? "No data",
-      meta: homepageData.topHeroPreview
-        ? `${homepageData.topHeroPreview.gamesPlayed} games | ${homepageData.topHeroPreview.winRate.toFixed(1)}% win rate`
-        : "Hero analytics will appear after match imports."
-    },
-    {
-      label: "Top team metric",
-      value: homepageData.topTeamPreview?.teamName ?? "No data",
-      meta: homepageData.topTeamPreview
-        ? `${homepageData.topTeamPreview.gamesPlayed} games | ${homepageData.topTeamPreview.winRate.toFixed(1)}% win rate`
-        : "Team insights will appear after tournament matches are available."
-    },
-    {
-      label: "Average duration",
-      value: formatDuration(homepageData.averageDurationSeconds),
-      meta:
-        homepageData.averageDurationSeconds === null
-          ? "Tournament duration metrics are not available yet."
-          : "Based on processed public match results."
-    }
-  ];
+  const previewCards = homepagePreviewCards({
+    analyzedGames: homepageData.analyzedMatchesCount,
+    averageGameSeconds: homepageData.averageDurationSeconds,
+    topHero: homepageData.topHeroPreview,
+    topTeam: homepageData.topTeamPreview
+  });
 
   return (
     <div className="public-home">
@@ -288,19 +314,25 @@ export function PublicHomepage({
             </div>
 
             <div className="public-analytics-panel">
-              <h2>
-                <BarChart3 size={22} /> Analytics Preview
-              </h2>
+              <div className="public-preview-head">
+                <h2>
+                  <BarChart3 size={22} /> Analytics Preview
+                </h2>
+                {homepageData.hasAnalyticsData ? (
+                  <Link className="public-preview-more" href="/stats">
+                    Open stats <ArrowRight size={15} />
+                  </Link>
+                ) : null}
+              </div>
               {homepageData.hasAnalyticsData ? (
-                <div className="public-analytics-preview public-analytics-preview-premium">
-                  {analyticsHighlights.map((item) => (
-                    <article className="public-glass-card" key={item.label}>
-                      <span>{item.label}</span>
-                      <h3>{item.value}</h3>
-                      <p>{item.meta}</p>
-                    </article>
-                  ))}
-                </div>
+                <>
+                  <p className="public-preview-scope">All public tournament games, as on the stats pages.</p>
+                  <div className="public-preview-list">
+                    {previewCards.map((card) => (
+                      <PreviewCard card={card} key={card.key} />
+                    ))}
+                  </div>
+                </>
               ) : (
                 <article className="public-empty-card public-empty-card-compact">
                   <h3>Analytics will appear after tournament matches are available.</h3>
