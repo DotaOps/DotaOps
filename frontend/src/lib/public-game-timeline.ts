@@ -98,6 +98,9 @@ export const TIMELINE_MARGIN_LEFT = 58;
 const MARGIN_RIGHT = 14;
 const TOP_PADDING = 6;
 const AXIS_HEIGHT = 24;
+/** The plot's height in chart units; the win probability chart uses the same, so the two charts match. */
+export const TIMELINE_PLOT_HEIGHT = 210;
+export const TIMELINE_COMPACT_PLOT_HEIGHT = 150;
 const LANE_GAP = 4;
 const KILL_PITCH = 9;
 export const KILL_RADIUS = 4;
@@ -324,7 +327,7 @@ export function buildTimelineChart(
   const radiantObjectivesLane = lane(radiantObjectives.count, OBJECTIVE_PITCH);
   const radiantKillsLane = lane(radiantKills.count, KILL_PITCH);
   const plotTop = cursor + 2;
-  const plotBottom = plotTop + (options.compact ? 150 : 210);
+  const plotBottom = plotTop + (options.compact ? TIMELINE_COMPACT_PLOT_HEIGHT : TIMELINE_PLOT_HEIGHT);
   cursor = plotBottom + LANE_GAP + 2;
   const direKillsLane = lane(direKills.count, KILL_PITCH);
   const direObjectivesLane = lane(direObjectives.count, OBJECTIVE_PITCH);

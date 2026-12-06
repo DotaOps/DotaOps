@@ -68,11 +68,15 @@ describe("buildWinProbabilityChart", () => {
     assert.equal(chart.areaPath.split("Z").length - 1, 1);
   });
 
-  it("is shorter on a narrow chart", () => {
+  it("has the lead chart's plot height, shorter on a narrow chart", () => {
     const { line } = game();
-    const wide = buildWinProbabilityChart(line, leadChart());
-    const narrow = buildWinProbabilityChart(line, leadChart(343, true), { compact: true });
+    const lead = leadChart();
+    const narrowLead = leadChart(343, true);
+    const wide = buildWinProbabilityChart(line, lead);
+    const narrow = buildWinProbabilityChart(line, narrowLead, { compact: true });
 
+    assert.equal(wide.plot.bottom - wide.plot.top, lead.plot.bottom - lead.plot.top);
+    assert.equal(narrow.plot.bottom - narrow.plot.top, narrowLead.plot.bottom - narrowLead.plot.top);
     assert.equal(narrow.width, 343);
     assert.ok(narrow.height < wide.height);
     assert.ok(narrow.points.every((point) => point.x <= narrow.plot.right));
