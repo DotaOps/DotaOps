@@ -23,13 +23,13 @@ Stanje 4. 12. 2026 (benchmarki dodani 6. 12. 2026), preverjeno proti kontrolerje
 | `/api/me/team/analytics` | `PLAYER` | `MeAnalyticsController` | Analitika trenutne ekipe |
 | `POST /api/me/match-imports/recent` | `PLAYER` | `MeMatchImportController` | "Import my recent matches" (vrne `202`) |
 | `/api/me/match-imports` | `PLAYER` | `MeMatchImportController` | Seznam igralcevih lastnih importov |
-| `/api/teams/{teamId}/analytics` | `PLAYER`, `ORGANIZER`, `ADMIN` | `TeamAnalyticsController` | Team Analytics V1 (#169) |
-| `/api/teams/{teamId}/benchmarks` | `PLAYER`, `ORGANIZER`, `ADMIN` | `TeamAnalyticsController` | Benchmarki po poziciji (#165) |
-| `/api/organizer/analytics` | `ORGANIZER`, `ADMIN` | `OrganizerAnalyticsController` | Pregled upravljanih turnirjev |
-| `/api/organizer/tournaments/{tournamentId}/analytics` | `ORGANIZER`, `ADMIN` | `OrganizerAnalyticsController` | Analitika enega turnirja |
-| `/api/analytics/compare/teams` | prijavljen | `AnalyticsComparisonController` | Compare V2, ekipa proti ekipi (#167) |
-| `/api/analytics/compare/players` | prijavljen | `AnalyticsComparisonController` | Compare V2, igralec proti igralcu (#167) |
-| `/api/analytics/compare/players/candidates` | prijavljen | `AnalyticsComparisonController` | Iskanje kandidatov za primerjavo |
+| `/api/teams/{teamId}/analytics` | `PLAYER`, `ADMIN` | `TeamAnalyticsController` | Team Analytics V1 (#169) |
+| `/api/teams/{teamId}/benchmarks` | `PLAYER`, `ADMIN` | `TeamAnalyticsController` | Benchmarki po poziciji (#165) |
+| `/api/organizer/analytics` | `ADMIN` | `OrganizerAnalyticsController` | Pregled turnirjev |
+| `/api/organizer/tournaments/{tournamentId}/analytics` | `ADMIN` | `OrganizerAnalyticsController` | Analitika enega turnirja |
+| `/api/analytics/compare/teams` | `PLAYER`, `ADMIN` | `AnalyticsComparisonController` | Compare V2, ekipa proti ekipi (#167) |
+| `/api/analytics/compare/players` | `PLAYER`, `ADMIN` | `AnalyticsComparisonController` | Compare V2, igralec proti igralcu (#167) |
+| `/api/analytics/compare/players/candidates` | `PLAYER`, `ADMIN` | `AnalyticsComparisonController` | Iskanje kandidatov za primerjavo |
 | `/api/public/analytics/players` | javno | `PublicAnalyticsController` | Javne metrike igralcev |
 | `/api/public/analytics/teams` | javno | `PublicAnalyticsController` | Javne metrike ekip |
 | `/api/public/analytics/heroes` | javno | `PublicAnalyticsController` | Javne hero metrike |
@@ -254,8 +254,8 @@ Team Analytics V1 (spodaj).
 igralcev in delitev po turnirjih. Steje samo application-linked igre (nikoli standalone), igralca pa
 za ekipo, za katero je igral v tisti igri, zato sprememba rosterja ne prepise zgodovine.
 
-Dostop: `ROLE_PLAYER` samo za aktivnega clana ali kapetana te ekipe; `ROLE_ORGANIZER` in `ROLE_ADMIN`
-samo z obveznim `tournamentId` turnirja, ki ga upravljata (brez njega `400`, tuj turnir `403`).
+Dostop: `ROLE_PLAYER` samo za aktivnega clana ali kapetana te ekipe; `ROLE_ADMIN` samo z obveznim
+`tournamentId` (brez njega `400`). `ROLE_ORGANIZER` dobi `403` (od 6. 12. 2026 organizer nima analitike).
 Filtri: `from`, `to`, `tournamentId`, `heroId`. Polna pogodba je v
 [team-analytics-api.md](team-analytics-api.md).
 
@@ -263,9 +263,10 @@ Filtri: `from`, `to`, `tournamentId`, `heroId`. Polna pogodba je v
 
 `GET /api/organizer/analytics`
 
-Dostop: `ROLE_ORGANIZER` ali `ROLE_ADMIN`.
+Dostop: samo `ROLE_ADMIN` (od 6. 12. 2026; organizer dobi `403`, pot ohrani predpono `/api/organizer`, ki jo klice
+admin analytics stran).
 
-Vrne realne count agregate za organizerjeve manageable turnirje. `tournamentId`, `teamId`,
+Vrne realne count agregate za vse turnirje. `tournamentId`, `teamId`,
 `from` in `to` se uporabijo tam, kjer imajo realen vir. `profileId` in `heroId` se
 uporabita pri match/import agregatih, kjer obstajajo `match_players` podatki.
 
@@ -273,7 +274,7 @@ uporabita pri match/import agregatih, kjer obstajajo `match_players` podatki.
 
 `GET /api/organizer/tournaments/{tournamentId}/analytics`
 
-Dostop: organizer/admin, ki lahko upravlja podani turnir.
+Dostop: samo `ROLE_ADMIN` (od 6. 12. 2026; organizer dobi `403`).
 
 Path `tournamentId` je avtoritativen. Ce query `tournamentId` ali `tournament_id`
 nasprotuje path vrednosti, backend vrne `400 BAD_REQUEST`.
@@ -391,7 +392,8 @@ Oba compare endpointa vrneta `summary`, da UI ve, ali sta strani sploh primerlji
   - `INSUFFICIENT_DATA`: vsaj ena stran ima manj kot `minimumGames` iger (5),
   - `COMPARABLE`: obe strani dosezeta minimum.
 - `summary.message`: kratek opis stanja (angleski UI tekst).
-- `summary.scope`: `kind` (`ADMIN`, `MANAGED_TOURNAMENT`, `SHARED_TEAM`, `PUBLIC`),
+- `summary.scope`: `kind` (`ADMIN`, `SHARED_TEAM`, `PUBLIC`; `MANAGED_TOURNAMENT` je bil organizerjev scope do
+  6. 12. 2026),
   `accessScope`, `teamId`, `tournamentId`, `description`.
 - `summary.sideA` / `summary.sideB`: `series` (`A`/`B`), `id`, `name`, `state`
   (`EMPTY`, `INSUFFICIENT_DATA`, `OK`), `eligibleGames`, `minimumGames`,
@@ -425,7 +427,7 @@ tournaments`). Standalone igre niso vkljucene.
 Dostop:
 
 - admin: protected agregati,
-- organizer: zahteva `tournamentId` in `canManage(tournamentId)`,
+- organizer: `403` (od 6. 12. 2026 organizer nima analitike),
 - player: public-safe primerjava (javni turnirji, isti predikat kot javna analitika), ce je clan ene od
   primerjanih ekip,
   sicer `403`.
@@ -465,7 +467,7 @@ Query parametri:
 Dostop:
 
 - admin: protected agregati,
-- organizer: zahteva `tournamentId` in `canManage(tournamentId)`,
+- organizer: `403` (od 6. 12. 2026 organizer nima analitike),
 - player: protected agregati samo, ce sta primerjana igralca v isti aktivni ekipi kot
   trenutni igralec, in samo iz iger, odigranih za to skupno ekipo (backend vsili
   `teamId` skupne ekipe; tuja ekipa v `teamId` ne odpre protected scope-a). Ce si
@@ -512,7 +514,7 @@ najvec `20`).
 Dostop sledi pravilom primerjave:
 
 - admin: vsi analizirani igralci,
-- organizer: zahteva `tournamentId` turnirja, ki ga upravlja,
+- organizer: `403` (od 6. 12. 2026),
 - player z `teamId` svoje aktivne ekipe: soigralci iz te ekipe,
 - player brez tega: analizirani igralci v public-safe scope-u (brez filtra `teamId`),
 - ostali: `403`.
@@ -526,9 +528,8 @@ Response: `query`, `exactMatch`, `ambiguous`, `candidates`.
 
 - `401 UNAUTHORIZED`: manjkajoc ali neveljaven JWT/Steam session za protected route.
 - `403 FORBIDDEN`: uporabnik nima role ali scope pravic.
-- `400 BAD_REQUEST`: `from > to`, enaka primerjana igralca/ekipi, manjkajoc
-  organizer `tournamentId` pri primerjavi, neskladen path/query `tournamentId` ali
-  `profileId`/`teamId` pri team primerjavi.
+- `400 BAD_REQUEST`: `from > to`, enaka primerjana igralca/ekipi, neskladen path/query
+  `tournamentId` ali `profileId`/`teamId` pri team primerjavi.
 - `404 NOT_FOUND`: primerjana ekipa ali profil ne obstaja.
 
 ## Migracija in indeksi
@@ -545,8 +546,9 @@ import filtre in active roster lookup:
 
 - Match history v role-based `/api/me/...` endpointih ostaja empty-state, dokler ni
   locen produktni dogovor za prikaz osebne zgodovine tekem.
-- Organizer comparison brez `tournamentId` je zavrnjen, da ne bi endpoint po nesreci
-  agregiral podatkov iz turnirjev, ki niso v organizerjevem scope-u.
+- Organizer od 6. 12. 2026 nima analitike (`403` na team, benchmark, compare in organizer analytics endpointih;
+  Spring pravilo in servis). Ostanejo mu samo lookupi (`/api/organizer/lookups/tournaments`,
+  `/api/teams/{teamId}/lookups/players`), ki vrnejo imena, ne statistike.
 - Podatki so odvisni od normaliziranih `match_players`, `match_games`, `matches` in
   `match_imports` vrstic. Ce import ni zakljucen ali igralci niso povezani s profili,
   agregati ostanejo prazni/default.

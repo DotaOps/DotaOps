@@ -41,8 +41,8 @@ import si.um.feri.dotaops.backend.tournament.repository.TournamentRepository;
 /**
  * Team Analytics V1 (#169): one team's results, form, series, hero pool, player contributions and tournament splits,
  * from application-linked games only. Players are counted for the team they played for in each game, so a roster
- * change does not rewrite history. Members read their own team; organizers read a team only inside a tournament they
- * manage (docs/analytics-source-and-scope.md, section 9).
+ * change does not rewrite history. Members read their own team; admins read a team inside one tournament; organizers
+ * get no analytics (docs/analytics-source-and-scope.md, section 9).
  */
 @Service
 public class TeamAnalyticsService {
@@ -157,7 +157,10 @@ public class TeamAnalyticsService {
                 tournaments(games, series));
     }
 
-    /** The member or organizer path for {@code team}; also used by the team benchmarks (#165). */
+    /**
+     * The member path, or the admin path inside one tournament (access label {@code organizer}), for {@code team}; also
+     * used by the team benchmarks (#165). Organizers get no analytics (6 December 2026).
+     */
     String authorize(Team team, AnalyticsFilters filters) {
         AuthenticatedActor actor = currentUserProvider.requireActor();
         if (actor.role() == ProfileRole.PLAYER) {
@@ -167,7 +170,7 @@ public class TeamAnalyticsService {
             }
             return ACCESS_MEMBER;
         }
-        if (actor.role() == ProfileRole.ORGANIZER || actor.role() == ProfileRole.ADMIN) {
+        if (actor.role() == ProfileRole.ADMIN) {
             if (filters.tournamentId() == null) {
                 throw new BadRequestException("Choose a tournament to view team analytics.");
             }

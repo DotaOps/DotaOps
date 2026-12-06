@@ -115,8 +115,6 @@ function scopeLabel(kind: string) {
   switch (kind) {
     case "SHARED_TEAM":
       return "Shared team";
-    case "MANAGED_TOURNAMENT":
-      return "Managed tournament";
     case "ADMIN":
       return "Admin";
     default:

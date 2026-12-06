@@ -57,9 +57,9 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/api/auth/steam/**").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/auth/steam/logout").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/auth/steam/link").authenticated()
-                        .requestMatchers(HttpMethod.GET,
-                                "/api/analytics/compare/**",
-                                "/api/teams/*/lookups/players").authenticated()
+                        // Analytics are for players and admins; organizers run tournaments and get none (6 Dec 2026).
+                        .requestMatchers(HttpMethod.GET, "/api/analytics/compare/**").hasAnyRole("PLAYER", "ADMIN")
+                        .requestMatchers(HttpMethod.GET, "/api/teams/*/lookups/players").authenticated()
                         .requestMatchers(HttpMethod.GET,
                                 "/api/teams/*/invitations",
                                 "/api/teams/*/join-requests",
@@ -102,10 +102,10 @@ public class SecurityConfig {
                                 "/api/me/match-imports").hasRole("PLAYER")
                         .requestMatchers(HttpMethod.POST, "/api/me/match-imports/recent").hasRole("PLAYER")
                         .requestMatchers(HttpMethod.GET, "/api/teams/*/analytics", "/api/teams/*/benchmarks")
-                                .hasAnyRole("PLAYER", "ORGANIZER", "ADMIN")
+                                .hasAnyRole("PLAYER", "ADMIN")
                         .requestMatchers(HttpMethod.GET,
                                 "/api/organizer/analytics",
-                                "/api/organizer/tournaments/*/analytics").hasAnyRole("ORGANIZER", "ADMIN")
+                                "/api/organizer/tournaments/*/analytics").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.POST, "/api/match-imports").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.POST, "/api/match-imports/*/retry").hasAnyRole("ORGANIZER", "ADMIN")
                         .requestMatchers(HttpMethod.GET, "/api/match-imports/**").authenticated()

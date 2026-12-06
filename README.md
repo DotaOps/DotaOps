@@ -97,6 +97,8 @@ npm run e2e
 
 Ce spremenljivke niso nastavljene, Cypress uporabi lokalne demo-seed vrednosti iz `frontend/cypress.config.ts`. Te fallback vrednosti so namenjene samo lokalnemu demo okolju.
 
+Admin racuna seed nima, zato se admin testi (primerjava ekip v admin analitiki) preskocijo, dokler ne nastavite `$env:CYPRESS_DEMO_ADMIN_EMAIL`. Organizer od 6. 12. 2026 nima analitike.
+
 Za interaktivni Cypress runner:
 
 ```powershell

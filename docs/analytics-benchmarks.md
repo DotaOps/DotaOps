@@ -51,8 +51,8 @@ rounded to a whole number, and `medianValue` = median of `raw`. Fewer than 5 gam
 winner, exactly ten player rows, a played-at time (`match_games.started_at`, else `matches.started_at`), a duration,
 and a position with confidence `medium` or `high` (`low` and missing positions are left out, plan section 5).
 
-**Readable tournaments.** Organizer path: the one managed tournament (`tournamentId` is required, as in Team
-Analytics). Member path: the chosen tournament if it is public or the team played in it; without a tournament, every
+**Readable tournaments.** Admin path: the one chosen tournament (`tournamentId` is required, as in Team Analytics;
+organizers get `403` since 6 December 2026). Member path: the chosen tournament if it is public or the team played in it; without a tournament, every
 public tournament plus every tournament the team played in.
 
 **Cohort member.** One player at one position over the eligible rows in scope, with at least 5 games there. A player

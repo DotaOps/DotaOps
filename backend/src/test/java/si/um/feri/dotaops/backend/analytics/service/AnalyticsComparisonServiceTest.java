@@ -25,7 +25,6 @@ import si.um.feri.dotaops.backend.auth.domain.ProfileRole;
 import si.um.feri.dotaops.backend.auth.service.CurrentUserProvider;
 import si.um.feri.dotaops.backend.common.error.BadRequestException;
 import si.um.feri.dotaops.backend.common.error.ResourceNotFoundException;
-import si.um.feri.dotaops.backend.tournament.repository.TournamentRepository;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -36,6 +35,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 class AnalyticsComparisonServiceTest {
@@ -53,13 +53,11 @@ class AnalyticsComparisonServiceTest {
     private final AnalyticsQueryService analyticsQueryService = mock(AnalyticsQueryService.class);
     private final AnalyticsComparisonRepository comparisonRepository = mock(AnalyticsComparisonRepository.class);
     private final AnalyticsLookupRepository lookupRepository = mock(AnalyticsLookupRepository.class);
-    private final TournamentRepository tournamentRepository = mock(TournamentRepository.class);
     private final CurrentUserProvider currentUserProvider = mock(CurrentUserProvider.class);
     private final AnalyticsComparisonService service = new AnalyticsComparisonService(
             analyticsQueryService,
             comparisonRepository,
             lookupRepository,
-            tournamentRepository,
             currentUserProvider);
 
     @BeforeEach
@@ -425,48 +423,31 @@ class AnalyticsComparisonServiceTest {
     }
 
     @Test
-    void organizerCandidateLookupRequiresManageableTournament() {
-        when(currentUserProvider.requireActor()).thenReturn(actor(ProfileRole.ORGANIZER));
-        when(tournamentRepository.canManage(TOURNAMENT_ID, CURRENT_PROFILE_ID, false)).thenReturn(false);
-
-        assertThatThrownBy(() -> service.playerComparisonCandidates(
-                "Carry",
-                new AnalyticsFilters(TOURNAMENT_ID, null, null, null, 10)))
-                .isInstanceOf(AccessDeniedException.class)
-                .hasMessage("Only tournament organizers can compare private tournament analytics.");
-    }
-
-    @Test
-    void organizerComparisonRequiresTournamentScope() {
+    void organizerCannotCompareTeamsEvenInsideAManagedTournament() {
+        // Organizers run tournaments and get no analytics (6 December 2026); Spring rejects them first.
         when(currentUserProvider.requireActor()).thenReturn(actor(ProfileRole.ORGANIZER));
 
         assertThatThrownBy(() -> service.compareTeams(
                 TEAM_A_ID,
                 TEAM_B_ID,
-                new AnalyticsFilters(null, null, null, null, 10)))
-                .isInstanceOf(BadRequestException.class)
-                .hasMessage("Organizer comparisons require tournamentId.");
+                new AnalyticsFilters(TOURNAMENT_ID, null, null, null, 10)))
+                .isInstanceOf(AccessDeniedException.class)
+                .hasMessage("You cannot compare these teams.");
+        verifyNoInteractions(analyticsQueryService, comparisonRepository);
     }
 
     @Test
-    void organizerCanCompareTeamsInsideManagedTournamentUsingProtectedScope() {
+    void organizerCannotComparePlayersOrSearchCandidates() {
         when(currentUserProvider.requireActor()).thenReturn(actor(ProfileRole.ORGANIZER));
-        when(tournamentRepository.canManage(TOURNAMENT_ID, CURRENT_PROFILE_ID, false)).thenReturn(true);
-        when(analyticsQueryService.recentMatchesForTeams(eq(TEAM_A_ID), eq(TEAM_B_ID), any(), eq(false)))
-                .thenReturn(List.of());
+        AnalyticsFilters filters = new AnalyticsFilters(TOURNAMENT_ID, null, null, null, 10);
 
-        var response = service.compareTeams(
-                TEAM_A_ID,
-                TEAM_B_ID,
-                new AnalyticsFilters(TOURNAMENT_ID, null, null, null, 10));
-
-        assertThat(response.filters().accessScope()).isEqualTo("protected");
-        assertThat(response.summary().scope().kind()).isEqualTo("MANAGED_TOURNAMENT");
-        assertThat(response.summary().scope().tournamentId()).isEqualTo(TOURNAMENT_ID);
-        verify(analyticsQueryService).teamAggregateMetrics(eq(TEAM_A_ID), any(), eq(false));
-        verify(analyticsQueryService).teamAggregateMetrics(eq(TEAM_B_ID), any(), eq(false));
-        verify(comparisonRepository).findTeamHeroMetrics(
-                eq(TEAM_A_ID), eq(TEAM_B_ID), argThat(f -> TOURNAMENT_ID.equals(f.tournamentId())), eq(false));
+        assertThatThrownBy(() -> service.comparePlayers(OTHER_PROFILE_ID, THIRD_PROFILE_ID, filters))
+                .isInstanceOf(AccessDeniedException.class)
+                .hasMessage("You cannot compare these players.");
+        assertThatThrownBy(() -> service.playerComparisonCandidates("Carry", filters))
+                .isInstanceOf(AccessDeniedException.class)
+                .hasMessage("You cannot search player comparison candidates.");
+        verifyNoInteractions(analyticsQueryService, comparisonRepository);
     }
 
     @Test

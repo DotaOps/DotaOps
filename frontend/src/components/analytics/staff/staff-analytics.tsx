@@ -63,7 +63,7 @@ const STAFF_TABS: readonly AnalyticsTabItem<StaffAnalyticsTab>[] = [
   { id: "public", label: "Public" }
 ];
 
-/** Organizer and admin analytics keep only the time filter; team and tournament are chosen inside the tabs. */
+/** Admin analytics keeps only the time filter; team and tournament are chosen inside the tabs. */
 function timeOnly(filters: AnalyticsUrlFilters): AnalyticsUrlFilters {
   return { ...filters, teamId: null, tournamentId: null };
 }
@@ -82,10 +82,10 @@ function publicSummaryOf(snapshot: AnalyticsSnapshot) {
 }
 
 /**
- * Organizer and admin analytics. The shell (header, tabs, time filter) matches the player view; the tab content is
- * the existing organizer workspace, loaded per tab.
+ * Admin analytics over every tournament; organizers get no analytics (6 December 2026). The shell (header, tabs, time
+ * filter) matches the player view; the tab content is loaded per tab.
  */
-export function StaffAnalytics({ mode }: Readonly<{ mode: "admin" | "organizer" }>) {
+export function StaffAnalytics() {
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const searchKey = searchParams.toString();
@@ -123,7 +123,7 @@ export function StaffAnalytics({ mode }: Readonly<{ mode: "admin" | "organizer" 
     }
   }, [canonicalQuery, pathname, searchKey]);
 
-  const organizer = useAnalyticsResource({
+  const overview = useAnalyticsResource({
     enabled: tab === "overview",
     errorMessage: analyticsErrorMessage,
     key: filtersKey,
@@ -143,7 +143,7 @@ export function StaffAnalytics({ mode }: Readonly<{ mode: "admin" | "organizer" 
 
     try {
       setRefreshResult(await refreshAnalyticsAdmin());
-      organizer.reload();
+      overview.reload();
     } catch (error) {
       setRefreshError(analyticsErrorMessage(error));
     } finally {
@@ -153,7 +153,7 @@ export function StaffAnalytics({ mode }: Readonly<{ mode: "admin" | "organizer" 
 
   function refresh() {
     if (tab === "overview") {
-      organizer.reload();
+      overview.reload();
     } else if (tab === "public") {
       publicAggregate.reload();
     }
@@ -177,11 +177,11 @@ export function StaffAnalytics({ mode }: Readonly<{ mode: "admin" | "organizer" 
     }
 
     if (tab === "overview") {
-      if (organizer.status === "error") {
-        return <PanelError message={organizer.error ?? "Analytics unavailable."} onRetry={organizer.reload} />;
+      if (overview.status === "error") {
+        return <PanelError message={overview.error ?? "Analytics unavailable."} onRetry={overview.reload} />;
       }
 
-      if (!organizer.data) {
+      if (!overview.data) {
         return <PanelLoading label="Loading analytics" />;
       }
     }
@@ -189,11 +189,9 @@ export function StaffAnalytics({ mode }: Readonly<{ mode: "admin" | "organizer" 
     return (
       <OrganizerRoleAnalyticsPanel
         activeTab={tab}
-        analytics={organizer.data}
+        analytics={overview.data}
         appliedFilters={appliedFilters}
-        canRefreshAnalytics={mode === "admin"}
         isRefreshing={isRefreshing}
-        mode={mode}
         onRefreshAnalytics={refreshAnalytics}
         onTournamentDrilldownChange={setTournamentDrilldown}
         refreshResult={refreshResult}
@@ -211,7 +209,7 @@ export function StaffAnalytics({ mode }: Readonly<{ mode: "admin" | "organizer" 
             Refresh
           </button>
         }
-        subtitle={mode === "admin" ? "All tournaments on DotaOps." : "Tournaments you manage."}
+        subtitle="All tournaments on DotaOps."
         title="Analytics"
       />
       {refreshError ? <p className="ui-alert ui-alert-error" role="alert">{refreshError}</p> : null}
@@ -270,9 +268,7 @@ function OrganizerRoleAnalyticsPanel({
   activeTab,
   analytics,
   appliedFilters,
-  canRefreshAnalytics,
   isRefreshing,
-  mode,
   onRefreshAnalytics,
   onTournamentDrilldownChange,
   refreshResult,
@@ -282,9 +278,7 @@ function OrganizerRoleAnalyticsPanel({
   /** Null outside the overview tab, which is the only one that reads it. */
   analytics: OrganizerAnalyticsResponse | null;
   appliedFilters: AnalyticsFilters;
-  canRefreshAnalytics: boolean;
   isRefreshing: boolean;
-  mode: "admin" | "organizer";
   onRefreshAnalytics: () => Promise<void>;
   onTournamentDrilldownChange: (analytics: OrganizerTournamentAnalyticsResponse | null) => void;
   refreshResult: AnalyticsRefreshResult | null;
@@ -312,7 +306,7 @@ function OrganizerRoleAnalyticsPanel({
         />
         <AnalyticsEmptyBlock
           title="No tournament drilldown selected."
-          detail="Open the Tournament Drilldown tab and load a managed tournament before comparing teams."
+          detail="Open the Tournament Drilldown tab and load a tournament before comparing teams."
         />
       </section>
     );
@@ -325,20 +319,16 @@ function OrganizerRoleAnalyticsPanel({
   return (
     <section className="analytics-terminal-panel analytics-data-panel ops-panel">
       <SectionHeader
-        eyebrow={mode === "admin" ? "Admin analytics" : "Organizer analytics"}
-        title={mode === "admin" ? "Global Analytics Overview" : "Organizer Operations Overview"}
-        description={
-          mode === "admin"
-            ? "Admin/global analytics counts from the organizer analytics endpoint."
-            : "Operational analytics scoped to tournaments you can manage."
-        }
+        eyebrow="Admin analytics"
+        title="Global Analytics Overview"
+        description="Counts across every tournament on DotaOps."
       />
       <section className="analytics-telemetry-grid">
         <TelemetryCard
           icon={Trophy}
           label="Tournaments"
           value={countMetricValue(analytics.tournaments)}
-          delta={mode === "admin" ? "global scope" : "managed workspace"}
+          delta="global scope"
           tone="cyan"
         />
         <TelemetryCard
@@ -384,7 +374,7 @@ function OrganizerRoleAnalyticsPanel({
       analytics.processedMatchGames === 0 &&
       analytics.importJobs === 0 ? (
         <AnalyticsEmptyBlock
-          title="No organizer analytics yet."
+          title="No tournament analytics yet."
           detail="Create or publish tournaments and import match data to populate this role-specific overview."
         />
       ) : null}
@@ -392,30 +382,28 @@ function OrganizerRoleAnalyticsPanel({
         <strong>Tournament-level analytics are available in the Tournament Drilldown tab.</strong>
         <p>Team comparison uses the selected tournament analytics response and stays scoped to available official data.</p>
       </div>
-      {canRefreshAnalytics ? (
-        <section className="analytics-admin-panel ops-panel">
-          <SectionHeader
-            eyebrow="Admin operation"
-            title="Analytics Refresh"
-            description="Refreshes official analytics aggregates. This action is only visible to admin accounts."
-            action={
-              <button className="button ops-button-primary" disabled={isRefreshing} onClick={() => void onRefreshAnalytics()} type="button">
-                <RefreshCw size={16} />
-                {isRefreshing ? "Refreshing..." : "Refresh Analytics Engine"}
-              </button>
-            }
-          />
-          {refreshResult ? (
-            <div className="analytics-refresh-result">
-              <span className="ops-badge">{refreshResult.status}</span>
-              <strong>{refreshResult.message}</strong>
-              <p className="ops-mono">
-                {refreshResult.durationMs === null ? "Duration unavailable" : `${refreshResult.durationMs}ms`}
-              </p>
-            </div>
-          ) : null}
-        </section>
-      ) : null}
+      <section className="analytics-admin-panel ops-panel">
+        <SectionHeader
+          eyebrow="Admin operation"
+          title="Analytics Refresh"
+          description="Refreshes official analytics aggregates."
+          action={
+            <button className="button ops-button-primary" disabled={isRefreshing} onClick={() => void onRefreshAnalytics()} type="button">
+              <RefreshCw size={16} />
+              {isRefreshing ? "Refreshing..." : "Refresh Analytics Engine"}
+            </button>
+          }
+        />
+        {refreshResult ? (
+          <div className="analytics-refresh-result">
+            <span className="ops-badge">{refreshResult.status}</span>
+            <strong>{refreshResult.message}</strong>
+            <p className="ops-mono">
+              {refreshResult.durationMs === null ? "Duration unavailable" : `${refreshResult.durationMs}ms`}
+            </p>
+          </div>
+        ) : null}
+      </section>
     </section>
   );
 }
@@ -472,7 +460,7 @@ function OrganizerTournamentDrilldown({
     const cleanTournamentId = tournamentId.trim();
 
     if (!cleanTournamentId) {
-      setError("Select a tournament to load organizer tournament analytics.");
+      setError("Select a tournament to load its analytics.");
       onAnalyticsChange(null);
       return;
     }
@@ -499,8 +487,8 @@ function OrganizerTournamentDrilldown({
     <section className="analytics-terminal-panel analytics-data-panel analytics-drilldown-panel ops-panel">
       <SectionHeader
         eyebrow="Tournament analytics drilldown"
-        title="Organizer Tournament Scope"
-        description="Load analytics for one managed tournament. This uses the existing organizer tournament analytics endpoint."
+        title="Tournament Scope"
+        description="Load analytics for one tournament."
       />
       <form
         className="analytics-drilldown-form"
@@ -529,12 +517,12 @@ function OrganizerTournamentDrilldown({
         <button className="button ops-button-primary" disabled={isLoading} type="submit">
           {isLoading ? "Loading..." : "Apply drilldown"}
         </button>
-        <p className="ops-mono">Uses your manageable tournament lookup.</p>
+        <p className="ops-mono">Lists every tournament on DotaOps.</p>
       </form>
       {!isLoadingLookups && tournamentLookups.length === 0 && !error ? (
         <AnalyticsEmptyBlock
-          title="No manageable tournaments found."
-          detail="Tournament analytics drilldown becomes available after you create or manage a tournament."
+          title="No tournaments found."
+          detail="The drilldown becomes available once a tournament exists."
         />
       ) : null}
       {isSlowLoading ? <p className="analytics-slow-query">Still loading analytics...</p> : null}
@@ -558,7 +546,7 @@ function OrganizerTournamentAnalyticsView({
           icon={DatabaseZap}
           label="Games processed"
           value={countMetricValue(analytics.gamesProcessed)}
-          delta="organizer tournament"
+          delta="this tournament"
           tone="cyan"
         />
         <TelemetryCard
@@ -598,7 +586,7 @@ function OrganizerTournamentAnalyticsView({
           <SectionHeader
             eyebrow="Top teams"
             title="Analyzed Teams"
-            description="Team rows returned by the organizer tournament analytics endpoint."
+            description="Teams with analyzed games in this tournament."
           />
           <TeamMatrix teams={analytics.topTeams} />
         </div>

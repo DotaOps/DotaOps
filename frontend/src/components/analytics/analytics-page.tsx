@@ -76,9 +76,23 @@ export function AnalyticsPage({
   switch (role) {
     case "player":
       return <PlayerAnalytics initialMe={initialMe} profile={state.profile} />;
-    case "organizer":
     case "admin":
-      return <StaffAnalytics mode={role} />;
+      return <StaffAnalytics />;
+    case "organizer":
+      return (
+        <div className="ui-page ui-page-wide an-page">
+          <PageHeader title="Analytics" />
+          <EmptyState
+            action={
+              <Link className="ui-button ui-button-primary ui-button-sm" href="/organizator">
+                Open organizer
+              </Link>
+            }
+            detail="Organizer accounts run tournaments, so they don't get player analytics. Hero, player and team stats of public tournaments are on the public stats pages."
+            title="Analytics are for player accounts."
+          />
+        </div>
+      );
     case "visitor":
       return (
         <div className="ui-page ui-page-wide an-page">
@@ -89,7 +103,7 @@ export function AnalyticsPage({
                 Open public stats
               </Link>
             }
-            detail="Analytics are available for player, organizer and admin accounts. Hero, player and team stats of public tournaments are open to everyone."
+            detail="Analytics are available for player and admin accounts. Hero, player and team stats of public tournaments are open to everyone."
             title="Analytics aren't available for this account."
           />
         </div>

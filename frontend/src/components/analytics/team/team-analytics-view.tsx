@@ -52,7 +52,7 @@ export function teamAnalyticsErrorMessage(error: unknown) {
       case 401:
         return "Your session expired. Sign in again.";
       case 403:
-        return "You can only see analytics for your own team, or for teams in tournaments you manage.";
+        return "You can only see analytics for your own team.";
       case 404:
         return "This team no longer exists.";
       default:

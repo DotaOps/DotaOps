@@ -47,7 +47,7 @@ export function OrganizerDashboardView({ dashboard }: { dashboard: MeOrganizerDa
           <h1>Dashboard</h1>
           <nav aria-label="Organizer shortcuts" className="dash-header-links">
             <Link href="/turnirji">Public tournaments</Link>
-            <Link href="/analitika">Analytics</Link>
+            <Link href="/stats">Public stats</Link>
           </nav>
         </header>
 

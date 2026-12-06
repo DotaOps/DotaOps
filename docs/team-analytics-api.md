@@ -10,10 +10,11 @@ the backend and the frontend build against.
 
 - **Member path** (`ROLE_PLAYER`): the actor must be an active member (`team_members.is_active`) or the captain of
   `teamId`. Any other player gets `403`. Captaincy gives no rights to other teams.
-- **Organizer path** (`ROLE_ORGANIZER`, `ROLE_ADMIN`): `tournamentId` is required (`400` without it), and the actor
-  must manage that tournament (organizer or `owner`/`organizer` staff; admins always). The numbers are limited to that
-  tournament. A tournament the actor does not manage is `403`.
-- Signed out is `401`; an unknown team is `404`; an unknown tournament on the organizer path is `404`.
+- **Admin path** (`ROLE_ADMIN`): `tournamentId` is required (`400` without it), and the numbers are limited to that
+  tournament. The response keeps the access label `organizer` from when organizers had this path.
+- **Organizers** (`ROLE_ORGANIZER`) get `403` since 6 December 2026: they run tournaments and get no analytics, not
+  even for a tournament they manage.
+- Signed out is `401`; an unknown team is `404`; an unknown tournament on the admin path is `404`.
 
 ### Filters
 

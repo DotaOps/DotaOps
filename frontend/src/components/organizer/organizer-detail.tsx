@@ -146,7 +146,7 @@ export function OrganizerDetail({
   ];
 
   return (
-    <div className="ui-page org">
+    <div className="ui-page ui-page-full org">
       <a className="ui-link org-back" href="/organizator" onClick={onBack}>
         <ArrowLeft aria-hidden="true" size={14} /> All tournaments
       </a>

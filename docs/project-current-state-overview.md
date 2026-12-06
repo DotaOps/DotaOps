@@ -472,7 +472,7 @@ Outbox je trajen DB zapis. Trenutni dogodki so submission, approval, rejection i
 | Match import | organizer/admin create in retry |
 | Heroji | admin sync |
 | Analitika | admin refresh |
-| Organizer analitika | `GET /api/organizer/analytics`, `GET /api/organizer/tournaments/{id}/analytics` |
+| Turnirska analitika (samo admin od 6. 12. 2026) | `GET /api/organizer/analytics`, `GET /api/organizer/tournaments/{id}/analytics` |
 | Audit | admin list |
 | Outbox | admin process |
 

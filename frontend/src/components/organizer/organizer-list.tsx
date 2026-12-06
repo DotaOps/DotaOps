@@ -45,7 +45,7 @@ export function OrganizerList({
   const totalPending = Object.values(pendingById).reduce((sum, count) => sum + count, 0);
 
   return (
-    <div className="ui-page org">
+    <div className="ui-page ui-page-full org">
       <PageHeader
         actions={
           <button className="ui-button ui-button-primary" onClick={onCreate} type="button">
