@@ -28,7 +28,10 @@ function teamAnalytics(state: "EMPTY" | "OK", overrides: Json = {}): Json {
 
   return {
     asOf: "2026-12-04T17:00:00Z",
-    coverage: { games: empty ? 0 : 21, missingPlayedAt: 0, series: empty ? 0 : 8, unknownOutcome: 0, unlinkedPlayerRows: 0 },
+    coverage: {
+      games: empty ? 0 : 21, incompleteGames: 0, missingPlayedAt: 0, series: empty ? 0 : 8, unknownOutcome: 0,
+      unlinkedPlayerRows: 0
+    },
     form: empty
       ? { games: 0, losses: 0, results: [], winRate: null, wins: 0 }
       : { games: 10, losses: 6, results: ["L", "L", "W", "W", "L", "L", "L", "W", "W", "L"], winRate: 40, wins: 4 },
@@ -104,6 +107,22 @@ describe("team analytics", () => {
     cy.get('[data-testid="team-players"]').contains("tr", "Boxi").should("not.contain", "Former");
     cy.get('[data-testid="team-hero-pool"]').should("contain", "Hoodwink");
     cy.get('[data-testid="team-series"]').should("contain", "vs Team Falcons 2–1").and("contain", "Won");
+  });
+
+  it("says which games are left out of a partial picture", () => {
+    const partial = teamAnalytics("OK", {
+      coverage: { games: 21, incompleteGames: 2, missingPlayedAt: 0, series: 8, unknownOutcome: 1, unlinkedPlayerRows: 0 },
+      state: "PARTIAL"
+    });
+    cy.intercept("GET", TEAM_ANALYTICS_URL, { body: { data: partial } }).as("teamAnalytics");
+    login(demoPlayerEmail);
+    cy.visit("/analitika?tab=team");
+
+    cy.wait("@teamAnalytics", { timeout: 30_000 });
+    cy.contains("Some games are left out.")
+      .parent()
+      .should("contain", "1 game has no result yet")
+      .and("contain", "2 games are missing player data");
   });
 
   it("sends the time and tournament filters and shows an empty state", () => {

@@ -15,8 +15,8 @@ import si.um.feri.dotaops.backend.analytics.domain.TeamPlayerFact;
 
 /**
  * The population behind Team Analytics V1 (#169): application-linked, non-cancelled games in which at least one
- * player row carries the team's id. Standalone games never count. The time range is applied by the service, so it
- * can count the games it could not place in time.
+ * player row carries the team's id. Standalone games never count. The time range and the ten-row rule (#170) are
+ * applied by the service, so it can count the games it left out.
  */
 @Repository
 public class TeamAnalyticsRepository {
@@ -59,7 +59,9 @@ public class TeamAnalyticsRepository {
                   case when m.team_a_id = ? then m.score_b when m.team_b_id = ? then m.score_a end as score_against,
                   case
                     when m.status = 'finished' and m.winner_team_id is not null then m.winner_team_id = ?
-                  end as series_won
+                  end as series_won,
+                  (select count(*) from public.match_players lineup where lineup.match_game_id = mg.id)::integer
+                    as player_rows
                 from public.match_games mg
                 join public.matches m on m.id = mg.match_id
                 join public.tournaments t on t.id = m.tournament_id
@@ -88,7 +90,8 @@ public class TeamAnalyticsRepository {
                         resultSet.getObject("best_of", Integer.class),
                         resultSet.getObject("score_for", Integer.class),
                         resultSet.getObject("score_against", Integer.class),
-                        resultSet.getObject("series_won", Boolean.class)),
+                        resultSet.getObject("series_won", Boolean.class),
+                        resultSet.getInt("player_rows")),
                 parameters.toArray());
     }
 

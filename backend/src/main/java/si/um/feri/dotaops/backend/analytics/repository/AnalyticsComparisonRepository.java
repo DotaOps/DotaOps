@@ -14,6 +14,7 @@ import si.um.feri.dotaops.backend.analytics.domain.AnalyticsFilters;
 import si.um.feri.dotaops.backend.analytics.domain.ComparisonSideCoverage;
 import si.um.feri.dotaops.backend.analytics.domain.TeamHeroMetrics;
 
+import static si.um.feri.dotaops.backend.analytics.repository.AnalyticsRepository.COMPLETE_GAME;
 import static si.um.feri.dotaops.backend.analytics.repository.AnalyticsRepository.ROW_OUTCOME_JOIN;
 import static si.um.feri.dotaops.backend.analytics.repository.AnalyticsRepository.filteredWhere;
 import static si.um.feri.dotaops.backend.analytics.repository.AnalyticsRepository.tournamentVisibilityCondition;
@@ -82,7 +83,10 @@ public class AnalyticsComparisonRepository {
                 .findFirst();
     }
 
-    /** Games of one team in the comparison scope. Empty only when the team does not exist. */
+    /**
+     * Games of one team in the comparison scope, complete games only (as in team metrics). Empty only when the team
+     * does not exist.
+     */
     public Optional<ComparisonSideCoverage> findTeamCoverage(
             UUID teamId,
             AnalyticsFilters filters,
@@ -113,7 +117,7 @@ public class AnalyticsComparisonRepository {
                         """ + APPLICATION_ROWS + """
                           where""" + tournamentVisibilityCondition(publicOnly) + """
                             and mp.team_id = tm.id
-                        """ + queryParts.sql() + """
+                        """ + " and " + COMPLETE_GAME + queryParts.sql() + """
                         ) c on true
                         where tm.id = ?
                         """,
@@ -159,7 +163,7 @@ public class AnalyticsComparisonRepository {
                   where""" + tournamentVisibilityCondition(publicOnly) + """
                     and outcome.won is not null
                     and mp.team_id in (?, ?)
-                """ + queryParts.sql() + """
+                """ + " and " + COMPLETE_GAME + queryParts.sql() + """
                 ),
                 team_games as (
                   select team_id, count(distinct game_key)::integer as team_games

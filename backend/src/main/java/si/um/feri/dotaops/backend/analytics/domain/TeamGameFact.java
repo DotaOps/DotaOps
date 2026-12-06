@@ -22,6 +22,15 @@ public record TeamGameFact(
         Integer bestOf,
         Integer seriesScoreFor,
         Integer seriesScoreAgainst,
-        Boolean seriesWon
+        Boolean seriesWon,
+        int playerRows
 ) {
+
+    /** Player rows of a complete game: five a side. */
+    public static final int FULL_LINEUP = 10;
+
+    /** All ten player rows are present; only such a game counts in team metrics (#170). */
+    public boolean complete() {
+        return playerRows == FULL_LINEUP;
+    }
 }

@@ -34,7 +34,14 @@ public record TeamAnalyticsResponse(
     ) {
     }
 
-    public record Coverage(int games, int series, int unknownOutcome, int missingPlayedAt, int unlinkedPlayerRows) {
+    public record Coverage(
+            int games,
+            int series,
+            int unknownOutcome,
+            int missingPlayedAt,
+            int unlinkedPlayerRows,
+            int incompleteGames
+    ) {
     }
 
     public record Summary(

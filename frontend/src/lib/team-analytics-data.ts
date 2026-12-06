@@ -73,6 +73,8 @@ export interface TeamAnalytics {
   asOf: string | null;
   coverage: {
     games: number | null;
+    /** Decided games without all ten player rows, left out of every figure (#170). */
+    incompleteGames: number | null;
     missingPlayedAt: number | null;
     series: number | null;
     unknownOutcome: number | null;
@@ -168,6 +170,7 @@ export function mapTeamAnalytics(value: unknown): TeamAnalytics {
     asOf: text(value.asOf),
     coverage: {
       games: count(coverage.games),
+      incompleteGames: count(coverage.incompleteGames),
       missingPlayedAt: count(coverage.missingPlayedAt),
       series: count(coverage.series),
       unknownOutcome: count(coverage.unknownOutcome),
