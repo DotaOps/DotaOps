@@ -21,7 +21,7 @@ Agreed in a planning session on 6 December 2026. It adds public analytics, visib
 | 6 | Player game lists | A player's games in public tournaments are public facts | The contract says public player analytics is "aggregate only" (§12). It gets an amendment: the list covers public tournament games only, never standalone or private-tournament games. |
 | 7 | Timing | Built before the hosted demo load (decided 6 December 2026) | The remaining hosted-demo steps of the analytics plan wait until phase 6 of this plan. |
 | 8 | Win probability | Our own logistic-regression model on the net worth and XP lead, trained on the replayed season | OpenDota has no such value. The line is labeled as a DotaOps estimate, with a method document and validation numbers. |
-| 9 | New stored data | One migration (V40) and normalizer version 3; the season is reprocessed from the raw cache | No OpenDota match calls. Five small constants files are fetched once (section 6). |
+| 9 | New stored data | One migration (V42; V40 and V41 are database security fixes for #145) and normalizer version 3; the season is reprocessed from the raw cache | No OpenDota match calls. Five small constants files are fetched once (section 6). |
 
 Defaults chosen without a separate decision, open to change:
 
@@ -84,12 +84,12 @@ Endpoint names are working names. All are `GET`, public, and return a dedicated 
 
 | Section | Content | Data |
 | --- | --- | --- |
-| Header | teams and logos, kill score, winner, duration, date, tournament, stage, series strip, patch | stored, patch from V40 |
+| Header | teams and logos, kill score, winner, duration, date, tournament, stage, series strip, patch | stored, patch from V42 |
 | Draft | picks and bans in order, per side | stored |
-| Scoreboard | per side: hero, player, position, lane, level, K/D/A, last hits, denies, GPM, XPM, net worth, hero damage, tower damage, healing, final items, totals row | stored, item catalog from V40 |
-| Timeline | net worth and XP advantage per minute, win probability line, teamfight bands, kill markers, objective markers per side | V40, section 7 |
-| Laning | first blood; one card per map lane with each side's heroes, net worth at 10 and the difference, and a verdict; a per-player table with net worth at 5 and 10, last hits and denies at 10, kills and deaths at 10, hero damage at 10, lane efficiency, and the difference from that hero's own average | stored and V40 |
-| Builds | Items tab: purchases in time order and the final build. Abilities tab: skill order by level | V40, both catalogs |
+| Scoreboard | per side: hero, player, position, lane, level, K/D/A, last hits, denies, GPM, XPM, net worth, hero damage, tower damage, healing, final items, totals row | stored, item catalog from V42 |
+| Timeline | net worth and XP advantage per minute, win probability line, teamfight bands, kill markers, objective markers per side | V42, section 7 |
+| Laning | first blood; one card per map lane with each side's heroes, net worth at 10 and the difference, and a verdict; a per-player table with net worth at 5 and 10, last hits and denies at 10, kills and deaths at 10, hero damage at 10, lane efficiency, and the difference from that hero's own average | stored and V42 |
+| Builds | Items tab: purchases in time order and the final build. Abilities tab: skill order by level | V42, both catalogs |
 | Vision and support | wards placed and destroyed, camps stacked, stun time | stored |
 
 ### 5.4 Detail pages
@@ -102,7 +102,7 @@ Endpoint names are working names. All are `GET`, public, and return a dedicated 
 
 Endpoints: `/api/public/stats/heroes/{heroId}`, `/players/{profileId}`, `/teams/{teamId}`. The game lists reuse `/api/public/games` with a filter. The team page reuses the Team Analytics rules (a player counts for the team on their player row).
 
-## 6. New stored data (V40, normalizer version 3)
+## 6. New stored data (V42, normalizer version 3)
 
 | Where | What | Source field |
 | --- | --- | --- |
@@ -141,7 +141,7 @@ Sizes are relative (S, M, L). Each phase has an exit check.
 | Phase | Size | Work | Exit check |
 | --- | --- | --- | --- |
 | 0. Rules and foundations | S | Contract amendments (section 10). The shared public predicate, also applied to the four existing endpoints (#171). Paging, sort allowlist, rate limit and cache headers for public responses. | Tests show that draft, archived and private tournaments and standalone games never reach a public response. `recompute.py` still matches on the season. |
-| 1. Data depth | L | Constants fetched into the cache. Catalogs and V40. Normalizer version 3. Reprocess the season. `recompute_advanced.py` extended to every new value. | All 905 games have the new values, the recompute matches, and the database size is recorded. |
+| 1. Data depth | L | Constants fetched into the cache. Catalogs and V42. Normalizer version 3. Reprocess the season. `recompute_advanced.py` extended to every new value. | All 905 games have the new values, the recompute matches, and the database size is recorded. |
 | 2. Tables | M | Three table endpoints. `/statistika` with the Heroes, Players and Teams tabs, filters, sorting, coloring and export. Navigation entries. | A guest sees the three tables, and their values match a recompute from the raw cache. |
 | 3. Match list and game page | L | Games list. Game endpoint. Scoreboard, draft, items, vision, objectives. Timeline chart. Laning cards and table. Builds tabs. Links from the tournament page, compare history and team analytics. | Every replayed game opens for a guest, an unparsed game shows partial labels, and a non-public game answers 404. |
 | 4. Detail pages | M | Hero, player and team endpoints and pages. Links from every table and game page. | From any table row a guest reaches the page and its games. |
@@ -158,11 +158,11 @@ Phase 1 comes before the pages because the hosted load depends on it, and becaus
 - **Contract amendments.** Done in [analytics-source-and-scope.md](analytics-source-and-scope.md) (§4.3, §12, §16.3, §22), [security-and-role-model.md](security-and-role-model.md) (§11, §12) and [backend-analytics-api.md](backend-analytics-api.md). The rest of section 10 belongs to later phases.
 - **Exit check.** `AnalyticsEdgeCaseIntegrationTest` shows that games of draft, archived and private tournaments and standalone games reach none of the public metrics, the public compare scope or the candidate search; the backend suite passes (800 tests). On the season, `recompute.py` matches 12,505 of 12,505 values and `recompute_picks.py` 26,384 of 26,384; the pick check went over the limit once and went on after the wait.
 - **Client address.** `X-Forwarded-For` and `X-Real-IP` count only from a trusted proxy (`DOTAOPS_TRUSTED_PROXIES`, loopback by default), read from the right, so a client can no longer pick a fresh address. A frontend server with no fixed address (Vercel) names the visitor in `X-DotaOps-Client-IP` with the shared key `DOTAOPS_PROXY_KEY`. The key is set on both sides only for that setup and is a hosted-demo step. The same rule now covers the Steam login and import limits.
-- **Left open.** In the database, `private.can_read_tournament` and the V24 `v_*` views still check only `is_public` (#145, in its own session).
+- **Database side (#145).** V40 adds the same status rule to `private.can_read_tournament` and the public `v_*` views; V41 takes the analytics views and the `mv_*` views off the Data API for `anon` and `authenticated`. Phase 1 therefore uses V42.
 
 ## 9. Validation and evaluation
 
-- **Recompute:** the Python scripts read only the raw cache and the manifest, and compare with the public API: every table value, every game page value and the new V40 values. Counts must match exactly, means after the documented rounding.
+- **Recompute:** the Python scripts read only the raw cache and the manifest, and compare with the public API: every table value, every game page value and the new V42 values. Counts must match exactly, means after the documented rounding.
 - **Edge cases** (integration tests): an unparsed game, nine participants, an unknown winner, a cancelled game, an unlinked player, a game with no draft, a private or draft tournament, and a standalone game requested by its Dota match id.
 - **Latency:** `tools/replay/latency.py` gets the new endpoints; p50 and p95 are measured locally and on the hosted project.
 - **Cypress:** a guest spec per page. No login is needed.
@@ -174,14 +174,14 @@ Phase 1 comes before the pages because the hosted load depends on it, and becaus
 | --- | --- |
 | [analytics-source-and-scope.md](analytics-source-and-scope.md) | §4.3: rows for the public game page and the public detail pages. §12: a game of a public tournament and a player's list of such games are public; standalone games never. §16.3 and §22: the public-lifecycle gap is closed. |
 | [security-and-role-model.md](security-and-role-model.md) | §11: the public match row names the game page; a note on the public player game list. §12: paging and rate limits are in place. |
-| [analytics-metric-dictionary.md](analytics-metric-dictionary.md) | The V40 columns and tables, the lane verdict rule, kill events, and the null rules. |
+| [analytics-metric-dictionary.md](analytics-metric-dictionary.md) | The V42 columns and tables, the lane verdict rule, kill events, and the null rules. |
 | [backend-analytics-api.md](backend-analytics-api.md) | The new endpoints in the inventory. |
 | New: `public-analytics-api.md` | The contract of the public stats and games endpoints. |
 | New: `analytics-win-probability.md` | The model: inputs, training data, validation and limits. |
 | [analytics-validation-results.md](analytics-validation-results.md) | New recompute counts, latency and model numbers. |
-| [hosted-demo.md](hosted-demo.md) | Size after V40 and the new load order. |
+| [hosted-demo.md](hosted-demo.md) | Size after V42 and the new load order. |
 | [analytics-data-plan.md](analytics-data-plan.md) | Phase 5 note: the hosted load now follows this plan. |
-| [AGENTS.md](../AGENTS.md) | A V40 section next to the V39 one. |
+| [AGENTS.md](../AGENTS.md) | A V42 section next to the V39 one. |
 | [tools/replay/README.md](../tools/replay/README.md) | Constants in the cache and the new recompute checks. |
 
 ## 11. Not copied from datdota
