@@ -9,6 +9,7 @@ import { AnalyticsFilterBar, AnalyticsTabs, type AnalyticsTabItem, type FilterOp
 import { PlayerComparisonPanel } from "@/components/analytics/comparison/player-comparison-panel";
 import { OwnImportNotices, OwnImportsSection } from "@/components/analytics/personal/own-match-imports-panel";
 import { formatPlayedAt, personalAnalyticsErrorMessage } from "@/components/analytics/personal/personal-analytics-format";
+import { PersonalBenchmarksPanel } from "@/components/analytics/benchmarks/benchmark-panels";
 import { PersonalFormPanel } from "@/components/analytics/personal/personal-form-panel";
 import { SnapshotLists, SnapshotSummary } from "@/components/analytics/personal/personal-snapshot-panel";
 import { HeroesTab } from "@/components/analytics/player/heroes-tab";
@@ -236,6 +237,7 @@ export function PlayerAnalytics({
           <>
             <SnapshotSummary resource={snapshot} />
             <PersonalFormPanel resource={form} />
+            <PersonalBenchmarksPanel />
             <SnapshotLists resource={snapshot} />
             {/* On Me the filters sit just above the imports, after the numbers they change. */}
             <Section description="Change which games the numbers above count." title="Filters">

@@ -153,7 +153,8 @@ public class TeamAnalyticsService {
                 tournaments(games, series));
     }
 
-    private String authorize(Team team, AnalyticsFilters filters) {
+    /** The member or organizer path for {@code team}; also used by the team benchmarks (#165). */
+    String authorize(Team team, AnalyticsFilters filters) {
         AuthenticatedActor actor = currentUserProvider.requireActor();
         if (actor.role() == ProfileRole.PLAYER) {
             UUID profileId = actor.requireProfileId();

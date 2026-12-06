@@ -1,5 +1,6 @@
 "use client";
 
+import { TeamBenchmarksPanel } from "@/components/analytics/benchmarks/benchmark-panels";
 import { HeroIcon } from "@/components/analytics/hero-icon";
 import {
   formatCount,
@@ -349,5 +350,12 @@ export function TeamAnalyticsView({
     return <PanelLoading label="Loading team analytics" />;
   }
 
-  return <TeamAnalyticsContent analytics={resource.data} title={title} />;
+  return (
+    <>
+      <TeamAnalyticsContent analytics={resource.data} title={title} />
+      {resource.data.state === "EMPTY" ? null : (
+        <TeamBenchmarksPanel enabled={enabled} filters={filters} teamId={teamId} />
+      )}
+    </>
+  );
 }
