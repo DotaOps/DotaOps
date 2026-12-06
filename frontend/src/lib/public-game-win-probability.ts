@@ -1,12 +1,19 @@
 import type { GameWinProbability } from "./public-game-data";
 import { EM_DASH, formatGameClock } from "./public-game-format.ts";
-import { minuteX, type TimelineChart, type TimelineTick } from "./public-game-timeline.ts";
+import {
+  minuteX,
+  TIMELINE_COMPACT_PLOT_HEIGHT,
+  TIMELINE_PLOT_HEIGHT,
+  type TimelineChart,
+  type TimelineTick
+} from "./public-game-timeline.ts";
 
 /**
  * The win probability strip under the game's lead chart (docs/public-analytics-api.md section 20): Radiant's estimated
  * chance to win at each minute on a 0–100 % scale, above the 50 % line when Radiant is favored and below it when Dire
- * is. It takes the lead chart's width and minute axis, so a minute has the same x in both charts. A DotaOps model, not
- * a Valve or OpenDota value, and the page says so. Pure, so it is unit-tested directly.
+ * is. It takes the lead chart's width, minute axis and plot height, so a minute has the same x in both charts and the
+ * two plots are the same size. A DotaOps model, not a Valve or OpenDota value, and the page says so. Pure, so it is
+ * unit-tested directly.
  */
 
 export interface WinProbabilityPoint {
@@ -39,8 +46,6 @@ export type WinProbabilityAxis = Pick<TimelineChart, "maxMinute" | "plot" | "wid
 
 const TOP_PADDING = 8;
 const AXIS_HEIGHT = 24;
-const PLOT_HEIGHT = 96;
-const COMPACT_PLOT_HEIGHT = 72;
 /** Grid lines; only the ends and the middle are labeled. */
 const Y_VALUES = [100, 75, 50, 25, 0];
 
@@ -93,7 +98,7 @@ export function buildWinProbabilityChart(
   options: { compact?: boolean } = {}
 ): WinProbabilityChart {
   const top = TOP_PADDING;
-  const bottom = top + (options.compact ? COMPACT_PLOT_HEIGHT : PLOT_HEIGHT);
+  const bottom = top + (options.compact ? TIMELINE_COMPACT_PLOT_HEIGHT : TIMELINE_PLOT_HEIGHT);
   const plot = { bottom, left: axis.plot.left, right: axis.plot.right, top };
   const yOf = (value: number) => round1(bottom - (value / 100) * (bottom - top));
   const midY = yOf(50);
