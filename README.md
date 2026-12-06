@@ -2,6 +2,109 @@
 
 DotaOps je aplikacija za organizacijo Dota 2 turnirjev, prijavo ekip, vodenje tekem in kasnejso analitiko podatkov iz OpenDota. Projekt je razdeljen na Next.js frontend, Spring Boot backend in Supabase Postgres bazo.
 
+## Quick Start
+
+Najhitrejsi lokalni zagon celotnega okolja:
+
+```powershell
+cd C:\DotaOpsProjekt\DotaOps
+docker compose up --build
+```
+
+Privzeti naslovi:
+
+- Frontend: `http://localhost:3000`
+- Backend API: `http://localhost:8080/api`
+- Backend health: `http://localhost:8080/api/health`
+
+Za ustavitev okolja:
+
+```powershell
+docker compose down
+```
+
+## Docker Zagon
+
+Docker zagon uporablja root `.env` za backend in skupne nastavitve. Pred prvim zagonom pripravite `.env` po navodilih v poglavju Environment Datoteke.
+
+```powershell
+docker compose down
+docker compose up --build
+```
+
+Ce zelite zagnati containerje v ozadju:
+
+```powershell
+docker compose up -d --build
+```
+
+## Lokalni Frontend/Backend Zagon
+
+Backend:
+
+```powershell
+cd C:\DotaOpsProjekt\DotaOps\backend
+.\mvnw.cmd spring-boot:run
+```
+
+Frontend:
+
+```powershell
+cd C:\DotaOpsProjekt\DotaOps\frontend
+npm install
+npm run dev
+```
+
+## Demo Logini
+
+Ce je demo seed nalozen, lahko za lokalno preverjanje uporabite:
+
+- Organizer: `demo.organizer@dotaops.local`
+- Playerji: `demo.player1@dotaops.local` do `demo.player30@dotaops.local`
+- Geslo: `DotaOpsDemo123!`
+
+Podrobnosti o demo seedu so v `docs/backend-demo-seed.md`.
+
+## API Dokumentacija
+
+Krovni seznam API dokumentacije je v `docs/api/README.md`.
+
+Canonical model vlog, privacy pravil in trust boundaryja je v [`docs/security-and-role-model.md`](docs/security-and-role-model.md).
+
+Canonical DotaOps 1.0 release baseline, branch strategy in deployment traceability pravila so v [`docs/release-baseline.md`](docs/release-baseline.md).
+
+Canonical analytics source, linkage, scope, lifecycle in data-quality pogodba je v [`docs/analytics-source-and-scope.md`](docs/analytics-source-and-scope.md).
+
+## E2E Smoke Testi
+
+Frontend ima minimalne Cypress smoke teste za public strani, protected route gate in demo player/organizer prijavo.
+Pred zagonom mora aplikacija teci na `http://localhost:3000`; za auth smoke teste mora biti nalozen demo seed.
+
+```powershell
+cd C:\DotaOpsProjekt\DotaOps\frontend
+npm run e2e
+```
+
+Demo prijavne podatke lahko preglasite z okolijskimi spremenljivkami:
+
+```powershell
+cd C:\DotaOpsProjekt\DotaOps\frontend
+$env:CYPRESS_DEMO_PLAYER_EMAIL="demo.player1@dotaops.local"
+$env:CYPRESS_DEMO_ORGANIZER_EMAIL="demo.organizer@dotaops.local"
+$env:CYPRESS_DEMO_PASSWORD="DotaOpsDemo123!"
+npm run e2e
+```
+
+Ce spremenljivke niso nastavljene, Cypress uporabi lokalne demo-seed vrednosti iz `frontend/cypress.config.ts`. Te fallback vrednosti so namenjene samo lokalnemu demo okolju.
+
+Admin racuna seed nima, zato se admin testi (primerjava ekip v admin analitiki) preskocijo, dokler ne nastavite `$env:CYPRESS_DEMO_ADMIN_EMAIL`. Organizer od 6. 12. 2026 nima analitike.
+
+Za interaktivni Cypress runner:
+
+```powershell
+npm run e2e:open
+```
+
 ## Tehnologije
 
 - Frontend: Next.js 16 App Router, React 19, TypeScript
@@ -82,7 +185,7 @@ V `frontend/.env.local` nastavi:
 
 ```properties
 NEXT_PUBLIC_API_URL=http://localhost:8080/api
-NEXT_PUBLIC_SUPABASE_URL=https://hjszjebirxhdtrbhefbv.supabase.co
+NEXT_PUBLIC_SUPABASE_URL=https://<projectRef>.supabase.co
 NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=YOUR_SUPABASE_PUBLISHABLE_KEY
 ```
 
@@ -96,7 +199,7 @@ Za backend uporabljamo Supabase Session Pooler, ker deluje prek IPv4:
 host: aws-0-eu-west-1.pooler.supabase.com
 port: 5432
 database: postgres
-user: postgres.hjszjebirxhdtrbhefbv
+user: postgres.<projectRef>
 ```
 
 JDBC oblika za Spring Boot:
@@ -106,6 +209,8 @@ SUPABASE_DB_URL=jdbc:postgresql://aws-0-eu-west-1.pooler.supabase.com:5432/postg
 ```
 
 Ne uporabljaj direct cloud connection stringa `db.<projectRef>.supabase.co`, razen ce je okolje namenoma na IPv6 ali ima Supabase IPv4 add-on.
+
+Za varno lokalno diagnostiko remote Supabase okolja glej `docs/local-supabase-development.md`.
 
 ## OpenDota Konfiguracija
 
@@ -152,7 +257,7 @@ Sync je idempotenten: ponovni zagon ne podvoji herojev, ampak obstojece zapise p
 
 ### Match import lifecycle
 
-Import OpenDota match podatkov sprozis z avtenticiranim organizer/admin uporabnikom:
+Samostojni import OpenDota igre sprozi admin:
 
 ```http
 POST /api/match-imports
@@ -163,11 +268,39 @@ Content-Type: application/json
 }
 ```
 
-Import je idempotenten po `dotaMatchId`: isti OpenDota match id uporablja isti `match_imports` zapis in ne ustvarja podvojenih importov. Sinhroni backend flow zapise statuse `queued`, `processing`, nato `ready` ali `error`. Ce je import ze `ready` ali `processing`, POST vrne obstojeci zapis brez ponovnega uvoza. Ce je import v `error`, isti POST izvede nadzorovan retry na istem `match_imports.id`; na voljo je tudi:
+Import je idempotenten po `dotaMatchId`: isti OpenDota match id uporablja isti `match_imports` zapis in ne ustvarja podvojenih importov. POST import samo postavi v vrsto (`queued`) in takoj vrne zapis; igro prenese in shrani ozadni worker (#159). Ce je import ze `queued`, `processing` ali `ready`, POST vrne obstojeci zapis brez ponovnega uvoza. Ce je import v `error`, ga isti POST ponovno postavi v vrsto na istem `match_imports.id`; na voljo je tudi:
 
 ```http
 POST /api/match-imports/{id}/retry
 ```
+
+Retry sme admin ali globalni ORGANIZER, ki upravlja turnir, s katerim je import povezan.
+
+#### Ozadni worker
+
+`MatchImportWorker` vsakih `dotaops.imports.worker.poll-interval` (privzeto 5 s) prevzame najvec `batch-size` zapadlih importov. Prevzem uporablja `FOR UPDATE SKIP LOCKED`, `lease_expires_at` in `claim_token`, zato vec instanc backend-a ne obdela istega importa, prevzem obstalega workerja pa po izteku lease-a prevzame drug. Zacasne napake providerja (`RATE_LIMITED`, `PROVIDER_UNAVAILABLE`, `PROVIDER_TIMEOUT`) gredo nazaj v vrsto z eksponentnim backoffom (`retry-backoff`, najvec `max-retry-backoff`) do `max-attempts`; ostale napake import takoj koncajo v `error`. Import, katerega lease vedno znova poteka, se po `max-attempts` konca s `PROCESSING_ABANDONED`. Zahtevki na OpenDota so razmaknjeni vsaj za `min-request-interval`. Import, katerega Dota match id ni stevilka, worker ne prevzame, ampak ga konca z `MATCH_NOT_FOUND` (API takih ne ustvari). Worker izklopis z `DOTAOPS_IMPORT_WORKER_ENABLED=false` (testi in replay ga poganjajo eksplicitno).
+
+#### Vir podatkov in surovi payload
+
+Worker igro privzeto prenese z OpenDota (`DOTAOPS_IMPORT_PAYLOAD_SOURCE=live`). Z `cache` jo prebere iz lokalnega surovega cache-a, ki ga napolni `tools/replay/fetch.py` (mapa `DOTAOPS_REPLAY_CACHE_DIR`, privzeto `../replay-cache`; pogodba je opisana v `tools/replay/README.md`). Datoteka, katere SHA-256 se ne ujema z `index.jsonl`, je zavrnjena z `INVALID_PROVIDER_RESPONSE`, manjkajoca igra pa z `MATCH_NOT_FOUND`. `DOTAOPS_IMPORT_RAW_RETENTION=full` (privzeto) shrani celoten payload v bazo; `stub` namesto surovega odgovora in `raw_player` shrani le provenance (vir, cache kljuc, SHA-256, OpenDota verzija), surovi podatki pa ostanejo v cache-u. Provenance je v obeh primerih zapisan v `match_imports.metadata`. Produkcija uporablja `live` in `full`, replay sezone `cache` in `stub`.
+
+#### Replay profesionalne sezone
+
+Profil `replay` nalozi sezono iz `tools/replay/manifests/<sezona>.json` v lokalno bazo (ekipe, igralci, turnirji, serije) in vse igre uvozi prek workerja iz surovega cache-a, nato se ustavi. Ukaz zavrne bazo, ki ni na tem racunalniku. Navodila in pravila so v `tools/replay/README.md`.
+
+#### Povezovanje iger s serijo (#157)
+
+Upravitelj turnirja (globalni ORGANIZER z owner/organizer pravico ali ADMIN) poveze OpenDota igro z igro serije:
+
+```http
+GET    /api/organizer/matches/{matchId}/games
+POST   /api/organizer/matches/{matchId}/games          {"dotaMatchId": "...", "gameNumber": 2, "radiantTeamId": "..."}
+POST   /api/organizer/matches/{matchId}/games/series   {"dotaMatchIds": ["...", "..."]}
+PUT    /api/organizer/matches/{matchId}/games/{gameNumber}/sides   {"radiantTeamId": "..."}
+DELETE /api/organizer/matches/{matchId}/games/{gameNumber}
+```
+
+`gameNumber` in `radiantTeamId` sta neobvezna; brez stevilke igra dobi naslednjo prosto stevilko serije. Worker ob obdelavi doloci strani: najprej po `teams.opendota_team_id` iz payloada, nato po vsaj 3 od 5 igralcev v roster snapshotu prijave, nato po izbiri organizatorja. Ce strani ni mogoce dolociti, import konca z `SIDE_RESOLUTION_FAILED` in organizator izbere strani s `PUT .../sides`, kar import ponovno postavi v vrsto. Ekipe v payloadu, ki niso ekipi tekme, ali izbira, ki nasprotuje OpenDota team id-jem, vrnejo `SIDE_CONFLICT`. `match_games.side_source` hrani nacin dolocitve (`opendota_team`, `roster`, `organizer`).
 
 Frontend lahko spremlja trenutno stanje in zgodovino:
 
@@ -334,7 +467,7 @@ http://localhost:3000
 
 Production deployment (hosted): https://dotaops-frontend.vercel.app/
 
-Ce backend ni zagnan ali API se nima podatkov, frontend uporablja fallback/mock podatke iz `frontend/src/lib/mock-data.ts`.
+Produkcijski uporabniski tokovi uporabljajo realne backend API-je. Legacy mock podatki v frontendu so namenjeni samo razvojnim/demo pomocnim komponentam in se ne smejo prikazovati kot realni podatki.
 
 ## Preverjanje Projekta
 

@@ -97,7 +97,7 @@ class ProfileControllerTest {
     @Test
     void listProfilesWorksWithoutJwt() throws Exception {
         when(profileService.listProfiles(isNull(), eq(0), eq(20))).thenReturn(new PageResponse<>(
-                java.util.List.of(profileResponse()),
+                java.util.List.of(publicProfileResponse()),
                 new PageMeta(0, 20, 1, 1, false, false)));
 
         mockMvc.perform(get("/api/profiles"))
@@ -105,8 +105,9 @@ class ProfileControllerTest {
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
                 .andExpect(jsonPath("$.data.items[0].id").value(PROFILE_ID.toString()))
                 .andExpect(jsonPath("$.data.items[0].nickname").value("MidPulse"))
-                .andExpect(jsonPath("$.data.items[0].steamId64").value("76561190000000001"))
-                .andExpect(jsonPath("$.data.items[0].opendotaAccountId").value(39734273))
+                .andExpect(jsonPath("$.data.items[0].steamId").doesNotExist())
+                .andExpect(jsonPath("$.data.items[0].steamId64").doesNotExist())
+                .andExpect(jsonPath("$.data.items[0].opendotaAccountId").doesNotExist())
                 .andExpect(jsonPath("$.data.items[0].role").value("player"))
                 .andExpect(jsonPath("$.data.page.totalElements").value(1));
     }
@@ -146,13 +147,29 @@ class ProfileControllerTest {
 
     @Test
     void getProfileByNicknameWorksWithoutJwt() throws Exception {
-        when(profileService.getProfileByNickname("MidPulse")).thenReturn(profileResponse());
+        when(profileService.getProfileByNickname("MidPulse")).thenReturn(publicProfileResponse());
 
         mockMvc.perform(get("/api/profiles/by-nickname/MidPulse"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.id").value(PROFILE_ID.toString()))
                 .andExpect(jsonPath("$.data.nickname").value("MidPulse"))
-                .andExpect(jsonPath("$.data.steamId64").value("76561190000000001"));
+                .andExpect(jsonPath("$.data.steamId").doesNotExist())
+                .andExpect(jsonPath("$.data.steamId64").doesNotExist())
+                .andExpect(jsonPath("$.data.opendotaAccountId").doesNotExist());
+    }
+
+    @Test
+    void getProfileByIdWorksWithoutJwtAndHidesAccountIds() throws Exception {
+        when(profileService.getProfile(PROFILE_ID)).thenReturn(publicProfileResponse());
+
+        mockMvc.perform(get("/api/profiles/" + PROFILE_ID))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.nickname").value("MidPulse"))
+                .andExpect(jsonPath("$.data.avatarUrl").value("https://cdn.example.test/avatar.png"))
+                .andExpect(jsonPath("$.data.steamId").doesNotExist())
+                .andExpect(jsonPath("$.data.steamId64").doesNotExist())
+                .andExpect(jsonPath("$.data.opendotaAccountId").doesNotExist())
+                .andExpect(jsonPath("$.data.steamProfileSyncedAt").doesNotExist());
     }
 
     @Test
@@ -361,6 +378,21 @@ class ProfileControllerTest {
                 null,
                 "steam_player",
                 ProfileRole.PLAYER);
+    }
+
+    private static PublicProfileResponse publicProfileResponse() {
+        OffsetDateTime now = OffsetDateTime.parse("2026-05-12T00:00:00Z");
+
+        return new PublicProfileResponse(
+                PROFILE_ID,
+                "MidPulse",
+                "Mid Pulse",
+                "player",
+                "https://cdn.example.test/avatar.png",
+                "Position two player",
+                "SI",
+                now,
+                now);
     }
 
     private static ProfileResponse profileResponse() {

@@ -37,7 +37,7 @@ public class ProfileController {
     }
 
     @GetMapping("/profiles")
-    ApiResponse<PageResponse<ProfileResponse>> listProfiles(
+    ApiResponse<PageResponse<PublicProfileResponse>> listProfiles(
             @RequestParam(required = false) String search,
             @RequestParam(defaultValue = "0") @Min(0) int page,
             @RequestParam(defaultValue = "20") @Min(1) @Max(100) int size
@@ -46,12 +46,12 @@ public class ProfileController {
     }
 
     @GetMapping("/profiles/{profileId}")
-    ApiResponse<ProfileResponse> getProfile(@PathVariable UUID profileId) {
+    ApiResponse<PublicProfileResponse> getProfile(@PathVariable UUID profileId) {
         return ApiResponse.of(profileService.getProfile(profileId));
     }
 
     @GetMapping("/profiles/by-nickname/{nickname}")
-    ApiResponse<ProfileResponse> getProfileByNickname(@PathVariable String nickname) {
+    ApiResponse<PublicProfileResponse> getProfileByNickname(@PathVariable String nickname) {
         return ApiResponse.of(profileService.getProfileByNickname(nickname));
     }
 

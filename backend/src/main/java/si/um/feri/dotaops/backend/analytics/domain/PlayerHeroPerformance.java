@@ -31,6 +31,7 @@ public record PlayerHeroPerformance(
         UUID bestMatchGameId,
         String bestDotaMatchId,
         OffsetDateTime bestPlayedAt,
-        BigDecimal bestKda
+        BigDecimal bestKda,
+        String iconUrl
 ) {
 }

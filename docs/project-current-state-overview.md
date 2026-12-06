@@ -338,6 +338,8 @@ Javni view-i uporabljajo `security_invoker = true`, npr.:
 - `v_hero_metrics`;
 - `v_tournament_metrics`.
 
+Od `V41` vlogi `anon` in `authenticated` nimata nobene pravice nad temi view-i in nad `mv_*`; bere jih samo backend, ki se poveze kot `postgres`.
+
 Raw OpenDota stolpci niso del frontend DTO-jev. Granti za neposredni Supabase dostop so omejeni na izbrane stolpce.
 
 `supabase/post_flyway_hardening.sql` je rocni post-deploy korak za `public.flyway_schema_history`. Ce ni izveden, Flyway metadata tabela ni dodatno utrjena z nameravanimi revoke/grant/RLS pravili.
@@ -470,7 +472,7 @@ Outbox je trajen DB zapis. Trenutni dogodki so submission, approval, rejection i
 | Match import | organizer/admin create in retry |
 | Heroji | admin sync |
 | Analitika | admin refresh |
-| Organizer analitika | `GET /api/organizer/analytics`, `GET /api/organizer/tournaments/{id}/analytics` |
+| Turnirska analitika (samo admin od 6. 12. 2026) | `GET /api/organizer/analytics`, `GET /api/organizer/tournaments/{id}/analytics` |
 | Audit | admin list |
 | Outbox | admin process |
 
@@ -537,7 +539,40 @@ Najpomembnejsi regresijski testi za prihodnje spremembe:
 
 ### Frontend testi
 
-Frontend nima `npm test` skripte in avtomatiziranih frontend test datotek ni najdenih. CI izvaja lint, typecheck in build. E2E suite ni najden.
+Frontend nima `npm test` skripte. CI izvaja lint, typecheck in build. Za FE-14 je dodan minimalen Cypress E2E smoke suite, ki avtomatsko preveri, da se kljucni frontend tokovi nalozijo in da osnovna zascita route-ov deluje.
+
+#### FE-14 E2E smoke testiranje
+
+Uporabljeno orodje je Cypress. Namen suite-a je avtomatsko preverjanje kljucnih frontend tokov brez destruktivnih akcij, kot so delete, disband ali cancel real data.
+
+Zagon:
+
+```powershell
+cd frontend
+npm run e2e
+```
+
+Pogoji za zagon:
+
+- aplikacija mora teci na `http://localhost:3000`;
+- demo seed podatki morajo biti nalozeni.
+
+Aktivni smoke testi:
+
+| Spec | Namen |
+| --- | --- |
+| `public.cy.ts` | Homepage, public tournaments, login, register in izbira registracijske role. |
+| `protected-routes.cy.ts` | Zascita `/dashboard`, `/ekipe` in `/analitika` za neprijavljene uporabnike. |
+| `auth-smoke.cy.ts` | Demo player login ter dashboard, My Team in analytics smoke check. |
+| `organizer-smoke.cy.ts` | Demo organizer login ter dashboard, organizer workspace in analytics smoke check. |
+
+Zadnji zabelezeni zagon:
+
+- 4 spec files passed;
+- 6 tests passed;
+- 0 failed.
+
+Screenshot terminala z uspesnim Cypress zagonom naj se shrani v `docs/reports/evidence/`, na primer kot `docs/reports/evidence/fe-14-cypress-smoke-success.png`.
 
 ### Izvedeni ukazi
 
@@ -579,7 +614,7 @@ Zacasni PostgreSQL container je bil po testu odstranjen.
 - Public analytics filtrira samo `tournaments.is_public = true`.
 - Protected analytics loci osebne player/team metrike od organizer agregatov, preveri tournament ownership in podpira standardne FE-15 filtre `tournamentId`, `teamId`, `profileId`, `heroId`, `from`, `to`, `limit`.
 - Analytics lookup in comparison endpointi so dokumentirani v `docs/backend-analytics-api.md`; `/api/analytics/compare/**` je zasciten pred starejsim javnim `/api/analytics/**` matcherjem.
-- Public view-i so `security_invoker`.
+- Public view-i so `security_invoker`; od `V41` jih browser vloge ne morejo brati.
 - Raw OpenDota payload ni v javnih DTO-jih.
 - Admin audit DTO ne vraca polnih raw `previous_row` in `new_row`, ampak samo sanitizirano allowlist projekcijo spremenjenih polj; nested tokeni, gesla, secrets, API kljuci, session in webhook vrednosti so redacted.
 - Global error handler ne razkriva stack trace-a.

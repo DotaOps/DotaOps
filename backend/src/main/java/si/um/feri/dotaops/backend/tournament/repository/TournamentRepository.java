@@ -355,6 +355,23 @@ public class TournamentRepository {
                 .findFirst();
     }
 
+    /** Sets or clears (null) the tournament photo URL. */
+    public Optional<Tournament> updateImageUrl(UUID tournamentId, String imageUrl) {
+        return jdbcTemplate.query(
+                        """
+                        update public.tournaments
+                        set
+                          image_url = ?,
+                          updated_at = now()
+                        where id = ?
+                        """ + returningTournamentSql(),
+                        this::mapTournament,
+                        imageUrl,
+                        tournamentId)
+                .stream()
+                .findFirst();
+    }
+
     public Optional<Tournament> publish(UUID tournamentId) {
         return jdbcTemplate.query(
                         """
@@ -420,7 +437,8 @@ public class TournamentRepository {
                       and tr.status in ('pending', 'approved', 'waitlisted')
                   ) as registrations_count,
                   t.created_at,
-                  t.updated_at
+                  t.updated_at,
+                  t.image_url
                 from public.tournaments t
                 left join public.profiles p on p.id = t.organizer_profile_id
                 """;
@@ -462,7 +480,8 @@ public class TournamentRepository {
                       and tr.status in ('pending', 'approved', 'waitlisted')
                   ) as registrations_count,
                   created_at,
-                  updated_at
+                  updated_at,
+                  image_url
                 """;
     }
 
@@ -495,7 +514,8 @@ public class TournamentRepository {
                 settingsMapper.fromJson(resultSet.getString("settings"), format, maxTeams),
                 resultSet.getLong("registrations_count"),
                 resultSet.getObject("created_at", OffsetDateTime.class),
-                resultSet.getObject("updated_at", OffsetDateTime.class));
+                resultSet.getObject("updated_at", OffsetDateTime.class),
+                resultSet.getString("image_url"));
     }
 
     private String normalizeSearch(String search) {

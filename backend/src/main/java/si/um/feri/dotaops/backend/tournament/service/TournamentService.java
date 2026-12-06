@@ -12,6 +12,7 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.multipart.MultipartFile;
 
 import si.um.feri.dotaops.backend.auth.domain.AuthenticatedActor;
 import si.um.feri.dotaops.backend.auth.domain.ProfileRole;
@@ -21,6 +22,8 @@ import si.um.feri.dotaops.backend.common.error.ConflictException;
 import si.um.feri.dotaops.backend.common.error.ResourceNotFoundException;
 import si.um.feri.dotaops.backend.common.pagination.PageResponse;
 import si.um.feri.dotaops.backend.common.security.DatabaseActorContext;
+import si.um.feri.dotaops.backend.storage.service.StoredImage;
+import si.um.feri.dotaops.backend.storage.service.SupabaseImageStorageService;
 import si.um.feri.dotaops.backend.tournament.domain.Tournament;
 import si.um.feri.dotaops.backend.tournament.domain.TournamentFormat;
 import si.um.feri.dotaops.backend.tournament.domain.TournamentSettings;
@@ -47,17 +50,20 @@ public class TournamentService {
     private final CurrentUserProvider currentUserProvider;
     private final DatabaseActorContext databaseActorContext;
     private final TournamentSettingsMapper settingsMapper;
+    private final SupabaseImageStorageService imageStorageService;
 
     public TournamentService(
             TournamentRepository tournamentRepository,
             CurrentUserProvider currentUserProvider,
             DatabaseActorContext databaseActorContext,
-            TournamentSettingsMapper settingsMapper
+            TournamentSettingsMapper settingsMapper,
+            SupabaseImageStorageService imageStorageService
     ) {
         this.tournamentRepository = tournamentRepository;
         this.currentUserProvider = currentUserProvider;
         this.databaseActorContext = databaseActorContext;
         this.settingsMapper = settingsMapper;
+        this.imageStorageService = imageStorageService;
     }
 
     @Transactional(readOnly = true)
@@ -91,6 +97,7 @@ public class TournamentService {
     @Transactional(readOnly = true)
     public PageResponse<TournamentResponse> listOrganizerTournaments(String search, int page, int size) {
         AuthenticatedActor actor = currentUserProvider.requireActor();
+        ensureOrganizerOrAdmin(actor);
         UUID profileId = actor.requireProfileId();
         int safePage = Math.max(page, 0);
         int safeSize = Math.min(Math.max(size, 1), 100);
@@ -255,6 +262,35 @@ public class TournamentService {
                 .orElseThrow(() -> new ResourceNotFoundException("Tournament", "id", tournamentId));
     }
 
+    /** Uploads a new tournament photo (png, jpeg or webp, up to 5 MB) and points the tournament at it. */
+    @Transactional
+    public TournamentResponse uploadTournamentImage(UUID tournamentId, MultipartFile image) {
+        AuthenticatedActor actor = currentUserProvider.requireActor();
+        Tournament existing = findTournament(tournamentId);
+        ensureCanManage(actor, tournamentId);
+        ensureNotArchived(existing);
+        StoredImage stored = imageStorageService.storeTournamentImage(tournamentId, image);
+        databaseActorContext.apply(actor);
+
+        return tournamentRepository.updateImageUrl(tournamentId, stored.publicUrl())
+                .map(TournamentResponse::from)
+                .orElseThrow(() -> new ResourceNotFoundException("Tournament", "id", tournamentId));
+    }
+
+    /** Removes the tournament photo; the stored file stays, like a replaced team logo. */
+    @Transactional
+    public TournamentResponse deleteTournamentImage(UUID tournamentId) {
+        AuthenticatedActor actor = currentUserProvider.requireActor();
+        Tournament existing = findTournament(tournamentId);
+        ensureCanManage(actor, tournamentId);
+        ensureNotArchived(existing);
+        databaseActorContext.apply(actor);
+
+        return tournamentRepository.updateImageUrl(tournamentId, null)
+                .map(TournamentResponse::from)
+                .orElseThrow(() -> new ResourceNotFoundException("Tournament", "id", tournamentId));
+    }
+
     @Transactional
     public TournamentResponse archiveTournament(UUID tournamentId) {
         AuthenticatedActor actor = currentUserProvider.requireActor();
@@ -286,11 +322,24 @@ public class TournamentService {
 
     private void ensureCanManage(AuthenticatedActor actor, UUID tournamentId) {
         UUID profileId = actor.requireProfileId();
-        if (tournamentRepository.canManage(tournamentId, profileId, actor.isAdmin())) {
+        if (actor.isAdmin()) {
+            return;
+        }
+
+        if (actor.role() == ProfileRole.ORGANIZER
+                && tournamentRepository.canManage(tournamentId, profileId, false)) {
             return;
         }
 
         throw new AccessDeniedException("Only the tournament owner, tournament organizers, or admins can manage this tournament.");
+    }
+
+    private void ensureOrganizerOrAdmin(AuthenticatedActor actor) {
+        if (actor.role() == ProfileRole.ORGANIZER || actor.isAdmin()) {
+            return;
+        }
+
+        throw new AccessDeniedException("Only organizers or admins can access organizer tournaments.");
     }
 
     private void ensureNotArchived(Tournament tournament) {

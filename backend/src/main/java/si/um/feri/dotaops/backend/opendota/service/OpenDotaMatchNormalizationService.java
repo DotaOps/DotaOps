@@ -12,6 +12,7 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 
 import org.springframework.stereotype.Service;
 
+import si.um.feri.dotaops.backend.opendota.domain.AdvancedMatchData;
 import si.um.feri.dotaops.backend.opendota.domain.MatchGameImport;
 import si.um.feri.dotaops.backend.opendota.domain.MatchPlayerImport;
 import si.um.feri.dotaops.backend.opendota.domain.NormalizedMatchImport;
@@ -21,9 +22,11 @@ import si.um.feri.dotaops.backend.opendota.domain.OpenDotaRawPlayerResponse;
 @Service
 public class OpenDotaMatchNormalizationService {
 
-    private static final int NORMALIZATION_VERSION = 1;
+    /** Version 2 adds the advanced metrics (#170); stored in match_games.analytics_normalizer_version. */
+    public static final int NORMALIZATION_VERSION = AdvancedMatchData.NORMALIZER_VERSION;
 
     private final ObjectMapper objectMapper;
+    private final AdvancedMetricsExtractor advancedMetricsExtractor;
 
     public OpenDotaMatchNormalizationService() {
         this(new ObjectMapper());
@@ -31,6 +34,7 @@ public class OpenDotaMatchNormalizationService {
 
     OpenDotaMatchNormalizationService(ObjectMapper objectMapper) {
         this.objectMapper = objectMapper;
+        this.advancedMetricsExtractor = new AdvancedMetricsExtractor(objectMapper);
     }
 
     public NormalizedMatchImport normalize(String requestedDotaMatchId, OpenDotaRawMatchResponse rawMatch)
@@ -64,7 +68,8 @@ public class OpenDotaMatchNormalizationService {
                         winnerSide(rawMatch.radiantWin()),
                         rawResponse,
                         normalizedPayload),
-                players);
+                players,
+                advancedMetricsExtractor.extract(rawMatch));
     }
 
     private List<MatchPlayerImport> extractPlayers(OpenDotaRawMatchResponse rawMatch) throws Exception {

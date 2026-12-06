@@ -6,6 +6,7 @@ import java.util.UUID;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.validation.annotation.Validated;
@@ -14,7 +15,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-import si.um.feri.dotaops.backend.analytics.domain.AnalyticsFilters;
+import si.um.feri.dotaops.backend.analytics.domain.AnalyticsScopeRequest;
 import si.um.feri.dotaops.backend.analytics.service.AnalyticsComparisonService;
 import si.um.feri.dotaops.backend.common.api.ApiResponse;
 
@@ -48,14 +49,14 @@ public class AnalyticsComparisonController {
         return ApiResponse.of(analyticsComparisonService.compareTeams(
                 teamAId,
                 teamBId,
-                new AnalyticsFilters(
-                        firstNonNull(tournamentId, tournamentIdSnake),
+                new AnalyticsScopeRequest(
+                        AnalyticsScopeRequest.alias("profileId", profileId, profileIdSnake),
                         null,
-                        firstNonNull(profileId, profileIdSnake),
-                        firstNonNull(heroId, heroIdSnake),
+                        AnalyticsScopeRequest.alias("tournamentId", tournamentId, tournamentIdSnake),
+                        AnalyticsScopeRequest.alias("heroId", heroId, heroIdSnake),
                         from,
                         to,
-                        limit)));
+                        limit).toFilters()));
     }
 
     @GetMapping("/players")
@@ -77,17 +78,61 @@ public class AnalyticsComparisonController {
         return ApiResponse.of(analyticsComparisonService.comparePlayers(
                 profileAId,
                 profileBId,
-                new AnalyticsFilters(
-                        firstNonNull(tournamentId, tournamentIdSnake),
-                        firstNonNull(teamId, teamIdSnake),
-                        null,
-                        firstNonNull(heroId, heroIdSnake),
-                        from,
-                        to,
-                        limit)));
+                scopeRequest(tournamentId, tournamentIdSnake, teamId, teamIdSnake, heroId, heroIdSnake, from, to, limit)
+                        .toFilters()));
     }
 
-    private UUID firstNonNull(UUID primary, UUID secondary) {
-        return primary == null ? secondary : primary;
+    @GetMapping("/players/candidates")
+    ApiResponse<PlayerComparisonLookupResponse> playerComparisonCandidates(
+            @RequestParam(required = false) @Size(max = 80) String query,
+            @RequestParam(name = "q", required = false) @Size(max = 80) String q,
+            @RequestParam(name = "search", required = false) @Size(max = 80) String search,
+            @RequestParam(required = false) UUID tournamentId,
+            @RequestParam(name = "tournament_id", required = false) UUID tournamentIdSnake,
+            @RequestParam(required = false) UUID teamId,
+            @RequestParam(name = "team_id", required = false) UUID teamIdSnake,
+            @RequestParam(required = false) UUID heroId,
+            @RequestParam(name = "hero_id", required = false) UUID heroIdSnake,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME)
+            OffsetDateTime from,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME)
+            OffsetDateTime to,
+            @RequestParam(defaultValue = "10") @Min(1) @Max(20) int limit
+    ) {
+        return ApiResponse.of(analyticsComparisonService.playerComparisonCandidates(
+                firstNonBlank(query, q, search),
+                scopeRequest(tournamentId, tournamentIdSnake, teamId, teamIdSnake, heroId, heroIdSnake, from, to, limit)
+                        .toFilters()));
+    }
+
+    private AnalyticsScopeRequest scopeRequest(
+            UUID tournamentId,
+            UUID tournamentIdSnake,
+            UUID teamId,
+            UUID teamIdSnake,
+            UUID heroId,
+            UUID heroIdSnake,
+            OffsetDateTime from,
+            OffsetDateTime to,
+            int limit
+    ) {
+        return new AnalyticsScopeRequest(
+                null,
+                AnalyticsScopeRequest.alias("teamId", teamId, teamIdSnake),
+                AnalyticsScopeRequest.alias("tournamentId", tournamentId, tournamentIdSnake),
+                AnalyticsScopeRequest.alias("heroId", heroId, heroIdSnake),
+                from,
+                to,
+                limit);
+    }
+
+    private String firstNonBlank(String primary, String secondary, String tertiary) {
+        if (primary != null && !primary.isBlank()) {
+            return primary;
+        }
+        if (secondary != null && !secondary.isBlank()) {
+            return secondary;
+        }
+        return tertiary;
     }
 }

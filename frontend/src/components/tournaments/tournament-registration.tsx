@@ -1,0 +1,172 @@
+"use client";
+
+import { AlertTriangle } from "lucide-react";
+import Link from "next/link";
+import { useState } from "react";
+import type { FormEvent } from "react";
+
+import type { TournamentRegistrationState } from "@/components/tournaments/use-tournament-registration";
+import type { RegistrationStatus } from "@/lib/tournament-registration-data";
+import type { Tournament } from "@/lib/types";
+import { formatDateTime } from "@/lib/utils";
+
+const statusText: Record<RegistrationStatus, string> = {
+  approved: "Approved",
+  "checked-in": "Checked in",
+  pending: "Pending review",
+  rejected: "Rejected",
+  waitlisted: "Waitlisted"
+};
+
+const statusPill: Record<RegistrationStatus, string> = {
+  approved: "ui-pill ui-pill-ok",
+  "checked-in": "ui-pill ui-pill-ok",
+  pending: "ui-pill ui-pill-warn",
+  rejected: "ui-pill ui-pill-accent",
+  waitlisted: "ui-pill ui-pill-warn"
+};
+
+export function registrationStatusLabel(status: RegistrationStatus) {
+  return statusText[status];
+}
+
+export function registrationStatusPill(status: RegistrationStatus) {
+  return statusPill[status];
+}
+
+/** Register form for captains, or the team's registration status once submitted. */
+export function TournamentRegistration({
+  onClose,
+  registration: reg,
+  tournament
+}: {
+  onClose: () => void;
+  registration: TournamentRegistrationState;
+  tournament: Tournament;
+}) {
+  const [contactEmail, setContactEmail] = useState("");
+  const [message, setMessage] = useState("");
+
+  async function onSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+
+    if (await reg.submit({ contactEmail, message })) {
+      setContactEmail("");
+      setMessage("");
+    }
+  }
+
+  const feedback = (
+    <>
+      {reg.error ? <p className="ui-alert ui-alert-error" role="alert">{reg.error}</p> : null}
+      {reg.notice ? <p className="ui-alert ui-alert-success" role="status">{reg.notice}</p> : null}
+    </>
+  );
+
+  if (reg.registration) {
+    const registration = reg.registration;
+    const facts: Array<[string, string]> = [
+      ["Submitted", registration.createdAt ? formatDateTime(registration.createdAt) : "—"],
+      ["Reviewed", registration.reviewedAt ? formatDateTime(registration.reviewedAt) : "Not yet"],
+      ["Seed", registration.seedNumber ? `#${registration.seedNumber}` : "Not assigned"],
+      ["Checked in", registration.checkedInAt ? formatDateTime(registration.checkedInAt) : "Not yet"]
+    ];
+
+    return (
+      <section aria-label="Your registration" className="ui-card td-panel">
+        <div className="ui-section-head">
+          <div>
+            <h2 className="ui-section-title">{registration.teamName}</h2>
+            <p className="ui-section-desc">Your team&apos;s registration</p>
+          </div>
+          <span className={statusPill[registration.displayStatus]}>{statusText[registration.displayStatus]}</span>
+        </div>
+        <dl className="td-facts">
+          {facts.map(([label, value]) => (
+            <div key={label}>
+              <dt className="ui-label">{label}</dt>
+              <dd>{value}</dd>
+            </div>
+          ))}
+        </dl>
+        {feedback}
+        <div className="ui-row">
+          {reg.canCheckIn ? (
+            <button className="ui-button ui-button-primary" disabled={reg.isMutating} onClick={() => void reg.checkIn()} type="button">
+              {reg.isMutating ? "Checking in…" : "Check in"}
+            </button>
+          ) : null}
+          <button className="ui-button ui-button-quiet" onClick={onClose} type="button">
+            Close
+          </button>
+        </div>
+      </section>
+    );
+  }
+
+  return (
+    <form aria-label="Register your team" className="ui-card td-panel" onSubmit={onSubmit}>
+      <div className="ui-section-head">
+        <div>
+          <h2 className="ui-section-title">Register {reg.data?.team?.name ?? "your team"}</h2>
+          <p className="ui-section-desc">
+            {reg.rosterCount} {reg.rosterCount === 1 ? "player" : "players"} on the roster
+            {tournament.registrationClosesAt ? ` · closes ${formatDateTime(tournament.registrationClosesAt)}` : ""}
+          </p>
+        </div>
+      </div>
+
+      {reg.warnings.length > 0 ? (
+        <ul className="td-warnings">
+          {reg.warnings.map((warning) => (
+            <li key={warning.text}>
+              <AlertTriangle aria-hidden="true" size={16} />
+              <span>{warning.text}</span>
+              {warning.fix ? (
+                <Link className="ui-link" href={warning.fix.href}>
+                  {warning.fix.label}
+                </Link>
+              ) : null}
+            </li>
+          ))}
+        </ul>
+      ) : null}
+
+      <div className="ui-form-grid">
+        <label className="ui-field">
+          <span>Contact email (optional)</span>
+          <input
+            className="ui-input"
+            onChange={(event) => setContactEmail(event.target.value)}
+            placeholder="captain@team.gg"
+            type="email"
+            value={contactEmail}
+          />
+          <span className="ui-field-hint">Where the organizer can reach your team.</span>
+        </label>
+        <label className="ui-field ui-field-wide">
+          <span>Message to the organizer</span>
+          <textarea
+            className="ui-input"
+            maxLength={1000}
+            onChange={(event) => setMessage(event.target.value)}
+            placeholder="Optional"
+            rows={3}
+            value={message}
+          />
+        </label>
+      </div>
+
+      {feedback}
+
+      <div className="ui-row">
+        <button className="ui-button ui-button-primary" disabled={!reg.canSubmit || reg.isMutating} type="submit">
+          {reg.isMutating ? "Sending…" : "Send registration"}
+        </button>
+        <button className="ui-button ui-button-quiet" onClick={onClose} type="button">
+          Cancel
+        </button>
+      </div>
+    </form>
+  );
+}

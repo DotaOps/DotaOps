@@ -147,6 +147,18 @@ Confirm posodobi:
 - `teams.banner_path`,
 - `teams.updated_at`.
 
+### Fotografija turnirja (V43)
+
+```http
+POST   /api/organizer/tournaments/{tournamentId}/image   (multipart, polje "image")
+DELETE /api/organizer/tournaments/{tournamentId}/image
+```
+
+Dostop: kdor lahko upravlja turnir (admin ali organizer oziroma staff turnirja); arhiviranega turnirja ni mogoce
+spreminjati. Uporablja multipart pot v `dotaops-images`: `tournaments/{tournamentId}/image/{uuid}.{png|jpg|webp}`,
+najvec 5 MB. Upload posodobi `tournaments.image_url` in `tournaments.updated_at`; `DELETE` nastavi `image_url` na
+`null`, datoteka ostane v bucketu. Slika se prikaze na kartici turnirja na domaci strani in kot slicica na seznamu turnirjev.
+
 ## Varnostna pravila
 
 - Backend ne vraca Supabase `service_role` kljuca.
