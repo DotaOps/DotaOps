@@ -123,6 +123,13 @@ public class AnalyticsLookupRepository {
         parameters.add(excludedProfileId != null);
         parameters.add(excludedProfileId);
         addNameParameters(parameters, normalizedQuery, queryPattern, exact);
+        // A free-text search also finds the players of a team by the team's name ("falcons").
+        String nameCondition = exact
+                ? playerNameCondition(true)
+                : "(" + playerNameCondition(false) + " or lower(coalesce(tm.name, '')) like ? escape '\\')";
+        if (!exact) {
+            parameters.add(queryPattern);
+        }
         parameters.addAll(queryParts.parameters());
         parameters.add(normalizedQuery);
         parameters.add(normalizedQuery);
@@ -155,7 +162,7 @@ public class AnalyticsLookupRepository {
                   and mp.profile_id is not null
                   and p.role = 'player'::public.dotaops_user_role
                   and (? = false or p.id <> ?)
-                  """ + "and " + playerNameCondition(exact) + "\n"
+                  """ + "and " + nameCondition + "\n"
                   + queryParts.sql() + """
                 group by p.id, p.display_name, p.nickname, p.avatar_url, p.opendota_account_id
                 order by

@@ -418,6 +418,7 @@ public class AnalyticsRepository {
                     h.id as hero_id,
                     coalesce(mp.dota_hero_id, h.dota_hero_id) as dota_hero_id,
                     coalesce(h.localized_name, h.name, 'Unknown hero') as hero_name,
+                    coalesce(h.icon_url, h.image_url) as icon_url,
                     m.id as match_id,
                     mg.id as match_game_id,
                     coalesce(mg.dota_match_id, m.dota_match_id) as dota_match_id,
@@ -466,6 +467,7 @@ public class AnalyticsRepository {
                     hero_id,
                     dota_hero_id,
                     hero_name,
+                    icon_url,
                     count(*)::integer as matches,
                     count(*) filter (where won is true)::integer as wins,
                     count(*) filter (where won is false)::integer as losses,
@@ -483,7 +485,7 @@ public class AnalyticsRepository {
                     round(avg(last_hits), 2) as avg_last_hits,
                     round(avg(denies), 2) as avg_denies
                   from ranked_rows
-                  group by hero_id, dota_hero_id, hero_name
+                  group by hero_id, dota_hero_id, hero_name, icon_url
                 )
                 select
                   hero_agg.*,
@@ -1420,7 +1422,8 @@ public class AnalyticsRepository {
                 resultSet.getObject("best_match_game_id", UUID.class),
                 resultSet.getString("best_dota_match_id"),
                 resultSet.getObject("best_played_at", OffsetDateTime.class),
-                decimal(resultSet, "best_kda"));
+                decimal(resultSet, "best_kda"),
+                resultSet.getString("icon_url"));
     }
 
     private HeroMasteryMetrics mapHeroMasteryMetrics(ResultSet resultSet, int rowNumber) throws SQLException {

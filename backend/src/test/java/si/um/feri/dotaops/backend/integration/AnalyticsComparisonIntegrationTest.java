@@ -197,12 +197,15 @@ class AnalyticsComparisonIntegrationTest extends PostgresIntegrationTestSupport 
                     .andExpect(jsonPath("$.data.summary.sideA.eligibleGames").value(3))
                     .andExpect(jsonPath("$.data.summary.sideB.eligibleGames").value(3));
 
-            // Two other players who are not the actor's teammates.
+            // Two other players who are not the actor's teammates: allowed, over public games only.
             perform(get("/api/analytics/compare/players")
                     .param("profileAId", f.player1.toString())
                     .param("profileBId", f.player2.toString())
                     .header("Authorization", bearer(f.player3Auth)))
-                    .andExpect(status().isForbidden());
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.data.summary.scope.kind").value("PUBLIC"))
+                    .andExpect(jsonPath("$.data.summary.sideA.eligibleGames").value(3))
+                    .andExpect(jsonPath("$.data.summary.sideB.eligibleGames").value(3));
 
             perform(get("/api/analytics/compare/players")
                     .param("profileAId", f.player1.toString())

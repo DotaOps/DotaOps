@@ -124,16 +124,19 @@ class AnalyticsComparisonServiceTest {
     }
 
     @Test
-    void teammateComparisonWithForeignTeamFilterIsDeniedForThirdParty() {
+    void teammateComparisonWithForeignTeamFilterFallsBackToPublicScope() {
         when(currentUserProvider.requireActor()).thenReturn(actor(ProfileRole.PLAYER));
         when(lookupRepository.findSharedActiveTeamIds(CURRENT_PROFILE_ID, OTHER_PROFILE_ID, THIRD_PROFILE_ID))
                 .thenReturn(List.of(TEAM_A_ID));
 
-        assertThatThrownBy(() -> service.comparePlayers(
+        var response = service.comparePlayers(
                 OTHER_PROFILE_ID,
                 THIRD_PROFILE_ID,
-                new AnalyticsFilters(null, TEAM_B_ID, null, null, 10)))
-                .isInstanceOf(AccessDeniedException.class);
+                new AnalyticsFilters(null, TEAM_B_ID, null, null, 10));
+
+        assertThat(response.summary().scope().kind()).isEqualTo("PUBLIC");
+        verify(comparisonRepository).findPlayerCoverage(
+                eq(OTHER_PROFILE_ID), argThat(f -> TEAM_B_ID.equals(f.teamId())), eq(true));
         verify(analyticsQueryService, never()).playerAggregateMetrics(any(), any(), eq(false));
     }
 
@@ -191,6 +194,8 @@ class AnalyticsComparisonServiceTest {
         assertThat(response.profileBHeroDetails()).hasSize(1);
         assertThat(response.sharedHeroComparisons()).hasSize(1);
         assertThat(response.sharedHeroComparisons().getFirst().heroName()).isEqualTo("Anti-Mage");
+        assertThat(response.sharedHeroComparisons().getFirst().iconUrl())
+                .isEqualTo("https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/antimage.png");
         assertThat(response.sharedHeroComparisons().getFirst().profileA().gamesPlayed()).isEqualTo(4);
         assertThat(response.sharedHeroComparisons().getFirst().delta().avgTowerDamage()).isEqualByComparingTo("600.00");
         assertThat(response.enrichedMatchHistory()).hasSize(1);
@@ -202,15 +207,17 @@ class AnalyticsComparisonServiceTest {
     }
 
     @Test
-    void playerCannotCompareUnrelatedPlayers() {
+    void playerComparesUnrelatedPlayersOverPublicGamesOnly() {
         when(currentUserProvider.requireActor()).thenReturn(actor(ProfileRole.PLAYER));
 
-        assertThatThrownBy(() -> service.comparePlayers(
+        var response = service.comparePlayers(
                 OTHER_PROFILE_ID,
                 THIRD_PROFILE_ID,
-                new AnalyticsFilters(null, null, null, null, 10)))
-                .isInstanceOf(AccessDeniedException.class)
-                .hasMessage("You cannot compare these players.");
+                new AnalyticsFilters(null, null, null, null, 10));
+
+        assertThat(response.summary().scope().kind()).isEqualTo("PUBLIC");
+        verify(comparisonRepository).findPlayerCoverage(eq(OTHER_PROFILE_ID), any(), eq(true));
+        verify(comparisonRepository).findPlayerCoverage(eq(THIRD_PROFILE_ID), any(), eq(true));
     }
 
     @Test
@@ -653,7 +660,8 @@ class AnalyticsComparisonServiceTest {
                 null,
                 "7777777777",
                 OffsetDateTime.parse("2026-06-01T00:00:00Z"),
-                new BigDecimal("9.00"));
+                new BigDecimal("9.00"),
+                "https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/antimage.png");
     }
 
     private PlayerComparisonMatchResponse comparisonMatch() {

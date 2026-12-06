@@ -427,7 +427,8 @@ Dostop:
   trenutni igralec, in samo iz iger, odigranih za to skupno ekipo (backend vsili
   `teamId` skupne ekipe; tuja ekipa v `teamId` ne odpre protected scope-a). Ce si
   igralci delijo vec ekip, je `teamId` obvezen (`400`). Sicer lahko igralec primerja
-  sebe z drugim igralcem samo v public-safe scope-u.
+  katerakoli dva igralca (tudi dva tuja) v public scope-u: samo public turnirske igre,
+  enake stevilke kot na javnih analytics straneh (od 6. 12. 2026).
 
 KDA se racuna iz normaliziranih `match_players` vrstic:
 
@@ -472,6 +473,9 @@ Dostop sledi pravilom primerjave:
 - player z `teamId` svoje aktivne ekipe: soigralci iz te ekipe,
 - player brez tega: analizirani igralci v public-safe scope-u (brez filtra `teamId`),
 - ostali: `403`.
+
+Delni `query` najde igralca po imenu, nicku ali imenu ekipe (npr. `falcons` vrne igralce Team Falcons);
+account ID se ujame le v celoti.
 
 Response: `query`, `exactMatch`, `ambiguous`, `candidates`.
 
