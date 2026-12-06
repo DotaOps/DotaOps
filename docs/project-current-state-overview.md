@@ -338,6 +338,8 @@ Javni view-i uporabljajo `security_invoker = true`, npr.:
 - `v_hero_metrics`;
 - `v_tournament_metrics`.
 
+Od `V41` vlogi `anon` in `authenticated` nimata nobene pravice nad temi view-i in nad `mv_*`; bere jih samo backend, ki se poveze kot `postgres`.
+
 Raw OpenDota stolpci niso del frontend DTO-jev. Granti za neposredni Supabase dostop so omejeni na izbrane stolpce.
 
 `supabase/post_flyway_hardening.sql` je rocni post-deploy korak za `public.flyway_schema_history`. Ce ni izveden, Flyway metadata tabela ni dodatno utrjena z nameravanimi revoke/grant/RLS pravili.
@@ -470,7 +472,7 @@ Outbox je trajen DB zapis. Trenutni dogodki so submission, approval, rejection i
 | Match import | organizer/admin create in retry |
 | Heroji | admin sync |
 | Analitika | admin refresh |
-| Organizer analitika | `GET /api/organizer/analytics`, `GET /api/organizer/tournaments/{id}/analytics` |
+| Turnirska analitika (samo admin od 6. 12. 2026) | `GET /api/organizer/analytics`, `GET /api/organizer/tournaments/{id}/analytics` |
 | Audit | admin list |
 | Outbox | admin process |
 
@@ -612,7 +614,7 @@ Zacasni PostgreSQL container je bil po testu odstranjen.
 - Public analytics filtrira samo `tournaments.is_public = true`.
 - Protected analytics loci osebne player/team metrike od organizer agregatov, preveri tournament ownership in podpira standardne FE-15 filtre `tournamentId`, `teamId`, `profileId`, `heroId`, `from`, `to`, `limit`.
 - Analytics lookup in comparison endpointi so dokumentirani v `docs/backend-analytics-api.md`; `/api/analytics/compare/**` je zasciten pred starejsim javnim `/api/analytics/**` matcherjem.
-- Public view-i so `security_invoker`.
+- Public view-i so `security_invoker`; od `V41` jih browser vloge ne morejo brati.
 - Raw OpenDota payload ni v javnih DTO-jih.
 - Admin audit DTO ne vraca polnih raw `previous_row` in `new_row`, ampak samo sanitizirano allowlist projekcijo spremenjenih polj; nested tokeni, gesla, secrets, API kljuci, session in webhook vrednosti so redacted.
 - Global error handler ne razkriva stack trace-a.

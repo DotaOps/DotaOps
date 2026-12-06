@@ -1,25 +1,29 @@
-import { OrganizerCommandPage } from "@/components/organizer-command-page";
+import { Suspense } from "react";
 
-interface OrganizerPageProps {
-  searchParams?: Promise<{
-    slug?: string | string[];
-    tournamentId?: string | string[];
-    view?: string | string[];
-  }>;
-}
+import { OrganizerLoading, OrganizerPage } from "@/components/organizer/organizer-page";
+import { listOrganizerTournaments } from "@/lib/organizer-tournament-data";
+import { isOrganizerRole } from "@/lib/route-access";
+import { getServerProfile } from "@/lib/server-session";
 
-function firstParam(value?: string | string[]) {
-  return Array.isArray(value) ? value[0] : value;
-}
-
-export default async function OrganizerPage({ searchParams }: OrganizerPageProps) {
-  const params = await searchParams;
-
+export default async function OrganizerRoute() {
   return (
-    <OrganizerCommandPage
-      initialSlug={firstParam(params?.slug)}
-      initialTournamentId={firstParam(params?.tournamentId)}
-      initialView={firstParam(params?.view)}
-    />
+    <Suspense fallback={<OrganizerLoading />}>
+      <OrganizerPage initialTournaments={await loadInitialTournaments()} />
+    </Suspense>
   );
+}
+
+/** undefined hands loading to the client, which shows the sign-in, permission or retry state. */
+async function loadInitialTournaments() {
+  const profile = await getServerProfile();
+
+  if (!profile || !isOrganizerRole(profile.role)) {
+    return undefined;
+  }
+
+  try {
+    return await listOrganizerTournaments();
+  } catch {
+    return undefined;
+  }
 }

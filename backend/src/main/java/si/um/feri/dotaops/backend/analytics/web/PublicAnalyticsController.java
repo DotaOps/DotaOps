@@ -16,6 +16,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import si.um.feri.dotaops.backend.analytics.domain.AnalyticsFilters;
+import si.um.feri.dotaops.backend.analytics.domain.AnalyticsScopeRequest;
 import si.um.feri.dotaops.backend.analytics.service.AnalyticsQueryService;
 import si.um.feri.dotaops.backend.common.api.ApiResponse;
 
@@ -168,17 +169,13 @@ public class PublicAnalyticsController {
             OffsetDateTime to,
             int limit
     ) {
-        return new AnalyticsFilters(
-                firstNonNull(tournamentId, tournamentIdSnake),
-                firstNonNull(teamId, teamIdSnake),
-                firstNonNull(profileId, profileIdSnake),
-                firstNonNull(heroId, heroIdSnake),
+        return new AnalyticsScopeRequest(
+                AnalyticsScopeRequest.alias("profileId", profileId, profileIdSnake),
+                AnalyticsScopeRequest.alias("teamId", teamId, teamIdSnake),
+                AnalyticsScopeRequest.alias("tournamentId", tournamentId, tournamentIdSnake),
+                AnalyticsScopeRequest.alias("heroId", heroId, heroIdSnake),
                 from,
                 to,
-                limit);
-    }
-
-    private UUID firstNonNull(UUID primary, UUID secondary) {
-        return primary == null ? secondary : primary;
+                limit).toFilters();
     }
 }

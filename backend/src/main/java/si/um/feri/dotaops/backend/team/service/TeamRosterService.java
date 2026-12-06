@@ -144,7 +144,7 @@ public class TeamRosterService {
                 member.profileId().equals(team.captainProfileId()),
                 member.joinedAt(),
                 TeamRosterPlayerStatsResponse.from(playerMetrics),
-                analyticsQueryService.protectedHeroMetrics(new AnalyticsFilters(null, teamId, profileId, null, 5)),
+                analyticsQueryService.protectedHeroTotals(new AnalyticsFilters(null, teamId, profileId, null, 5)),
                 List.of());
     }
 

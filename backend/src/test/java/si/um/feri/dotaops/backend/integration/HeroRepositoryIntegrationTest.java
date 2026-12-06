@@ -78,7 +78,9 @@ class HeroRepositoryIntegrationTest extends PostgresIntegrationTestSupport {
                 "antimage-" + dotaHeroId,
                 List.of("Carry", "Escape"),
                 "https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/antimage.png",
-                "https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/antimage.png");
+                "https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/antimage.png",
+                "agi",
+                "Melee");
     }
 
     private static int uniqueDotaHeroId() {

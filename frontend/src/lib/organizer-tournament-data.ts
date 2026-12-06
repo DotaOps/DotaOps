@@ -1,7 +1,9 @@
 import {
+  deleteApiAuthenticated,
   getApiAuthenticated,
   patchApiAuthenticated,
-  postApiAuthenticated
+  postApiAuthenticated,
+  postFormApiAuthenticated
 } from "@/lib/api";
 
 export type OrganizerTournamentStatus =
@@ -44,6 +46,8 @@ export interface OrganizerTournament {
   endsAt: string | null;
   format: OrganizerTournamentFormat;
   id: string;
+  /** The tournament photo's public URL, or null when there is none. */
+  imageUrl: string | null;
   maxTeams: number;
   organizerNickname: string | null;
   organizerProfileId: string | null;
@@ -114,6 +118,7 @@ interface OrganizerTournamentDto {
   checkInOpensAt?: string | null;
   createdAt?: string | null;
   description?: string | null;
+  imageUrl?: string | null;
   endsAt?: string | null;
   format?: string | null;
   id: string;
@@ -242,6 +247,7 @@ function asTournament(value: unknown): OrganizerTournament {
     endsAt: dto.endsAt ?? null,
     format,
     id: dto.id,
+    imageUrl: dto.imageUrl ?? null,
     maxTeams,
     organizerNickname: dto.organizerNickname ?? null,
     organizerProfileId: dto.organizerProfileId ?? null,
@@ -328,6 +334,21 @@ export async function updateOrganizerTournament(
 ) {
   return asTournament(
     await patchApiAuthenticated<unknown>(`/organizer/tournaments/${tournamentId}`, input)
+  );
+}
+
+export async function uploadOrganizerTournamentImage(tournamentId: string, image: File) {
+  const body = new FormData();
+  body.append("image", image);
+
+  return asTournament(
+    await postFormApiAuthenticated<unknown>(`/organizer/tournaments/${tournamentId}/image`, body)
+  );
+}
+
+export async function removeOrganizerTournamentImage(tournamentId: string) {
+  return asTournament(
+    await deleteApiAuthenticated<unknown>(`/organizer/tournaments/${tournamentId}/image`)
   );
 }
 

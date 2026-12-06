@@ -14,7 +14,11 @@ public record OpenDotaHeroResponse(
         @JsonProperty("localized_name")
         String localizedName,
         @JsonProperty("roles")
-        List<String> roles
+        List<String> roles,
+        @JsonProperty("primary_attr")
+        String primaryAttr,
+        @JsonProperty("attack_type")
+        String attackType
 ) {
 
     public OpenDotaHeroResponse {

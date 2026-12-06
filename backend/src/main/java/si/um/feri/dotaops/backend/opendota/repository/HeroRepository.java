@@ -60,9 +60,11 @@ public class HeroRepository {
                   slug,
                   roles,
                   image_url,
-                  icon_url
+                  icon_url,
+                  primary_attr,
+                  attack_type
                 )
-                values (?, ?, ?, ?, cast(? as text[]), ?, ?)
+                values (?, ?, ?, ?, cast(? as text[]), ?, ?, ?, ?)
                 on conflict (dota_hero_id)
                 do update set
                   name = excluded.name,
@@ -71,6 +73,8 @@ public class HeroRepository {
                   roles = excluded.roles,
                   image_url = excluded.image_url,
                   icon_url = excluded.icon_url,
+                  primary_attr = excluded.primary_attr,
+                  attack_type = excluded.attack_type,
                   updated_at = now()
                 returning
                   id,
@@ -91,7 +95,9 @@ public class HeroRepository {
                 command.slug(),
                 command.roles().toArray(String[]::new),
                 command.imageUrl(),
-                command.iconUrl());
+                command.iconUrl(),
+                command.primaryAttr(),
+                command.attackType());
     }
 
     private String selectSql() {

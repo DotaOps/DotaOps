@@ -14,9 +14,9 @@ export function OrganizerCreateTournamentLink() {
   }
 
   return (
-    <Link className="button ops-button-primary" href="/organizator">
-      <Plus size={18} />
-      <span>New Tournament</span>
+    <Link className="ui-button ui-button-primary" href="/organizator?new=1">
+      <Plus aria-hidden="true" size={16} />
+      New tournament
     </Link>
   );
 }
