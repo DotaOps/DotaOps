@@ -1,6 +1,8 @@
 package si.um.feri.dotaops.backend.integration;
 
 import java.util.Arrays;
+import java.util.Collection;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -8,33 +10,31 @@ import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.function.Function;
 import java.util.function.Supplier;
+import java.util.stream.Stream;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.dao.DataAccessException;
 import org.springframework.test.context.ActiveProfiles;
 
 import si.um.feri.dotaops.backend.tournament.domain.TournamentStatus;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
- * The database applies the same public rule as the backend (task 06 / #145): a tournament, everything under it and the
- * anon-readable analytics views are public only when the tournament is flagged public and
- * {@link TournamentStatus#isPublicVisible()} allows its status. Tournament staff and captains keep their own access to
- * the tables. Every status of the Java enum is checked against the database, so the SQL status list cannot drift from
- * the backend. Each test runs in a rolled-back transaction.
+ * The database applies the same public rule as the backend (task 06 / #145): a tournament and everything under it are
+ * public only when the tournament is flagged public and {@link TournamentStatus#isPublicVisible()} allows its status.
+ * Tournament staff and captains keep their own access to the tables. Every status of the Java enum is checked against
+ * the database, so the SQL status list cannot drift from the backend. Each test runs in a rolled-back transaction.
  *
- * <p>The views are checked in one test for all statuses: once by the backend role, which bypasses RLS, so only the
- * view's own condition applies (this is also what staff see), and once as anon. Reading v_player_metrics,
- * v_team_metrics, v_hero_metrics or v_tournament_metrics through RLS runs the RLS functions on every player row in the
- * database (the views join players to matches through coalesce, and v_tournament_metrics materializes its CTE). That
- * takes seconds per query on the shared local database, and as authenticated it sometimes fails there with a bogus
- * "invalid input syntax for type uuid" from auth.uid(), before and after V40 alike. So views are not read as
- * authenticated here. public_match_import_status is not read either: anon and authenticated cannot read it at all,
- * because its error_code column is not granted to them.
+ * <p>The analytics views and public_match_import_status apply the same status condition themselves. They are read by the
+ * backend role, which bypasses RLS, so only the view's own condition applies. Since V41 anon and authenticated cannot
+ * read them at all: the frontend reads analytics only through Spring, and through RLS the metrics views ran the RLS
+ * helpers on every player row in the database, seconds per query.
  */
 @SpringBootTest
 @ActiveProfiles("integration")
@@ -53,13 +53,16 @@ class PublicTournamentLifecycleDatabaseIntegrationTest extends PostgresIntegrati
             new Read("match_imports", "match_id", Fixture::matchId, 1),
             new Read("match_players", "match_id", Fixture::matchId, 2));
 
-    /** The anon-readable analytics views, each with a tournament_id column. */
+    /** The analytics views, each with a tournament_id column. */
     private static final List<String> VIEWS = List.of(
             "v_group_standings",
             "v_player_metrics",
             "v_team_metrics",
             "v_hero_metrics",
             "v_tournament_metrics");
+
+    /** The view of imports, with a match_id column. */
+    private static final String IMPORT_STATUS_VIEW = "public_match_import_status";
 
     @Test
     void javaTournamentStatusesMatchTheDatabaseEnum() {
@@ -88,33 +91,48 @@ class PublicTournamentLifecycleDatabaseIntegrationTest extends PostgresIntegrati
         });
     }
 
-    /** One tournament in every status; each view is read once without RLS (its own condition) and once as anon. */
+    /** One tournament in every status; each view is read by the backend role, so only its own condition applies. */
     @Test
     void analyticsViewsListOnlyPublicStatusTournaments() {
         inRolledBackTransaction(() -> {
-            Map<UUID, TournamentStatus> tournaments = new LinkedHashMap<>();
+            Map<Fixture, TournamentStatus> fixtures = new LinkedHashMap<>();
             for (TournamentStatus status : TournamentStatus.values()) {
-                tournaments.put(insertFixture(status, true).tournamentId(), status);
+                fixtures.put(insertFixture(status, true), status);
             }
-            List<UUID> publicTournaments = tournaments.entrySet().stream()
+            List<Fixture> publicFixtures = fixtures.entrySet().stream()
                     .filter(entry -> entry.getValue().isPublicVisible())
                     .map(Map.Entry::getKey)
                     .toList();
-            Object[] ids = tournaments.keySet().toArray();
-            String placeholders = String.join(", ", tournaments.keySet().stream().map(id -> "?").toList());
+            List<UUID> publicTournamentIds = publicFixtures.stream().map(Fixture::tournamentId).toList();
+            List<UUID> publicMatchIds = publicFixtures.stream().map(Fixture::matchId).toList();
 
             for (String view : VIEWS) {
-                String sql = "select distinct tournament_id from public." + view
-                        + " where tournament_id in (" + placeholders + ")";
-                assertThat(jdbcTemplate.queryForList(sql, UUID.class, ids))
+                assertThat(distinctIds(view, "tournament_id", fixtures.keySet(), Fixture::tournamentId))
                         .as("%s, backend role without RLS", view)
-                        .containsExactlyInAnyOrderElementsOf(publicTournaments);
-                assertThat(readAs("anon", null, () -> jdbcTemplate.queryForList(sql, UUID.class, ids)))
-                        .as("%s, anon", view)
-                        .containsExactlyInAnyOrderElementsOf(publicTournaments);
+                        .containsExactlyInAnyOrderElementsOf(publicTournamentIds);
             }
+            assertThat(distinctIds(IMPORT_STATUS_VIEW, "match_id", fixtures.keySet(), Fixture::matchId))
+                    .as("%s, backend role without RLS", IMPORT_STATUS_VIEW)
+                    .containsExactlyInAnyOrderElementsOf(publicMatchIds);
             return null;
         });
+    }
+
+    /** Since V41 browsers cannot read the views at all; analytics reaches the frontend only through Spring. */
+    @Test
+    void browserRolesCannotReadTheViews() {
+        for (String view : Stream.concat(VIEWS.stream(), Stream.of(IMPORT_STATUS_VIEW)).toList()) {
+            for (String role : List.of("anon", "authenticated")) {
+                UUID authUserId = "anon".equals(role) ? null : UUID.randomUUID();
+
+                assertThatThrownBy(() -> asRole(role, authUserId,
+                        () -> jdbcTemplate.queryForList("select 1 from public." + view + " limit 1")))
+                        .as("%s reading %s", role, view)
+                        .isInstanceOf(DataAccessException.class)
+                        .rootCause()
+                        .hasMessageContaining("permission denied");
+            }
+        }
     }
 
     @Test
@@ -176,6 +194,22 @@ class PublicTournamentLifecycleDatabaseIntegrationTest extends PostgresIntegrati
             jdbcTemplate.execute("reset role");
             return result;
         });
+    }
+
+    /** The distinct {@code column} values of {@code relation} among the fixtures' ids, read by the backend role. */
+    private List<UUID> distinctIds(
+            String relation,
+            String column,
+            Collection<Fixture> fixtures,
+            Function<Fixture, UUID> id
+    ) {
+        Object[] ids = fixtures.stream().map(id).toArray();
+        String placeholders = String.join(", ", Collections.nCopies(ids.length, "?"));
+        return jdbcTemplate.queryForList(
+                "select distinct " + column + " from public." + relation
+                        + " where " + column + " in (" + placeholders + ")",
+                UUID.class,
+                ids);
     }
 
     private Fixture insertFixture(TournamentStatus status, boolean isPublic) {
