@@ -357,7 +357,7 @@ Public Player Analytics je public-eligible aggregate/leaderboard, ne javni osebn
 
 Dopolnitev 6. 12. 2026 ([public-analytics-plan.md](public-analytics-plan.md)): odločena, ne preklicana igra javnega turnirja je javno dejstvo. Javna stran igre in seznam takih iger igralca, ekipe ali heroja sta zato javna. To ni javni osebni history: standalone igre ter igre draft, archived ali zasebnih turnirjev se ne pokažejo nikoli, nejavna igra pa vrne `404`, ne `403`.
 
-Stanje 6. 12. 2026 (#171): vse javne analytics poizvedbe v backendu (javne metrike, javni scope primerjav, iskanje kandidatov za primerjavo in benchmarki) uporabljajo skupni predikat `PublicTournamentVisibility` iz §16.3. Tournament metrike in most-picked heroji štejejo samo odločene igre. Ostaja vrzel na ravni baze: `private.can_read_tournament` in V24 `v_*` viewi preverjajo samo `is_public`, ne statusa. To je **KNOWN GAP → task 06 / #145**.
+Stanje 6. 12. 2026 (#171): vse javne analytics poizvedbe v backendu (javne metrike, javni scope primerjav, iskanje kandidatov za primerjavo in benchmarki) uporabljajo skupni predikat `PublicTournamentVisibility` iz §16.3. Tournament metrike in most-picked heroji štejejo samo odločene igre. Od V40 (task 06 / #145) enako pravilo velja tudi v bazi: `private.can_read_tournament` in javni `v_*` viewi poleg `is_public` preverijo še status, zato draft ali archived turnir ter njegove tekme, igre in vrstice igralcev niso berljivi niti neposredno prek Supabase Data API-ja.
 
 ## 13. Canonical AnalyticsScope
 
@@ -487,7 +487,7 @@ AND tournaments.status IN (registration, published, live, finished)
 
 To je ista lifecycle pogodba, ki jo uporablja public tournament repository. `draft` in `archived` turnirja nista public analytics parenta. Znotraj sicer javnega turnirja se v performance analytics vključijo samo analytics-ready rezultati; scheduled/live/cancelled zapisi so lahko javni schedule, niso pa zaradi tega performance facts.
 
-Backend analytics SQL od 6. 12. 2026 (#171) gradi ta pogoj na enem mestu, `PublicTournamentVisibility.sqlCondition`, seznam statusov pa vzame iz `TournamentStatus.isPublicVisible`, tako da se ne more razlikovati od public tournament repositoryja. Javne poizvedbe k temu dodajo pogoje igre: povezava z matchem, znan izid in ne preklicana igra ali serija. Na ravni baze (`private.can_read_tournament`, V24 `v_*` viewi) pogoj še ni enak: **KNOWN GAP → task 06 / #145**. Enoten import/game/match/outcome predikat za vse scope-e ostaja **task 07 / #146**.
+Backend analytics SQL od 6. 12. 2026 (#171) gradi ta pogoj na enem mestu, `PublicTournamentVisibility.sqlCondition`, seznam statusov pa vzame iz `TournamentStatus.isPublicVisible`, tako da se ne more razlikovati od public tournament repositoryja. Javne poizvedbe k temu dodajo pogoje igre: povezava z matchem, znan izid in ne preklicana igra ali serija. Baza od V40 (task 06 / #145) uporablja isti pogoj v `private.can_read_tournament` in v javnih viewih `v_player_metrics`, `v_team_metrics`, `v_hero_metrics`, `v_tournament_metrics` in `public_match_import_status` (`v_group_standings` ga ima že od V16). Seznam statusov je v SQL zapisan ročno, zato ga `PublicTournamentLifecycleDatabaseIntegrationTest` za vsak `TournamentStatus` primerja z `isPublicVisible`. Enoten import/game/match/outcome predikat za vse scope-e ostaja **task 07 / #146**.
 
 ## 17. Data-quality rules
 
@@ -587,7 +587,7 @@ Implementirana kohorta (6. 12. 2026) in metoda sta v [analytics-benchmarks.md](a
 
 ## 21. Performance/read-model policy
 
-Privzeta izvedbena pot za DotaOps 1.0 ostaja live SQL nad normaliziranimi tabelami. Obstoječi `mv_player_metrics`, `mv_team_metrics`, `mv_hero_metrics`, `mv_tournament_metrics`, `v_*` viewi in `private.refresh_dotaops_analytics()` so legacy/compatibility objekti; njihov obstoj jih ne naredi canonical source-a.
+Privzeta izvedbena pot za DotaOps 1.0 ostaja live SQL nad normaliziranimi tabelami. Obstoječi `mv_player_metrics`, `mv_team_metrics`, `mv_hero_metrics`, `mv_tournament_metrics`, `v_*` viewi in `private.refresh_dotaops_analytics()` so legacy/compatibility objekti; njihov obstoj jih ne naredi canonical source-a. Od V41 (#145) jih vlogi `anon` in `authenticated` ne moreta brati, zato niso dosegljivi niti prek Supabase Data API-ja. Prek RLS je branje metričnih `v_*` viewov trajalo več sekund, ker so RLS funkcije tekle na vsaki vrstici `match_players`.
 
 Materialized view, cache, preaggregation ali specializiran read model se uvede samo po meritvah, ki najmanj vključujejo:
 
@@ -612,7 +612,7 @@ Trenutni Java API uporablja live SQL. Konkretni tournament hero N+1 in širši q
 | `profileId`, team/tournament filter, `heroId`, URL state, equal time bounds in generični `limit` imajo neenotno semantiko | napačen ali neponovljiv scope, 403 in neveljavni tihi empty rezultati | task 22 / [#161](https://github.com/DotaOps/DotaOps/issues/161) |
 | Main dashboard eager nalaga sibling endpointe in nima splošne stale-response zaščite | starejši request lahko prepiše novega; ena napaka skrije veljavne podatke | task 23 / [#162](https://github.com/DotaOps/DotaOps/issues/162) |
 | ~~Backend public analytics uporablja samo `is_public`, ne celotnega public tournament lifecycle-a~~ — odpravljeno 6. 12. 2026: skupni predikat `PublicTournamentVisibility` v vseh javnih poizvedbah | — | task 32 / [#171](https://github.com/DotaOps/DotaOps/issues/171) |
-| `private.can_read_tournament` in V24 `v_*` viewi (dostopni vlogi `anon`) preverjajo samo `is_public`, ne statusa | draft ali archived turnir z `is_public = true` je lahko berljiv neposredno prek Supabase API-ja, mimo backenda | task 06 / [#145](https://github.com/DotaOps/DotaOps/issues/145) |
+| ~~`private.can_read_tournament` in V24 `v_*` viewi (dostopni vlogi `anon`) preverjajo samo `is_public`, ne statusa~~ — odpravljeno 6. 12. 2026 z V40: RLS helper in javni viewi zahtevajo tudi dovoljen status | — | task 06 / [#145](https://github.com/DotaOps/DotaOps/issues/145) |
 | Outcome-null, unfinished/cancelled in incomplete normalizacija niso enotno izključeni | `gamesPlayed != wins + losses`, lažni denominatorji in zavajajoči zero/empty rezultati | tasks 07, 24–35 / [#146](https://github.com/DotaOps/DotaOps/issues/146), [#163](https://github.com/DotaOps/DotaOps/issues/163)–[#174](https://github.com/DotaOps/DotaOps/issues/174) |
 | ~~Teammate relacija lahko odpre protected all-history Player Compare~~ — odpravljeno: teammate scope je omejen na skupno ekipo | — | task 07 / [#146](https://github.com/DotaOps/DotaOps/issues/146) |
 | ~~Team Compare združi hero metrike ekip A in B~~ — odpravljeno: hero agregati so ločeni po ekipi | — | task 28 / [#167](https://github.com/DotaOps/DotaOps/issues/167) |
