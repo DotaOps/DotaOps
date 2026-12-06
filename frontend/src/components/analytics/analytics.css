@@ -491,3 +491,60 @@
 .an-team-drilldown-head p {
   margin: 4px 0 0;
 }
+
+/* Benchmarks (#165): percentile bars and the panel header. */
+.an-bench-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.an-bench-metric {
+  min-width: 220px;
+}
+
+.an-bench-note {
+  margin: 0 0 12px;
+}
+
+.an-bench-head .an-bench-note {
+  flex: 1 1 280px;
+  min-width: 0;
+  margin: 0;
+  text-align: right;
+}
+
+.an-bench-position {
+  font-weight: 400;
+}
+
+.an-bench-pill {
+  margin-left: 8px;
+}
+
+.an-pct {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 140px;
+}
+
+.an-pct-track {
+  position: relative;
+  display: inline-block;
+  width: 96px;
+  height: 6px;
+  border-radius: 999px;
+  background: color-mix(in srgb, currentColor 14%, transparent);
+  overflow: hidden;
+}
+
+.an-pct-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: inherit;
+  background: var(--ops-primary, currentColor);
+}

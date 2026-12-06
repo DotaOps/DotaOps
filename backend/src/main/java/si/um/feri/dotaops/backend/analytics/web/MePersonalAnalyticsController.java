@@ -11,6 +11,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import si.um.feri.dotaops.backend.analytics.domain.AnalyticsFilters;
 import si.um.feri.dotaops.backend.analytics.domain.AnalyticsScopeRequest;
+import si.um.feri.dotaops.backend.analytics.service.BenchmarkService;
 import si.um.feri.dotaops.backend.analytics.service.PersonalAnalyticsService;
 import si.um.feri.dotaops.backend.common.api.ApiResponse;
 
@@ -20,9 +21,20 @@ import si.um.feri.dotaops.backend.common.api.ApiResponse;
 public class MePersonalAnalyticsController {
 
     private final PersonalAnalyticsService personalAnalyticsService;
+    private final BenchmarkService benchmarkService;
 
-    public MePersonalAnalyticsController(PersonalAnalyticsService personalAnalyticsService) {
+    public MePersonalAnalyticsController(
+            PersonalAnalyticsService personalAnalyticsService,
+            BenchmarkService benchmarkService
+    ) {
         this.personalAnalyticsService = personalAnalyticsService;
+        this.benchmarkService = benchmarkService;
+    }
+
+    /** The player's own games against OpenDota's per-hero benchmarks (#165, docs/analytics-benchmarks.md). */
+    @GetMapping("/benchmarks")
+    ApiResponse<PersonalBenchmarksResponse> benchmarks(@RequestParam(required = false) Integer window) {
+        return ApiResponse.of(benchmarkService.personal(window));
     }
 
     @GetMapping("/snapshot")
