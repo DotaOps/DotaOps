@@ -166,7 +166,7 @@ function HeroPool({ analytics }: Readonly<{ analytics: TeamAnalytics }>) {
 
   return (
     <div className="ui-card ui-card-flush ui-table-wrap">
-      <table className="ui-table an-table" data-testid="team-hero-pool">
+      <table className="ui-table an-table an-stack" data-testid="team-hero-pool">
         <thead>
           <tr>
             <th>Hero</th>
@@ -185,10 +185,18 @@ function HeroPool({ analytics }: Readonly<{ analytics: TeamAnalytics }>) {
                   {hero.name ?? "Unknown hero"}
                 </span>
               </td>
-              <td className="ui-num">{formatCount(hero.games)}</td>
-              <td className="ui-num">{formatRecord(hero.wins, hero.losses)}</td>
-              <td className="ui-num">{formatRate(hero.winRate)}</td>
-              <td className="ui-num">{formatCount(hero.players)}</td>
+              <td className="ui-num" data-label="Games">
+                {formatCount(hero.games)}
+              </td>
+              <td className="ui-num" data-label="W–L">
+                {formatRecord(hero.wins, hero.losses)}
+              </td>
+              <td className="ui-num" data-label="Win rate">
+                {formatRate(hero.winRate)}
+              </td>
+              <td className="ui-num" data-label="Players">
+                {formatCount(hero.players)}
+              </td>
             </tr>
           ))}
         </tbody>
@@ -204,7 +212,7 @@ function Players({ analytics }: Readonly<{ analytics: TeamAnalytics }>) {
 
   return (
     <div className="ui-card ui-card-flush ui-table-wrap">
-      <table className="ui-table an-table" data-testid="team-players">
+      <table className="ui-table an-table an-stack" data-testid="team-players">
         <thead>
           <tr>
             <th>Player</th>
@@ -227,14 +235,24 @@ function Players({ analytics }: Readonly<{ analytics: TeamAnalytics }>) {
                   </span>
                 )}
               </td>
-              <td className="ui-num">{formatCount(player.games)}</td>
-              <td className="ui-num">{formatRecord(player.wins, player.losses)}</td>
-              <td className="ui-num">{formatRate(player.winRate)}</td>
-              <td className="ui-num">{formatDecimal(player.kda)}</td>
-              <td className="ui-num">
+              <td className="ui-num" data-label="Games">
+                {formatCount(player.games)}
+              </td>
+              <td className="ui-num" data-label="W–L">
+                {formatRecord(player.wins, player.losses)}
+              </td>
+              <td className="ui-num" data-label="Win rate">
+                {formatRate(player.winRate)}
+              </td>
+              <td className="ui-num" data-label="KDA">
+                {formatDecimal(player.kda)}
+              </td>
+              <td className="ui-num" data-label="GPM / XPM">
                 {formatWhole(player.avgGpm)} / {formatWhole(player.avgXpm)}
               </td>
-              <td className="ui-num">{formatCount(player.heroes)}</td>
+              <td className="ui-num" data-label="Heroes">
+                {formatCount(player.heroes)}
+              </td>
             </tr>
           ))}
         </tbody>
@@ -251,7 +269,7 @@ function Tournaments({ analytics }: Readonly<{ analytics: TeamAnalytics }>) {
   return (
     <Section description="The same games, split by tournament." title="By tournament">
       <div className="ui-card ui-card-flush ui-table-wrap">
-        <table className="ui-table an-table" data-testid="team-tournaments">
+        <table className="ui-table an-table an-stack" data-testid="team-tournaments">
           <thead>
             <tr>
               <th>Tournament</th>
@@ -265,10 +283,16 @@ function Tournaments({ analytics }: Readonly<{ analytics: TeamAnalytics }>) {
             {analytics.tournaments.map((tournament) => (
               <tr key={tournament.tournamentId}>
                 <td>{tournament.tournamentName ?? "Unknown tournament"}</td>
-                <td className="ui-num">{formatCount(tournament.games)}</td>
-                <td className="ui-num">{formatRecord(tournament.wins, tournament.losses)}</td>
-                <td className="ui-num">{formatRate(tournament.winRate)}</td>
-                <td className="ui-num">
+                <td className="ui-num" data-label="Games">
+                  {formatCount(tournament.games)}
+                </td>
+                <td className="ui-num" data-label="W–L">
+                  {formatRecord(tournament.wins, tournament.losses)}
+                </td>
+                <td className="ui-num" data-label="Win rate">
+                  {formatRate(tournament.winRate)}
+                </td>
+                <td className="ui-num" data-label="Series won">
                   {formatCount(tournament.seriesWon)} of {formatCount(tournament.seriesPlayed)}
                 </td>
               </tr>

@@ -27,7 +27,7 @@ export function HeroMasteryBaselineComparison({
         </div>
       </div>
       <div className="analytics-real-table-wrap">
-        <table className="analytics-real-table analytics-mastery-baseline-table">
+        <table className="analytics-real-table analytics-mastery-baseline-table an-stack an-stack-wide">
           <thead>
             <tr>
               <th>Metric</th>
@@ -45,13 +45,15 @@ export function HeroMasteryBaselineComparison({
                   <strong>{metricLabel(comparison.metric)}</strong>
                   <span>{comparison.metric}</span>
                 </td>
-                <td>{metricValue(comparison.metric, comparison.heroValue)}</td>
-                <td>{metricValue(comparison.metric, comparison.overallValue)}</td>
-                <td>{deltaValue(comparison.metric, comparison.delta)}</td>
-                <td>
+                <td data-label="Hero value">{metricValue(comparison.metric, comparison.heroValue)}</td>
+                <td data-label="Your average">{metricValue(comparison.metric, comparison.overallValue)}</td>
+                <td data-label="Delta">{deltaValue(comparison.metric, comparison.delta)}</td>
+                <td data-label="Direction">
                   <DirectionIndicator direction={comparison.direction} />
                 </td>
-                <td>{comparison.interpretation}</td>
+                <td className="an-cell-full" data-label="Interpretation">
+                  {comparison.interpretation}
+                </td>
               </tr>
             ))}
           </tbody>

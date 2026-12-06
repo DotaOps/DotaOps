@@ -150,7 +150,7 @@ export function ABMetricTable({
 }>) {
   return (
     <div className="ui-card ui-card-flush ui-table-wrap" data-testid={testId}>
-      <table className="ui-table cmp-table">
+      <table className="ui-table cmp-table an-stack">
         {caption ? <caption className="an-caption">{caption}</caption> : null}
         <thead>
           <tr>
@@ -176,9 +176,13 @@ export function ABMetricTable({
           {rows.map((row) => (
             <tr key={row.label}>
               <th scope="row">{row.label}</th>
-              <td className="ui-num">{formatMetric(row.a, row.digits ?? 1, row.suffix)}</td>
-              <td className="ui-num">{formatMetric(row.b, row.digits ?? 1, row.suffix)}</td>
-              <td className={`ui-num ${leadClass(row.delta, row.lowerIsBetter) ?? ""}`}>
+              <td className="ui-num" data-label={`A · ${nameA}`}>
+                {formatMetric(row.a, row.digits ?? 1, row.suffix)}
+              </td>
+              <td className="ui-num" data-label={`B · ${nameB}`}>
+                {formatMetric(row.b, row.digits ?? 1, row.suffix)}
+              </td>
+              <td className={`ui-num ${leadClass(row.delta, row.lowerIsBetter) ?? ""}`} data-label="A − B">
                 {formatDelta(row.delta, row.digits ?? 1, row.suffix)}
               </td>
             </tr>

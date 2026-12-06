@@ -165,7 +165,8 @@ export function analyticsUrlQuery({
 }) {
   const params = new URLSearchParams();
 
-  if (tab !== defaultTab) {
+  // A link with a hero but no tab opens Heroes (playerTabFrom), so the default tab is written out when a hero is set.
+  if (tab !== defaultTab || heroId) {
     params.set("tab", tab);
   }
   if (filters.range === "30d" || filters.range === "90d") {

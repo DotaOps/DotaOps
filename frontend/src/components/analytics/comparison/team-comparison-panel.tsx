@@ -42,7 +42,7 @@ function HeroComparisonTable({
 
   return (
     <div className="ui-card ui-card-flush ui-table-wrap" data-testid="team-hero-comparison">
-      <table className="ui-table cmp-table">
+      <table className="ui-table cmp-table an-stack an-stack-wide an-stack-roomy">
         <thead>
           <tr>
             <th scope="col">Hero</th>
@@ -80,16 +80,16 @@ function HeroComparisonTable({
                   </span>
                 </span>
               </th>
-              <td className="ui-num">
+              <td className="ui-num" data-label={`A · ${nameA}`}>
                 <HeroSideCell hero={hero.teamA} />
               </td>
-              <td className="ui-num">
+              <td className="ui-num" data-label={`B · ${nameB}`}>
                 <HeroSideCell hero={hero.teamB} />
               </td>
-              <td className={`ui-num ${leadClass(hero.delta?.winRate) ?? ""}`}>
+              <td className={`ui-num ${leadClass(hero.delta?.winRate) ?? ""}`} data-label="Win rate A − B">
                 {formatDelta(hero.delta?.winRate, 1, "%")}
               </td>
-              <td className={`ui-num ${leadClass(hero.delta?.pickRate) ?? ""}`}>
+              <td className={`ui-num ${leadClass(hero.delta?.pickRate) ?? ""}`} data-label="Pick rate A − B">
                 {formatDelta(hero.delta?.pickRate, 1, "%")}
               </td>
             </tr>
@@ -129,7 +129,7 @@ function HeroPool({ heroes, name, series }: Readonly<{ heroes: TeamHeroMetric[];
         <p className="ui-muted">No hero data for this team in this scope.</p>
       ) : (
         <div className="ui-card ui-card-flush ui-table-wrap">
-          <table className="ui-table cmp-table">
+          <table className="ui-table cmp-table an-stack">
             <thead>
               <tr>
                 <th scope="col">Hero</th>
@@ -156,10 +156,18 @@ function HeroPool({ heroes, name, series }: Readonly<{ heroes: TeamHeroMetric[];
                       {hero.heroName}
                     </span>
                   </th>
-                  <td className="ui-num">{hero.gamesPlayed}</td>
-                  <td className="ui-num">{formatMetric(hero.pickRate, 0, "%")}</td>
-                  <td className="ui-num">{formatMetric(hero.winRate, 0, "%")}</td>
-                  <td className="ui-num">{formatMetric(hero.kda, 2)}</td>
+                  <td className="ui-num" data-label="Games">
+                    {hero.gamesPlayed}
+                  </td>
+                  <td className="ui-num" data-label="Picked">
+                    {formatMetric(hero.pickRate, 0, "%")}
+                  </td>
+                  <td className="ui-num" data-label="Win rate">
+                    {formatMetric(hero.winRate, 0, "%")}
+                  </td>
+                  <td className="ui-num" data-label="KDA">
+                    {formatMetric(hero.kda, 2)}
+                  </td>
                 </tr>
               ))}
             </tbody>

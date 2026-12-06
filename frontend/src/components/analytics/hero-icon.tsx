@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { useState } from "react";
+import { useCallback, useState } from "react";
 
 // Same local icon files and alias as the draft page (lib/draft-prediction.ts).
 const LOCAL_ICON_ALIASES: Record<string, string> = {
@@ -41,6 +41,19 @@ export function HeroIcon({
 }: Readonly<{ iconUrl?: string | null; name: string | null; size?: number }>) {
   const [failed, setFailed] = useState<string[]>([]);
   const source = iconSources(name, iconUrl).find((candidate) => !failed.includes(candidate)) ?? null;
+  const markFailed = useCallback(
+    (broken: string) => setFailed((current) => (current.includes(broken) ? current : [...current, broken])),
+    []
+  );
+  // A server-rendered picture can fail before React is listening, and then onError never fires: check once mounted.
+  const checkLoaded = useCallback(
+    (image: HTMLImageElement | null) => {
+      if (source && image?.complete && image.naturalWidth === 0) {
+        markFailed(source);
+      }
+    },
+    [markFailed, source]
+  );
 
   return (
     <span aria-hidden="true" className="an-hero-icon" style={{ height: size, width: size }}>
@@ -49,7 +62,8 @@ export function HeroIcon({
           alt=""
           height={size}
           key={source}
-          onError={() => setFailed((current) => [...current, source])}
+          onError={() => markFailed(source)}
+          ref={checkLoaded}
           src={source}
           unoptimized
           width={size}

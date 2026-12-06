@@ -28,7 +28,7 @@ export function MatchHistoryList({
 
   return (
     <div className="analytics-real-table-wrap">
-      <table className="analytics-real-table">
+      <table className="analytics-real-table an-stack an-stack-roomy">
         <thead>
           <tr>
             <th>Dota Match ID</th>
@@ -44,15 +44,15 @@ export function MatchHistoryList({
                 <strong>{match.dotaMatchId ?? "No data"}</strong>
                 <span>Official match history</span>
               </td>
-              <td>
+              <td data-label="Tournament">
                 <strong>{match.tournamentName ?? "Tournament unavailable"}</strong>
                 <span>{formatAnalyticsDateTime(match.playedAt)}</span>
               </td>
-              <td>
+              <td data-label="Teams">
                 <strong>{matchTeamsLabel(match)}</strong>
                 <span>{matchWinnerLabel(match)}</span>
               </td>
-              <td>
+              <td data-label="Game">
                 <strong>{match.matchGameId ?? "No game ID"}</strong>
                 <span>{match.matchId ?? "No match ID"}</span>
               </td>
@@ -84,7 +84,7 @@ export function PlayerHeroPerformanceTable({
 
   return (
     <div className="analytics-real-table-wrap">
-      <table className="analytics-real-table cmp-fit">
+      <table className="analytics-real-table cmp-fit an-stack an-stack-roomy">
         <thead>
           <tr>
             <th>Hero</th>
@@ -118,19 +118,19 @@ export function PlayerHeroPerformanceTable({
                     />
                   </span>
                 </td>
-                <td>
+                <td data-label="Games">
                   <strong>{hero.matches}</strong>
                   <span>{hero.wins}-{hero.losses} · {formatPercent(hero.winRate)}</span>
                 </td>
-                <td>
+                <td data-label="Avg KDA">
                   <strong>{safeMetricNumber(hero.avgKda, 2)}</strong>
                   <span>{safeMetricNumber(hero.avgKills)} / {safeMetricNumber(hero.avgDeaths)} / {safeMetricNumber(hero.avgAssists)}</span>
                 </td>
-                <td>
+                <td data-label="GPM / XPM">
                   <strong>{Math.round(hero.avgGpm)} / {Math.round(hero.avgXpm)}</strong>
                   <span>LH/DN {safeMetricNumber(hero.avgLastHits)} / {safeMetricNumber(hero.avgDenies)}</span>
                 </td>
-                <td>
+                <td data-label="Damage">
                   <strong>{Math.round(hero.avgHeroDamage).toLocaleString("en-US")} hero</strong>
                   <span>{Math.round(hero.avgTowerDamage).toLocaleString("en-US")} tower · heal {Math.round(hero.avgHeroHealing).toLocaleString("en-US")}</span>
                 </td>
@@ -158,7 +158,7 @@ export function HeroMatrix({
 
   return (
     <div className="analytics-real-table-wrap">
-      <table className="analytics-real-table">
+      <table className="analytics-real-table an-stack">
         <thead>
           <tr>
             <th>Hero</th>
@@ -191,11 +191,11 @@ export function HeroMatrix({
                     secondaryLabel={hero.tournamentName ?? "Tournament aggregate"}
                   />
                 </td>
-                <td>{hero.gamesPlayed}</td>
-                <td>{hero.wins}-{hero.losses}</td>
-                <td>{formatPercent(hero.winRate)}</td>
-                <td>{hero.kda.toFixed(2)}</td>
-                <td>{Math.round(hero.avgHeroDamage).toLocaleString("en-US")}</td>
+                <td data-label="Games">{hero.gamesPlayed}</td>
+                <td data-label="W-L">{hero.wins}-{hero.losses}</td>
+                <td data-label="Win rate">{formatPercent(hero.winRate)}</td>
+                <td data-label="KDA">{hero.kda.toFixed(2)}</td>
+                <td data-label="Avg damage">{Math.round(hero.avgHeroDamage).toLocaleString("en-US")}</td>
               </tr>
             );
           })}

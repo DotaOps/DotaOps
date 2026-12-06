@@ -59,7 +59,7 @@ function WindowView({ formWindow }: Readonly<{ formWindow: PersonalFormWindow }>
       <ResultStrip results={current.results} size={size} />
 
       <div className="ui-table-wrap">
-        <table className="ui-table an-table an-form-table">
+        <table className="ui-table an-table an-form-table an-stack">
           <thead>
             <tr>
               <th scope="col">Last {size}</th>
@@ -75,45 +75,61 @@ function WindowView({ formWindow }: Readonly<{ formWindow: PersonalFormWindow }>
           <tbody>
             <tr>
               <th scope="row">W–L</th>
-              <td className="ui-num">{formatRecord(current.wins, current.losses)}</td>
+              <td className="ui-num" data-label="Now">
+                {formatRecord(current.wins, current.losses)}
+              </td>
               {comparable ? (
                 <>
-                  <td className="ui-num">{formatRecord(previous.wins, previous.losses)}</td>
+                  <td className="ui-num" data-label={`Previous ${size}`}>
+                    {formatRecord(previous.wins, previous.losses)}
+                  </td>
                   <td className="ui-num" />
                 </>
               ) : null}
             </tr>
             <tr>
               <th scope="row">Win rate</th>
-              <td className="ui-num">{formatRate(current.winRate)}</td>
+              <td className="ui-num" data-label="Now">
+                {formatRate(current.winRate)}
+              </td>
               {comparable ? (
                 <>
-                  <td className="ui-num">{formatRate(previous.winRate)}</td>
-                  <td className="ui-num" data-testid="personal-form-change">{formatChange(current.winRate, previous.winRate, 1, " pp")}</td>
+                  <td className="ui-num" data-label={`Previous ${size}`}>
+                    {formatRate(previous.winRate)}
+                  </td>
+                  <td className="ui-num" data-label="Change" data-testid="personal-form-change">
+                    {formatChange(current.winRate, previous.winRate, 1, " pp")}
+                  </td>
                 </>
               ) : null}
             </tr>
             <tr>
               <th scope="row">KDA</th>
-              <td className="ui-num">{formatDecimal(current.kda)}</td>
+              <td className="ui-num" data-label="Now">
+                {formatDecimal(current.kda)}
+              </td>
               {comparable ? (
                 <>
-                  <td className="ui-num">{formatDecimal(previous.kda)}</td>
-                  <td className="ui-num">{formatChange(current.kda, previous.kda, 2)}</td>
+                  <td className="ui-num" data-label={`Previous ${size}`}>
+                    {formatDecimal(previous.kda)}
+                  </td>
+                  <td className="ui-num" data-label="Change">
+                    {formatChange(current.kda, previous.kda, 2)}
+                  </td>
                 </>
               ) : null}
             </tr>
             <tr>
               <th scope="row">GPM / XPM</th>
-              <td className="ui-num">
+              <td className="ui-num" data-label="Now">
                 {formatWhole(current.avgGpm)} / {formatWhole(current.avgXpm)}
               </td>
               {comparable ? (
                 <>
-                  <td className="ui-num">
+                  <td className="ui-num" data-label={`Previous ${size}`}>
                     {formatWhole(previous.avgGpm)} / {formatWhole(previous.avgXpm)}
                   </td>
-                  <td className="ui-num">
+                  <td className="ui-num" data-label="Change">
                     {formatChange(current.avgGpm, previous.avgGpm, 0)} / {formatChange(current.avgXpm, previous.avgXpm, 0)}
                   </td>
                 </>
@@ -141,7 +157,7 @@ function SplitsTable({ splits }: Readonly<{ splits: PersonalRecentForm["splits"]
       </div>
       <div className="ui-card an-form-card">
         <div className="ui-table-wrap">
-          <table className="ui-table an-table an-form-table">
+          <table className="ui-table an-table an-form-table an-stack">
             <thead>
               <tr>
                 <th scope="col">Side</th>
@@ -158,10 +174,18 @@ function SplitsTable({ splits }: Readonly<{ splits: PersonalRecentForm["splits"]
                     {sideLabel[row.key]}
                     {row.insufficient ? <span className="ui-pill ui-pill-warn an-split-flag">Not enough games</span> : null}
                   </th>
-                  <td className="ui-num">{formatCount(row.games)}</td>
-                  <td className="ui-num">{formatRecord(row.wins, row.losses)}</td>
-                  <td className="ui-num">{formatRate(row.winRate)}</td>
-                  <td className="ui-num">{formatDecimal(row.kda)}</td>
+                  <td className="ui-num" data-label="Games">
+                    {formatCount(row.games)}
+                  </td>
+                  <td className="ui-num" data-label="W–L">
+                    {formatRecord(row.wins, row.losses)}
+                  </td>
+                  <td className="ui-num" data-label="Win rate">
+                    {formatRate(row.winRate)}
+                  </td>
+                  <td className="ui-num" data-label="KDA">
+                    {formatDecimal(row.kda)}
+                  </td>
                 </tr>
               ))}
             </tbody>
