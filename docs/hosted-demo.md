@@ -206,6 +206,8 @@ The project is new and empty, or one that may be wiped (section 6).
    - `SUPABASE_SERVICE_ROLE_KEY`;
    - the Steam settings in section 5;
    - the client-address settings for the public API rate limit: `DOTAOPS_TRUSTED_PROXIES` with the host's load balancer range, if the backend runs behind one, and, if the frontend runs on Vercel and the backend somewhere else, the same `DOTAOPS_PROXY_KEY` (32+ random characters) on the backend and in the Vercel environment (server-only, no `NEXT_PUBLIC_` prefix). Without the key, every server-rendered page counts against Vercel's address and guests share one budget ([security model](security-and-role-model.md) §12, rule 9).
+
+   If the host puts idle services to sleep, as Render's free plan does, also set up the keep-alive job in section 4.5.
 3. **Create the organizer login** (section 5) and look up its profile id in the SQL editor:
 
    ```sql
@@ -279,6 +281,41 @@ The project is new and empty, or one that may be wiped (section 6).
 
 `recompute_db.py` and `recompute_advanced.py` connect with `pgwire.py`, which has no TLS. Sending the hosted password and data over an unencrypted connection is not acceptable. So they run on the local reference. The fingerprint then shows that the hosted rows are identical, column for column, in every part those scripts read. `recompute.py` runs against the hosted copy directly, through the API.
 
+### 4.5 Keep the backend awake
+
+The demo's backend runs on Render's free plan, which puts a web service to sleep after 15 minutes without a request. The next request then waits about 2.5 minutes while the backend starts again (Spring Boot reported 126–137 s on 6 December 2026). The frontend renders its pages on the server and waits for the backend, so during those minutes the site seems not to load.
+
+A cron job in the hosted database prevents this. Every 10 minutes it calls the backend's health endpoint, so the backend never sleeps. It uses Supabase's `pg_cron` and `pg_net` extensions and needs no other account. The demo project has had it since 6 December 2026. To set it up, run this in the SQL editor with the backend's URL:
+
+```sql
+create extension if not exists pg_cron with schema pg_catalog;
+create extension if not exists pg_net with schema extensions;
+grant usage on schema cron to postgres;
+grant all privileges on all tables in schema cron to postgres;
+select cron.schedule(
+  'dotaops-keep-backend-awake',
+  '*/10 * * * *',
+  $$select net.http_get(url := '<backend url>/actuator/health', timeout_milliseconds := 180000)$$
+);
+```
+
+The 3-minute timeout lets a ping that finds the backend asleep wait until it has started. Scheduling the same name again replaces the job. To check it, look for successful runs and `200` responses in the last 10 minutes:
+
+```sql
+select status, return_message, start_time from cron.job_run_details
+ where jobid = (select jobid from cron.job where jobname = 'dotaops-keep-backend-awake')
+ order by start_time desc limit 5;
+```
+
+```sql
+select status_code, timed_out, error_msg, created from net._http_response order by id desc limit 5;
+```
+
+- The job lives only in the hosted database, not in the migrations, so a new or wiped project needs it again. The load leaves it alone, and the fingerprint does not read it.
+- `pg_net` deletes its responses after 6 hours. `cron.job_run_details` keeps one row per run: 144 a day, about 1 MB a month.
+- Render gives each workspace 750 free instance hours a month, and a backend that never sleeps uses up to 744. So this works only while the backend is the workspace's only free service. When the hours run out, Render suspends the free services until the next month.
+- To remove the job: `select cron.unschedule('dotaops-keep-backend-awake');`
+
 ## 5. Logins without a shared password
 
 Plan section 9 asks for two logins and no shared-password logins. None of the repository's demo accounts (`@dotaops.local`, `@replay.dotaops.local`, `@integration.test`) exist on the hosted demo, because the load writes no `auth.users` rows at all. The replay's 163 pro profiles have no login.
@@ -321,7 +358,7 @@ Open item, not covered here: where the backend runs during the defense. The fron
 ## 7. Day-before-defense checklist
 
 1. **Wake the project.** In the dashboard, resume the project if it is paused. Free projects pause after about a week of low activity, and Supabase emails a warning first. Any visit or API traffic in the week before keeps it awake.
-2. **Start the backend** against the hosted project and check `GET /actuator/health`.
+2. **Start the backend** against the hosted project and check `GET /actuator/health`. On Render's free plan, also check that the keep-alive job ran in the last 10 minutes (section 4.5).
 3. **Size and data:** run `.\scripts\hosted-demo.ps1 -Action Check`. It needs the local stack running for its psql. It should show a matching fingerprint and a size under 450 MB, far from the 500 MB read-only limit.
 4. **Smoke test**, as in section 4.3, step 6: public tournaments, `/stats` and a game page as a guest, the organizer's team analytics for Team Liquid at TI 2026, and the PLAYER's personal page. Import the latest games, and check that the import list shows them as full or basic. Then walk through [demo-script.md](demo-script.md) once.
 5. **Keep the logins at hand:** the organizer password is in your password manager, and you are signed in to Steam on the defense machine.
