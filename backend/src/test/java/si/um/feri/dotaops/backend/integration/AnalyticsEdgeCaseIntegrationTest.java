@@ -227,8 +227,109 @@ class AnalyticsEdgeCaseIntegrationTest extends PostgresIntegrationTestSupport {
         });
     }
 
+    /**
+     * The public rule (contract sections 12 and 16.3, #171): a game is public only in a public tournament with a
+     * public status (registration, published, live, finished). T and O also played one decided game each in a draft,
+     * an archived and a private finished tournament, team D played only in the draft one, and the actor has a
+     * standalone game. None of it reaches a public response. Tournament metrics also leave out the undecided G7.
+     */
+    @Test
+    void publicResponsesLeaveOutNonPublicTournamentsAndStandaloneGames() {
+        rolledBack(f -> {
+            String suffix = Long.toString(ThreadLocalRandom.current().nextLong(1_000_000L, 9_999_999L));
+            List<UUID> heroes = jdbcTemplate.queryForList(
+                    "select id from public.heroes order by dota_hero_id limit 10", UUID.class);
+            List<UUID> oPlayers = members(f.teamO);
+            Lineup lineup = new Lineup(f.teamT, f.teamO, members(f.teamT), oPlayers, heroes);
+            UUID draft = insertTournament("draft", true, "draft-" + suffix);
+            UUID archived = insertTournament("archived", true, "archived-" + suffix);
+            UUID hidden = insertTournament("finished", false, "hidden-" + suffix);
+            for (UUID tournament : List.of(draft, archived, hidden)) {
+                UUID series = insertMatch(tournament, f.teamT, f.teamO, "finished");
+                UUID game = insertGame(series, 1, "finished", f.teamT, f.teamT, f.teamO, 2);
+                insertLineup(series, game, lineup, f.teamT, 10, null);
+            }
+            String teamDName = "Edge D " + suffix;
+            UUID teamD = insertTeam(teamDName, "edge-d-" + suffix);
+            List<UUID> dPlayers = List.of(player(), player(), player(), player(), player());
+            dPlayers.forEach(profile -> insertMember(teamD, profile));
+            UUID draftSeries = insertMatch(draft, teamD, f.teamO, "finished");
+            UUID draftGame = insertGame(draftSeries, 2, "finished", teamD, teamD, f.teamO, 2);
+            insertLineup(draftSeries, draftGame, new Lineup(teamD, f.teamO, dPlayers, oPlayers, heroes), teamD, 10,
+                    null);
+            insertStandaloneGame(f.self, heroes.get(0));
+
+            for (UUID tournament : List.of(draft, archived, hidden)) {
+                perform(get("/api/public/analytics/tournaments/{tournamentId}", tournament))
+                        .andExpect(status().isNotFound());
+                perform(get("/api/public/analytics/tournaments").param("tournamentId", tournament.toString()))
+                        .andExpect(status().isOk())
+                        .andExpect(jsonPath("$.data", hasSize(0)));
+            }
+
+            // G1-G5: the cancelled G6, the undecided G7 and the cancelled series are not counted.
+            perform(get("/api/public/analytics/tournaments/{tournamentId}", f.tournament))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.data.gamesPlayed").value(5))
+                    .andExpect(jsonPath("$.data.mostPickedHeroes[0].picks").value(5));
+
+            // Without a tournament filter every row still comes from the public tournament only.
+            perform(get("/api/public/analytics/players").param("profileId", f.self.toString()).param("limit", "100"))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.data", hasSize(1)))
+                    .andExpect(jsonPath("$.data[0].tournamentId").value(f.tournament.toString()))
+                    .andExpect(jsonPath("$.data[0].gamesPlayed").value(5));
+            perform(get("/api/public/analytics/teams").param("teamId", f.teamO.toString()).param("limit", "100"))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.data", hasSize(1)))
+                    .andExpect(jsonPath("$.data[0].tournamentId").value(f.tournament.toString()))
+                    .andExpect(jsonPath("$.data[0].gamesPlayed").value(5));
+            perform(get("/api/public/analytics/teams").param("teamId", teamD.toString()))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.data", hasSize(0)));
+            perform(get("/api/public/analytics/heroes").param("teamId", f.teamT.toString()).param("limit", "100"))
+                    .andExpect(status().isOk())
+                    // T's five heroes; the actor's unknown hero in G5 is not a hero row.
+                    .andExpect(jsonPath("$.data", hasSize(5)))
+                    .andExpect(jsonPath("$.data[*].tournamentId", everyItemIsText(f.tournament.toString())));
+            perform(get("/api/public/analytics/heroes").param("teamId", teamD.toString()))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.data", hasSize(0)));
+
+            // A player comparing two players outside their own team sees the public scope only.
+            perform(get("/api/analytics/compare/players")
+                    .param("profileAId", f.self.toString())
+                    .param("profileBId", f.benched.toString())
+                    .header("Authorization", bearer(f.standInAuth)))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.data.summary.scope.kind").value("PUBLIC"))
+                    .andExpect(jsonPath("$.data.summary.sideA.eligibleGames").value(5))
+                    .andExpect(jsonPath("$.data.summary.sideB.eligibleGames").value(4));
+
+            // Team D's players played only in the draft tournament, so the public search does not find them.
+            perform(get("/api/analytics/compare/players/candidates")
+                    .param("query", teamDName)
+                    .header("Authorization", bearer(f.standInAuth)))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.data.candidates", hasSize(0)));
+            perform(get("/api/analytics/compare/players/candidates")
+                    .param("query", "Edge O " + suffixOf(f.teamTName))
+                    .header("Authorization", bearer(f.standInAuth)))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.data.candidates", hasSize(5)));
+        });
+    }
+
     private static org.hamcrest.Matcher<Iterable<? extends Object>> everyItemIs(int value) {
         return org.hamcrest.Matchers.everyItem(org.hamcrest.Matchers.is((Object) value));
+    }
+
+    private static org.hamcrest.Matcher<Iterable<? extends Object>> everyItemIsText(String value) {
+        return org.hamcrest.Matchers.everyItem(org.hamcrest.Matchers.is((Object) value));
+    }
+
+    private static String suffixOf(String teamName) {
+        return teamName.substring(teamName.lastIndexOf(' ') + 1);
     }
 
     // --- fixture ---------------------------------------------------------------------------------------------------
@@ -304,6 +405,49 @@ class AnalyticsEdgeCaseIntegrationTest extends PostgresIntegrationTestSupport {
 
     private UUID player() {
         return upsertProfile(UUID.randomUUID(), "player");
+    }
+
+    private List<UUID> members(UUID teamId) {
+        return jdbcTemplate.queryForList(
+                "select profile_id from public.team_members where team_id = ? order by profile_id", UUID.class, teamId);
+    }
+
+    private UUID insertTournament(String status, boolean isPublic, String slug) {
+        return jdbcTemplate.queryForObject(
+                """
+                insert into public.tournaments (slug, title, status, format, starts_at, is_public, max_teams)
+                values (?, ?, ?::public.dotaops_tournament_status, 'single_elimination', now() - interval '2 days', ?, 8)
+                returning id
+                """,
+                UUID.class,
+                slug,
+                "Edge " + slug,
+                status,
+                isPublic);
+    }
+
+    /** A decided standalone game ("Import my recent matches"): no match, no team, won on Radiant. */
+    private void insertStandaloneGame(UUID profileId, UUID heroId) {
+        UUID gameId = insertGame(null, 1, "finished", null, null, null, 1);
+        UUID importId = jdbcTemplate.queryForObject(
+                """
+                insert into public.match_imports (match_game_id, dota_match_id, status)
+                select mg.id, mg.dota_match_id, 'ready' from public.match_games mg where mg.id = ?
+                returning id
+                """,
+                UUID.class,
+                gameId);
+        jdbcTemplate.update(
+                """
+                insert into public.match_players
+                  (match_import_id, match_game_id, profile_id, hero_id, player_slot, is_radiant, is_winner, team_side,
+                   kills, deaths, assists)
+                values (?, ?, ?, ?, 0, true, true, 'RADIANT', 5, 3, 9)
+                """,
+                importId,
+                gameId,
+                profileId,
+                heroId);
     }
 
     private UUID insertTeam(String name, String slug) {

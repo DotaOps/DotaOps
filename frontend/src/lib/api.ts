@@ -146,6 +146,27 @@ async function freshAccessToken() {
   return data.session.access_token;
 }
 
+type ServerVisitorHeadersReader = () => Promise<Record<string, string>>;
+
+let serverVisitorHeadersReader: ServerVisitorHeadersReader | null = null;
+
+/** Called once by lib/server-session on the server; the reader returns the visitor-address headers for this request. */
+export function registerServerVisitorHeadersReader(reader: ServerVisitorHeadersReader) {
+  serverVisitorHeadersReader = reader;
+}
+
+/**
+ * During server rendering, names the visitor for the backend, so its per-address limits on the public API count the
+ * visitor and not this server (see lib/server-session). In the browser the backend sees the visitor directly.
+ */
+async function visitorHeaders(): Promise<Record<string, string>> {
+  if (typeof window !== "undefined" || !serverVisitorHeadersReader) {
+    return {};
+  }
+
+  return serverVisitorHeadersReader();
+}
+
 /** The signed-in user's access token: the browser session, or the request's cookies on the server. */
 export function getAccessToken() {
   return freshAccessToken();
@@ -203,6 +224,7 @@ async function requestApi(path: string, init?: ApiRequestInit) {
     cache: init?.cache ?? "no-store",
     headers: {
       "Content-Type": "application/json",
+      ...(await visitorHeaders()),
       ...init?.headers
     },
     method: "GET"

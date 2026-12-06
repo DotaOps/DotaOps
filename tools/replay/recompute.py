@@ -28,6 +28,7 @@ import hashlib
 import json
 import os
 import sys
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -154,19 +155,30 @@ class Api:
         self.token = token
         self.requests = 0
 
+    # The public API counts requests per minute and IP address (DOTAOPS_PUBLIC_API_REQUESTS_PER_MINUTE); a 429
+    # waits for the next minute and tries again.
+    RATE_LIMIT_RETRIES = 3
+
     def get(self, path: str, params: dict | None = None, auth: bool = False):
         url = self.base + path + ("?" + urllib.parse.urlencode(params) if params else "")
         headers = {"Accept": "application/json", "User-Agent": "dotaops-replay-tools"}
         if auth:
             headers["Authorization"] = "Bearer " + self.token
-        self.requests += 1
-        try:
-            with urllib.request.urlopen(urllib.request.Request(url, headers=headers), timeout=60) as response:
-                return json.loads(response.read(), parse_float=Decimal)["data"]
-        except urllib.error.HTTPError as error:
-            raise SystemExit(f"GET {path} failed with HTTP {error.code}: {error.read()[:300]!r}") from None
-        except urllib.error.URLError as error:
-            raise SystemExit(f"Could not reach the API at {self.base}: {error.reason}") from None
+        for attempt in range(self.RATE_LIMIT_RETRIES + 1):
+            self.requests += 1
+            try:
+                with urllib.request.urlopen(urllib.request.Request(url, headers=headers), timeout=60) as response:
+                    return json.loads(response.read(), parse_float=Decimal)["data"]
+            except urllib.error.HTTPError as error:
+                body = error.read()[:300]
+                if error.code == 429 and attempt < self.RATE_LIMIT_RETRIES:
+                    wait = 61 - datetime.now(timezone.utc).second
+                    print(f"  rate limited on {path}; waiting {wait} s", file=sys.stderr)
+                    time.sleep(wait)
+                    continue
+                raise SystemExit(f"GET {path} failed with HTTP {error.code}: {body!r}") from None
+            except urllib.error.URLError as error:
+                raise SystemExit(f"Could not reach the API at {self.base}: {error.reason}") from None
 
 
 class Comparison:

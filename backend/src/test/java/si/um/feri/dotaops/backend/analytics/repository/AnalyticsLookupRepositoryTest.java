@@ -9,6 +9,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
 
 import si.um.feri.dotaops.backend.analytics.domain.AnalyticsFilters;
+import si.um.feri.dotaops.backend.tournament.domain.PublicTournamentVisibility;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -37,7 +38,7 @@ class AnalyticsLookupRepositoryTest {
 
         assertThat(jdbcTemplate.sql).contains("from public.match_players mp");
         assertThat(jdbcTemplate.sql).contains("join public.matches m on m.id = coalesce(mg.match_id, mp.match_id)");
-        assertThat(jdbcTemplate.sql).contains("where t.is_public = true");
+        assertThat(jdbcTemplate.sql).contains("where " + PublicTournamentVisibility.sqlCondition("t"));
         assertThat(jdbcTemplate.sql).contains("p.role = 'player'::public.dotaops_user_role");
         assertThat(jdbcTemplate.sql).contains("lower(coalesce(p.display_name, '')) like ? escape");
         assertThat(jdbcTemplate.sql).contains("lower(coalesce(p.nickname, '')) like ? escape");

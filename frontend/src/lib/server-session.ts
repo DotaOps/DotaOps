@@ -1,6 +1,13 @@
+import { headers } from "next/headers";
+import { unstable_rethrow } from "next/navigation";
 import { cache } from "react";
 
-import { ApiRequestError, getApiAuthenticated, registerServerAccessTokenReader } from "@/lib/api";
+import {
+  ApiRequestError,
+  getApiAuthenticated,
+  registerServerAccessTokenReader,
+  registerServerVisitorHeadersReader
+} from "@/lib/api";
 import {
   profileFromBackend,
   profileFromUserMetadata,
@@ -48,6 +55,42 @@ export async function getServerAccessToken() {
 
 // Lets the shared data helpers in lib/*-data.ts call authenticated endpoints during server rendering.
 registerServerAccessTokenReader(getServerAccessToken);
+
+/**
+ * Names the visitor of this request for the backend's per-address limits (security model §12, rule 9). Only with
+ * DOTAOPS_PROXY_KEY set, the same key as the backend's, and only on a host that overwrites X-Forwarded-For with the
+ * visitor's real address (Vercel does). A self-hosted Next.js server keeps a header the visitor sent, so leave the key
+ * unset there: its requests then count against its own address. The key never leaves the server.
+ */
+async function getVisitorHeaders(): Promise<Record<string, string>> {
+  const proxyKey = process.env.DOTAOPS_PROXY_KEY;
+
+  if (!proxyKey) {
+    return {};
+  }
+
+  let forwardedFor: string | null;
+
+  try {
+    forwardedFor = (await headers()).get("x-forwarded-for");
+  } catch (error) {
+    // Let Next.js handle its own control-flow errors; anything else means there is no request (build time).
+    unstable_rethrow(error);
+
+    return {};
+  }
+
+  // The rightmost entry is the one the nearest proxy wrote.
+  const visitor = forwardedFor
+    ?.split(",")
+    .map((entry) => entry.trim())
+    .filter(Boolean)
+    .at(-1);
+
+  return visitor ? { "X-DotaOps-Client-IP": visitor, "X-DotaOps-Proxy-Key": proxyKey } : {};
+}
+
+registerServerVisitorHeadersReader(getVisitorHeaders);
 
 /** Current user's profile for server rendering; null when signed out or the token is rejected. */
 export const getServerProfile = cache(async (): Promise<CurrentUserProfile | null> => {

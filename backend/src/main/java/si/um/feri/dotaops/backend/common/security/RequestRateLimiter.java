@@ -22,6 +22,7 @@ public class RequestRateLimiter {
     private static final Duration RECENT_IMPORT_WINDOW = Duration.ofMinutes(10);
     private static final int STEAM_LOGIN_IP_LIMIT = 20;
     private static final Duration STEAM_LOGIN_WINDOW = Duration.ofMinutes(5);
+    private static final Duration PUBLIC_READ_WINDOW = Duration.ofMinutes(1);
     private static final int MAX_COUNTERS_BEFORE_CLEANUP = 10_000;
     private static final Duration COUNTER_RETENTION = Duration.ofMinutes(10);
 
@@ -74,6 +75,16 @@ public class RequestRateLimiter {
                 STEAM_LOGIN_IP_LIMIT,
                 STEAM_LOGIN_WINDOW,
                 "Too many Steam login attempts from this IP address. Try again later.");
+    }
+
+    /** Reads of the public, login-free API: at most {@code requestsPerMinute} per client IP address. */
+    public void checkPublicRead(String clientIp, int requestsPerMinute) {
+        check(
+                "public-read:ip",
+                clientIp,
+                requestsPerMinute,
+                PUBLIC_READ_WINDOW,
+                "Too many requests from this IP address. Try again in a minute.");
     }
 
     private void check(String scope, String subject, int maxRequests, Duration window, String message) {

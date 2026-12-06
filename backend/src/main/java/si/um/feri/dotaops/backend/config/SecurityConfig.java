@@ -18,6 +18,7 @@ import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 import si.um.feri.dotaops.backend.auth.web.SupabaseJwtAuthenticationFilter;
 import si.um.feri.dotaops.backend.common.security.JsonAccessDeniedHandler;
 import si.um.feri.dotaops.backend.common.security.JsonAuthenticationEntryPoint;
+import si.um.feri.dotaops.backend.config.properties.ClientAddressProperties;
 import si.um.feri.dotaops.backend.config.properties.CorsProperties;
 import si.um.feri.dotaops.backend.config.properties.SteamAuthProperties;
 import si.um.feri.dotaops.backend.config.properties.SteamSessionProperties;
@@ -30,7 +31,8 @@ import si.um.feri.dotaops.backend.config.properties.SupabaseStorageProperties;
         SupabaseStorageProperties.class,
         SteamAuthProperties.class,
         SteamSessionProperties.class,
-        CorsProperties.class
+        CorsProperties.class,
+        ClientAddressProperties.class
 })
 public class SecurityConfig {
 

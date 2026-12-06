@@ -9,6 +9,7 @@ import org.junit.jupiter.api.Test;
 
 import si.um.feri.dotaops.backend.common.error.RateLimitExceededException;
 
+import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class RequestRateLimiterTest {
@@ -49,5 +50,56 @@ class RequestRateLimiterTest {
         assertThatThrownBy(() -> rateLimiter.checkSteamLogin("198.51.100.30"))
                 .isInstanceOf(RateLimitExceededException.class)
                 .hasMessage("Too many Steam login attempts from this IP address. Try again later.");
+    }
+
+    @Test
+    void rejectsPublicReadsAfterPerIpLimitAndCountsEachAddressApart() {
+        for (int i = 0; i < 5; i++) {
+            rateLimiter.checkPublicRead("198.51.100.40", 5);
+        }
+
+        assertThatThrownBy(() -> rateLimiter.checkPublicRead("198.51.100.40", 5))
+                .isInstanceOf(RateLimitExceededException.class)
+                .hasMessage("Too many requests from this IP address. Try again in a minute.");
+        assertThatCode(() -> rateLimiter.checkPublicRead("198.51.100.41", 5)).doesNotThrowAnyException();
+    }
+
+    @Test
+    void publicReadLimitStartsAgainInTheNextMinute() {
+        MutableClock clock = new MutableClock(Instant.parse("2026-05-12T00:00:10Z"));
+        RequestRateLimiter limiter = new RequestRateLimiter(clock);
+        for (int i = 0; i < 2; i++) {
+            limiter.checkPublicRead("198.51.100.50", 2);
+        }
+        assertThatThrownBy(() -> limiter.checkPublicRead("198.51.100.50", 2))
+                .isInstanceOf(RateLimitExceededException.class);
+
+        clock.instant = Instant.parse("2026-05-12T00:01:00Z");
+
+        assertThatCode(() -> limiter.checkPublicRead("198.51.100.50", 2)).doesNotThrowAnyException();
+    }
+
+    private static final class MutableClock extends Clock {
+
+        private Instant instant;
+
+        private MutableClock(Instant instant) {
+            this.instant = instant;
+        }
+
+        @Override
+        public ZoneOffset getZone() {
+            return ZoneOffset.UTC;
+        }
+
+        @Override
+        public Clock withZone(java.time.ZoneId zone) {
+            return this;
+        }
+
+        @Override
+        public Instant instant() {
+            return instant;
+        }
     }
 }

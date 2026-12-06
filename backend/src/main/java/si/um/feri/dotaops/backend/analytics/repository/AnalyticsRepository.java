@@ -25,6 +25,7 @@ import si.um.feri.dotaops.backend.analytics.domain.PlayerProgressPoint;
 import si.um.feri.dotaops.backend.analytics.domain.TeamGameFact;
 import si.um.feri.dotaops.backend.analytics.domain.TeamMetrics;
 import si.um.feri.dotaops.backend.analytics.domain.TournamentMetrics;
+import si.um.feri.dotaops.backend.tournament.domain.PublicTournamentVisibility;
 
 @Repository
 public class AnalyticsRepository {
@@ -974,11 +975,13 @@ public class AnalyticsRepository {
                   count(*)::integer as picks
                 from public.match_players mp
                 left join public.match_games mg on mg.id = mp.match_game_id
+                """ + ROW_OUTCOME_JOIN + """
                 join public.matches m on m.id = coalesce(mg.match_id, mp.match_id)
                 join public.tournaments t on t.id = m.tournament_id
                 join public.heroes h on h.id = mp.hero_id
                 where """ + tournamentVisibilityCondition(publicOnly) + """
                   and mp.hero_id is not null
+                  and outcome.won is not null
                 """ + queryParts.sql() + """
                 group by h.id, h.dota_hero_id, h.localized_name, h.image_url, h.icon_url
                 order by picks desc, h.localized_name asc
@@ -1004,9 +1007,11 @@ public class AnalyticsRepository {
                     mp.assists
                   from public.match_players mp
                   left join public.match_games mg on mg.id = mp.match_game_id
+                  """ + ROW_OUTCOME_JOIN + """
                   join public.matches m on m.id = coalesce(mg.match_id, mp.match_id)
                   join public.tournaments t on t.id = m.tournament_id
                   where """ + tournamentVisibilityCondition(publicOnly) + """
+                    and outcome.won is not null
                 """ + filteredWhere + """
                 ),
                 player_agg as (
@@ -1176,8 +1181,12 @@ public class AnalyticsRepository {
                 + matchAlias + ".created_at)";
     }
 
+    /**
+     * Public queries see only games of public tournaments (flagged public, status registration, published, live or
+     * finished); protected queries add their own object scope. The tournament must be joined as {@code t}.
+     */
     static String tournamentVisibilityCondition(boolean publicOnly) {
-        return publicOnly ? " t.is_public = true" : " true";
+        return publicOnly ? " " + PublicTournamentVisibility.sqlCondition("t") : " true";
     }
 
     private PlayerMetrics mapPlayerMetrics(ResultSet resultSet, int rowNumber) throws SQLException {
