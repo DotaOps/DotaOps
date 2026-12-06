@@ -66,7 +66,7 @@ function EnrichedMatchHistoryTable({
 
   return (
     <div className="analytics-real-table-wrap">
-      <table className="analytics-real-table cmp-fit">
+      <table className="analytics-real-table cmp-fit an-stack an-stack-roomy">
         <thead>
           <tr>
             <th>Match</th>
@@ -82,9 +82,9 @@ function EnrichedMatchHistoryTable({
                 <strong>{match.dotaMatchId ? `Dota ${match.dotaMatchId}` : match.matchId ?? "Match unavailable"}</strong>
                 <span>{formatAnalyticsDateTime(match.playedAt)}</span>
               </td>
-              <td>{comparisonMatchPlayerCell(match.profileA, leftName)}</td>
-              <td>{comparisonMatchPlayerCell(match.profileB, rightName)}</td>
-              <td>
+              <td data-label={leftName}>{comparisonMatchPlayerCell(match.profileA, leftName)}</td>
+              <td data-label={rightName}>{comparisonMatchPlayerCell(match.profileB, rightName)}</td>
+              <td data-label="Context">
                 <strong>{match.tournamentName ?? "Tournament unavailable"}</strong>
                 <span>{matchTeamsLabel({
                   teamAId: match.teamAId,

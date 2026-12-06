@@ -442,6 +442,22 @@
   gap: 24px;
 }
 
+/* The background glow reaches above and below the panels but not past the page's sides (it made the page scroll). */
+.an-staff.real-analytics-dashboard::before {
+  inset: -32px 0;
+}
+
+/* A section's action (a count, a switch, a badge) stays beside the title while there is room and drops under it when
+   there is not, instead of squeezing into a narrow column. */
+.an-page .ui-section-head {
+  flex-wrap: wrap;
+}
+
+.an-page .ui-section-head > div:first-child {
+  flex: 1 1 320px;
+  min-width: 0;
+}
+
 @media (max-width: 860px) {
   .an-stats {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -475,17 +491,40 @@
     min-width: 0;
   }
 
-  /* On a phone the form tables size to their content and scroll sideways if needed. */
-  .an-form-table {
-    table-layout: auto;
+  /* The tabs fill the row with equal widths; a long label wraps inside its tab instead of pushing a tab to a new row. */
+  .an-tabs {
+    display: flex;
+    width: 100%;
   }
 
-  .an-form-table thead th:first-child {
-    width: auto;
+  .an-tabs .ui-segment {
+    flex: 1 1 0;
+    justify-content: center;
+    padding: 6px 8px;
+    line-height: 1.25;
+    text-align: center;
   }
 
-  .an-form-table th[scope="row"] {
-    white-space: normal;
+  /* The global phone rule hides sideways overflow here, which turns the organizer area into a scroll box with a
+     scrollbar for the glow below it. Nothing overflows sideways any more, so leave it a normal box. */
+  .an-staff.analytics-terminal {
+    overflow: visible;
+  }
+
+  /* Panels inside panels: less padding, so the content keeps most of the width. */
+  .an-page .ui-card,
+  .an-legacy .ops-panel,
+  .an-page .analytics-terminal-panel {
+    padding: 16px;
+  }
+
+  .an-page .ui-card-flush {
+    padding: 0;
+  }
+
+  .an-legacy .ops-panel .ops-panel,
+  .an-page .analytics-terminal-panel .analytics-terminal-panel {
+    padding: 12px;
   }
 
   .an-match {
@@ -579,4 +618,156 @@
   inset: 0 auto 0 0;
   border-radius: inherit;
   background: var(--ops-primary, currentColor);
+}
+
+/*
+ * Responsive tables. A table marked .an-stack turns into one card per row when its box is narrow: the first cell
+ * becomes the card's title and every other cell shows its column name (data-label) above the value. The switch
+ * follows the table's own width (a container query), so a table in a half-width column switches too, not only on a
+ * phone. .an-stack switches at 560px; tables with many or long columns also get .an-stack-wide and switch at 720px.
+ * Values sit in as many columns as fit, each at least --an-stack-cell wide; .an-cell-full takes a whole line.
+ */
+:has(> .an-stack) {
+  container-type: inline-size;
+}
+
+/* As a table: no fixed minimum width, so it does not push past its box when it would fit. */
+.an-stack:is(.analytics-real-table, .ui-table) {
+  min-width: 0;
+}
+
+/* Before a table gives up its table layout it loses some cell padding, and long values may wrap. */
+@container (max-width: 960px) {
+  .an-stack:is(.analytics-real-table, .ui-table) > :is(thead, tbody) > tr > :is(th, td) {
+    padding-right: 10px;
+    padding-left: 10px;
+  }
+
+  .an-stack:is(.analytics-real-table, .ui-table) > tbody > tr > td {
+    white-space: normal;
+  }
+}
+
+/* The card layout; only the queries below switch it on (grid, gap and padding do nothing on a table row). */
+.an-stack > tbody > tr {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--an-stack-cell, 72px)), 1fr));
+  grid-auto-flow: row dense;
+  gap: 10px 16px;
+  padding: 14px 16px;
+}
+
+.an-stack > tbody > tr > :first-child,
+.an-stack > tbody > tr > .an-cell-full {
+  grid-column: 1 / -1;
+}
+
+.an-stack > tbody > tr > td[data-label]::before {
+  display: none;
+  margin-bottom: 2px;
+  color: var(--ops-muted);
+  content: attr(data-label);
+  font-size: 0.75rem;
+  font-weight: 500;
+  line-height: 1.3;
+  text-transform: none;
+}
+
+/* Cells with several lines of text need wider columns. */
+.an-stack-roomy {
+  --an-stack-cell: 112px;
+}
+
+@container (max-width: 560px) {
+  .an-stack:is(.analytics-real-table, .ui-table),
+  .an-stack:is(.analytics-real-table, .ui-table) > tbody,
+  .an-stack:is(.analytics-real-table, .ui-table) > caption {
+    display: block;
+  }
+
+  .an-stack:is(.analytics-real-table, .ui-table) > thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .an-stack:is(.analytics-real-table, .ui-table) > tbody > tr {
+    display: grid;
+  }
+
+  .an-stack:is(.analytics-real-table, .ui-table) > tbody > tr + tr {
+    border-top: 1px solid var(--ops-line-soft);
+  }
+
+  .an-stack:is(.analytics-real-table, .ui-table) > tbody > tr > :is(th, td) {
+    display: block;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    text-align: left;
+    white-space: normal;
+  }
+
+  .an-stack:is(.analytics-real-table, .ui-table) > tbody > tr > :first-child {
+    color: var(--ops-text);
+    font-weight: 600;
+  }
+
+  .an-stack:is(.analytics-real-table, .ui-table) > tbody > tr > td[data-label]::before {
+    display: block;
+  }
+
+  .an-stack:is(.analytics-real-table, .ui-table) > tbody > tr > td:empty {
+    display: none;
+  }
+}
+
+/* The same switch at 720px for .an-stack-wide (keep the two blocks alike). */
+@container (max-width: 720px) {
+  .an-stack-wide:is(.analytics-real-table, .ui-table),
+  .an-stack-wide:is(.analytics-real-table, .ui-table) > tbody,
+  .an-stack-wide:is(.analytics-real-table, .ui-table) > caption {
+    display: block;
+  }
+
+  .an-stack-wide:is(.analytics-real-table, .ui-table) > thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .an-stack-wide:is(.analytics-real-table, .ui-table) > tbody > tr {
+    display: grid;
+  }
+
+  .an-stack-wide:is(.analytics-real-table, .ui-table) > tbody > tr + tr {
+    border-top: 1px solid var(--ops-line-soft);
+  }
+
+  .an-stack-wide:is(.analytics-real-table, .ui-table) > tbody > tr > :is(th, td) {
+    display: block;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    text-align: left;
+    white-space: normal;
+  }
+
+  .an-stack-wide:is(.analytics-real-table, .ui-table) > tbody > tr > :first-child {
+    color: var(--ops-text);
+    font-weight: 600;
+  }
+
+  .an-stack-wide:is(.analytics-real-table, .ui-table) > tbody > tr > td[data-label]::before {
+    display: block;
+  }
+
+  .an-stack-wide:is(.analytics-real-table, .ui-table) > tbody > tr > td:empty {
+    display: none;
+  }
 }

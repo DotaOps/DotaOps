@@ -78,7 +78,7 @@ function PercentileBar({ percentile }: Readonly<{ percentile: number }>) {
 function PersonalBenchmarksTable({ benchmarks }: Readonly<{ benchmarks: PersonalBenchmarks }>) {
   return (
     <div className="ui-card ui-card-flush ui-table-wrap">
-      <table className="ui-table an-table" data-testid="personal-benchmarks">
+      <table className="ui-table an-table an-stack" data-testid="personal-benchmarks">
         <thead>
           <tr>
             <th scope="col">Metric</th>
@@ -91,8 +91,10 @@ function PersonalBenchmarksTable({ benchmarks }: Readonly<{ benchmarks: Personal
           {benchmarks.metrics.map((metric) => (
             <tr key={metric.key}>
               <th scope="row">{benchmarkMetricLabel(metric.key)}</th>
-              <td className="ui-num">{formatBenchmarkValue(metric.key, metric.medianValue)}</td>
-              <td>
+              <td className="ui-num" data-label="Your median">
+                {formatBenchmarkValue(metric.key, metric.medianValue)}
+              </td>
+              <td className="an-cell-full" data-label="Better than">
                 {metric.percentile === null ? (
                   <span className="ui-muted">
                     Not enough data ({formatCount(metric.games)} of {benchmarks.minimumGames} games)
@@ -101,7 +103,9 @@ function PersonalBenchmarksTable({ benchmarks }: Readonly<{ benchmarks: Personal
                   <PercentileBar percentile={metric.percentile} />
                 )}
               </td>
-              <td className="ui-num">{formatCount(metric.games)}</td>
+              <td className="ui-num" data-label="Games">
+                {formatCount(metric.games)}
+              </td>
             </tr>
           ))}
         </tbody>
@@ -182,7 +186,7 @@ export function PersonalBenchmarksPanel({ enabled = true }: Readonly<{ enabled?:
 function TeamBenchmarksTable({ benchmarks, metricKey }: Readonly<{ benchmarks: TeamBenchmarks; metricKey: string }>) {
   return (
     <div className="ui-card ui-card-flush ui-table-wrap">
-      <table className="ui-table an-table" data-testid="team-benchmarks">
+      <table className="ui-table an-table an-stack an-stack-wide" data-testid="team-benchmarks">
         <thead>
           <tr>
             <th scope="col">Player</th>
@@ -202,10 +206,16 @@ function TeamBenchmarksTable({ benchmarks, metricKey }: Readonly<{ benchmarks: T
                   <span className="ui-muted an-bench-position"> · {benchmarkPositionName(player.position)}</span>
                   {player.currentMember ? null : <span className="ui-pill an-bench-pill">Former</span>}
                 </th>
-                <td className="ui-num">{formatCount(player.games)}</td>
-                <td className="ui-num">{formatBenchmarkValue(metricKey, metric?.value ?? null)}</td>
-                <td className="ui-num">{formatBenchmarkValue(metricKey, metric?.cohortMedian ?? null)}</td>
-                <td>
+                <td className="ui-num" data-label="Games">
+                  {formatCount(player.games)}
+                </td>
+                <td className="ui-num" data-label="Value">
+                  {formatBenchmarkValue(metricKey, metric?.value ?? null)}
+                </td>
+                <td className="ui-num" data-label="Group median">
+                  {formatBenchmarkValue(metricKey, metric?.cohortMedian ?? null)}
+                </td>
+                <td className="an-cell-full" data-label="Better than">
                   {metric && metric.percentile !== null ? (
                     <>
                       <PercentileBar percentile={metric.percentile} />

@@ -824,7 +824,7 @@ function TournamentMatrix({ tournaments }: Readonly<{ tournaments: TournamentAna
 
   return (
     <div className="analytics-real-table-wrap">
-      <table className="analytics-real-table">
+      <table className="analytics-real-table an-stack an-stack-wide">
         <thead>
           <tr>
             <th>Tournament</th>
@@ -842,11 +842,11 @@ function TournamentMatrix({ tournaments }: Readonly<{ tournaments: TournamentAna
                 <strong>{tournament.tournamentName}</strong>
                 <span>Official metric</span>
               </td>
-              <td>{tournament.gamesPlayed}</td>
-              <td>{secondsToDuration(tournament.avgDurationSeconds)}</td>
-              <td>{tournament.avgKda.toFixed(2)}</td>
-              <td>{tournament.teamsCount}</td>
-              <td>
+              <td data-label="Matches">{tournament.gamesPlayed}</td>
+              <td data-label="Duration">{secondsToDuration(tournament.avgDurationSeconds)}</td>
+              <td data-label="Avg KDA">{tournament.avgKda.toFixed(2)}</td>
+              <td data-label="Teams">{tournament.teamsCount}</td>
+              <td className="an-cell-full" data-label="Top heroes">
                 {tournament.mostPickedHeroes.length > 0
                   ? tournament.mostPickedHeroes
                     .slice(0, 3)

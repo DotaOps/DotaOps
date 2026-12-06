@@ -87,7 +87,7 @@ function HeroesTable({ heroes }: Readonly<{ heroes: PersonalHeroRow[] }>) {
 
   return (
     <div className="ui-card ui-card-flush ui-table-wrap">
-      <table className="ui-table an-table">
+      <table className="ui-table an-table an-stack">
         <thead>
           <tr>
             <th>Hero</th>
@@ -106,10 +106,18 @@ function HeroesTable({ heroes }: Readonly<{ heroes: PersonalHeroRow[] }>) {
                   {hero.name ?? "Unknown hero"}
                 </span>
               </td>
-              <td className="ui-num">{formatCount(hero.games)}</td>
-              <td className="ui-num">{formatRecord(hero.wins, hero.losses)}</td>
-              <td className="ui-num">{formatRate(hero.winRate)}</td>
-              <td className="ui-num">{formatDecimal(hero.kda)}</td>
+              <td className="ui-num" data-label="Games">
+                {formatCount(hero.games)}
+              </td>
+              <td className="ui-num" data-label="W–L">
+                {formatRecord(hero.wins, hero.losses)}
+              </td>
+              <td className="ui-num" data-label="Win rate">
+                {formatRate(hero.winRate)}
+              </td>
+              <td className="ui-num" data-label="KDA">
+                {formatDecimal(hero.kda)}
+              </td>
             </tr>
           ))}
         </tbody>

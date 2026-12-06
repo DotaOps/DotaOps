@@ -136,7 +136,7 @@ export function SharedHeroComparisonTable({
   return (
     <>
       <div className="analytics-real-table-wrap">
-        <table className="analytics-real-table cmp-table cmp-fit cmp-equal-cols">
+        <table className="analytics-real-table cmp-table cmp-fit cmp-equal-cols an-stack an-stack-roomy">
           <thead>
             <tr>
               <th>Hero</th>
@@ -173,9 +173,9 @@ export function SharedHeroComparisonTable({
                       </span>
                     </span>
                   </td>
-                  <td>{heroStatsSummary(hero.profileA)}</td>
-                  <td>{heroStatsSummary(hero.profileB)}</td>
-                  <td>
+                  <td data-label={`A · ${nameA}`}>{heroStatsSummary(hero.profileA)}</td>
+                  <td data-label={`B · ${nameB}`}>{heroStatsSummary(hero.profileB)}</td>
+                  <td data-label="A − B">
                     <HeroDeltaCell hero={hero} />
                   </td>
                 </tr>

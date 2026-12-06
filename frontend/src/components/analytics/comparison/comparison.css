@@ -249,7 +249,7 @@
 }
 
 /* Comparison tables fit their panel: no fixed minimum width, so no sideways scrolling on a normal screen.
-   Long cells wrap instead. Very narrow screens still scroll inside .analytics-real-table-wrap. */
+   Long cells wrap instead; in a narrow panel the rows become cards (.an-stack in analytics.css). */
 .analytics-real-table.cmp-fit {
   min-width: 0;
 }
@@ -257,12 +257,6 @@
 .analytics-real-table.cmp-fit th,
 .analytics-real-table.cmp-fit td {
   padding: 11px 12px;
-}
-
-@media (max-width: 560px) {
-  .analytics-real-table.cmp-fit {
-    min-width: 520px;
-  }
 }
 
 /* Shared heroes A − B: colored text only (deltaStyle: green = A better, red = B better), laid out like the A/B cells. */

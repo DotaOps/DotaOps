@@ -347,6 +347,27 @@ describe("player personal analytics", () => {
     cy.location("search").should("eq", "");
   });
 
+  it("opens Me from Heroes while a hero is selected, and keeps the hero for Heroes", () => {
+    const heroId = "00000000-0000-4000-8000-000000000001";
+    cy.intercept("GET", SNAPSHOT_URL, { body: { data: snapshot("OK", 42) } }).as("snapshot");
+    cy.intercept("GET", FORM_URL, { body: { data: form("OK", 42) } }).as("form");
+    cy.intercept("GET", HEROES_URL, { body: { data: [] } }).as("heroes");
+
+    cy.visit(`/analitika?tab=heroes&heroId=${heroId}`);
+    // The heroes request comes from the browser, so the page is interactive once it has been sent.
+    cy.wait("@heroes", { timeout: 30_000 });
+    cy.contains(TABS, /^Heroes$/).should("have.attr", "aria-selected", "true");
+
+    cy.contains(TABS, /^Me$/).click();
+    cy.contains(TABS, /^Me$/).should("have.attr", "aria-selected", "true");
+    cy.location("search").should("eq", `?tab=me&heroId=${heroId}`);
+    cy.wait(1_000);
+    cy.contains(TABS, /^Me$/).should("have.attr", "aria-selected", "true");
+
+    cy.contains(TABS, /^Heroes$/).click();
+    cy.location("search").should("eq", `?tab=heroes&heroId=${heroId}`);
+  });
+
   it("applies the filter bar at once and keeps it in the URL", () => {
     cy.intercept("GET", SNAPSHOT_URL, { body: { data: snapshot("OK", 42) } }).as("snapshot");
     cy.intercept("GET", FORM_URL, { body: { data: form("OK", 42) } }).as("form");

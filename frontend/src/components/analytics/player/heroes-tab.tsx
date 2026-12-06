@@ -30,7 +30,7 @@ function HeroTable({
 }>) {
   return (
     <div className="ui-card ui-card-flush ui-table-wrap">
-      <table className="ui-table an-table" data-testid="heroes-table">
+      <table className="ui-table an-table an-stack" data-testid="heroes-table">
         <thead>
           <tr>
             <th>Hero</th>
@@ -60,16 +60,24 @@ function HeroTable({
                     )}
                   </span>
                 </td>
-                <td className="ui-num">{hero.matches}</td>
-                <td className="ui-num">
+                <td className="ui-num" data-label="Games">
+                  {hero.matches}
+                </td>
+                <td className="ui-num" data-label="W–L">
                   {hero.wins}–{hero.losses}
                 </td>
-                <td className="ui-num">{hero.winRate.toFixed(1)}%</td>
-                <td className="ui-num">{hero.avgKda.toFixed(2)}</td>
-                <td className="ui-num">
+                <td className="ui-num" data-label="Win rate">
+                  {hero.winRate.toFixed(1)}%
+                </td>
+                <td className="ui-num" data-label="KDA">
+                  {hero.avgKda.toFixed(2)}
+                </td>
+                <td className="ui-num" data-label="GPM / XPM">
                   {Math.round(hero.avgGpm)} / {Math.round(hero.avgXpm)}
                 </td>
-                <td className="ui-num">{formatPlayed(hero.recentPlayedAt)}</td>
+                <td className="ui-num" data-label="Last played">
+                  {formatPlayed(hero.recentPlayedAt)}
+                </td>
               </tr>
             );
           })}
