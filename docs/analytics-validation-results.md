@@ -48,6 +48,17 @@ local database also holds about 170 public games left by test runs (1,074 games 
 running, `recompute.py` (12,505 of 12,505) and `recompute_picks.py` (26,384 of 26,384) were rerun after V42 and still
 match.
 
+**Public games (6 December 2026, public analytics phase 3).** `recompute_games.py` (new) computes every game page of
+the season and the games list of each tournament from the raw cache, the manifest and the cached constants, and
+compares every field with `/api/public/games`: header and series strip, draft, objectives, scoreboard, final items,
+vision, the laning values with the hero averages, builds, the timeline (gold and XP lead, kills, teamfights), the lane
+cards and verdicts, the list order, paging and filters, and the 404, 400 and cache answers. **2,383,202 of
+2,383,202** values match over all 905 game pages (builds 1,337,248, scoreboard 209,055, timeline 191,921, player
+laning 117,650, objectives 115,415, draft 109,265, vision 99,550, items 92,395, list 49,622, the rest 61,081). The
+contract now states the one reading the first run left open: the difference from a hero average is the row's value
+minus the rounded average (the two readings differ on 83 values). `recompute_stats.py` now also checks the hero list
+of `/filters`: **190,927 of 190,927** values match. The replay unit tests pass (88).
+
 ## 2. Edge-case fixture
 
 Integration tests on the local database, through the HTTP endpoints. Most cases are in
@@ -130,6 +141,17 @@ games, "TI" is TI 2026):
 | `GET /api/public/stats/teams` (TI) | 29.6 | 45.6 |
 | `GET /api/public/stats/filters` | 45.7 | 51.8 |
 
+Public games (6 December 2026, public analytics phase 3, same setup; the list without filters is the newest page of
+25 of 1,080 games, the TI list is one page of 200, the game page is TI game 8960991322; the filters now also list the
+heroes):
+
+| Endpoint | p50 ms | p95 ms |
+| --- | ---: | ---: |
+| `GET /api/public/games` (all) | 30.7 | 45.5 |
+| `GET /api/public/games` (TI, size 200) | 39.1 | 53.1 |
+| `GET /api/public/games/{dotaMatchId}` | 26.9 | 41.2 |
+| `GET /api/public/stats/filters` | 45.3 | 60.3 |
+
 The tournament list is the slow one because it aggregates every public tournament; the local database also holds
 about 300 public tournaments left by test runs. The hosted demo will have only the 8 replayed ones.
 
@@ -143,6 +165,7 @@ python -I tools/replay/recompute_db.py --season 2026
 python -I tools/replay/recompute_advanced.py --season 2026
 python -I tools/replay/recompute_picks.py --season 2026 --api http://127.0.0.1:8080
 python -I tools/replay/recompute_stats.py --season 2026 --api http://127.0.0.1:8080
+python -I tools/replay/recompute_games.py --season 2026 --api http://127.0.0.1:8080
 python -I -m unittest discover -s tools/replay -p "test_*.py"
 ```
 

@@ -39,6 +39,8 @@ Stanje 4. 12. 2026 (benchmarki dodani 6. 12. 2026), preverjeno proti kontrolerje
 | `/api/public/stats/players` | javno | `PublicStatsController` | Javna tabela igralcev |
 | `/api/public/stats/teams` | javno | `PublicStatsController` | Javna tabela ekip |
 | `/api/public/stats/filters` | javno | `PublicStatsController` | Vrednosti filtrov strani `/stats` |
+| `/api/public/games` | javno | `PublicGamesController` | Javni seznam iger, zavihek Matches na `/stats` in povezave s strani turnirja |
+| `/api/public/games/{dotaMatchId}` | javno | `PublicGamesController` | Javna stran igre `/stats/matches/{dotaMatchId}`; nejavna igra vrne `404` |
 | `/api/organizer/lookups/tournaments` | `ORGANIZER`, `ADMIN` | `AnalyticsLookupController` | Upravljani turnirji |
 | `/api/me/lookups/teams` | `PLAYER` (service) | `AnalyticsLookupController` | Igralceve aktivne ekipe |
 | `/api/teams/{teamId}/lookups/players` | prijavljen | `AnalyticsLookupController` | Igralci ekipe |
@@ -301,6 +303,12 @@ Replay sezone (vsi turnirji so javni in `finished`) je zato v celoti viden tudi 
 svojo pogodbo v [public-analytics-api.md](public-analytics-api.md): isti nabor iger, filtri po turnirju, casu,
 patchu, ekipi in poziciji, razvrscanje in strani na strezniku ter `Cache-Control: public, max-age=60`. Stari
 endpointi zgoraj ostanejo nespremenjeni.
+
+`GET /api/public/games` in `/api/public/games/{dotaMatchId}` (faza 3) uporabljata isti nabor: igra je javna natanko
+tedaj, ko jo tabele stejejo (`PublicStatsRepository.PUBLIC_ROWS`). Seznam je urejen od najnovejse igre naprej, stran
+igre pa vrne glavo, serijo, draft, tabelo igralcev s predmeti, cilje, casovnico (V42), laning in buildi. Igra brez V42
+podatkov ima `state: PARTIAL` in `null` v teh delih. Pogodba je v [public-analytics-api.md](public-analytics-api.md)
+(razdelki 10-14), preverja jo `tools/replay/recompute_games.py`.
 
 Rate limit: vse `/api/public/**` poti skupaj dovolijo privzeto 600 zahtev na minuto in IP naslov
 (`DOTAOPS_PUBLIC_API_REQUESTS_PER_MINUTE`). Cez mejo je odgovor `429` s `code: RATE_LIMITED`, preden se izvede

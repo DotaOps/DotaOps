@@ -27,14 +27,16 @@ import {
   type StatsColumn
 } from "@/lib/public-stats-table";
 import {
-  STATS_PAGE_SIZES,
+  statsPageSizes,
   type StatsSortDirection,
-  type StatsTab
+  type StatsTab,
+  type StatsTableTab
 } from "@/lib/public-stats-url-state";
 import { classNames } from "@/lib/utils";
 
 const NOUNS: Record<StatsTab, { one: string; many: string }> = {
   heroes: { many: "heroes", one: "hero" },
+  matches: { many: "games", one: "game" },
   players: { many: "players", one: "player" },
   teams: { many: "teams", one: "team" }
 };
@@ -63,7 +65,7 @@ function hideClass(hide: "md" | "sm" | undefined) {
   return hide ? `st-hide-${hide}` : undefined;
 }
 
-function plural(count: number, tab: StatsTab) {
+export function statsPlural(count: number, tab: StatsTab) {
   return `${count.toLocaleString("en-US")} ${count === 1 ? NOUNS[tab].one : NOUNS[tab].many}`;
 }
 
@@ -75,7 +77,7 @@ function gamesText(count: number | null) {
   return `${count.toLocaleString("en-US")} ${count === 1 ? "game" : "games"}`;
 }
 
-function scopeNote(tab: StatsTab, scope: StatsScope, hasPosition: boolean) {
+function scopeNote(tab: StatsTableTab, scope: StatsScope, hasPosition: boolean) {
   switch (tab) {
     case "heroes":
       return hasPosition
@@ -219,7 +221,7 @@ function ExportActions<Row>({
   columns,
   rows,
   tab
-}: Readonly<{ columns: readonly StatsColumn<Row>[]; rows: readonly Row[]; tab: StatsTab }>) {
+}: Readonly<{ columns: readonly StatsColumn<Row>[]; rows: readonly Row[]; tab: StatsTableTab }>) {
   const [notice, setNotice] = useState<string | null>(null);
 
   useEffect(() => {
@@ -292,7 +294,7 @@ function ViewBar<Row>({
   columns: readonly StatsColumn<Row>[];
   controls: TableControls;
   shown: readonly ShownColumn<Row>[];
-  tab: StatsTab;
+  tab: StatsTableTab;
 }>) {
   const views = STATS_VIEWS[tab];
   const active = statsViewOf(tab, controls.view);
@@ -328,22 +330,29 @@ function ViewBar<Row>({
   );
 }
 
-function Pager({
+/** Rows shown, page size and previous/next; the sizes offered depend on the tab (games are taller rows). */
+export function StatsPager({
   controls,
   page,
   rowsShown,
   tab
-}: Readonly<{ controls: TableControls; page: StatsPageInfo; rowsShown: number; tab: StatsTab }>) {
+}: Readonly<{
+  controls: Pick<TableControls, "busy" | "onPage" | "onPageSize">;
+  page: StatsPageInfo;
+  rowsShown: number;
+  tab: StatsTab;
+}>) {
   const first = page.page * page.size + 1;
   const last = page.page * page.size + rowsShown;
-  const sizes = STATS_PAGE_SIZES.includes(page.size) ? STATS_PAGE_SIZES : [...STATS_PAGE_SIZES, page.size].sort((a, b) => a - b);
+  const offered = statsPageSizes(tab);
+  const sizes = offered.includes(page.size) ? offered : [...offered, page.size].sort((a, b) => a - b);
 
   return (
     <nav aria-label={`Pages of ${NOUNS[tab].many}`} className="st-pager">
       <span className="ui-muted">
         {rowsShown > 0
-          ? `${first.toLocaleString("en-US")}–${last.toLocaleString("en-US")} of ${plural(page.totalElements, tab)}`
-          : plural(page.totalElements, tab)}
+          ? `${first.toLocaleString("en-US")}–${last.toLocaleString("en-US")} of ${statsPlural(page.totalElements, tab)}`
+          : statsPlural(page.totalElements, tab)}
         {page.totalPages > 1 ? ` · page ${page.page + 1} of ${page.totalPages}` : null}
       </span>
       <div className="st-pager-controls">
@@ -384,6 +393,35 @@ function Pager({
   );
 }
 
+/**
+ * The scroll area of a results table: a new page, sort or filter starts at the top, and the scrollbar's track starts
+ * below the sticky header (stats.css), whose height changes when labels wrap.
+ */
+export function useStatsScrollArea(resetKey: string, hasRows: boolean) {
+  const scrollRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    scrollRef.current?.scrollTo({ top: 0 });
+  }, [resetKey]);
+
+  useEffect(() => {
+    const wrap = scrollRef.current;
+    const head = wrap?.querySelector("thead");
+
+    if (!wrap || !head || typeof ResizeObserver === "undefined") {
+      return;
+    }
+
+    const observer = new ResizeObserver(() => {
+      wrap.style.setProperty("--st-head-height", `${Math.ceil(head.getBoundingClientRect().height)}px`);
+    });
+    observer.observe(head);
+    return () => observer.disconnect();
+  }, [hasRows]);
+
+  return scrollRef;
+}
+
 function TableSection<Row extends { games: number | null }>({
   columns,
   controls,
@@ -399,34 +437,13 @@ function TableSection<Row extends { games: number | null }>({
   result: StatsTableResult;
   rowKey: (row: Row, index: number) => string;
   rows: readonly Row[];
-  tab: StatsTab;
+  tab: StatsTableTab;
 }>) {
-  const scrollRef = useRef<HTMLDivElement | null>(null);
   const { page, scope } = result;
   const shown = useMemo(() => statsViewColumns(columns, statsViewOf(tab, controls.view)), [columns, tab, controls.view]);
   const pastTheEnd = rows.length === 0 && page.totalElements > 0 && page.page > 0;
-
   // A new page or sort starts at the top of the table.
-  useEffect(() => {
-    scrollRef.current?.scrollTo({ top: 0 });
-  }, [page.page, result.sort, result.direction]);
-
-  // The scrollbar's track starts below the sticky header (stats.css); the header's height changes when labels wrap.
-  const hasRows = rows.length > 0;
-  useEffect(() => {
-    const wrap = scrollRef.current;
-    const head = wrap?.querySelector("thead");
-
-    if (!wrap || !head || typeof ResizeObserver === "undefined") {
-      return;
-    }
-
-    const observer = new ResizeObserver(() => {
-      wrap.style.setProperty("--st-head-height", `${Math.ceil(head.getBoundingClientRect().height)}px`);
-    });
-    observer.observe(head);
-    return () => observer.disconnect();
-  }, [hasRows]);
+  const scrollRef = useStatsScrollArea(`${page.page}|${result.sort}|${result.direction}`, rows.length > 0);
 
   return (
     <section aria-busy={controls.busy} className="st-results" aria-label={`${NOUNS[tab].one} stats`}>
@@ -454,7 +471,7 @@ function TableSection<Row extends { games: number | null }>({
                 Go to the first page
               </button>
             }
-            detail={`The table has ${plural(page.totalElements, tab)}; this page is past its end.`}
+            detail={`The table has ${statsPlural(page.totalElements, tab)}; this page is past its end.`}
             title="Nothing on this page."
           />
         ) : (
@@ -489,7 +506,7 @@ function TableSection<Row extends { games: number | null }>({
               scope={scope}
             />
           </div>
-          <Pager controls={controls} page={page} rowsShown={rows.length} tab={tab} />
+          <StatsPager controls={controls} page={page} rowsShown={rows.length} tab={tab} />
         </>
       )}
     </section>

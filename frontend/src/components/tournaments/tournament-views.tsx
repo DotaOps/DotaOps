@@ -1,3 +1,4 @@
+import { SeriesGameLinks, type SeriesGamesById } from "@/components/tournaments/series-game-links";
 import type { TournamentBracket } from "@/lib/tournament-bracket-data";
 import type { GroupStanding, PublicTournamentGroup } from "@/lib/tournament-group-data";
 import type { TournamentMatch } from "@/lib/tournament-match-data";
@@ -27,7 +28,14 @@ function matchPill(status: string) {
 
 /* Matches */
 
-export function MatchesView({ matches }: { matches: TournamentMatch[] }) {
+export function MatchesView({
+  gamesBySeries,
+  matches
+}: {
+  /** Links to the public games of each series; `null` while they load or when they couldn't be loaded. */
+  gamesBySeries?: SeriesGamesById | null;
+  matches: TournamentMatch[];
+}) {
   const ordered = [...matches].sort((left, right) => Number(right.status === "live") - Number(left.status === "live"));
 
   return (
@@ -45,6 +53,7 @@ export function MatchesView({ matches }: { matches: TournamentMatch[] }) {
               <span>
                 {match.groupName ?? match.roundName ?? `Round ${match.roundNumber || 1}`} · BO{match.bestOf}
               </span>
+              <SeriesGameLinks games={gamesBySeries?.get(match.id.toLowerCase())} />
             </span>
             <span className="td-match-teams">
               <span className={classNames("td-team td-team-a", winnerA && "is-winner")}>{match.teamA.name}</span>

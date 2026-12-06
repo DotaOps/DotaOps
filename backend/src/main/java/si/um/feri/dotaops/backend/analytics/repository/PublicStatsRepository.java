@@ -109,6 +109,24 @@ public class PublicStatsRepository {
             "avgDurationWinsSeconds", "avg_duration_wins_seconds",
             "avgDurationLossesSeconds", "avg_duration_losses_seconds");
 
+    /**
+     * The from and where clauses of the public dataset ({@code docs/public-analytics-api.md} section 1): counted player
+     * rows {@code mp} of a live game {@code mg} in a live series {@code m} of a public tournament {@code t}, with a
+     * known outcome ({@code outcome.won}). The stats tables and the public games use it, so a game is listed and opens
+     * exactly when the tables count it. Callers may append further {@code and} conditions.
+     */
+    static final String PUBLIC_ROWS = """
+              from public.match_players mp
+              join public.match_games mg on mg.id = mp.match_game_id
+              join public.matches m on m.id = mg.match_id
+              join public.tournaments t on t.id = m.tournament_id
+            """ + AnalyticsRepository.ROW_OUTCOME_JOIN + """
+              where """ + " " + PublicTournamentVisibility.sqlCondition("t") + """
+                and outcome.won is not null
+                and mg.status <> 'cancelled'
+                and m.status <> 'cancelled'
+            """;
+
     /** A position counts only when the position model was sure enough (analytics plan, section 5). */
     private static final String CONFIDENT_POSITION = "position_confidence in ('high', 'medium')";
 
@@ -436,6 +454,16 @@ public class PublicStatsRepository {
                 order by lower(tm.name) collate "C", tm.name collate "C", tm.id
                 """);
 
+        Sql heroes = new Sql();
+        appendCounted(heroes, everything);
+        heroes.append("""
+                select h.id, h.dota_hero_id, coalesce(h.localized_name, h.name) as name, h.slug, h.icon_url
+                from public.heroes h
+                where h.id in (select hero_id from counted where hero_id is not null)
+                order by lower(coalesce(h.localized_name, h.name)) collate "C",
+                  coalesce(h.localized_name, h.name) collate "C", h.id
+                """);
+
         return new PublicStatsFilterOptions(
                 tournaments.query(jdbcTemplate, (resultSet, rowNumber) -> new PublicStatsFilterOptions.Tournament(
                         resultSet.getObject("id", UUID.class),
@@ -450,7 +478,13 @@ public class PublicStatsRepository {
                         resultSet.getObject("id", UUID.class),
                         resultSet.getString("name"),
                         resultSet.getString("tag"),
-                        resultSet.getString("logo_url"))));
+                        resultSet.getString("logo_url"))),
+                heroes.query(jdbcTemplate, (resultSet, rowNumber) -> new PublicStatsFilterOptions.Hero(
+                        resultSet.getObject("id", UUID.class),
+                        (Integer) resultSet.getObject("dota_hero_id"),
+                        resultSet.getString("name"),
+                        resultSet.getString("slug"),
+                        resultSet.getString("icon_url"))));
     }
 
     /**
@@ -510,16 +544,7 @@ public class PublicStatsRepository {
                     m.winner_team_id as series_winner_team_id,
                     m.tournament_id,
                     coalesce(mg.started_at, m.started_at) as played_at
-                  from public.match_players mp
-                  join public.match_games mg on mg.id = mp.match_game_id
-                  join public.matches m on m.id = mg.match_id
-                  join public.tournaments t on t.id = m.tournament_id
-                """ + AnalyticsRepository.ROW_OUTCOME_JOIN + """
-                  where """ + " " + PublicTournamentVisibility.sqlCondition("t") + """
-                    and outcome.won is not null
-                    and mg.status <> 'cancelled'
-                    and m.status <> 'cancelled'
-                """);
+                """ + PUBLIC_ROWS);
         if (query.tournamentId() != null) {
             sql.append("    and m.tournament_id = ?\n", query.tournamentId());
         }
@@ -754,7 +779,7 @@ public class PublicStatsRepository {
     }
 
     /** SQL text with its positional parameters in order. */
-    private static final class Sql {
+    static final class Sql {
 
         private final StringBuilder text = new StringBuilder();
         private final List<Object> parameters = new ArrayList<>();

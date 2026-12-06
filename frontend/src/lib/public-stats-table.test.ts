@@ -16,7 +16,7 @@ import {
   statsViewOf,
   type StatsColumn
 } from "./public-stats-table.ts";
-import { STATS_SORT_KEYS, STATS_VIEW_IDS, type StatsTab } from "./public-stats-url-state.ts";
+import { STATS_SORT_KEYS, STATS_VIEW_IDS, type StatsTableTab } from "./public-stats-url-state.ts";
 
 interface Row {
   avgDeaths: number | null;
@@ -196,7 +196,7 @@ describe("statsDelimited", () => {
   });
 });
 
-const TAB_COLUMNS: Record<StatsTab, readonly StatsColumn<never>[]> = {
+const TAB_COLUMNS: Record<StatsTableTab, readonly StatsColumn<never>[]> = {
   heroes: HERO_STATS_COLUMNS as readonly StatsColumn<never>[],
   players: PLAYER_STATS_COLUMNS as readonly StatsColumn<never>[],
   teams: TEAM_STATS_COLUMNS as readonly StatsColumn<never>[]

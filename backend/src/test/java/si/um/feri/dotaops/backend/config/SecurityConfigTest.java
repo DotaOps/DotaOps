@@ -135,6 +135,14 @@ class SecurityConfigTest {
     }
 
     @Test
+    void publicGameEndpointWorksWithoutJwt() throws Exception {
+        // The list path itself is covered by PublicGamesIntegrationTest, which calls it without a JWT.
+        mockMvc.perform(get("/api/public/games/security-test"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.result").value("public game"));
+    }
+
+    @Test
     void protectedEndpointRequiresJwt() throws Exception {
         mockMvc.perform(get("/api/me/security-test"))
                 .andExpect(status().isUnauthorized())
@@ -523,6 +531,11 @@ class SecurityConfigTest {
         @GetMapping("/api/public/stats/security-test")
         Map<String, String> publicStats() {
             return Map.of("result", "public stats");
+        }
+
+        @GetMapping("/api/public/games/security-test")
+        Map<String, String> publicGame() {
+            return Map.of("result", "public game");
         }
     }
 

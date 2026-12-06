@@ -76,6 +76,53 @@
   margin: 0;
 }
 
+/* A filter without a field of its own (the Matches tab's player, set by links): a removable chip. */
+.st-chip {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-end;
+  gap: 4px;
+  max-width: 260px;
+  min-height: 36px;
+  padding: 0 4px 0 12px;
+  border: 1px solid var(--ops-line);
+  border-radius: 999px;
+  background: var(--ops-surface);
+  color: var(--ops-text);
+  font-size: 0.875rem;
+}
+
+.st-chip-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.st-chip-remove {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: var(--ops-muted);
+  cursor: pointer;
+}
+
+.st-chip-remove:hover {
+  background: var(--ops-surface-elevated);
+  color: var(--ops-text);
+}
+
+.st-chip-remove:focus-visible {
+  outline: 2px solid var(--ops-primary);
+  outline-offset: 2px;
+}
+
 /* Summary and export */
 .st-body {
   display: grid;
@@ -387,6 +434,207 @@
 
   .st-table .st-identity {
     width: 42%;
+  }
+}
+
+/* Games list (Matches tab). A fixed layout: the fixed-width columns keep their width and the two team columns share
+   the rest, so long names are cut with an ellipsis instead of widening the table. Duration and patch drop out under
+   860px, the tournament under 600px, and the hero icons shrink. */
+.st-games-table {
+  table-layout: fixed;
+}
+
+.st-games-table .st-games-when {
+  width: 104px;
+}
+
+.st-games-table .st-games-event {
+  width: 22%;
+}
+
+.st-games-table .st-games-score {
+  width: 88px;
+  text-align: center;
+}
+
+.st-games-table .st-games-duration {
+  width: 80px;
+}
+
+.st-games-table .st-games-patch {
+  width: 64px;
+}
+
+.st-games-table th.st-games-radiant {
+  color: var(--ops-green);
+  text-align: right;
+}
+
+.st-games-table th.st-games-dire {
+  color: var(--ops-primary);
+}
+
+.st-games-table td {
+  overflow: hidden;
+}
+
+.st-game-row {
+  cursor: pointer;
+}
+
+.st-game-line,
+.st-game-sub {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.st-game-sub {
+  margin-top: 2px;
+  color: var(--ops-muted);
+  font-size: 0.75rem;
+}
+
+.st-game-side {
+  display: grid;
+  justify-items: start;
+  min-width: 0;
+  gap: 6px;
+}
+
+.st-game-side.is-end {
+  justify-items: end;
+}
+
+.st-game-team {
+  display: flex;
+  align-items: center;
+  max-width: 100%;
+  min-width: 0;
+  gap: 6px;
+  color: var(--ops-muted);
+}
+
+.st-game-side.is-winner .st-game-team {
+  color: var(--ops-text);
+  font-weight: 650;
+}
+
+.st-game-logo {
+  display: inline-flex;
+  flex: none;
+}
+
+.st-game-trophy {
+  flex: none;
+  color: var(--ops-secondary);
+}
+
+.st-game-heroes {
+  display: flex;
+  flex-wrap: wrap;
+  max-width: 100%;
+  gap: 3px;
+}
+
+.st-game-side.is-end .st-game-heroes {
+  justify-content: flex-end;
+}
+
+.st-game-hero {
+  display: inline-flex;
+  flex: none;
+}
+
+.st-game-link {
+  color: var(--ops-text);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  text-decoration: none;
+}
+
+.st-game-row:hover .st-game-link,
+.st-game-link:hover {
+  color: var(--ops-primary);
+}
+
+.st-game-link:focus-visible {
+  outline: 2px solid var(--ops-primary);
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+
+/* May wrap onto two lines in the narrow score column. */
+.st-game-tag {
+  display: block;
+  margin-top: 4px;
+  color: var(--ops-muted);
+  font-size: 0.6875rem;
+  line-height: 1.2;
+  white-space: normal;
+}
+
+@container stats-results (max-width: 860px) {
+  .st-games-table .st-games-when {
+    width: 96px;
+  }
+
+  .st-games-table .st-games-event {
+    width: 24%;
+  }
+
+  .st-games-table .st-games-score {
+    width: 76px;
+  }
+
+  /* HeroIcon sets its size inline; the list shrinks it here. */
+  .st-game-hero .an-hero-icon {
+    width: 22px !important;
+    height: 22px !important;
+  }
+}
+
+@container stats-results (max-width: 600px) {
+  .st-games-table .st-games-when {
+    width: 80px;
+  }
+
+  .st-games-table .st-games-score {
+    width: 62px;
+  }
+
+  .st-game-heroes {
+    gap: 2px;
+  }
+
+  .st-game-hero .an-hero-icon {
+    width: 19px !important;
+    height: 19px !important;
+    font-size: 0.5625rem;
+  }
+}
+
+@container stats-results (max-width: 420px) {
+  .st-games-table .st-games-when {
+    width: 74px;
+  }
+
+  .st-games-table .st-games-score {
+    width: 54px;
+  }
+
+  .st-game-logo {
+    display: none;
+  }
+
+  .st-game-heroes {
+    gap: 1px;
+  }
+
+  .st-game-hero .an-hero-icon {
+    width: 16px !important;
+    height: 16px !important;
   }
 }
 

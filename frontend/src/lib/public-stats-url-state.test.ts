@@ -3,6 +3,9 @@ import { describe, it } from "node:test";
 
 import {
   DEFAULT_STATS_STATE,
+  GAMES_PAGE_SIZES,
+  STATS_PAGE_SIZES,
+  defaultStatsPageSize,
   hasActiveStatsFilters,
   isValidStatsRange,
   parseStatsInstant,
@@ -10,6 +13,7 @@ import {
   statsApiPath,
   statsDateInputValue,
   statsInstantOfDateInput,
+  statsPageSizes,
   statsUrlQuery,
   withoutStatsFilters,
   withStatsFilters,
@@ -23,6 +27,8 @@ import {
 
 const TOURNAMENT = "1b4e28ba-2fa1-11d2-883f-0016d3cca427";
 const TEAM = "6fa459ea-ee8a-3ca4-894e-db77e160355e";
+const HERO = "0e2a3c4d-5b6f-4a7b-8c9d-0e1f2a3b4c5d";
+const PLAYER = "9b8a7c6d-5e4f-4321-8765-43210fedcba9";
 
 function parse(query: string) {
   return parseStatsUrl(new URLSearchParams(query));
@@ -36,16 +42,20 @@ describe("parseStatsUrl", () => {
   it("reads every parameter", () => {
     const state = parse(
       `tab=players&tournamentId=${TOURNAMENT.toUpperCase()}&from=2026-08-13T00:00:00Z&to=2026-08-21T00:00:00Z` +
-        `&patchId=60&teamId=${TEAM}&position=2&minGames=5&q=%20Ame%20&sort=avgGpm&direction=asc&page=3&size=100`
+        `&patchId=60&teamId=${TEAM}&position=2&minGames=5&q=%20Ame%20&sort=avgGpm&direction=asc&page=3&size=100` +
+        `&heroId=${HERO}&profileId=${PLAYER}`
     );
 
+    // The hero and player filters belong to the Matches tab; a table drops them.
     assert.deepEqual(state, {
       direction: "asc",
       from: "2026-08-13T00:00:00Z",
+      heroId: null,
       minGames: 5,
       page: 2,
       patchId: 60,
       position: 2,
+      profileId: null,
       q: "Ame",
       size: 100,
       sort: "avgGpm",
@@ -59,7 +69,7 @@ describe("parseStatsUrl", () => {
 
   it("falls back to defaults for malformed values", () => {
     const state = parse(
-      "tab=matches&tournamentId=nope&from=yesterday&to=2026-13-45&patchId=-1&teamId=1&position=6" +
+      "tab=games&tournamentId=nope&from=yesterday&to=2026-13-45&patchId=-1&teamId=1&position=6" +
         "&minGames=x&sort=nope&direction=up&page=0&size=500"
     );
 
@@ -269,5 +279,125 @@ describe("column view", () => {
 
     assert.equal(withStatsTab(combat, "heroes").view, "overview");
     assert.equal(withoutStatsFilters(combat).view, "combat");
+  });
+});
+
+describe("Matches tab", () => {
+  const query =
+    `tab=matches&tournamentId=${TOURNAMENT}&from=2026-08-13T00:00:00Z&to=2026-08-21T00:00:00Z&patchId=60` +
+    `&teamId=${TEAM}&heroId=${HERO.toUpperCase()}&profileId=${PLAYER}&page=2&size=50`;
+
+  it("reads the game filters and drops what games don't take", () => {
+    const state = parse(`${query}&position=2&minGames=5&q=Ame&sort=avgGpm&direction=asc&view=farm`);
+
+    assert.deepEqual(state, {
+      ...DEFAULT_STATS_STATE,
+      from: "2026-08-13T00:00:00Z",
+      heroId: HERO,
+      page: 1,
+      patchId: 60,
+      profileId: PLAYER,
+      size: 50,
+      tab: "matches",
+      teamId: TEAM,
+      to: "2026-08-21T00:00:00Z",
+      tournamentId: TOURNAMENT,
+      view: ""
+    });
+  });
+
+  it("has its own default page size, left out of the URL", () => {
+    assert.equal(parse("tab=matches").size, 25);
+    assert.equal(statsUrlQuery(parse("tab=matches")), "tab=matches");
+    assert.equal(statsUrlQuery(parse("tab=matches&size=25")), "tab=matches");
+    assert.equal(new URLSearchParams(statsUrlQuery(parse("tab=matches&size=50"))).get("size"), "50");
+    assert.equal(defaultStatsPageSize("matches"), 25);
+    assert.equal(defaultStatsPageSize("heroes"), 50);
+    assert.deepEqual(statsPageSizes("matches"), GAMES_PAGE_SIZES);
+    assert.deepEqual(statsPageSizes("teams"), STATS_PAGE_SIZES);
+  });
+
+  it("round-trips through the canonical query", () => {
+    const state = parse(query);
+    const canonical = statsUrlQuery(state);
+
+    assert.deepEqual(parse(canonical), state);
+    assert.equal(new URLSearchParams(canonical).has("sort"), false);
+    assert.equal(new URLSearchParams(canonical).has("view"), false);
+    assert.equal(new URLSearchParams(canonical).get("heroId"), HERO);
+  });
+
+  it("asks the games endpoint without sort, with a 0-based page", () => {
+    const [route, search] = statsApiPath(parse(query)).split("?");
+    const params = new URLSearchParams(search);
+
+    assert.equal(route, "/public/games");
+    assert.equal(params.get("page"), "1");
+    assert.equal(params.get("size"), "50");
+    assert.equal(params.get("heroId"), HERO);
+    assert.equal(params.get("profileId"), PLAYER);
+    assert.equal(params.get("teamId"), TEAM);
+    assert.equal(params.get("patchId"), "60");
+    assert.equal(params.has("sort"), false);
+    assert.equal(params.has("direction"), false);
+    assert.equal(params.has("minGames"), false);
+  });
+
+  it("a tab change keeps the shared filters and drops the others", () => {
+    const heroes = parse(`tournamentId=${TOURNAMENT}&teamId=${TEAM}&position=2&minGames=5&q=Ame&sort=kda&view=farm`);
+    const matches = withStatsTab(heroes, "matches");
+
+    assert.equal(matches.tournamentId, TOURNAMENT);
+    assert.equal(matches.teamId, TEAM);
+    assert.equal(matches.position, null);
+    assert.equal(matches.minGames, null);
+    assert.equal(matches.q, "");
+    assert.equal(matches.sort, "games");
+    assert.equal(matches.view, "");
+    // The default size follows the tab.
+    assert.equal(matches.size, 25);
+    assert.equal(statsUrlQuery(matches), `tab=matches&tournamentId=${TOURNAMENT}&teamId=${TEAM}`);
+
+    const back = withStatsTab({ ...matches, heroId: HERO, profileId: PLAYER }, "players");
+    assert.equal(back.heroId, null);
+    assert.equal(back.profileId, null);
+    assert.equal(back.size, 50);
+    assert.equal(back.view, "overview");
+  });
+
+  it("a page size the visitor chose carries over to the other tab", () => {
+    assert.equal(withStatsTab(parse("size=100"), "matches").size, 100);
+    assert.equal(withStatsTab(parse("tab=matches&size=50"), "heroes").size, 50);
+    assert.equal(statsUrlQuery(withStatsTab(parse("tab=matches&size=50"), "heroes")), "");
+  });
+
+  it("filters, sort and views the tab doesn't take change nothing", () => {
+    const matches = parse("tab=matches");
+
+    assert.deepEqual(withStatsFilters(matches, { minGames: 3, position: 1, q: "Ame" }), matches);
+    assert.equal(withStatsFilters(matches, { heroId: HERO }).heroId, HERO);
+    assert.equal(withStatsFilters(DEFAULT_STATS_STATE, { heroId: HERO, profileId: PLAYER }).heroId, null);
+    assert.equal(withStatsSort(matches, "games"), matches);
+    assert.equal(withStatsView(matches, "overview"), matches);
+  });
+
+  it("the player and hero filters count as filters and reset clears them", () => {
+    const withPlayer = withStatsFilters(parse("tab=matches&size=50&page=3"), { profileId: PLAYER });
+
+    assert.equal(withPlayer.page, 0);
+    assert.equal(hasActiveStatsFilters(withPlayer), true);
+    assert.equal(hasActiveStatsFilters(parse(`tab=matches&heroId=${HERO}`)), true);
+
+    const reset = withoutStatsFilters({ ...withPlayer, heroId: HERO });
+    assert.equal(reset.profileId, null);
+    assert.equal(reset.heroId, null);
+    assert.equal(reset.tab, "matches");
+    assert.equal(reset.size, 50);
+    assert.equal(hasActiveStatsFilters(reset), false);
+  });
+
+  it("removing the player chip leaves the other filters", () => {
+    const state = parse(`tab=matches&teamId=${TEAM}&profileId=${PLAYER}`);
+    assert.equal(statsUrlQuery(withStatsFilters(state, { profileId: null })), `tab=matches&teamId=${TEAM}`);
   });
 });

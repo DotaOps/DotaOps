@@ -251,7 +251,10 @@ class PublicStatsIntegrationTest extends PostgresIntegrationTestSupport {
                     .andExpect(jsonPath("$.data.tournaments[*].id", not(hasItem(f.privateTournament.toString()))))
                     .andExpect(jsonPath("$.data.tournaments[*].id", not(hasItem(f.draftTournament.toString()))))
                     .andExpect(jsonPath("$.data.teams[*].id", hasItem(f.teamA.toString())))
-                    .andExpect(jsonPath("$.data.patches[*].id", hasItem(61)));
+                    .andExpect(jsonPath("$.data.patches[*].id", hasItem(61)))
+                    // Heroes with a counted row; hero 10 was only banned, so the games filter does not offer it.
+                    .andExpect(jsonPath("$.data.heroes[*].id", hasItem(f.heroes.get(0).toString())))
+                    .andExpect(jsonPath("$.data.heroes[*].id", not(hasItem(f.heroes.get(10).toString()))));
         });
     }
 
