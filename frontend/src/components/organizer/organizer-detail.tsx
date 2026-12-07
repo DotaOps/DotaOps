@@ -45,7 +45,6 @@ import {
 } from "@/lib/organizer-tournament-data";
 import {
   checkInTournamentRegistration,
-  isStaleReview,
   listOrganizerTournamentRegistrations,
   reviewTournamentRegistration,
   type TournamentRegistration
@@ -163,11 +162,7 @@ export function OrganizerDetail({
       return true;
     } catch (caught) {
       setProblem(apiProblem(caught, fallback));
-<<<<<<< HEAD
-      if (isStaleReview(caught)) {
-=======
       if (isStaleState(caught)) {
->>>>>>> dc4e9aeb48d8861c4d162c553ca69023b8ff811e
         // Another organizer decided first: show the registration as it is now.
         void reload();
       }
