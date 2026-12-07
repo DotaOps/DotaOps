@@ -278,6 +278,8 @@ Done on 7 December: the Steam secret has no fallback, and with an `https` return
 
 **Proof:** the inventory queries return only documented exceptions.
 
+Done on 7 December: V50 revokes EXECUTE on every private function and the two public trigger functions from PUBLIC, `anon` and `authenticated`, then grants back only the RLS policy helpers: eight to `anon` and `authenticated`, seven more to `authenticated`. `refresh_dotaops_analytics`, `write_audit_log` and the trigger functions are not executable by browser roles. New functions no longer get EXECUTE for PUBLIC (default privileges), browser roles lose USAGE on `private` and TRUNCATE, REFERENCES and TRIGGER on every public table, and `anon` loses the outbox, external accounts, join requests and import events. `anon` reads only the public columns of profiles, teams, manual players, registration members, groups and imports. Every security-definer function already had a fixed `search_path`. The public tournament teams endpoint no longer returns the captain's note on a manual player. Former members of active teams stay public; rows of disbanded teams stay hidden. `DatabasePolicyIntegrationTest` holds the inventory (executable functions, anon tables and hidden columns, unpinned definers, a new function's default grants) and runs the refused reads and calls as the real roles. Left for #149: the same column projections for `authenticated`, which today only the backend uses.
+
 ### #149 (10) Security regression tests · M
 
 **Already there**

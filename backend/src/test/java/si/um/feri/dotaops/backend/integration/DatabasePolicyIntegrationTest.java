@@ -1,5 +1,6 @@
 package si.um.feri.dotaops.backend.integration;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -356,19 +357,19 @@ class DatabasePolicyIntegrationTest extends PostgresIntegrationTestSupport {
                 teamId,
                 captainProfileId);
 
-        Boolean ownAvatar = asAuthenticated(captainAuthUserId, () -> jdbcTemplate.queryForObject(
+        Boolean ownAvatar = asPolicyHelperFor(captainAuthUserId, () -> jdbcTemplate.queryForObject(
                 "select private.storage_profile_avatar_owner(?)",
                 Boolean.class,
                 "profiles/" + captainProfileId + "/avatar.png"));
-        Boolean otherAvatar = asAuthenticated(captainAuthUserId, () -> jdbcTemplate.queryForObject(
+        Boolean otherAvatar = asPolicyHelperFor(captainAuthUserId, () -> jdbcTemplate.queryForObject(
                 "select private.storage_profile_avatar_owner(?)",
                 Boolean.class,
                 "profiles/" + otherProfileId + "/avatar.png"));
-        Boolean captainTeamAsset = asAuthenticated(captainAuthUserId, () -> jdbcTemplate.queryForObject(
+        Boolean captainTeamAsset = asPolicyHelperFor(captainAuthUserId, () -> jdbcTemplate.queryForObject(
                 "select private.storage_team_asset_owner(?)",
                 Boolean.class,
                 "teams/" + teamId + "/logo.webp"));
-        Boolean nonCaptainTeamAsset = asAuthenticated(otherAuthUserId, () -> jdbcTemplate.queryForObject(
+        Boolean nonCaptainTeamAsset = asPolicyHelperFor(otherAuthUserId, () -> jdbcTemplate.queryForObject(
                 "select private.storage_team_asset_owner(?)",
                 Boolean.class,
                 "teams/" + teamId + "/banner.jpg"));
@@ -506,6 +507,227 @@ class DatabasePolicyIntegrationTest extends PostgresIntegrationTestSupport {
         assertThat(persisted.get("provider_account_id")).isEqualTo(steamId64);
         assertThat(persisted.get("is_primary")).isEqualTo(Boolean.TRUE);
         assertThat(persisted.get("is_login_identity")).isEqualTo(Boolean.TRUE);
+    }
+
+    /**
+     * #145 inventory: the functions in public and private that PUBLIC, anon or authenticated can execute. Each one is
+     * an RLS policy helper documented in V50; anything else is a new grant to review.
+     */
+    @Test
+    void browserRolesExecuteOnlyTheDocumentedPolicyHelpers() {
+        List<String> executable = jdbcTemplate.queryForList(
+                """
+                with functions as (
+                  select p.oid, n.nspname || '.' || p.proname as name, p.proacl, p.proowner
+                  from pg_proc p
+                  join pg_namespace n on n.oid = p.pronamespace
+                  where n.nspname in ('public', 'private')
+                    and not exists (
+                      select 1 from pg_depend d
+                      where d.classid = 'pg_proc'::regclass and d.objid = p.oid and d.deptype = 'e'
+                    )
+                )
+                select 'PUBLIC:' || name
+                from functions
+                cross join lateral aclexplode(coalesce(proacl, acldefault('f', proowner))) privilege
+                where privilege.grantee = 0 and privilege.privilege_type = 'EXECUTE'
+                union
+                select role_name || ':' || name
+                from functions
+                cross join (values ('anon'), ('authenticated')) roles(role_name)
+                where has_function_privilege(role_name, oid, 'EXECUTE')
+                order by 1
+                """,
+                String.class);
+
+        List<String> anonHelpers = List.of(
+                "can_manage_tournament", "can_read_match", "can_read_match_game", "can_read_registration",
+                "can_read_tournament", "current_profile_id", "is_active_team_member", "is_team_captain");
+        List<String> signedInHelpers = List.of(
+                "can_officiate_match", "can_officiate_match_game", "can_officiate_tournament", "is_admin",
+                "is_organizer", "storage_profile_avatar_owner", "storage_team_asset_owner");
+        List<String> expected = new ArrayList<>();
+        anonHelpers.forEach(name -> {
+            expected.add("anon:private." + name);
+            expected.add("authenticated:private." + name);
+        });
+        signedInHelpers.forEach(name -> expected.add("authenticated:private." + name));
+
+        assertThat(executable).containsExactlyInAnyOrderElementsOf(expected);
+    }
+
+    @Test
+    void securityDefinerFunctionsHaveAFixedSearchPath() {
+        List<String> unpinned = jdbcTemplate.queryForList(
+                """
+                select n.nspname || '.' || p.proname
+                from pg_proc p
+                join pg_namespace n on n.oid = p.pronamespace
+                where n.nspname in ('public', 'private')
+                  and p.prosecdef
+                  and not exists (
+                    select 1 from unnest(coalesce(p.proconfig, array[]::text[])) setting
+                    where setting like 'search_path=%'
+                  )
+                order by 1
+                """,
+                String.class);
+
+        assertThat(unpinned).as("SECURITY DEFINER functions without search_path").isEmpty();
+    }
+
+    /** The default privileges from V50: a function a later migration creates is not executable by browser roles. */
+    @Test
+    void aNewFunctionIsNotExecutableByBrowserRoles() {
+        List<Boolean> executable = inRolledBackTransaction(() -> {
+            jdbcTemplate.execute("create function public.v50_probe() returns integer language sql as 'select 1'");
+            jdbcTemplate.execute("create function private.v50_probe() returns integer language sql as 'select 1'");
+            return jdbcTemplate.queryForList(
+                    """
+                    select has_function_privilege(role_name, function_name, 'EXECUTE')
+                    from (values ('anon'), ('authenticated')) roles(role_name)
+                    cross join (values ('public.v50_probe()'), ('private.v50_probe()')) functions(function_name)
+                    """,
+                    Boolean.class);
+        });
+
+        assertThat(executable).hasSize(4).containsOnly(false);
+    }
+
+    @Test
+    void browserRolesCannotCallPrivateFunctions() {
+        UUID authUserId = UUID.randomUUID();
+        upsertProfile(authUserId, "admin");
+
+        assertThatThrownBy(() -> asRole("anon", null, () -> jdbcTemplate.queryForObject(
+                "select private.can_read_tournament(?)", Boolean.class, UUID.randomUUID())))
+                .isInstanceOf(DataAccessException.class);
+        assertThatThrownBy(() -> asAuthenticated(authUserId, () -> jdbcTemplate.queryForObject(
+                "select private.is_admin()", Boolean.class)))
+                .isInstanceOf(DataAccessException.class);
+        assertThatThrownBy(() -> asAuthenticated(authUserId, () -> {
+            jdbcTemplate.execute("select private.refresh_dotaops_analytics()");
+            return null;
+        })).isInstanceOf(DataAccessException.class);
+        assertThat(jdbcTemplate.queryForObject(
+                "select has_function_privilege('authenticated', 'private.refresh_dotaops_analytics()', 'EXECUTE')",
+                Boolean.class)).isFalse();
+    }
+
+    /** TRUNCATE ignores RLS, and browsers never need REFERENCES or TRIGGER. */
+    @Test
+    void browserRolesHaveNoTruncateReferencesOrTriggerOnPublicTables() {
+        List<String> unexpected = jdbcTemplate.queryForList(
+                """
+                select role_name || ':' || c.relname || ':' || privilege_name
+                from pg_class c
+                join pg_namespace n on n.oid = c.relnamespace
+                cross join (values ('anon'), ('authenticated')) roles(role_name)
+                cross join (values ('TRUNCATE'), ('REFERENCES'), ('TRIGGER')) privileges(privilege_name)
+                where n.nspname = 'public'
+                  and c.relkind in ('r', 'p', 'v', 'm')
+                  and (has_table_privilege(role_name, c.oid, privilege_name)
+                       or (privilege_name = 'REFERENCES' and has_any_column_privilege(role_name, c.oid, privilege_name)))
+                order by 1
+                """,
+                String.class);
+
+        assertThat(unexpected).isEmpty();
+    }
+
+    /**
+     * #145 inventory: the tables anon can read at all, and the columns it must not read. A new table or column grant to
+     * anon fails here until it is documented in V50 or a later migration.
+     */
+    @Test
+    void anonReadsOnlyTheDocumentedTablesAndColumns() {
+        List<String> readable = jdbcTemplate.queryForList(
+                """
+                select n.nspname || '.' || c.relname
+                from pg_class c
+                join pg_namespace n on n.oid = c.relnamespace
+                where n.nspname in ('public', 'private')
+                  and c.relkind in ('r', 'p', 'v', 'm')
+                  and has_any_column_privilege('anon', c.oid, 'SELECT')
+                order by 1
+                """,
+                String.class);
+
+        assertThat(readable).containsExactlyInAnyOrder(
+                "public.abilities", "public.heroes", "public.items", "public.patches",
+                "public.match_game_draft", "public.match_game_kills", "public.match_game_objectives",
+                "public.match_game_teamfights", "public.match_player_timelines",
+                "public.match_games", "public.match_imports", "public.match_players", "public.match_slots",
+                "public.matches", "public.profiles", "public.team_manual_players", "public.team_members", "public.teams",
+                "public.tournament_group_teams", "public.tournament_groups", "public.tournament_registration_members",
+                "public.tournament_registrations", "public.tournament_staff", "public.tournaments");
+
+        Map<String, List<String>> hidden = Map.of(
+                "profiles", List.of("auth_user_id", "role", "steam_profile_synced_at", "opendota_profile_synced_at",
+                        "opendota_last_failure_at"),
+                "teams", List.of("created_by"),
+                "team_manual_players", List.of("note"),
+                "tournament_registration_members", List.of("manual_note"),
+                "tournament_groups", List.of("settings"),
+                "match_imports", List.of("requested_by", "error_message", "raw_response", "normalized_payload",
+                        "metadata"),
+                "match_games", List.of("raw_summary"),
+                "match_players", List.of("raw_player"));
+        hidden.forEach((table, columns) -> columns.forEach(column -> assertThat(jdbcTemplate.queryForObject(
+                "select has_column_privilege('anon', ?, ?, 'SELECT')", Boolean.class, "public." + table, column))
+                .as("anon reads public.%s.%s", table, column)
+                .isFalse()));
+    }
+
+    /** Run as anon: the public columns and rows stay readable; private columns and soft-deleted teams do not. */
+    @Test
+    void anonReadsPublicTeamRowsButNotTheirPrivateColumns() {
+        UUID captainAuthUserId = UUID.randomUUID();
+        UUID captainProfileId = upsertProfile(captainAuthUserId, "player");
+        UUID formerAuthUserId = UUID.randomUUID();
+        UUID formerProfileId = upsertProfile(formerAuthUserId, "player");
+        UUID activeTeamId = insertTeam(captainProfileId);
+        UUID disbandedTeamId = insertTeam(null);
+        jdbcTemplate.update("update public.teams set disbanded_at = now() where id = ?", disbandedTeamId);
+        jdbcTemplate.update(
+                "insert into public.team_members (team_id, profile_id, is_active, left_at) values (?, ?, false, now())",
+                activeTeamId,
+                formerProfileId);
+        jdbcTemplate.update(
+                "insert into public.team_manual_players (team_id, display_name, note) values (?, 'Stand-in', 'private')",
+                activeTeamId);
+
+        Map<String, Object> visible = asRole("anon", null, () -> Map.of(
+                "profile", jdbcTemplate.queryForObject(
+                        "select nickname from public.profiles where id = ?", String.class, captainProfileId),
+                "teams", jdbcTemplate.queryForObject(
+                        "select count(*) from public.teams where id in (?, ?)", Integer.class, activeTeamId,
+                        disbandedTeamId),
+                "formerMember", jdbcTemplate.queryForObject(
+                        "select count(*) from public.team_members where team_id = ? and not is_active", Integer.class,
+                        activeTeamId),
+                "manualPlayer", jdbcTemplate.queryForObject(
+                        "select display_name from public.team_manual_players where team_id = ?", String.class,
+                        activeTeamId)));
+
+        assertThat(visible.get("profile")).isNotNull();
+        assertThat(visible.get("teams")).isEqualTo(1);
+        assertThat(visible.get("formerMember")).as("former players are public on team pages").isEqualTo(1);
+        assertThat(visible.get("manualPlayer")).isEqualTo("Stand-in");
+
+        for (String refused : List.of(
+                "select auth_user_id from public.profiles limit 1",
+                "select created_by from public.teams limit 1",
+                "select note from public.team_manual_players limit 1",
+                "select contact_email from public.tournament_registrations limit 1",
+                "select count(*) from public.notification_outbox",
+                "select count(*) from public.profile_external_accounts",
+                "select count(*) from public.team_invitations",
+                "select count(*) from public.audit_log")) {
+            assertThatThrownBy(() -> asRole("anon", null, () -> jdbcTemplate.queryForList(refused)))
+                    .as(refused)
+                    .isInstanceOf(DataAccessException.class);
+        }
     }
 
     private UUID insertTeam(UUID captainProfileId) {

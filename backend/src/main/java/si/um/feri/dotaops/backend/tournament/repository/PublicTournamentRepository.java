@@ -591,8 +591,7 @@ public class PublicTournamentRepository {
                 select
                   tmp.id,
                   tmp.display_name,
-                  tmp.nickname,
-                  tmp.note
+                  tmp.nickname
                 from public.team_manual_players tmp
                 where tmp.team_id = ?
                 order by tmp.created_at asc, tmp.id asc
@@ -600,8 +599,7 @@ public class PublicTournamentRepository {
                 (resultSet, rowNumber) -> new PublicManualPlayer(
                         resultSet.getObject("id", UUID.class),
                         resultSet.getString("display_name"),
-                        resultSet.getString("nickname"),
-                        resultSet.getString("note")),
+                        resultSet.getString("nickname")),
                 teamId);
     }
 
