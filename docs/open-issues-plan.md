@@ -104,7 +104,9 @@ If the defense comes first: do wave 0. Then do only two pieces of wave 3 early: 
 
 **Proof:** the audit shows no high or critical vulnerability, and a branch with a known vulnerable version fails CI.
 
-### #153 (14) One active team per player, enforced by the database · S
+### #153 (14) One active team per player, enforced by the database · S · done in V46
+
+Done on 7 December: V46 resolves duplicates (left-but-active rows, rows in disbanded teams, then one team kept per profile, captaincy first) and adds `team_members_one_active_team_per_profile_idx`. Every path answers 409 `ACTIVE_TEAM_CONFLICT`. `OneActiveTeamIntegrationTest` covers the flows, the database rule and two invitations accepted at once. The local database had no duplicates when V46 ran there.
 
 **Already there**
 

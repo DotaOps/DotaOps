@@ -16,6 +16,7 @@ import si.um.feri.dotaops.backend.auth.domain.AuthenticatedProfile;
 import si.um.feri.dotaops.backend.auth.domain.ProfileRole;
 import si.um.feri.dotaops.backend.auth.service.CurrentUserProvider;
 import si.um.feri.dotaops.backend.auth.service.SupabasePrincipal;
+import si.um.feri.dotaops.backend.common.error.ActiveTeamConflictException;
 import si.um.feri.dotaops.backend.common.error.BadRequestException;
 import si.um.feri.dotaops.backend.common.security.DatabaseActorContext;
 import si.um.feri.dotaops.backend.profile.domain.Profile;
@@ -521,7 +522,7 @@ class TeamRosterServiceTest {
         when(teamRepository.existsCurrentTeamForProfileExcluding(INVITEE_PROFILE_ID, TEAM_ID)).thenReturn(true);
 
         assertThatThrownBy(() -> teamRosterService.acceptInvitation(INVITATION_ID))
-                .isInstanceOf(BadRequestException.class)
+                .isInstanceOf(ActiveTeamConflictException.class)
                 .hasMessage("Profile already belongs to another active team.");
 
         verify(teamInvitationRepository, never()).accept(eq(INVITATION_ID), any());

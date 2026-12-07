@@ -132,10 +132,15 @@ class RoleCapabilityPolicyIntegrationTest extends PostgresIntegrationTestSupport
         UUID teamWithoutMembershipId = insertTeam(captainProfileId, captainAuthUserId);
         UUID inactiveMembershipTeamId = insertTeam(captainProfileId, captainAuthUserId);
         insertTeamMember(inactiveMembershipTeamId, captainProfileId, false, true);
-        UUID inconsistentMembershipTeamId = insertTeam(captainProfileId, captainAuthUserId);
-        insertTeamMember(inconsistentMembershipTeamId, captainProfileId, true, true);
-        UUID disbandedTeamId = insertTeam(captainProfileId, captainAuthUserId);
-        insertTeamMember(disbandedTeamId, captainProfileId, true, false);
+        // A profile can be active in only one team (V46), so these two cases use captains of their own.
+        UUID inconsistentCaptainAuthUserId = UUID.randomUUID();
+        UUID inconsistentCaptainProfileId = upsertProfile(inconsistentCaptainAuthUserId, "player");
+        UUID inconsistentMembershipTeamId = insertTeam(inconsistentCaptainProfileId, inconsistentCaptainAuthUserId);
+        insertTeamMember(inconsistentMembershipTeamId, inconsistentCaptainProfileId, true, true);
+        UUID disbandedCaptainAuthUserId = UUID.randomUUID();
+        UUID disbandedCaptainProfileId = upsertProfile(disbandedCaptainAuthUserId, "player");
+        UUID disbandedTeamId = insertTeam(disbandedCaptainProfileId, disbandedCaptainAuthUserId);
+        insertTeamMember(disbandedTeamId, disbandedCaptainProfileId, true, false);
         jdbcTemplate.update("update public.teams set disbanded_at = now() where id = ?", disbandedTeamId);
         UUID organizerCaptainTeamId = insertTeam(organizerProfileId, organizerAuthUserId);
         insertTeamMember(organizerCaptainTeamId, organizerProfileId, true, false);
@@ -144,8 +149,8 @@ class RoleCapabilityPolicyIntegrationTest extends PostgresIntegrationTestSupport
         assertThat(isTeamCaptain(captainAuthUserId, otherTeamId)).isFalse();
         assertThat(isTeamCaptain(captainAuthUserId, teamWithoutMembershipId)).isFalse();
         assertThat(isTeamCaptain(captainAuthUserId, inactiveMembershipTeamId)).isFalse();
-        assertThat(isTeamCaptain(captainAuthUserId, inconsistentMembershipTeamId)).isFalse();
-        assertThat(isTeamCaptain(captainAuthUserId, disbandedTeamId)).isFalse();
+        assertThat(isTeamCaptain(inconsistentCaptainAuthUserId, inconsistentMembershipTeamId)).isFalse();
+        assertThat(isTeamCaptain(disbandedCaptainAuthUserId, disbandedTeamId)).isFalse();
         assertThat(isTeamCaptain(organizerAuthUserId, organizerCaptainTeamId)).isFalse();
 
         assertThat(storageOwnsTeamAsset(captainAuthUserId, ownTeamId)).isTrue();
