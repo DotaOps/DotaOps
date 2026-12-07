@@ -510,3 +510,15 @@ Ta dokument ne pušča odprte vloge, privacy razreda ali trust-boundary vprašan
 | **41 / #180 — Konsolidiraj in utrdi storage upload pipeline** | En signed upload/confirm/download lifecycle, content verification in orphan cleanup |
 
 Nobena follow-up naloga ne sme ponovno uvesti CAPTAIN kot globalne vloge, dodati REFEREE/ANALYST v DotaOps 1.0, spremeniti RLS v nadomestilo za Spring authorization ali razširiti neposredni Supabase allowlist brez izrecne spremembe tega canonical dokumenta.
+
+## 17. Ranljivosti odvisnosti (#148)
+
+- `frontend-ci.yml` po `npm ci` zažene `npm audit --omit=dev --audit-level=high`. Produkcijska odvisnost z ranljivostjo stopnje high ali critical ustavi CI.
+- Popravek ima prednost pred izjemo: najprej nadgradnja neposredne odvisnosti (npr. `next`, ki potegne `postcss`, `sharp` in druge), nato ciljna nadgradnja tranzitivne. Splošnih `overrides` ne uporabljamo.
+- Izjema je dovoljena le, če popravka še ni ali ranljiva pot v DotaOps ni dosegljiva. Vpiše se v spodnjo tabelo in v `.github/` ne utiša celotnega audita.
+
+| CVE / GHSA | Paket | Vpliv na DotaOps | Omilitev | Lastnik | Velja do |
+|---|---|---|---|---|---|
+| – | – | Trenutno ni izjem (7. 12. 2026: `npm audit --omit=dev` brez ranljivosti po nadgradnji na `next` 16.5.1). | – | – | – |
+
+Backend skeniranje odvisnosti in SBOM (CycloneDX) za obe aplikaciji še nista vključena; čakata na izbiro orodja (glej `docs/open-issues-plan.md`, Decisions for you).
