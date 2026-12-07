@@ -1,6 +1,6 @@
 "use client";
 
-import { Info, KeyRound, LogIn, Mail, RadioTower } from "lucide-react";
+import { Info, KeyRound, LogIn, Mail } from "lucide-react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
@@ -170,9 +170,6 @@ export function LoginForm({
           <i />
           <i />
           Dashboard uplink prepared
-        </span>
-        <span>
-          Latency: 24ms <RadioTower size={14} />
         </span>
       </div>
 
