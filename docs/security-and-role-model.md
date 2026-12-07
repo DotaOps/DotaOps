@@ -543,3 +543,43 @@ Frontend Supabase uporablja le za prijavo in storage; vse strani berejo prek Spr
 - **Nove funkcije** po V50 privzeto niso izvršljive za PUBLIC, `anon` ali `authenticated`. Migracija, ki želi funkcijo ponuditi brskalniku, jo dodeli izrecno in jo doda v test.
 - **Tabele.** Brskalniške vloge nimajo TRUNCATE (ta obide RLS), REFERENCES ali TRIGGER; INSERT, UPDATE in DELETE je odvzel že V35. `anon` bere le javne stolpce: brez povezave na auth uporabnika, platformne vloge in časov sinhronizacije profila, ustvarjalca ekipe, opombe kapetana o manual playerju, nastavitev skupine, naročnika in napake uvoza. Nima dostopa do `notification_outbox`, `profile_external_accounts`, `team_join_requests`, `team_invitations`, `match_import_events` in `audit_log`.
 - **Članstva.** Nekdanji člani aktivne ekipe so javni (dopolnilo javne pogodbe 6. 12. 2026). Vrstice razpuščenih ekip ostanejo skrite.
+
+## 20. Varnostna matrika in regresijski testi (#149)
+
+Vsaka vrstica ima dovoljen in zavrnjen primer; zadnji stolpec pove, kateri test jo drži. `✓` pomeni dovoljeno, `✗` zavrnjeno (401 brez prijave, 403 s prijavo, 42501 v bazi), `lastno` pomeni dovoljeno le na lastnem objektu. Captain ni vloga, ampak zmožnost aktivnega člana na lastni ekipi; organizer je zmožnost na lastnih ali delegiranih turnirjih.
+
+### 20.1 API (Spring)
+
+| Vir | Neprijavljen | Player | Captain | Organizer | Admin | Test |
+|---|---|---|---|---|---|---|
+| Javni turnirji, ekipe, statistika, igre | ✓ | ✓ | ✓ | ✓ | ✓ | `SecurityMatrixApiIntegrationTest`, `PublicTournamentOverviewIntegrationTest`, `PublicGamesIntegrationTest` |
+| Lasten profil, obvestila, nadzorna plošča | ✗ | lastno | lastno | lastno | lastno | `SecurityMatrixApiIntegrationTest` |
+| Polja profila (vloga, Steam, OpenDota) | ✗ | ✗ | ✗ | ✗ | ✗ | `SecurityMatrixApiIntegrationTest.aProfileUpdateCannotRaiseTheRoleOrSetTheSteamId` |
+| Urejanje ekipe, vabila, člani | ✗ | ✗ | lastno | ✗ | ✓ | `SecurityMatrixApiIntegrationTest`, `TeamRosterApiIntegrationTest` |
+| Upravljanje turnirja, prijave, osebje | ✗ | ✗ | ✗ | lastno | ✓ | `SecurityMatrixApiIntegrationTest`, `RegistrationReviewConcurrencyIntegrationTest` |
+| Tekme: urnik, začetek, rezultat | ✗ | ✗ | ✗ | lastno | ✓ | `SecurityMatrixApiIntegrationTest`, `MatchActionConcurrencyIntegrationTest` |
+| Povezovanje iger s tekmo | ✗ | ✗ | ✗ | lastno | ✓ | `LinkedMatchImportIntegrationTest.onlyManagersOfTheTournamentCanLinkGames` |
+| Uvoz lastnih iger | ✗ | lastno | lastno | lastno | lastno | `OwnMatchImportIntegrationTest` |
+| Osebna analitika | ✗ | lastno | lastno | lastno | lastno | `PersonalAnalyticsIntegrationTest` |
+| Analitika ekipe in primerjava | ✗ | član ekipe | član ekipe | član ekipe | ✓ | `AnalyticsComparisonIntegrationTest`, `TeamAnalyticsIntegrationTest` |
+| Revizijski dnevnik, osvežitev analitike | ✗ | ✗ | ✗ | ✗ | ✓ | `SecurityMatrixApiIntegrationTest` |
+| Steam seja: odjava prekliče piškotek, tuj izvor, ponarejen `X-Forwarded-For`, skupno štetje | – | ✓ / ✗ | ✓ / ✗ | ✓ / ✗ | ✓ / ✗ | `SteamSessionSecurityIntegrationTest` |
+
+### 20.2 Baza (Supabase vloge `anon` in `authenticated`)
+
+| Vir | anon | authenticated | Test |
+|---|---|---|---|
+| INSERT, UPDATE, DELETE na katerikoli tabeli v `public` in `private` | ✗ | ✗ | `SecurityMatrixDatabaseIntegrationTest.browserRolesCannotWriteAnyTable` |
+| RLS vklopljen na vsaki tabeli v `public` | – | – | `SecurityMatrixDatabaseIntegrationTest.everyPublicTableHasRowLevelSecurity` |
+| Tabele v `private` | ✗ | ✗ | `SecurityMatrixDatabaseIntegrationTest.browserRolesCannotReadPrivateTables` |
+| Javni stolpci profilov, ekip, turnirjev, tekem | ✓ | ✓ | `DatabasePolicyIntegrationTest.anonReadsOnlyTheDocumentedTablesAndColumns`, `SecurityMatrixDatabaseIntegrationTest.signedInUsersDoNotReadPrivateColumns` |
+| Zasebni stolpci (povezava na auth, vloga, opombe, kontakt, nastavitve) | ✗ | ✗ | isto |
+| Obvestila, zunanji računi, vabila | ✗ | lastno | `SecurityMatrixDatabaseIntegrationTest.aPlayerReadsOnlyTheirOwnPrivateRows` |
+| Osnutki in zasebni turnirji | ✗ | organizator, admin, prijavljeni kapetan | `PublicTournamentLifecycleDatabaseIntegrationTest`, `RoleCapabilityPolicyIntegrationTest` |
+| Revizijski dnevnik | ✗ | admin | `DatabasePolicyIntegrationTest.onlyAdminCanReadAuditLogThroughAuthenticatedRole` |
+| Viewi in materializirani viewi | ✗ | ✗ | `DatabasePolicyIntegrationTest.browserRolesHaveNoPrivilegesOnViews` |
+| Funkcije v `private` | le RLS helperji (§19) | le RLS helperji (§19) | `DatabasePolicyIntegrationTest.browserRolesExecuteOnlyTheDocumentedPolicyHelpers`, `browserRolesCannotCallPrivateFunctions` |
+| SECURITY DEFINER brez `search_path`, nova funkcija z EXECUTE za PUBLIC | ✗ | ✗ | `DatabasePolicyIntegrationTest` |
+
+Vsi testi tečejo v `backend-ci.yml` (korak »Run Postgres integration tests«) na sveže migrirani bazi Postgres 16 brez produkcijskih podatkov. Ponovno odprta neposredna mutacija, nov grant ali izgubljeno preverjanje lastništva podre CI. Da je ta CI obvezen pogoj za merge v `development` in `main`, je nastavitev zaščite vej na GitHubu.
+

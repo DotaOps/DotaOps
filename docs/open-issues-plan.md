@@ -300,6 +300,8 @@ Done on 7 December: V50 revokes EXECUTE on every private function and the two pu
 4. The session tests from #147.
 5. Make the suite a required check on `development` and `main`. That's a GitHub setting.
 
+Done on 7 December, except step 5: the matrix is §20 of the security model, and each row names its test. `SecurityMatrixApiIntegrationTest` runs 33 role and endpoint pairs (unauthenticated, player, captain, two organizers, admin) on a fresh fixture, so an organizer or captain gets the same endpoint on their own object and on someone else's; it also checks that a profile update cannot set the role or Steam identity. `SecurityMatrixDatabaseIntegrationTest` runs as `anon` and `authenticated`: INSERT, UPDATE and DELETE on every table in `public` and `private` are refused with 42501, RLS is on for every public table, private tables are closed, and a player reads only their own notifications, external accounts and invitations. V51 gives `authenticated` the same column limits as `anon` (left over from #145). The session tests are those from #147. **Step 5 is yours:** in the GitHub branch protection of `development` and `main`, require the `Backend test, build and migration smoke` check of `backend-ci`.
+
 **Proof:** removing one revoke on a test branch fails CI.
 
 **Left out:** organizer cross-tenant cases and admin cases.
