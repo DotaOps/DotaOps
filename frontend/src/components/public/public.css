@@ -1,21 +1,10 @@
 /*
- * The public pages (home, login, register): a black ground, bone-coloured type, one ember accent. Headings are set in
- * capitals in the display face; everything else is the text face in sentence case. The workspace has its own styles
- * (globals.css, ui.css); nothing here reaches it, because every rule starts at a .pb- class.
+ * The parts every page shares with the landing page: the header, the button, the accent rule and the footer, and the
+ * frame of the public pages themselves (home, login, register). Headings are set in capitals in the display face;
+ * everything else is the text face in sentence case. The palette (--pb- variables) is defined in globals.css.
  */
 
 .pb-page {
-  --pb-black: #000;
-  --pb-coal: #12110f;
-  --pb-bone: #ece6d9;
-  --pb-ash: #a8a297;
-  --pb-smoke: #857f75;
-  --pb-ember: #e2482d;
-  --pb-line: rgba(236, 230, 217, 0.18);
-  --pb-gutter: clamp(20px, 6.5vw, 128px);
-  --pb-display: var(--pb-font-display), "Trajan Pro", Georgia, serif;
-  --pb-text: var(--pb-font-text), "Segoe UI", system-ui, sans-serif;
-
   position: relative;
   display: flex;
   flex-direction: column;
@@ -93,24 +82,6 @@
 
 .pb-account-link {
   font-size: 0.8125rem;
-}
-
-.pb-account .topbar-profile {
-  min-height: 44px;
-  border-color: var(--pb-line);
-  border-radius: 3px;
-  background: rgba(0, 0, 0, 0.4);
-  color: var(--pb-bone);
-}
-
-.pb-account .topbar-profile:hover {
-  border-color: var(--pb-bone);
-}
-
-.pb-account .topbar-avatar {
-  border-radius: 2px;
-  background: var(--pb-coal);
-  color: var(--pb-bone);
 }
 
 /* Button: an outline that fills on hover. The solid variant is the one action of a form. */
