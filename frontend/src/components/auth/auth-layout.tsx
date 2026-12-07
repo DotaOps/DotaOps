@@ -1,6 +1,5 @@
 import type { ReactNode } from "react";
 
-import { publicFontClasses } from "@/components/public/fonts";
 import { PublicFooter } from "@/components/public/public-footer";
 import { PublicHeader } from "@/components/public/public-header";
 
@@ -16,7 +15,7 @@ export function AuthLayout({
   mode: "login" | "register";
 }>) {
   return (
-    <div className={`pb-page ${publicFontClasses}`}>
+    <div className="pb-page">
       <PublicHeader current={mode} />
       {children}
       <PublicFooter />

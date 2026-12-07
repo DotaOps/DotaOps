@@ -27,7 +27,13 @@ public record PublicTournamentListItemResponse(
         int finishedMatchCount,
         String organizer,
         OffsetDateTime publishedAt,
-        OffsetDateTime createdAt
+        OffsetDateTime createdAt,
+        OffsetDateTime checkInOpensAt,
+        OffsetDateTime checkInClosesAt,
+        long registrationsCount,
+        TournamentSettingsDto settings,
+        String imageUrl,
+        OffsetDateTime updatedAt
 ) {
 
     private static final String GAME = "Dota 2";
@@ -77,7 +83,13 @@ public record PublicTournamentListItemResponse(
                 finishedMatchCount,
                 organizer,
                 publishedAt,
-                createdAt);
+                createdAt,
+                null,
+                null,
+                teamCount,
+                null,
+                null,
+                null);
     }
 
     public static PublicTournamentListItemResponse from(PublicTournamentListItem item) {
@@ -103,6 +115,12 @@ public record PublicTournamentListItemResponse(
                 item.finishedMatchCount(),
                 item.organizerNickname(),
                 item.publishedAt(),
-                item.createdAt());
+                item.createdAt(),
+                item.checkInOpensAt(),
+                item.checkInClosesAt(),
+                item.registrationsCount(),
+                item.settings() == null ? null : TournamentSettingsDto.from(item.settings()),
+                item.imageUrl(),
+                item.updatedAt());
     }
 }

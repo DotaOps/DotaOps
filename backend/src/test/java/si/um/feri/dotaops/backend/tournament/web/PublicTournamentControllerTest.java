@@ -23,12 +23,14 @@ import org.springframework.test.web.servlet.MockMvc;
 import si.um.feri.dotaops.backend.BackendApplication;
 import si.um.feri.dotaops.backend.auth.repository.AuthenticatedProfileRepository;
 import si.um.feri.dotaops.backend.auth.service.SupabaseJwtTestSupport;
+import si.um.feri.dotaops.backend.common.error.ResourceNotFoundException;
 import si.um.feri.dotaops.backend.common.pagination.PageMeta;
 import si.um.feri.dotaops.backend.common.pagination.PageResponse;
 import si.um.feri.dotaops.backend.tournament.domain.TournamentFormat;
 import si.um.feri.dotaops.backend.tournament.dto.PublicBracketResponse;
 import si.um.feri.dotaops.backend.tournament.dto.PublicBracketRoundResponse;
 import si.um.feri.dotaops.backend.tournament.dto.PublicGroupStandingResponse;
+import si.um.feri.dotaops.backend.tournament.dto.PublicMatchDetailResponse;
 import si.um.feri.dotaops.backend.tournament.dto.PublicTeamResponse;
 import si.um.feri.dotaops.backend.tournament.dto.PublicTournamentGroupResponse;
 import si.um.feri.dotaops.backend.tournament.dto.PublicTournamentLinksResponse;
@@ -45,6 +47,7 @@ import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -101,7 +104,7 @@ class PublicTournamentControllerTest {
 
     @Test
     void publicOverviewWorksWithoutJwt() throws Exception {
-        when(publicTournamentService.getOverview(TOURNAMENT_ID)).thenReturn(overview());
+        when(publicTournamentService.getOverview(TOURNAMENT_ID.toString())).thenReturn(overview());
 
         mockMvc.perform(get("/api/public/tournaments/" + TOURNAMENT_ID))
                 .andExpect(status().isOk())
@@ -111,6 +114,49 @@ class PublicTournamentControllerTest {
                 .andExpect(jsonPath("$.data.matches[0].winnerTeamId").value(TEAM_ID.toString()))
                 .andExpect(jsonPath("$.data.metrics.totalGamesPlayed").value(1))
                 .andExpect(jsonPath("$.data.links.bracket").value("/api/public/tournaments/" + TOURNAMENT_ID + "/bracket"));
+    }
+
+    /** #154: the public detail is found by slug too, which is what the frontend's links use. */
+    @Test
+    void publicOverviewAcceptsASlug() throws Exception {
+        when(publicTournamentService.getOverview("mid-wars-open")).thenReturn(overview());
+
+        mockMvc.perform(get("/api/public/tournaments/mid-wars-open"))
+                .andExpect(status().isOk())
+                .andExpect(header().doesNotExist("Deprecation"))
+                .andExpect(jsonPath("$.data.slug").value("mid-wars-open"));
+    }
+
+    @Test
+    void publicOverviewRejectsAnUnsafeReference() throws Exception {
+        mockMvc.perform(get("/api/public/tournaments/mid wars"))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void publicMatchWorksWithoutJwt() throws Exception {
+        when(publicTournamentService.getMatch(MATCH_ID)).thenReturn(new PublicMatchDetailResponse(
+                match(),
+                new PublicMatchDetailResponse.Tournament(TOURNAMENT_ID, "mid-wars-open", "Mid Wars Open", "finished"),
+                new PublicMatchDetailResponse.Links(
+                        "/api/public/matches/" + MATCH_ID,
+                        "/api/public/tournaments/" + TOURNAMENT_ID,
+                        "/api/public/games?seriesId=" + MATCH_ID)));
+
+        mockMvc.perform(get("/api/public/matches/" + MATCH_ID))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.match.matchId").value(MATCH_ID.toString()))
+                .andExpect(jsonPath("$.data.tournament.slug").value("mid-wars-open"))
+                .andExpect(jsonPath("$.data.links.games").value("/api/public/games?seriesId=" + MATCH_ID));
+    }
+
+    @Test
+    void publicMatchIsNotFoundWhenItsTournamentIsNotPublic() throws Exception {
+        when(publicTournamentService.getMatch(MATCH_ID))
+                .thenThrow(new ResourceNotFoundException("Match", "id", MATCH_ID));
+
+        mockMvc.perform(get("/api/public/matches/" + MATCH_ID))
+                .andExpect(status().isNotFound());
     }
 
     @Test

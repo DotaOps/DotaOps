@@ -48,10 +48,7 @@ public class TournamentGroupController {
         return ApiResponse.of(groupService.listOrganizerStandings(tournamentId));
     }
 
-    @PostMapping({
-            "/tournaments/{tournamentId}/groups",
-            "/organizer/tournaments/{tournamentId}/groups"
-    })
+    @PostMapping("/organizer/tournaments/{tournamentId}/groups")
     ResponseEntity<ApiResponse<TournamentGroupResponse>> createGroup(
             @PathVariable UUID tournamentId,
             @Valid @RequestBody CreateTournamentGroupRequest request
@@ -59,7 +56,7 @@ public class TournamentGroupController {
         TournamentGroupResponse response = groupService.createGroup(tournamentId, request);
 
         return ResponseEntity
-                .created(URI.create("/api/tournaments/" + tournamentId + "/groups/" + response.id()))
+                .created(URI.create("/api/organizer/tournaments/" + tournamentId + "/groups/" + response.id()))
                 .body(ApiResponse.of(response));
     }
 
@@ -78,10 +75,7 @@ public class TournamentGroupController {
         return ApiResponse.of(groupService.generateMatches(groupId));
     }
 
-    @PostMapping({
-            "/tournament-groups/{groupId}/teams",
-            "/organizer/tournament-groups/{groupId}/teams"
-    })
+    @PostMapping("/organizer/tournament-groups/{groupId}/teams")
     ResponseEntity<ApiResponse<TournamentGroupTeamResponse>> addTeam(
             @PathVariable UUID groupId,
             @Valid @RequestBody AddTeamToGroupRequest request
@@ -89,14 +83,11 @@ public class TournamentGroupController {
         TournamentGroupTeamResponse response = groupService.addTeam(groupId, request);
 
         return ResponseEntity
-                .created(URI.create("/api/tournament-groups/" + groupId + "/teams/" + response.teamId()))
+                .created(URI.create("/api/organizer/tournament-groups/" + groupId + "/teams/" + response.teamId()))
                 .body(ApiResponse.of(response));
     }
 
-    @DeleteMapping({
-            "/tournament-groups/{groupId}/teams/{teamId}",
-            "/organizer/tournament-groups/{groupId}/teams/{teamId}"
-    })
+    @DeleteMapping("/organizer/tournament-groups/{groupId}/teams/{teamId}")
     ResponseEntity<Void> removeTeam(
             @PathVariable UUID groupId,
             @PathVariable UUID teamId

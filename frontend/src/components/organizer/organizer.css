@@ -32,7 +32,7 @@
 }
 
 .org-danger-text:hover:not(:disabled) {
-  color: #ff8a85;
+  color: #ec8f7c;
 }
 
 /* Skeletons */
@@ -52,7 +52,7 @@
 
 .org-block-bone {
   height: 180px;
-  border-radius: 8px;
+  border-radius: 3px;
 }
 
 /* Tournament list */
@@ -123,9 +123,9 @@
   min-width: 18px;
   height: 18px;
   padding: 0 5px;
-  border-radius: 9px;
+  border-radius: 3px;
   background: var(--ops-secondary);
-  color: #1a1400;
+  color: #12110f;
   font-size: 0.6875rem;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
@@ -467,7 +467,7 @@
 .org-games-bone {
   display: block;
   height: 44px;
-  border-radius: 6px;
+  border-radius: 3px;
 }
 
 .org-games-list {
@@ -475,7 +475,7 @@
   margin: 0;
   padding: 0;
   border: 1px solid var(--ops-line-soft);
-  border-radius: 8px;
+  border-radius: 3px;
   list-style: none;
 }
 
@@ -517,15 +517,15 @@
 }
 
 .org-side-radiant {
-  color: #7bd88f;
+  color: #84bd90;
 }
 
 .org-side-dire {
-  color: #ff8a85;
+  color: #ec8f7c;
 }
 
 .org-game-error {
-  color: #ffb4a9;
+  color: #ec8f7c;
   font-size: 0.8125rem;
 }
 
@@ -551,7 +551,7 @@
 .org-games-mode {
   padding: 4px 10px;
   border: 1px solid transparent;
-  border-radius: 6px;
+  border-radius: 3px;
   background: none;
   color: var(--ops-muted);
   font: inherit;
@@ -718,7 +718,7 @@
 .ui-field > .org-field-error,
 .org-field-error {
   margin: 0;
-  color: #ff8a85;
+  color: #ec8f7c;
   font-size: 0.8125rem;
 }
 
@@ -735,8 +735,8 @@
   gap: 24px;
   max-width: 760px;
   padding: 20px 24px;
-  border: 1px solid rgba(255, 84, 78, 0.3);
-  border-radius: 8px;
+  border: 1px solid rgba(226, 72, 45, 0.3);
+  border-radius: 3px;
 }
 
 @media (max-width: 760px) {
@@ -812,7 +812,7 @@
   aspect-ratio: 16 / 7;
   overflow: hidden;
   border: 1px solid var(--ops-line-soft);
-  border-radius: 12px;
+  border-radius: 3px;
   background: var(--ops-surface-low);
 }
 
@@ -824,6 +824,6 @@
   margin: 0;
   padding: 20px;
   border: 1px dashed var(--ops-line-soft);
-  border-radius: 12px;
+  border-radius: 3px;
   text-align: center;
 }

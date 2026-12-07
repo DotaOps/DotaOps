@@ -278,6 +278,8 @@ Done on 7 December: the Steam secret has no fallback, and with an `https` return
 
 **Proof:** the inventory queries return only documented exceptions.
 
+Done on 7 December: V50 revokes EXECUTE on every private function and the two public trigger functions from PUBLIC, `anon` and `authenticated`, then grants back only the RLS policy helpers: eight to `anon` and `authenticated`, seven more to `authenticated`. `refresh_dotaops_analytics`, `write_audit_log` and the trigger functions are not executable by browser roles. New functions no longer get EXECUTE for PUBLIC (default privileges), browser roles lose USAGE on `private` and TRUNCATE, REFERENCES and TRIGGER on every public table, and `anon` loses the outbox, external accounts, join requests and import events. `anon` reads only the public columns of profiles, teams, manual players, registration members, groups and imports. Every security-definer function already had a fixed `search_path`. The public tournament teams endpoint no longer returns the captain's note on a manual player. Former members of active teams stay public; rows of disbanded teams stay hidden. `DatabasePolicyIntegrationTest` holds the inventory (executable functions, anon tables and hidden columns, unpinned definers, a new function's default grants) and runs the refused reads and calls as the real roles. Left for #149: the same column projections for `authenticated`, which today only the backend uses.
+
 ### #149 (10) Security regression tests · M
 
 **Already there**
@@ -297,6 +299,8 @@ Done on 7 December: the Steam secret has no fallback, and with an `https` return
    - import and analytics scope.
 4. The session tests from #147.
 5. Make the suite a required check on `development` and `main`. That's a GitHub setting.
+
+Done on 7 December, except step 5: the matrix is §20 of the security model, and each row names its test. `SecurityMatrixApiIntegrationTest` runs 33 role and endpoint pairs (unauthenticated, player, captain, two organizers, admin) on a fresh fixture, so an organizer or captain gets the same endpoint on their own object and on someone else's; it also checks that a profile update cannot set the role or Steam identity. `SecurityMatrixDatabaseIntegrationTest` runs as `anon` and `authenticated`: INSERT, UPDATE and DELETE on every table in `public` and `private` are refused with 42501, RLS is on for every public table, private tables are closed, and a player reads only their own notifications, external accounts and invitations. V51 gives `authenticated` the same column limits as `anon` (left over from #145). The session tests are those from #147. Step 5: `main`'s branch protection already requires `Backend test, build and migration smoke` (and `Frontend checks` with a reviewed PR), so a failing security test blocks the release PR. `development` stays unprotected on purpose, because a required check there would also refuse the direct pushes the team works with.
 
 **Proof:** removing one revoke on a test branch fails CI.
 
@@ -323,6 +327,8 @@ Done on 7 December: the Steam secret has no fallback, and with an `https` return
 6. Keep the manual resync and add it to the release checklist.
 
 **Proof:** an empty database gets the full catalog without hand-written SQL, and a second run changes nothing.
+
+Done on 7 December. V52 adds `is_active`, `source` (`opendota` or `opendota_cache`) and `last_synced_at` to `heroes`. A sync validates the whole list first and runs as one transaction. It updates a hero only when a field changed, deactivates heroes the source no longer lists (they stay for old games but leave the lookup), and reports inserted, updated, unchanged, deactivated and duplicate ids. An empty or invalid list changes nothing. `HeroCatalogBootstrap` syncs from OpenDota after startup when the catalog is empty or older than `DOTAOPS_HERO_BOOTSTRAP_MAX_AGE` (7 days); `DOTAOPS_HERO_BOOTSTRAP_ENABLED=false` turns it off, and tests and the replay keep it off. A failure only logs a warning. An import whose players have unknown hero ids writes an import event naming them; the ids are kept and the next sync links them. The capped lookup was `GET /api/lookups/heroes` (10 by default, at most 100 of 127 heroes): it now returns every active hero. The manual resync stays at `POST /api/admin/heroes/sync` and is in the hosted-demo checklist. Proof: against an empty Postgres 16, the first backend start inserted all 127 heroes from OpenDota and the second saw a fresh catalog and changed nothing. `HeroCatalogIntegrationTest` covers the first fill, a resync, a change, a dropped and returning hero, duplicates, a bad or empty list and a late link.
 
 ### #155 (16) Audit actor and coverage · M
 
@@ -352,6 +358,8 @@ Done on 7 December: the Steam secret has no fallback, and with an `https` return
 
 **Left out:** the `/admin/audit` page.
 
+Done on 7 December; details in [audit-log.md](audit-log.md). `AuditingTransactionManager` sets the actor at the start of every transaction: the signed-in user for a request, or a named system actor for the import worker, the outbox worker, the hero bootstrap and the replay. The values are transaction-local. `CorrelationIdFilter` gives every request an id (`X-Request-Id`). V53 adds the role, origin, job label and request id to `audit_log`. It audits invitations, join requests, manual players, registration members, groups and group teams, slots and heroes, and the outbox and import lifecycles (claims and leases are left out). It redacts tokens, emails, metadata and raw payloads, and makes the log append-only for every role, with an explicit maintenance switch for a deliberate cleanup. Writes that used to autocommit without an actor (outbox claims and read markers, avatar and profile sync) now run in transactions. The correlation id is generated here; #184 can reuse it. `AuditIntegrationTest` covers player, organizer, admin and worker actors, rollback, redaction, coverage, pooled-connection isolation and append-only.
+
 ### #154 (15) One canonical tournament and match API, public side · M
 
 **Already there**
@@ -369,6 +377,18 @@ Done on 7 December: the Steam secret has no fallback, and with an `https` return
 5. Mark duplicates deprecated with a removal date, and add controller contract tests.
 
 **Left out:** merging the organizer routes.
+
+Done on 7 December; the contract is in [api/tournament-match-api.md](api/tournament-match-api.md).
+
+- **Canonical public routes:** the `/api/public/tournaments` family. The detail now also takes a slug, and the list and detail gained the fields the frontend read from the old routes: check-in window, registrations, settings and image.
+- **Public match path:** `/api/public/matches/{matchId}`, with its games at `/api/public/games?seriesId=`.
+- **Old public routes:** they keep their response shapes and are marked with `Deprecation`, `Sunset` (1 February 2027) and a successor `Link`.
+- **Removed:**
+  - the group write aliases outside `/organizer`;
+  - the dead `getMatches` and `getRoadmap` with `lib/data.ts`, `lib/mock-data.ts` and `priority-roadmap.tsx`;
+  - the duplicate organizer writes in `tournament-data.ts`.
+- **One visibility rule:** every public tournament query uses `PublicTournamentVisibility`.
+- **Frontend modules:** the four tournament modules stay separate, one per concern. Each calls only canonical routes, so merging them would only move code.
 
 ### #182 (43) OpenAPI · M
 

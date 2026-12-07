@@ -49,10 +49,9 @@ public class AnalyticsLookupController {
         return ApiResponse.of(analyticsLookupService.teamPlayers(teamId, limit));
     }
 
+    /** The whole active hero catalog, ordered by name; {@code limit} only shortens it (#158). */
     @GetMapping("/lookups/heroes")
-    ApiResponse<List<AnalyticsHeroLookupResponse>> heroes(
-            @RequestParam(defaultValue = "10") @Min(1) @Max(100) int limit
-    ) {
+    ApiResponse<List<AnalyticsHeroLookupResponse>> heroes(@RequestParam(required = false) @Min(1) Integer limit) {
         return ApiResponse.of(analyticsLookupService.heroes(limit));
     }
 }

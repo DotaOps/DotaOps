@@ -4,6 +4,7 @@ import java.util.UUID;
 
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
+import org.springframework.transaction.annotation.Transactional;
 
 import si.um.feri.dotaops.backend.auth.steam.domain.SteamPlayerSummary;
 import si.um.feri.dotaops.backend.opendota.domain.OpenDotaPlayerProfile;
@@ -17,6 +18,7 @@ public class ProfileBootstrapRepository {
         this.jdbcTemplate = jdbcTemplate;
     }
 
+    @Transactional
     public void markSteamProfileSynced(UUID profileId, long opendotaAccountId, SteamPlayerSummary summary) {
         jdbcTemplate.update(
                 """
@@ -35,6 +37,7 @@ public class ProfileBootstrapRepository {
                 profileId);
     }
 
+    @Transactional
     public void markOpenDotaProfileSynced(UUID profileId, OpenDotaPlayerProfile playerProfile) {
         jdbcTemplate.update(
                 """
@@ -54,6 +57,7 @@ public class ProfileBootstrapRepository {
                 profileId);
     }
 
+    @Transactional
     public void markOpenDotaProfileSyncFailed(UUID profileId, long opendotaAccountId) {
         jdbcTemplate.update(
                 """
