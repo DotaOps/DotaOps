@@ -15,6 +15,7 @@ interface BackendTournamentDto {
   format?: string | null;
   teamSize?: number | null;
   settings?: {
+    checkInEnabled?: boolean | null;
     teamSize?: number | null;
   } | null;
   organizer?: string | null;
@@ -88,6 +89,7 @@ export function mapTournamentDto(value: BackendTournamentDto): Tournament {
   return {
     description: value.description ?? "No tournament description available.",
     checkInClosesAt: value.checkInClosesAt ?? null,
+    checkInEnabled: value.settings?.checkInEnabled ?? false,
     checkInOpensAt: value.checkInOpensAt ?? null,
     endsAt: value.endsAt ?? null,
     format: value.format ?? "Format unavailable",

@@ -50,6 +50,7 @@ export interface Tournament {
   endsAt?: string | null;
   registrationOpensAt?: string | null;
   registrationClosesAt?: string | null;
+  checkInEnabled?: boolean;
   checkInOpensAt?: string | null;
   checkInClosesAt?: string | null;
   teamsCount: number;

@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { ApiRequestError } from "@/lib/api";
 import type { CurrentUserProfile } from "@/lib/auth";
@@ -11,7 +11,7 @@ import {
   loadTournamentRegistrationContext,
   type TournamentRegistrationContext
 } from "@/lib/tournament-registration-context";
-import { formatShortDate } from "@/lib/tournament-phase";
+import { acceptsRegistrationChanges, formatShortDate, isTournamentWindowOpen } from "@/lib/tournament-phase";
 import {
   checkInTournamentRegistration,
   submitTeamTournamentRegistration,
@@ -67,14 +67,19 @@ export function useTournamentRegistration(
     initial === undefined ? "loading" : initial ? "ready" : "anonymous"
   );
   const [hasServerContext] = useState(initial !== undefined);
+  const loadVersion = useRef(0);
   const router = useRouter();
+  const { id, slug } = tournament;
 
   const load = useCallback(async () => {
+    const version = ++loadVersion.current;
     try {
-      const next = await loadTournamentRegistrationContext(tournament, profile);
+      const next = await loadTournamentRegistrationContext({ id, slug }, profile);
+      if (version !== loadVersion.current) return;
 
       if (!next) {
         setData(null);
+        setManageableTournamentId(null);
         setRegistration(null);
         setState("anonymous");
         return;
@@ -86,11 +91,12 @@ export function useTournamentRegistration(
       setError(null);
       setState("ready");
     } catch (caught) {
+      if (version !== loadVersion.current) return;
       setError(requestErrorMessage(caught));
       setState((current) => (current === "ready" ? current : "error"));
       throw caught;
     }
-  }, [profile, tournament]);
+  }, [id, profile, slug]);
 
   useEffect(() => {
     if (profile === null || hasServerContext) {
@@ -108,12 +114,18 @@ export function useTournamentRegistration(
   const hasTeam = Boolean(data?.team);
   const isCaptain = Boolean(data?.isCaptain && hasTeam);
   const isOrganizer = isOrganizerRole(data?.currentProfile.role);
-  const acceptsRegistrations = tournament.status === "registration" || tournament.status === "published";
-  const canSubmit = isCaptain && !registration && hasRealTournamentId;
-  const canCheckIn = Boolean(registration && registration.status === "approved" && !registration.checkedInAt);
+  const acceptsRegistrations = acceptsRegistrationChanges(tournament.status);
+  const registrationOpen = acceptsRegistrations &&
+    isTournamentWindowOpen(referenceTime, tournament.registrationOpensAt, tournament.registrationClosesAt);
+  const rosterReady = requiredTeamSize === null || rosterCount === requiredTeamSize;
+  const canSubmit = isCaptain && !registration && hasRealTournamentId && registrationOpen && rosterReady;
+  const canCheckIn = Boolean(
+    isCaptain && acceptsRegistrations && tournament.checkInEnabled &&
+    registration?.status === "approved" && !registration.checkedInAt &&
+    isTournamentWindowOpen(referenceTime, tournament.checkInOpensAt, tournament.checkInClosesAt)
+  );
   const organizerHref = `/organizator?tournamentId=${encodeURIComponent(manageableTournamentId ?? tournament.id)}&slug=${encodeURIComponent(tournament.slug)}&view=registrations`;
 
-  // Warnings only: the backend is the source of truth and still decides.
   const warnings = useMemo(() => {
     const now = referenceTime;
     const list: RegistrationWarning[] = [];
@@ -143,10 +155,7 @@ export function useTournamentRegistration(
   }, [acceptsRegistrations, referenceTime, requiredTeamSize, rosterCount, tournament]);
 
   async function submit(input: { contactEmail: string; message: string }) {
-    if (!data?.team || !canSubmit) {
-      setError(!hasRealTournamentId
-        ? "Registration isn't available for this listing."
-        : "Only your team captain can register the team.");
+    if (!data?.team || !canSubmit || isMutating) {
       return false;
     }
 
@@ -155,7 +164,9 @@ export function useTournamentRegistration(
     setNotice(null);
 
     try {
-      setRegistration(await submitTeamTournamentRegistration(tournament.id, { ...input, teamId: data.team.id }));
+      const submitted = await submitTeamTournamentRegistration(tournament.id, { ...input, teamId: data.team.id });
+      loadVersion.current++;
+      setRegistration(submitted);
       setNotice("Registration sent. The organizer will review it.");
       // Cached pages (this one, My Team, the dashboard) were rendered before the change.
       router.refresh();
@@ -169,7 +180,7 @@ export function useTournamentRegistration(
   }
 
   async function checkIn() {
-    if (!registration) {
+    if (!registration || !canCheckIn || isMutating) {
       return;
     }
 
@@ -178,7 +189,9 @@ export function useTournamentRegistration(
     setNotice(null);
 
     try {
-      setRegistration(await checkInTournamentRegistration(tournament.id, registration.id));
+      const checkedIn = await checkInTournamentRegistration(tournament.id, registration.id);
+      loadVersion.current++;
+      setRegistration(checkedIn);
       setNotice("Checked in.");
       router.refresh();
     } catch (caught) {

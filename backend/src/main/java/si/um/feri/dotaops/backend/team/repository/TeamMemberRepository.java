@@ -22,6 +22,13 @@ public class TeamMemberRepository {
         this.jdbcTemplate = jdbcTemplate;
     }
 
+    public void lockProfileForMembership(UUID profileId) {
+        jdbcTemplate.queryForList(
+                "select id from public.profiles where id = ? for no key update",
+                UUID.class,
+                profileId);
+    }
+
     public List<TeamMember> findActiveByTeamId(UUID teamId) {
         return jdbcTemplate.query(
                 selectTeamMemberSql() + """

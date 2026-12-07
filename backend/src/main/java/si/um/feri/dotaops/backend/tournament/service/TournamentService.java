@@ -36,6 +36,7 @@ import si.um.feri.dotaops.backend.tournament.dto.TournamentSettingsDto;
 import si.um.feri.dotaops.backend.tournament.dto.UpdateTournamentRequest;
 import si.um.feri.dotaops.backend.tournament.mapper.TournamentSettingsMapper;
 import si.um.feri.dotaops.backend.tournament.repository.CreateTournamentCommand;
+import si.um.feri.dotaops.backend.tournament.repository.TournamentRegistrationRepository;
 import si.um.feri.dotaops.backend.tournament.repository.TournamentRepository;
 import si.um.feri.dotaops.backend.tournament.repository.UpdateTournamentCommand;
 
@@ -47,6 +48,7 @@ public class TournamentService {
     private static final String DEFAULT_TIMEZONE = "UTC";
 
     private final TournamentRepository tournamentRepository;
+    private final TournamentRegistrationRepository registrationRepository;
     private final CurrentUserProvider currentUserProvider;
     private final DatabaseActorContext databaseActorContext;
     private final TournamentSettingsMapper settingsMapper;
@@ -54,12 +56,14 @@ public class TournamentService {
 
     public TournamentService(
             TournamentRepository tournamentRepository,
+            TournamentRegistrationRepository registrationRepository,
             CurrentUserProvider currentUserProvider,
             DatabaseActorContext databaseActorContext,
             TournamentSettingsMapper settingsMapper,
             SupabaseImageStorageService imageStorageService
     ) {
         this.tournamentRepository = tournamentRepository;
+        this.registrationRepository = registrationRepository;
         this.currentUserProvider = currentUserProvider;
         this.databaseActorContext = databaseActorContext;
         this.settingsMapper = settingsMapper;
@@ -188,6 +192,7 @@ public class TournamentService {
         }
 
         AuthenticatedActor actor = currentUserProvider.requireActor();
+        tournamentRepository.lockForUpdate(tournamentId);
         Tournament existing = findTournament(tournamentId);
         ensureCanManage(actor, tournamentId);
         ensureNotArchived(existing);
@@ -251,6 +256,7 @@ public class TournamentService {
     @Transactional
     public TournamentResponse publishTournament(UUID tournamentId) {
         AuthenticatedActor actor = currentUserProvider.requireActor();
+        tournamentRepository.lockForUpdate(tournamentId);
         Tournament tournament = findTournament(tournamentId);
         ensureCanManage(actor, tournamentId);
         ensurePublishableStatus(tournament);
@@ -258,6 +264,38 @@ public class TournamentService {
         databaseActorContext.apply(actor);
 
         return tournamentRepository.publish(tournamentId)
+                .map(TournamentResponse::from)
+                .orElseThrow(() -> new ResourceNotFoundException("Tournament", "id", tournamentId));
+    }
+
+    @Transactional
+    public TournamentResponse startTournament(UUID tournamentId) {
+        AuthenticatedActor actor = currentUserProvider.requireActor();
+        tournamentRepository.lockForUpdate(tournamentId);
+        Tournament tournament = findTournament(tournamentId);
+        ensureCanManage(actor, tournamentId);
+
+        if (tournament.status() == TournamentStatus.LIVE) {
+            return TournamentResponse.from(tournament);
+        }
+        if (!tournament.status().acceptsRegistrationChanges()) {
+            throw new ConflictException("Only a published tournament can be started.");
+        }
+        if (OffsetDateTime.now().isBefore(tournament.startsAt())) {
+            throw new ConflictException("The scheduled start time has not arrived.");
+        }
+
+        var teams = registrationRepository.countActiveApprovedTeams(tournamentId);
+        int minTeams = tournament.settings().minTeams();
+        if (teams.approved() < minTeams) {
+            throw new ConflictException("At least %d active approved teams are required to start.".formatted(minTeams));
+        }
+        if (tournament.settings().checkInEnabled() && teams.approved() != teams.checkedIn()) {
+            throw new ConflictException("All approved teams must check in before the tournament starts.");
+        }
+
+        databaseActorContext.apply(actor);
+        return tournamentRepository.start(tournamentId)
                 .map(TournamentResponse::from)
                 .orElseThrow(() -> new ResourceNotFoundException("Tournament", "id", tournamentId));
     }
@@ -294,6 +332,7 @@ public class TournamentService {
     @Transactional
     public TournamentResponse archiveTournament(UUID tournamentId) {
         AuthenticatedActor actor = currentUserProvider.requireActor();
+        tournamentRepository.lockForUpdate(tournamentId);
         Tournament tournament = findTournament(tournamentId);
         ensureCanManage(actor, tournamentId);
         if (tournament.status() == TournamentStatus.ARCHIVED) {

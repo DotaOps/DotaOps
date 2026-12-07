@@ -27,6 +27,8 @@ import si.um.feri.dotaops.backend.tournament.dto.TournamentSettingsDto;
 import si.um.feri.dotaops.backend.tournament.dto.UpdateTournamentRequest;
 import si.um.feri.dotaops.backend.tournament.mapper.TournamentSettingsMapper;
 import si.um.feri.dotaops.backend.tournament.repository.CreateTournamentCommand;
+import si.um.feri.dotaops.backend.tournament.repository.TournamentRegistrationRepository;
+import si.um.feri.dotaops.backend.tournament.repository.TournamentRegistrationRepository.ApprovedTeamCounts;
 import si.um.feri.dotaops.backend.tournament.repository.TournamentRepository;
 import si.um.feri.dotaops.backend.tournament.repository.UpdateTournamentCommand;
 
@@ -51,12 +53,14 @@ class TournamentServiceTest {
     private static final OffsetDateTime STARTS_AT = OffsetDateTime.parse("2026-06-01T18:00:00Z");
 
     private final TournamentRepository tournamentRepository = mock(TournamentRepository.class);
+    private final TournamentRegistrationRepository registrationRepository = mock(TournamentRegistrationRepository.class);
     private final CurrentUserProvider currentUserProvider = mock(CurrentUserProvider.class);
     private final DatabaseActorContext databaseActorContext = mock(DatabaseActorContext.class);
     private final TournamentSettingsMapper settingsMapper = new TournamentSettingsMapper();
     private final SupabaseImageStorageService imageStorageService = mock(SupabaseImageStorageService.class);
     private final TournamentService tournamentService = new TournamentService(
             tournamentRepository,
+            registrationRepository,
             currentUserProvider,
             databaseActorContext,
             settingsMapper,
@@ -361,6 +365,65 @@ class TournamentServiceTest {
 
         assertThat(response.status()).isEqualTo("archived");
         verify(databaseActorContext).apply(actor);
+    }
+
+    @Test
+    void ownerStartsPublishedTournamentWithEnoughCheckedInTeams() {
+        OffsetDateTime scheduledStart = OffsetDateTime.now().minusMinutes(1);
+        TournamentSettings checkInSettings = new TournamentSettings(
+                8, 3, 5, 1, TournamentFormat.SINGLE_ELIMINATION, true, true);
+        mockStartActor(ORGANIZER_PROFILE_ID, TournamentStatus.PUBLISHED, checkInSettings, scheduledStart, true);
+        when(registrationRepository.countActiveApprovedTeams(TOURNAMENT_ID)).thenReturn(new ApprovedTeamCounts(3, 3));
+        when(tournamentRepository.start(TOURNAMENT_ID))
+                .thenReturn(Optional.of(tournament(TournamentStatus.LIVE, checkInSettings, scheduledStart)));
+
+        assertThat(tournamentService.startTournament(TOURNAMENT_ID).status()).isEqualTo("live");
+        verify(tournamentRepository).lockForUpdate(TOURNAMENT_ID);
+        verify(databaseActorContext).apply(actor(ORGANIZER_PROFILE_ID, ProfileRole.ORGANIZER));
+    }
+
+    @Test
+    void startRequiresScheduledTimeAndConfiguredMinimum() {
+        mockStartActor(ORGANIZER_PROFILE_ID, TournamentStatus.PUBLISHED, settings(), OffsetDateTime.now().plusHours(1), true);
+
+        assertThatThrownBy(() -> tournamentService.startTournament(TOURNAMENT_ID))
+                .isInstanceOf(ConflictException.class)
+                .hasMessageContaining("scheduled start time");
+
+        mockStartActor(ORGANIZER_PROFILE_ID, TournamentStatus.PUBLISHED, settings(), OffsetDateTime.now().minusMinutes(1), true);
+        when(registrationRepository.countActiveApprovedTeams(TOURNAMENT_ID)).thenReturn(new ApprovedTeamCounts(1, 0));
+
+        assertThatThrownBy(() -> tournamentService.startTournament(TOURNAMENT_ID))
+                .isInstanceOf(ConflictException.class)
+                .hasMessageContaining("2 active approved teams");
+        verify(tournamentRepository, never()).start(TOURNAMENT_ID);
+    }
+
+    @Test
+    void startRejectsMissingCheckInAndUnmanagedOrganizer() {
+        OffsetDateTime scheduledStart = OffsetDateTime.now().minusMinutes(1);
+        TournamentSettings checkInSettings = new TournamentSettings(
+                8, 2, 5, 1, TournamentFormat.SINGLE_ELIMINATION, true, true);
+        mockStartActor(OTHER_PROFILE_ID, TournamentStatus.PUBLISHED, checkInSettings, scheduledStart, false);
+
+        assertThatThrownBy(() -> tournamentService.startTournament(TOURNAMENT_ID))
+                .isInstanceOf(AccessDeniedException.class);
+
+        mockStartActor(ORGANIZER_PROFILE_ID, TournamentStatus.PUBLISHED, checkInSettings, scheduledStart, true);
+        when(registrationRepository.countActiveApprovedTeams(TOURNAMENT_ID)).thenReturn(new ApprovedTeamCounts(2, 1));
+
+        assertThatThrownBy(() -> tournamentService.startTournament(TOURNAMENT_ID))
+                .isInstanceOf(ConflictException.class)
+                .hasMessageContaining("must check in");
+        verify(tournamentRepository, never()).start(TOURNAMENT_ID);
+    }
+
+    private void mockStartActor(UUID profileId, TournamentStatus status, TournamentSettings settings,
+                                OffsetDateTime scheduledStart, boolean canManage) {
+        when(currentUserProvider.requireActor()).thenReturn(actor(profileId, ProfileRole.ORGANIZER));
+        when(tournamentRepository.findById(TOURNAMENT_ID))
+                .thenReturn(Optional.of(tournament(status, settings, scheduledStart)));
+        when(tournamentRepository.canManage(TOURNAMENT_ID, profileId, false)).thenReturn(canManage);
     }
 
     @Test

@@ -104,6 +104,7 @@ export function OrganizerPage({ initialTournaments }: { initialTournaments?: Org
       <CreateTournament
         onBack={back}
         onCreated={(created) => {
+          setTournaments((current) => [created, ...current.filter((item) => item.id !== created.id)]);
           void loadList();
           router.refresh();
           go(organizerHref(created, "settings"));
@@ -165,6 +166,7 @@ function CreateTournament({
   const [isSaving, setIsSaving] = useState(false);
 
   async function submit() {
+    if (isSaving) return;
     setIsSaving(true);
     setProblem(null);
 
