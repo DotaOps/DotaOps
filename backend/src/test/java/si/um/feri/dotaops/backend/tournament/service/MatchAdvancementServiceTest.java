@@ -4,10 +4,12 @@ import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.UUID;
 
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 
 import si.um.feri.dotaops.backend.common.error.ConflictException;
+import si.um.feri.dotaops.backend.common.error.StaleStateException;
 import si.um.feri.dotaops.backend.tournament.domain.MatchAdvancementSlot;
 import si.um.feri.dotaops.backend.tournament.domain.MatchSlotName;
 import si.um.feri.dotaops.backend.tournament.domain.MatchSlotSourceType;
@@ -19,6 +21,8 @@ import si.um.feri.dotaops.backend.tournament.repository.MatchAdvancementReposito
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -39,6 +43,12 @@ class MatchAdvancementServiceTest {
     private final MatchAdvancementRepository advancementRepository = mock(MatchAdvancementRepository.class);
     private final MatchAdvancementService service = new MatchAdvancementService(advancementRepository);
 
+    @BeforeEach
+    void guardedWritesFindTheRowsTheyRead() {
+        when(advancementRepository.updateSlotTeam(any(), any(), any())).thenReturn(true);
+        when(advancementRepository.updateTargetMatchTeam(any(), any(), any(), any())).thenReturn(true);
+    }
+
     @Test
     void winnerAdvancesIntoTargetTeamASlotAndWritesAudit() {
         TournamentMatch previous = match(MatchStatus.LIVE, TEAM_A_ID, TEAM_B_ID, null);
@@ -48,8 +58,8 @@ class MatchAdvancementServiceTest {
 
         service.advanceAfterResult(previous, finished, ACTOR_PROFILE_ID);
 
-        verify(advancementRepository).updateSlotTeam(SLOT_ID, TEAM_A_ID);
-        verify(advancementRepository).updateTargetMatchTeam(TARGET_MATCH_ID, MatchSlotName.TEAM_A, TEAM_A_ID);
+        verify(advancementRepository).updateSlotTeam(eq(SLOT_ID), any(), eq(TEAM_A_ID));
+        verify(advancementRepository).updateTargetMatchTeam(eq(TARGET_MATCH_ID), eq(MatchSlotName.TEAM_A), any(), eq(TEAM_A_ID));
         CreateMatchAdvancementAuditCommand audit = capturedAudit();
         assertThat(audit.reason()).isEqualTo("AUTO_ADVANCE_WINNER");
         assertThat(audit.sourceType()).isEqualTo(MatchSlotSourceType.WINNER);
@@ -66,8 +76,8 @@ class MatchAdvancementServiceTest {
 
         service.advanceAfterResult(previous, finished, ACTOR_PROFILE_ID);
 
-        verify(advancementRepository).updateSlotTeam(SLOT_ID, TEAM_B_ID);
-        verify(advancementRepository).updateTargetMatchTeam(TARGET_MATCH_ID, MatchSlotName.TEAM_B, TEAM_B_ID);
+        verify(advancementRepository).updateSlotTeam(eq(SLOT_ID), any(), eq(TEAM_B_ID));
+        verify(advancementRepository).updateTargetMatchTeam(eq(TARGET_MATCH_ID), eq(MatchSlotName.TEAM_B), any(), eq(TEAM_B_ID));
     }
 
     @Test
@@ -79,8 +89,8 @@ class MatchAdvancementServiceTest {
 
         service.advanceAfterResult(previous, finished, ACTOR_PROFILE_ID);
 
-        verify(advancementRepository).updateSlotTeam(SLOT_ID, TEAM_B_ID);
-        verify(advancementRepository).updateTargetMatchTeam(TARGET_MATCH_ID, MatchSlotName.TEAM_A, TEAM_B_ID);
+        verify(advancementRepository).updateSlotTeam(eq(SLOT_ID), any(), eq(TEAM_B_ID));
+        verify(advancementRepository).updateTargetMatchTeam(eq(TARGET_MATCH_ID), eq(MatchSlotName.TEAM_A), any(), eq(TEAM_B_ID));
         CreateMatchAdvancementAuditCommand audit = capturedAudit();
         assertThat(audit.reason()).isEqualTo("AUTO_ADVANCE_LOSER");
         assertThat(audit.sourceType()).isEqualTo(MatchSlotSourceType.LOSER);
@@ -96,8 +106,8 @@ class MatchAdvancementServiceTest {
 
         service.advanceAfterResult(previous, finished, ACTOR_PROFILE_ID);
 
-        verify(advancementRepository).updateSlotTeam(SLOT_ID, TEAM_A_ID);
-        verify(advancementRepository).updateTargetMatchTeam(TARGET_MATCH_ID, MatchSlotName.TEAM_B, TEAM_A_ID);
+        verify(advancementRepository).updateSlotTeam(eq(SLOT_ID), any(), eq(TEAM_A_ID));
+        verify(advancementRepository).updateTargetMatchTeam(eq(TARGET_MATCH_ID), eq(MatchSlotName.TEAM_B), any(), eq(TEAM_A_ID));
     }
 
     @Test
@@ -109,8 +119,8 @@ class MatchAdvancementServiceTest {
 
         service.advanceAfterResult(bye, bye, ACTOR_PROFILE_ID);
 
-        verify(advancementRepository).updateSlotTeam(SLOT_ID, TEAM_A_ID);
-        verify(advancementRepository).updateTargetMatchTeam(TARGET_MATCH_ID, MatchSlotName.TEAM_A, TEAM_A_ID);
+        verify(advancementRepository).updateSlotTeam(eq(SLOT_ID), any(), eq(TEAM_A_ID));
+        verify(advancementRepository).updateTargetMatchTeam(eq(TARGET_MATCH_ID), eq(MatchSlotName.TEAM_A), any(), eq(TEAM_A_ID));
     }
 
     @Test
@@ -146,8 +156,8 @@ class MatchAdvancementServiceTest {
 
         service.advanceAfterResult(previous, changed, ACTOR_PROFILE_ID);
 
-        verify(advancementRepository).updateSlotTeam(SLOT_ID, TEAM_A_ID);
-        verify(advancementRepository).updateTargetMatchTeam(TARGET_MATCH_ID, MatchSlotName.TEAM_A, TEAM_A_ID);
+        verify(advancementRepository).updateSlotTeam(eq(SLOT_ID), any(), eq(TEAM_A_ID));
+        verify(advancementRepository).updateTargetMatchTeam(eq(TARGET_MATCH_ID), eq(MatchSlotName.TEAM_A), any(), eq(TEAM_A_ID));
         assertThat(capturedAudit().reason()).isEqualTo("RESULT_CHANGE_PROPAGATION");
     }
 
@@ -188,6 +198,34 @@ class MatchAdvancementServiceTest {
         verifyNoAdvancementWrites();
     }
 
+    /** #152: the slot changed outside the tournament lock after it was read, so the result is refused and rolled back. */
+    @Test
+    void aSlotChangedSinceItWasReadStopsTheAdvancement() {
+        TournamentMatch previous = match(MatchStatus.LIVE, TEAM_A_ID, TEAM_B_ID, null);
+        TournamentMatch finished = match(MatchStatus.FINISHED, TEAM_A_ID, TEAM_B_ID, TEAM_A_ID);
+        when(advancementRepository.findDependentSlots(SOURCE_MATCH_ID))
+                .thenReturn(List.of(slot(MatchSlotName.TEAM_A, MatchSlotSourceType.WINNER, null, false)));
+        when(advancementRepository.updateSlotTeam(any(), any(), any())).thenReturn(false);
+
+        assertThatThrownBy(() -> service.advanceAfterResult(previous, finished, ACTOR_PROFILE_ID))
+                .isInstanceOf(StaleStateException.class);
+        verify(advancementRepository).updateSlotTeam(eq(SLOT_ID), isNull(), eq(TEAM_A_ID));
+        verify(advancementRepository, never()).insertAudit(any(CreateMatchAdvancementAuditCommand.class));
+    }
+
+    @Test
+    void aTargetMatchChangedSinceItWasReadStopsTheAdvancement() {
+        TournamentMatch previous = match(MatchStatus.LIVE, TEAM_A_ID, TEAM_B_ID, null);
+        TournamentMatch finished = match(MatchStatus.FINISHED, TEAM_A_ID, TEAM_B_ID, TEAM_A_ID);
+        when(advancementRepository.findDependentSlots(SOURCE_MATCH_ID))
+                .thenReturn(List.of(slot(MatchSlotName.TEAM_A, MatchSlotSourceType.WINNER, null, false)));
+        when(advancementRepository.updateTargetMatchTeam(any(), any(), any(), any())).thenReturn(false);
+
+        assertThatThrownBy(() -> service.advanceAfterResult(previous, finished, ACTOR_PROFILE_ID))
+                .isInstanceOf(StaleStateException.class);
+        verify(advancementRepository, never()).insertAudit(any(CreateMatchAdvancementAuditCommand.class));
+    }
+
     private CreateMatchAdvancementAuditCommand capturedAudit() {
         ArgumentCaptor<CreateMatchAdvancementAuditCommand> captor =
                 ArgumentCaptor.forClass(CreateMatchAdvancementAuditCommand.class);
@@ -196,8 +234,8 @@ class MatchAdvancementServiceTest {
     }
 
     private void verifyNoAdvancementWrites() {
-        verify(advancementRepository, never()).updateSlotTeam(any(UUID.class), any(UUID.class));
-        verify(advancementRepository, never()).updateTargetMatchTeam(any(UUID.class), any(MatchSlotName.class), any(UUID.class));
+        verify(advancementRepository, never()).updateSlotTeam(any(), any(), any());
+        verify(advancementRepository, never()).updateTargetMatchTeam(any(), any(), any(), any());
         verify(advancementRepository, never()).insertAudit(any(CreateMatchAdvancementAuditCommand.class));
     }
 
