@@ -60,6 +60,11 @@ public class ProfileController {
         return ApiResponse.of(profileService.getCurrentProfile());
     }
 
+    @PostMapping("/me/profile/organizer")
+    ApiResponse<ProfileResponse> enableOrganizerForCurrentUser() {
+        return ApiResponse.of(profileService.enableOrganizerForCurrentUser());
+    }
+
     @PostMapping("/me/profile")
     ResponseEntity<ApiResponse<ProfileResponse>> createCurrentProfile(
             @Valid @RequestBody CreateProfileRequest request

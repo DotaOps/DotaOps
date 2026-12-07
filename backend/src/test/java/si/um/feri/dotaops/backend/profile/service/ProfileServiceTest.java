@@ -116,6 +116,21 @@ class ProfileServiceTest {
     }
 
     @Test
+    void enablesOrganizerAfterEmailConfirmationWithoutRewritingProfileFields() {
+        when(currentUserProvider.requireAuthUserId()).thenReturn(AUTH_USER_ID);
+        when(profileRepository.findByAuthUserId(AUTH_USER_ID))
+                .thenReturn(Optional.of(profile("ExistingProfile", "SI", ProfileRole.ORGANIZER)));
+
+        var response = profileService.enableOrganizerForCurrentUser();
+
+        assertThat(response.role()).isEqualTo("organizer");
+        assertThat(response.nickname()).isEqualTo("ExistingProfile");
+        verify(profileRepository).enableOrganizerForAuthUser(AUTH_USER_ID);
+        verify(profileRepository).findByAuthUserId(AUTH_USER_ID);
+        verifyNoMoreInteractions(profileRepository);
+    }
+
+    @Test
     void createCurrentProfileUpdatesExistingProfileForOnboarding() {
         when(currentUserProvider.requireAuthUserId()).thenReturn(AUTH_USER_ID);
         when(profileRepository.findByAuthUserId(AUTH_USER_ID))
@@ -313,9 +328,9 @@ class ProfileServiceTest {
                         "https://project.supabase.co/storage/v1/object/public/dotaops-images/profiles/"
                                 + PROFILE_ID + "/avatars/avatar.png",
                         "image/png"));
-        when(profileRepository.updateById(
-                org.mockito.ArgumentMatchers.eq(PROFILE_ID),
-                org.mockito.ArgumentMatchers.any()))
+        String path = "profiles/" + PROFILE_ID + "/avatars/avatar.png";
+        String url = "https://project.supabase.co/storage/v1/object/public/dotaops-images/" + path;
+        when(profileRepository.updateAvatarStorage(PROFILE_ID, url, path))
                 .thenReturn(Optional.of(profile("CarryOne", "SI")));
 
         var response = profileService.updateCurrentAvatar(avatar);
@@ -325,10 +340,7 @@ class ProfileServiceTest {
                         + PROFILE_ID + "/avatars/avatar.png");
         assertThat(response.persisted()).isTrue();
 
-        ArgumentCaptor<UpdateProfileCommand> captor = ArgumentCaptor.forClass(UpdateProfileCommand.class);
-        verify(profileRepository).updateById(org.mockito.ArgumentMatchers.eq(PROFILE_ID), captor.capture());
-        assertThat(captor.getValue().avatarUrlPresent()).isTrue();
-        assertThat(captor.getValue().avatarUrl()).isEqualTo(response.avatarUrl());
+        verify(profileRepository).updateAvatarStorage(PROFILE_ID, response.avatarUrl(), path);
     }
 
     @Test

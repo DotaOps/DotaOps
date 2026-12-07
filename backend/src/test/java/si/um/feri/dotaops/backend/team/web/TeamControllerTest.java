@@ -172,6 +172,7 @@ class TeamControllerTest {
 
         mockMvc.perform(post("/api/teams")
                         .cookie(steamSessionCookie())
+                        .header("Origin", "http://localhost:3000")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
