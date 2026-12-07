@@ -37,6 +37,7 @@ import si.um.feri.dotaops.backend.BackendApplication;
 import si.um.feri.dotaops.backend.auth.domain.AuthenticatedProfile;
 import si.um.feri.dotaops.backend.auth.domain.ProfileRole;
 import si.um.feri.dotaops.backend.auth.repository.AuthenticatedProfileRepository;
+import si.um.feri.dotaops.backend.auth.steam.repository.SteamSessionRevocationRepository;
 import si.um.feri.dotaops.backend.auth.service.SupabaseJwtTestSupport;
 import si.um.feri.dotaops.backend.auth.service.SupabasePrincipal;
 import si.um.feri.dotaops.backend.auth.steam.domain.SteamAuthResult;
@@ -80,6 +81,9 @@ class SecurityConfigTest {
 
     @Autowired
     private AuthenticatedProfileRepository profileRepository;
+
+    @Autowired
+    private SteamSessionRevocationRepository steamSessionRevocationRepository;
 
     @Autowired
     private SteamSessionTokenService steamSessionTokenService;
@@ -431,6 +435,45 @@ class SecurityConfigTest {
                         .string(HttpHeaders.SET_COOKIE, containsString("Max-Age=0")));
     }
 
+    /** #147: a cookie write from an origin outside the CORS allow-list is refused, whatever the cookie says. */
+    @Test
+    void steamCookieWritesFromAnotherOriginAreRefused() throws Exception {
+        mockMvc.perform(post("/api/auth/steam/logout")
+                        .cookie(steamSessionCookie())
+                        .header(HttpHeaders.ORIGIN, "https://evil.example.test"))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(post("/api/auth/steam/logout")
+                        .cookie(steamSessionCookie())
+                        .header(HttpHeaders.ORIGIN, "null"))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(post("/api/auth/steam/logout")
+                        .cookie(steamSessionCookie())
+                        .header(HttpHeaders.REFERER, "https://evil.example.test/page"))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void steamCookieWritesAcceptAnAllowedRefererWhenOriginIsMissing() throws Exception {
+        mockMvc.perform(post("/api/auth/steam/logout")
+                        .cookie(steamSessionCookie())
+                        .header(HttpHeaders.REFERER, "https://app.example.test/profile?tab=1"))
+                .andExpect(status().isOk());
+    }
+
+    /** #147: a cookie whose session was signed out no longer authenticates. */
+    @Test
+    void aRevokedSteamSessionIsUnauthorized() throws Exception {
+        when(steamSessionRevocationRepository.isRevoked(any())).thenReturn(true);
+        try {
+            mockMvc.perform(get("/api/me/security-test").cookie(steamSessionCookie()))
+                    .andExpect(status().isUnauthorized())
+                    .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.header()
+                            .string(HttpHeaders.SET_COOKIE, containsString("Max-Age=0")));
+        } finally {
+            Mockito.reset(steamSessionRevocationRepository);
+        }
+    }
+
     @Test
     void invalidSteamSessionCookieReturnsUnauthorizedContract() throws Exception {
         mockMvc.perform(get("/api/me/security-test")
@@ -576,6 +619,19 @@ class SecurityConfigTest {
         @Primary
         AuthenticatedProfileRepository authenticatedProfileRepository() {
             return Mockito.mock(AuthenticatedProfileRepository.class);
+        }
+
+
+        // H2 has no private schema; no session is revoked in these tests.
+
+        @Bean
+
+        @Primary
+
+        SteamSessionRevocationRepository steamSessionRevocationRepository() {
+
+            return Mockito.mock(SteamSessionRevocationRepository.class);
+
         }
     }
 }

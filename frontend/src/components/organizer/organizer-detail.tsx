@@ -30,6 +30,7 @@ import {
 } from "@/components/organizer/organizer-shared";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { useTournamentLiveRefresh } from "@/hooks/use-tournament-live-refresh";
+import { isStaleState } from "@/lib/api";
 import {
   archiveOrganizerTournament,
   canManageOrganizerTournament,
@@ -162,7 +163,11 @@ export function OrganizerDetail({
       return true;
     } catch (caught) {
       setProblem(apiProblem(caught, fallback));
+<<<<<<< HEAD
       if (isStaleReview(caught)) {
+=======
+      if (isStaleState(caught)) {
+>>>>>>> dc4e9aeb48d8861c4d162c553ca69023b8ff811e
         // Another organizer decided first: show the registration as it is now.
         void reload();
       }

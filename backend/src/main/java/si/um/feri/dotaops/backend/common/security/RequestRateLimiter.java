@@ -2,11 +2,11 @@ package si.um.feri.dotaops.backend.common.security;
 
 import java.time.Clock;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.Locale;
 import java.util.UUID;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.ConcurrentMap;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 import org.springframework.util.StringUtils;
 
@@ -23,18 +23,24 @@ public class RequestRateLimiter {
     private static final int STEAM_LOGIN_IP_LIMIT = 20;
     private static final Duration STEAM_LOGIN_WINDOW = Duration.ofMinutes(5);
     private static final Duration PUBLIC_READ_WINDOW = Duration.ofMinutes(1);
-    private static final int MAX_COUNTERS_BEFORE_CLEANUP = 10_000;
-    private static final Duration COUNTER_RETENTION = Duration.ofMinutes(10);
+    private static final int MAX_KEY_LENGTH = 300;
 
     private final Clock clock;
-    private final ConcurrentMap<String, WindowCounter> counters = new ConcurrentHashMap<>();
+    private final RateLimitCounterStore store;
 
-    public RequestRateLimiter() {
-        this(Clock.systemUTC());
+    @Autowired
+    public RequestRateLimiter(RateLimitCounterStore store) {
+        this(Clock.systemUTC(), store);
     }
 
+    /** In-memory counters with a fixed clock, for unit tests. */
     RequestRateLimiter(Clock clock) {
+        this(clock, new InMemoryRateLimitCounterStore());
+    }
+
+    RequestRateLimiter(Clock clock, RateLimitCounterStore store) {
         this.clock = clock;
+        this.store = store;
     }
 
     public void checkMatchImport(UUID profileId, String clientIp) {
@@ -88,31 +94,16 @@ public class RequestRateLimiter {
     }
 
     private void check(String scope, String subject, int maxRequests, Duration window, String message) {
-        long now = clock.millis();
         long windowMillis = window.toMillis();
-        long windowStart = Math.floorDiv(now, windowMillis) * windowMillis;
+        Instant windowStart = Instant.ofEpochMilli(Math.floorDiv(clock.millis(), windowMillis) * windowMillis);
         String key = scope + ":" + normalizeSubject(subject);
-
-        WindowCounter counter = counters.compute(key, (ignored, existing) -> {
-            if (existing == null || existing.windowStartMillis() != windowStart) {
-                return new WindowCounter(windowStart, 1);
-            }
-
-            return new WindowCounter(existing.windowStartMillis(), existing.count() + 1);
-        });
-
-        if (counters.size() > MAX_COUNTERS_BEFORE_CLEANUP) {
-            cleanup(now);
+        if (key.length() > MAX_KEY_LENGTH) {
+            key = key.substring(0, MAX_KEY_LENGTH);
         }
 
-        if (counter.count() > maxRequests) {
+        if (store.increment(key, windowStart, window) > maxRequests) {
             throw new RateLimitExceededException(message);
         }
-    }
-
-    private void cleanup(long now) {
-        long oldestWindowToKeep = now - COUNTER_RETENTION.toMillis();
-        counters.entrySet().removeIf(entry -> entry.getValue().windowStartMillis() < oldestWindowToKeep);
     }
 
     private String normalizeSubject(String subject) {
@@ -121,8 +112,5 @@ public class RequestRateLimiter {
         }
 
         return subject.trim().toLowerCase(Locale.ROOT);
-    }
-
-    private record WindowCounter(long windowStartMillis, int count) {
     }
 }

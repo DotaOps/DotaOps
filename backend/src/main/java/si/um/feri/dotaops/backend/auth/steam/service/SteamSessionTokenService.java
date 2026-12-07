@@ -81,6 +81,7 @@ public class SteamSessionTokenService {
             String steamId = claims.getStringClaim("steam_id");
 
             return new SteamSessionClaims(
+                    UUID.fromString(claims.getJWTID()),
                     UUID.fromString(claims.getSubject()),
                     steamId,
                     claims.getIssueTime().toInstant(),
@@ -104,6 +105,10 @@ public class SteamSessionTokenService {
         List<String> audience = claims.getAudience();
         if (audience == null || !audience.contains(properties.audience())) {
             throw new BadCredentialsException("Steam session audience is invalid.");
+        }
+
+        if (!StringUtils.hasText(claims.getJWTID())) {
+            throw new BadCredentialsException("Steam session id is missing.");
         }
 
         if (!StringUtils.hasText(claims.getSubject())) {

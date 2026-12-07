@@ -8,6 +8,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import si.um.feri.dotaops.backend.common.error.ConflictException;
+import si.um.feri.dotaops.backend.common.error.StaleStateException;
 import si.um.feri.dotaops.backend.tournament.domain.MatchAdvancementSlot;
 import si.um.feri.dotaops.backend.tournament.domain.MatchSlotSourceType;
 import si.um.feri.dotaops.backend.tournament.domain.MatchStatus;
@@ -100,8 +101,15 @@ public class MatchAdvancementService {
             throw new ConflictException("The downstream match has already started or closed. Its teams cannot be changed.");
         }
 
-        advancementRepository.updateSlotTeam(slot.slotId(), advancedTeamId);
-        advancementRepository.updateTargetMatchTeam(slot.targetMatchId(), slot.slot(), advancedTeamId);
+        // The writes repeat what was read as a condition. A row that no longer matches was changed outside the
+        // tournament lock; refusing rolls back the whole result (#152).
+        if (slotNeedsUpdate && !advancementRepository.updateSlotTeam(slot.slotId(), slot.slotTeamId(), advancedTeamId)) {
+            throw new StaleStateException("The next match's slot changed while this result was saved. Reload and try again.");
+        }
+        if (matchNeedsUpdate && !advancementRepository.updateTargetMatchTeam(
+                slot.targetMatchId(), slot.slot(), slot.targetTeamId(), advancedTeamId)) {
+            throw new StaleStateException("The next match changed while this result was saved. Reload and try again.");
+        }
         advancementRepository.insertAudit(new CreateMatchAdvancementAuditCommand(
                 finishedMatch.tournamentId(),
                 finishedMatch.id(),

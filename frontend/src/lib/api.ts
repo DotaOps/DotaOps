@@ -36,6 +36,19 @@ export class ApiRequestError extends Error {
   }
 }
 
+/**
+ * True when the backend refused a change because the record changed since the page loaded it (409 STALE_STATE,
+ * #150 and #151). The page should reload the record and let the user decide again.
+ */
+export function isStaleState(error: unknown) {
+  return (
+    error instanceof ApiRequestError &&
+    error.status === 409 &&
+    isRecord(error.payload) &&
+    error.payload.code === "STALE_STATE"
+  );
+}
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return Boolean(value) && typeof value === "object" && !Array.isArray(value);
 }

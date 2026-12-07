@@ -193,6 +193,11 @@ class MatchImportRepositoryIntegrationTest extends PostgresIntegrationTestSuppor
 
         assertThat(storedHeroId).isNull();
         assertThat(storedDotaHeroId).isEqualTo(999_999);
+        assertThat(matchImportRepository.findEvents(queued.id()))
+                .as("#158: an unknown hero id leaves a diagnostic event")
+                .anySatisfy(event -> assertThat(event.message())
+                        .isEqualTo("Hero ids [999999] are not in the hero catalog. "
+                                + "The players keep the ids; a hero sync links them."));
     }
 
     @Test

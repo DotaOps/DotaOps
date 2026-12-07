@@ -12,11 +12,13 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 
 import si.um.feri.dotaops.backend.BackendApplication;
+import si.um.feri.dotaops.backend.common.api.DeprecatedRouteFilter;
 
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.not;
 import static org.hamcrest.Matchers.containsString;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -100,6 +102,8 @@ class PublicTournamentOverviewIntegrationTest extends PostgresIntegrationTestSup
                 .andExpect(jsonPath("$.data.items[0].groupCount").value(1))
                 .andExpect(jsonPath("$.data.items[0].matchCount").value(2))
                 .andExpect(jsonPath("$.data.items[0].finishedMatchCount").value(1))
+                .andExpect(jsonPath("$.data.items[0].registrationsCount").value(3))
+                .andExpect(jsonPath("$.data.items[0].settings.checkInEnabled").value(false))
                 .andExpect(jsonPath("$.data.items[0].title").value(not(containsString("Private"))));
 
         mockMvc.perform(get("/api/public/tournaments/" + tournamentId))
@@ -142,6 +146,64 @@ class PublicTournamentOverviewIntegrationTest extends PostgresIntegrationTestSup
         mockMvc.perform(get("/api/public/tournaments/" + privateTournamentId))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.code").value("RESOURCE_NOT_FOUND"));
+
+        // #154: the detail by slug, and one match (series) on its own public path.
+        mockMvc.perform(get("/api/public/tournaments/public-overview-" + suffix))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.id").value(tournamentId.toString()))
+                .andExpect(jsonPath("$.data.registrationsCount").value(3));
+        mockMvc.perform(get("/api/public/tournaments/private-overview-" + suffix))
+                .andExpect(status().isNotFound());
+
+        mockMvc.perform(get("/api/public/matches/" + groupMatchId))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.match.matchId").value(groupMatchId.toString()))
+                .andExpect(jsonPath("$.data.match.groupName").value("Group A " + suffix))
+                .andExpect(jsonPath("$.data.match.winnerTeamId").value(teamAId.toString()))
+                .andExpect(jsonPath("$.data.tournament.slug").value("public-overview-" + suffix))
+                .andExpect(jsonPath("$.data.links.games").value("/api/public/games?seriesId=" + groupMatchId));
+        mockMvc.perform(get("/api/public/matches/" + UUID.randomUUID()))
+                .andExpect(status().isNotFound());
+    }
+
+    /** A match is never more public than its tournament (#154). */
+    @Test
+    void aMatchOfAHiddenTournamentIsNotPublic() throws Exception {
+        String suffix = uniqueSuffix();
+        UUID draftId = asServiceRole(() -> insertTournament("draft-match-" + suffix, "Draft match", true, "draft"));
+        UUID privateId = asServiceRole(() -> insertTournament("private-match-" + suffix, "Private", false, "live"));
+        UUID teamAId = asServiceRole(() -> insertTeam("Hidden A " + suffix, "hidden-a-" + suffix, "HA"));
+        UUID teamBId = asServiceRole(() -> insertTeam("Hidden B " + suffix, "hidden-b-" + suffix, "HB"));
+        for (UUID tournamentId : List.of(draftId, privateId)) {
+            UUID matchId = asServiceRole(() -> insertMatch(
+                    tournamentId, null, "Playoffs", "Final", 1, 1, teamAId, teamBId, "scheduled", 1, 0, 0, null));
+            mockMvc.perform(get("/api/public/matches/" + matchId)).andExpect(status().isNotFound());
+            mockMvc.perform(get("/api/matches/" + matchId)).andExpect(status().isNotFound());
+        }
+    }
+
+    /** The legacy public routes still answer, with Deprecation, Sunset and a link to the canonical route. */
+    @Test
+    void legacyPublicRoutesCarryDeprecationHeaders() throws Exception {
+        String suffix = uniqueSuffix();
+        String slug = "legacy-" + suffix;
+        UUID tournamentId = asServiceRole(() -> insertTournament(slug, "Legacy " + suffix, true, "published"));
+
+        mockMvc.perform(get("/api/tournaments/" + slug))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Deprecation", DeprecatedRouteFilter.DEPRECATION))
+                .andExpect(header().string("Sunset", DeprecatedRouteFilter.SUNSET))
+                .andExpect(header().string("Link", "</api/public/tournaments/" + slug + ">; rel=\"successor-version\""));
+        mockMvc.perform(get("/api/tournaments/" + tournamentId + "/matches"))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Link",
+                        "</api/public/tournaments/" + tournamentId + "/matches>; rel=\"successor-version\""));
+        mockMvc.perform(get("/api/tournaments"))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Deprecation", DeprecatedRouteFilter.DEPRECATION));
+        mockMvc.perform(get("/api/public/tournaments/" + slug))
+                .andExpect(status().isOk())
+                .andExpect(header().doesNotExist("Deprecation"));
     }
 
     @Test

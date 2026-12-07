@@ -62,14 +62,22 @@ export interface MatchResultPayload {
   scoreA: number;
   scoreB: number;
   winnerTeamId: string;
+  /** The match's `updatedAt` the organizer saw; the backend answers 409 STALE_STATE if it has changed (#151). */
+  expectedUpdatedAt?: string;
 }
 
 export interface MatchSchedulePayload {
   scheduledAt: string;
+  expectedUpdatedAt?: string;
 }
 
 export interface MatchCancelPayload {
   reason?: string;
+  expectedUpdatedAt?: string;
+}
+
+export interface MatchActionPayload {
+  expectedUpdatedAt?: string;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -316,9 +324,9 @@ export async function scheduleOrganizerMatch(
   );
 }
 
-export async function startOrganizerMatch(matchId: string) {
+export async function startOrganizerMatch(matchId: string, payload: MatchActionPayload = {}) {
   return mapTournamentMatch(
-    await postApiAuthenticated<unknown>(`/organizer/matches/${matchId}/start`, {})
+    await postApiAuthenticated<unknown>(`/organizer/matches/${matchId}/start`, payload)
   );
 }
 
@@ -331,9 +339,9 @@ export async function cancelOrganizerMatch(
   );
 }
 
-export async function finishOrganizerMatch(matchId: string) {
+export async function finishOrganizerMatch(matchId: string, payload: MatchActionPayload = {}) {
   return mapTournamentMatch(
-    await postApiAuthenticated<unknown>(`/organizer/matches/${matchId}/finish`, {})
+    await postApiAuthenticated<unknown>(`/organizer/matches/${matchId}/finish`, payload)
   );
 }
 

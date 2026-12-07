@@ -156,10 +156,10 @@ describe("statsTint", () => {
   it("is red for the worst, clear in the middle and green for the best", () => {
     assert.equal(statsTint(null), null);
     assert.equal(statsTint(0.5), null);
-    assert.equal(statsTint(1), "rgba(110, 231, 168, 0.4)");
-    assert.equal(statsTint(0), "rgba(255, 84, 78, 0.4)");
-    assert.equal(statsTint(0.75), "rgba(110, 231, 168, 0.2)");
-    assert.equal(statsTint(2), "rgba(110, 231, 168, 0.4)");
+    assert.equal(statsTint(1), "rgba(132, 189, 144, 0.4)");
+    assert.equal(statsTint(0), "rgba(226, 72, 45, 0.4)");
+    assert.equal(statsTint(0.75), "rgba(132, 189, 144, 0.2)");
+    assert.equal(statsTint(2), "rgba(132, 189, 144, 0.4)");
   });
 });
 

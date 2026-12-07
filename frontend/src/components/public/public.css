@@ -1,0 +1,213 @@
+/*
+ * The parts every page shares with the landing page: the header, the button, the accent rule and the footer, and the
+ * frame of the public pages themselves (home, login, register). Headings are set in capitals in the display face;
+ * everything else is the text face in sentence case. The palette (--pb- variables) is defined in globals.css.
+ */
+
+.pb-page {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  overflow-x: clip;
+  background: var(--pb-black);
+  color: var(--pb-bone);
+  font-family: var(--pb-text);
+  font-size: 1rem;
+  line-height: 1.55;
+}
+
+.pb-page > main {
+  flex: 1;
+}
+
+.pb-page :focus-visible {
+  outline: 2px solid var(--pb-bone);
+  outline-offset: 4px;
+}
+
+/* Header */
+
+.pb-header {
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: clamp(20px, 3.4vw, 52px);
+  padding: 22px var(--pb-gutter);
+}
+
+.pb-header-overlay {
+  position: absolute;
+  inset: 0 0 auto;
+}
+
+.pb-brand {
+  font-family: var(--pb-display);
+  font-size: 1.5rem;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  line-height: 1;
+  text-transform: uppercase;
+}
+
+.pb-nav {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  gap: 8px clamp(18px, 2.6vw, 40px);
+}
+
+.pb-nav a,
+.pb-account-link,
+.pb-footer-nav a {
+  color: var(--pb-ash);
+  font-size: 0.9375rem;
+  font-weight: 700;
+  letter-spacing: 0.11em;
+  text-transform: uppercase;
+  transition: color 120ms ease;
+}
+
+.pb-nav a:hover,
+.pb-account-link:hover,
+.pb-footer-nav a:hover {
+  color: #fff;
+}
+
+.pb-account {
+  display: flex;
+  align-items: center;
+  gap: 22px;
+}
+
+.pb-account-link {
+  font-size: 0.8125rem;
+}
+
+/* Button: an outline that fills on hover. The solid variant is the one action of a form. */
+
+.pb-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 54px;
+  padding: 0 30px;
+  border: 2px solid rgba(236, 230, 217, 0.5);
+  border-radius: 3px;
+  background: rgba(0, 0, 0, 0.45);
+  color: var(--pb-bone);
+  font-family: var(--pb-text);
+  font-size: 0.9375rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  line-height: 1.1;
+  text-align: center;
+  text-transform: uppercase;
+  transition:
+    background-color 140ms ease,
+    border-color 140ms ease,
+    color 140ms ease;
+}
+
+.pb-button:hover {
+  border-color: var(--pb-bone);
+  background: var(--pb-bone);
+  color: var(--pb-black);
+}
+
+.pb-button-compact {
+  min-height: 44px;
+  padding: 0 20px;
+  font-size: 0.8125rem;
+}
+
+.pb-button-solid {
+  border-color: var(--pb-bone);
+  background: var(--pb-bone);
+  color: var(--pb-black);
+}
+
+.pb-button-solid:hover {
+  border-color: #fff;
+  background: #fff;
+}
+
+.pb-button:disabled {
+  border-color: var(--pb-line);
+  background: var(--pb-coal);
+  color: var(--pb-smoke);
+  cursor: not-allowed;
+}
+
+/* The short accent rule under a title. */
+
+.pb-rule {
+  display: block;
+  width: 56px;
+  height: 3px;
+  background: var(--pb-ember);
+}
+
+/* Footer */
+
+.pb-footer {
+  display: grid;
+  justify-items: center;
+  gap: 18px;
+  padding: 56px var(--pb-gutter) 44px;
+  border-top: 1px solid var(--pb-line);
+  text-align: center;
+}
+
+.pb-footer-nav {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px 30px;
+  margin-bottom: 8px;
+}
+
+.pb-footer-nav a {
+  font-size: 0.8125rem;
+}
+
+.pb-footer p {
+  max-width: 68ch;
+  color: var(--pb-smoke);
+  font-size: 0.8125rem;
+  line-height: 1.5;
+}
+
+@media (max-width: 760px) {
+  .pb-header {
+    flex-wrap: wrap;
+    gap: 14px 20px;
+    padding-top: 18px;
+    padding-bottom: 18px;
+  }
+
+  .pb-brand {
+    flex: 1;
+    font-size: 1.25rem;
+  }
+
+  /* The public links drop to their own line under the wordmark and the account links. */
+  .pb-nav {
+    flex: none;
+    order: 3;
+    width: 100%;
+  }
+
+  .pb-nav a {
+    font-size: 0.8125rem;
+  }
+
+  .pb-account {
+    gap: 14px;
+  }
+
+  .pb-account .topbar-profile-label {
+    display: none;
+  }
+}

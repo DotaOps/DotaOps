@@ -9,6 +9,7 @@ import java.util.UUID;
 
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
+import org.springframework.transaction.annotation.Transactional;
 
 import si.um.feri.dotaops.backend.auth.domain.ProfileRole;
 import si.um.feri.dotaops.backend.profile.domain.Profile;
@@ -274,6 +275,7 @@ public class ProfileRepository {
                 .findFirst();
     }
 
+    @Transactional
     public Optional<Profile> updateAvatarStorage(UUID profileId, String avatarUrl, String avatarPath) {
         return jdbcTemplate.query(
                         """

@@ -1,6 +1,7 @@
 package si.um.feri.dotaops.backend.replay;
 
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.net.URI;
 import java.util.Locale;
 import java.util.Set;
@@ -16,6 +17,8 @@ import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Component;
 
+import si.um.feri.dotaops.backend.common.audit.AuditActor;
+import si.um.feri.dotaops.backend.common.audit.AuditContext;
 import si.um.feri.dotaops.backend.config.properties.ReplayProperties;
 
 /**
@@ -51,8 +54,16 @@ public class ReplayCommand implements ApplicationRunner {
     public void run(ApplicationArguments args) {
         int exitCode;
         try {
-            exitCode = replay();
-        } catch (IOException | RuntimeException exception) {
+            exitCode = AuditContext.runAs(
+                    new AuditActor(null, null, AuditActor.SYSTEM_ROLE, AuditActor.ORIGIN_REPLAY, "replay-loader"),
+                    () -> {
+                        try {
+                            return replay();
+                        } catch (IOException exception) {
+                            throw new UncheckedIOException(exception);
+                        }
+                    });
+        } catch (RuntimeException exception) {
             LOGGER.error("Replay failed.", exception);
             exitCode = 1;
         }

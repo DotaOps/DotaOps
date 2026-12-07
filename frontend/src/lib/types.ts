@@ -85,13 +85,6 @@ export interface HeroMetric {
   avgKda: number;
 }
 
-export interface RoadmapItem {
-  iteration: string;
-  title: string;
-  status: "planned" | "active" | "done";
-  items: string[];
-}
-
 export interface MatchImportResponse {
   id: string;
   matchId?: string | null;
