@@ -93,11 +93,13 @@ function HeroTable({
 export function HeroesTab({
   filters,
   onSelectHero,
+  refreshVersion,
   resource,
   selectedHeroId
 }: Readonly<{
   filters: AnalyticsFilters;
   onSelectHero: (heroId: string | null) => void;
+  refreshVersion: number;
   resource: AnalyticsResource<PlayerHeroPerformance[]>;
   selectedHeroId: string | null;
 }>) {
@@ -145,6 +147,7 @@ export function HeroesTab({
             filters={filters}
             heroId={selectedHeroId}
             heroName={selectedHero?.heroName ?? null}
+            refreshVersion={refreshVersion}
             iconUrl={selectedHero?.iconUrl ?? null}
             onClose={() => onSelectHero(null)}
           />

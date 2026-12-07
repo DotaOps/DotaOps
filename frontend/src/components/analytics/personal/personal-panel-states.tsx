@@ -31,19 +31,19 @@ export function StateBadge({ state }: Readonly<{ state: PersonalAnalyticsState }
   );
 }
 
-export function PersonalEmptyState({ pendingImports }: Readonly<{ pendingImports: number | null }>) {
+export function PersonalEmptyState({ filtered, pendingImports }: Readonly<{ filtered: boolean; pendingImports: number | null }>) {
   return (
     <div data-testid="personal-empty">
       <EmptyState
-        detail={
+        detail={filtered ? "Widen the time range or reset the filters to see games outside this selection." : (
           <>
-            Use <strong>Import my recent matches</strong> at the top to bring in your public games, or reset the filters.
+            Use <strong>Import my recent matches</strong> at the top to bring in your public games.
             {pendingImports !== null && pendingImports > 0
               ? ` ${pendingImports} ${pendingImports === 1 ? "import is" : "imports are"} still running; their games appear here when they finish.`
               : null}
           </>
-        }
-        title="No analytics data for the selected filters."
+        )}
+        title={filtered ? "No analytics data for the selected filters." : "No analytics data yet."}
       />
     </div>
   );

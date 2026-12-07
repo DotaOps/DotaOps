@@ -26,6 +26,7 @@ import {
 import {
   analyticsFiltersKey,
   analyticsUrlQuery,
+  hasActiveFilters,
   parseAnalyticsUrl,
   replaceAnalyticsUrl,
   playerTabFrom,
@@ -126,6 +127,7 @@ export function PlayerAnalytics({
 
   // Rolling ranges (last 30/90 days) are measured from when the page opened, so a view's filters stay stable.
   const [openedAt] = useState(() => Date.now());
+  const [refreshVersion, setRefreshVersion] = useState(0);
   const resolvedFilters = useMemo(
     () => resolveAnalyticsFilters(filters, openedAt, { includeTeamAndTournament: true }),
     [filters, openedAt]
@@ -150,7 +152,7 @@ export function PlayerAnalytics({
     enabled: tab === "heroes",
     errorMessage: analyticsErrorMessage,
     key: filtersKey,
-    load: () => getMyPlayerHeroPerformance({ ...resolveFilters(), limit: 100 })
+    load: (signal) => getMyPlayerHeroPerformance({ ...resolveFilters(), limit: 100 }, signal)
   });
   const team = useAnalyticsResource({
     enabled: tab === "team" || tab === "compare",
@@ -169,6 +171,7 @@ export function PlayerAnalytics({
     onImportsSettled: () => {
       snapshot.reload();
       form.reload();
+      setRefreshVersion((version) => version + 1);
     }
   });
 
@@ -177,14 +180,19 @@ export function PlayerAnalytics({
       case "me":
         snapshot.reload();
         form.reload();
+        setRefreshVersion((version) => version + 1);
         void imports.reload();
         break;
       case "heroes":
         heroes.reload();
+        setRefreshVersion((version) => version + 1);
         break;
       case "team":
+        team.reload();
+        break;
       case "compare":
         team.reload();
+        setRefreshVersion((version) => version + 1);
         break;
     }
   }
@@ -237,8 +245,9 @@ export function PlayerAnalytics({
           <>
             <SnapshotSummary resource={snapshot} />
             <PersonalFormPanel resource={form} />
-            <PersonalBenchmarksPanel />
+            <PersonalBenchmarksPanel filters={resolvedFilters} refreshVersion={refreshVersion} />
             <SnapshotLists
+              filtered={hasActiveFilters(filters)}
               heroLink={{
                 href: (id) => `${pathname}?${analyticsUrlQuery({ defaultTab: "me", filters, heroId: id, tab: "heroes" })}`,
                 onSelect: (id) => navigate({ heroId: id, tab: "heroes" })
@@ -256,6 +265,7 @@ export function PlayerAnalytics({
           <HeroesTab
             filters={resolvedFilters}
             onSelectHero={(nextHeroId) => navigate({ heroId: nextHeroId })}
+            refreshVersion={refreshVersion}
             resource={heroes}
             selectedHeroId={heroId}
           />
@@ -267,6 +277,7 @@ export function PlayerAnalytics({
             currentProfile={profile}
             currentProfileId={profile?.profileId ?? ""}
             fallbackPlayers={team.data?.rosterPerformance ?? NO_PLAYERS}
+            refreshVersion={refreshVersion}
           />
         ) : null}
       </div>
