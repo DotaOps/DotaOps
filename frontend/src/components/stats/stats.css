@@ -86,7 +86,7 @@
   min-height: 36px;
   padding: 0 4px 0 12px;
   border: 1px solid var(--ops-line);
-  border-radius: 999px;
+  border-radius: 3px;
   background: var(--ops-surface);
   color: var(--ops-text);
   font-size: 0.875rem;
@@ -203,7 +203,7 @@
   overflow-x: hidden;
   overflow-y: auto;
   border: 1px solid var(--ops-line-soft);
-  border-radius: 8px;
+  border-radius: 3px;
   background: var(--ops-surface);
   transition: opacity 120ms ease;
   overscroll-behavior: contain;
@@ -230,12 +230,12 @@
   min-height: 48px;
   border: 4px solid transparent;
   border-radius: 999px;
-  background-color: rgba(240, 238, 238, 0.2);
+  background-color: rgba(236, 230, 217, 0.2);
   background-clip: padding-box;
 }
 
 .st-table-wrap::-webkit-scrollbar-thumb:hover {
-  background-color: rgba(240, 238, 238, 0.34);
+  background-color: rgba(236, 230, 217, 0.34);
 }
 
 .st-table-wrap::-webkit-scrollbar-thumb:active {
@@ -249,7 +249,7 @@
 @supports not selector(::-webkit-scrollbar) {
   .st-table-wrap {
     scrollbar-width: thin;
-    scrollbar-color: rgba(240, 238, 238, 0.28) transparent;
+    scrollbar-color: rgba(236, 230, 217, 0.28) transparent;
   }
 }
 
@@ -370,7 +370,7 @@
   flex: none;
   place-items: center;
   overflow: hidden;
-  border-radius: 4px;
+  border-radius: 3px;
   background: var(--ops-surface-elevated);
   color: var(--ops-muted);
   font-size: 0.625rem;
@@ -385,7 +385,7 @@
 
 /* Fewer than five games: dimmed, never colored. */
 .st-table tbody tr.is-small-sample td {
-  color: rgba(240, 238, 238, 0.45);
+  color: rgba(236, 230, 217, 0.45);
 }
 
 .st-table tbody tr.is-small-sample img {

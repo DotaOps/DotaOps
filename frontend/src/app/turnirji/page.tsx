@@ -3,7 +3,7 @@ import Link from "next/link";
 import { OrganizerCreateTournamentLink } from "@/components/organizer-create-tournament-link";
 import { TournamentList } from "@/components/tournaments/tournament-list";
 import { EmptyState, PageHeader } from "@/components/ui/ui";
-import { getTournaments } from "@/lib/data";
+import { getPublicTournaments as getTournaments } from "@/lib/tournament-data";
 import { tournamentReferenceTime } from "@/lib/tournament-phase";
 
 import "@/components/tournaments/tournaments.css";

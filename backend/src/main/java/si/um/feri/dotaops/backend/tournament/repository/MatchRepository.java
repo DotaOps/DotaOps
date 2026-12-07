@@ -12,6 +12,7 @@ import org.springframework.stereotype.Repository;
 
 import si.um.feri.dotaops.backend.tournament.domain.MatchStatus;
 import si.um.feri.dotaops.backend.tournament.domain.MatchTeamCaptain;
+import si.um.feri.dotaops.backend.tournament.domain.PublicTournamentVisibility;
 import si.um.feri.dotaops.backend.tournament.domain.TournamentMatch;
 
 @Repository
@@ -40,8 +41,7 @@ public class MatchRepository {
                         selectMatchSql() + """
                         join public.tournaments t on t.id = m.tournament_id
                         where m.id = ?
-                          and t.is_public = true
-                          and t.status in ('registration', 'published', 'live', 'finished')
+                          and """ + PublicTournamentVisibility.sqlCondition("t") + """
                         limit 1
                         """,
                         this::mapMatch,
@@ -55,8 +55,7 @@ public class MatchRepository {
                 selectMatchSql() + """
                 join public.tournaments t on t.id = m.tournament_id
                 where m.tournament_id = ?
-                  and t.is_public = true
-                  and t.status in ('registration', 'published', 'live', 'finished')
+                  and """ + PublicTournamentVisibility.sqlCondition("t") + """
                 order by m.stage_name asc, m.round_number asc, m.bracket_position asc nulls last, m.created_at asc, m.id asc
                 """,
                 this::mapMatch,

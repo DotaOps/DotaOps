@@ -72,8 +72,9 @@ public class AnalyticsLookupService {
     }
 
     @Transactional(readOnly = true)
-    public List<AnalyticsHeroLookupResponse> heroes(int limit) {
-        return lookupRepository.findHeroes(safeLimit(limit))
+    /** The active hero catalog; {@code null} returns all of it. */
+    public List<AnalyticsHeroLookupResponse> heroes(Integer limit) {
+        return lookupRepository.findHeroes(limit)
                 .stream()
                 .map(AnalyticsHeroLookupResponse::from)
                 .toList();

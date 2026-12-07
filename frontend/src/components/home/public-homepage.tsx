@@ -1,7 +1,6 @@
 import Link from "next/link";
 
 import { ScrollMotion } from "@/components/home/scroll-motion";
-import { publicFontClasses } from "@/components/public/fonts";
 import { PublicFooter } from "@/components/public/public-footer";
 import { PublicHeader } from "@/components/public/public-header";
 import { QuietImage } from "@/components/public/quiet-image";
@@ -77,6 +76,223 @@ function MosaicTile({ copy = false, tile }: Readonly<{ copy?: boolean; tile: Hom
   );
 }
 
+type TournamentCard = ReturnType<typeof featuredTournamentCard>;
+type PreviewCard = ReturnType<typeof homepagePreviewCards>[number];
+
+/** The portraits behind the headline. */
+function HeroWall({ wall }: Readonly<{ wall: HomeHeroTile[][] }>) {
+  if (wall.length === 0) {
+    return null;
+  }
+
+  return (
+    <div aria-hidden="true" className="lp-wall">
+      <div className="lp-wall-tilt">
+        <div className="lp-wall-drift" data-scroll-y="5">
+          {wall.map((row, rowIndex) => (
+            <div className="lp-wall-row" data-scroll-boost key={`${rowIndex}-${row[0].key}`}>
+              {[0, 1].map((set) => (
+                <span className="lp-wall-set" key={set}>
+                  {row.map((tile) => (
+                    <span className="lp-wall-tile" key={tile.key}>
+                      <QuietImage height={144} src={tile.imageUrl} width={256} />
+                    </span>
+                  ))}
+                </span>
+              ))}
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function LatestTournaments({ tiles, tournaments }: Readonly<{ tiles: HomeHeroTile[]; tournaments: TournamentCard[] }>) {
+  if (tournaments.length === 0) {
+    return null;
+  }
+
+  return (
+    <div className="lp-latest">
+      <div className="lp-latest-head">
+        <h2>Latest tournaments</h2>
+        <Link href="/turnirji">View all</Link>
+      </div>
+      <ul className="lp-cards">
+        {tournaments.map((card, index) => {
+          // A tournament without a photo borrows a hero portrait, dimmed, so the row is never a blank box.
+          const portrait = tiles.length > 0 ? tiles[(index * 5 + 3) % tiles.length].imageUrl : null;
+
+          return (
+            <li key={card.id}>
+              <Link className="lp-card" href={card.href}>
+                <span className="lp-card-picture">
+                  {card.imageUrl ? (
+                    <QuietImage
+                      fill
+                      sizes="(max-width: 760px) 100vw, (max-width: 1100px) 50vw, 33vw"
+                      src={card.imageUrl}
+                    />
+                  ) : (
+                    <QuietImage className="lp-card-portrait" height={144} src={portrait} width={256} />
+                  )}
+                </span>
+                <span className="lp-card-text">
+                  {card.phase === "live" || card.phase === "registration" ? (
+                    <span className="lp-card-state">{card.statusLabel}</span>
+                  ) : null}
+                  <span className="lp-card-date">{card.stats[0].value}</span>
+                  <strong className="lp-card-title">{card.title}</strong>
+                </span>
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+}
+
+/** The platform's numbers in one row, ending with the team that has won the most. */
+function Figures({
+  durationCard,
+  homepageData,
+  teamCard
+}: Readonly<{ durationCard: PreviewCard; homepageData: PublicHomepageData; teamCard: PreviewCard }>) {
+  const games = homepageData.analyzedMatchesCount;
+  const figures = [
+    games !== null && games > 0 ? { label: "Games analyzed", value: formatStatsValue(games, "count") } : null,
+    homepageData.publicTournamentCount > 0
+      ? { label: "Public tournaments", value: formatStatsValue(homepageData.publicTournamentCount, "count") }
+      : null,
+    durationCard.note === null ? { label: "Average game", value: durationCard.title } : null
+  ].filter((figure) => figure !== null);
+  const topTeam = teamCard.note === null ? homepageData.topTeams[0] : null;
+  const topTeamSeries = teamCard.stats.find((stat) => stat.label === "Series")?.value ?? null;
+
+  if (figures.length === 0 && !topTeam) {
+    return null;
+  }
+
+  return (
+    <dl className="lp-figures">
+      {figures.map((figure) => (
+        <div key={figure.label}>
+          <dt>{figure.label}</dt>
+          <dd>{figure.value}</dd>
+        </div>
+      ))}
+      {topTeam ? (
+        <div>
+          <dt>Most wins{topTeamSeries ? `, ${topTeamSeries} in series` : ""}</dt>
+          <dd className="lp-figure-team">
+            <QuietImage height={40} src={topTeam.logoUrl} width={40} />
+            {teamCard.href ? <Link href={teamCard.href}>{teamCard.title}</Link> : teamCard.title}
+          </dd>
+        </div>
+      ) : null}
+    </dl>
+  );
+}
+
+/** One row of the mosaic. A moving row holds its heroes twice and loops. */
+function MosaicRow({ moves, row, rowIndex }: Readonly<{ moves: boolean; row: HomeHeroTile[]; rowIndex: number }>) {
+  const pace = MOSAIC_ROW_PACE[rowIndex % MOSAIC_ROW_PACE.length];
+  const seconds = Math.round(row.length * MOSAIC_SECONDS_PER_TILE * pace);
+  // Every second row slides to the right (home.css), so its copy enters from the left.
+  const slidesRight = rowIndex % 2 === 1;
+  // The same heroes again, next to the first set: the row slides by one set and starts over.
+  const copy = moves ? (
+    <ul aria-hidden="true" className="lp-mosaic-set lp-mosaic-copy">
+      {row.map((tile) => (
+        <MosaicTile copy key={tile.key} tile={tile} />
+      ))}
+    </ul>
+  ) : null;
+
+  return (
+    <div className="lp-mosaic-row" style={moves ? { animationDuration: `${seconds}s` } : undefined}>
+      {slidesRight ? copy : null}
+      <ul className="lp-mosaic-set">
+        {row.map((tile) => (
+          <MosaicTile key={tile.key} tile={tile} />
+        ))}
+      </ul>
+      {slidesRight ? null : copy}
+    </div>
+  );
+}
+
+function HeroMosaic({
+  games,
+  heroCard,
+  tiles
+}: Readonly<{ games: number | null; heroCard: PreviewCard; tiles: HomeHeroTile[] }>) {
+  const mosaic = dealRows(tiles, MOSAIC_ROWS, MOSAIC_MIN_ROW_TILES);
+
+  if (mosaic.length === 0) {
+    return null;
+  }
+
+  // Too few heroes for a row that loops: the one short row stands still.
+  const mosaicMoves = mosaic[0].length >= MOSAIC_MIN_ROW_TILES;
+  const topHeroGames = heroCard.stats.find((stat) => stat.label === "Games")?.value ?? null;
+
+  return (
+    <section aria-labelledby="lp-heroes-title" className="lp-section lp-heroes">
+      <SectionTitle big="picked?" id="lp-heroes-title" small="Who gets" />
+      <span aria-hidden="true" className="pb-rule" />
+      <p className="lp-lead">
+        {topHeroGames && games !== null
+          ? `${heroCard.title} was picked in ${topHeroGames} of ${formatStatsValue(games, "count")} games, more than any other hero. `
+          : null}
+        Pick, ban and win rates for every hero, filtered by tournament, patch or team.
+      </p>
+      <Link className="pb-button" href="/stats?tab=heroes">
+        View all heroes
+      </Link>
+      <div className={mosaicMoves ? "lp-mosaic is-moving" : "lp-mosaic"}>
+        {mosaic.map((row, rowIndex) => (
+          <MosaicRow key={row[0].key} moves={mosaicMoves} row={row} rowIndex={rowIndex} />
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function ClosingBanner({
+  isAuthenticated,
+  teams
+}: Readonly<{ isAuthenticated: boolean; teams: PublicHomepageData["topTeams"] }>) {
+  const crests = teams.filter((team) => team.logoUrl);
+
+  return (
+    <section aria-labelledby="lp-team-title" className="lp-closing" data-scroll-scene>
+      <div className="lp-closing-copy">
+        <SectionTitle big="your team" id="lp-team-title" small="Bring" />
+        <span aria-hidden="true" className="pb-rule" />
+        <p className="lp-lead">
+          Create a team, invite your players and register for tournaments. Import your own matches to get the
+          numbers for your players and your team.
+        </p>
+        <Link className="pb-button" href={isAuthenticated ? "/dashboard" : "/register"}>
+          {isAuthenticated ? "Open dashboard" : "Create account"}
+        </Link>
+      </div>
+      {crests.length > 0 ? (
+        <div aria-hidden="true" className="lp-crests" data-scroll-y="-6">
+          {crests.map((team) => (
+            <span className="lp-crest" key={team.teamId ?? team.slug ?? team.logoUrl}>
+              <QuietImage height={120} src={team.logoUrl} width={120} />
+            </span>
+          ))}
+        </div>
+      ) : null}
+    </section>
+  );
+}
+
 export function PublicHomepage({
   avatarUrl = null,
   displayName = "Profile",
@@ -91,9 +307,6 @@ export function PublicHomepage({
   const games = homepageData.analyzedMatchesCount;
   const tiles = heroTiles(homepageData.heroesByGames);
   const wall = wallRows(tiles.slice(0, WALL_HEROES), WALL_ROWS, WALL_ROW_TILES, WALL_ROW_STEP);
-  const mosaic = dealRows(tiles, MOSAIC_ROWS, MOSAIC_MIN_ROW_TILES);
-  // Too few heroes for a row that loops: the one short row stands still.
-  const mosaicMoves = mosaic.length > 0 && mosaic[0].length >= MOSAIC_MIN_ROW_TILES;
   const referenceTime = tournamentReferenceTime();
   const tournaments = homepageData.featuredTournaments.map((tournament) =>
     featuredTournamentCard(tournament, referenceTime)
@@ -105,47 +318,16 @@ export function PublicHomepage({
     topTeam: homepageData.topTeams[0] ?? null
   });
   const season = seasonLine(games, homepageData.publicTournamentCount);
-  const figures = [
-    games !== null && games > 0 ? { label: "Games analyzed", value: formatStatsValue(games, "count") } : null,
-    homepageData.publicTournamentCount > 0
-      ? { label: "Public tournaments", value: formatStatsValue(homepageData.publicTournamentCount, "count") }
-      : null,
-    durationCard.note === null ? { label: "Average game", value: durationCard.title } : null
-  ].filter((figure) => figure !== null);
-  const topTeam = teamCard.note === null ? homepageData.topTeams[0] : null;
-  const topTeamSeries = teamCard.stats.find((stat) => stat.label === "Series")?.value ?? null;
-  const topHeroGames = heroCard.stats.find((stat) => stat.label === "Games")?.value ?? null;
-  const crests = homepageData.topTeams.filter((team) => team.logoUrl);
   const account = isAuthenticated ? { avatarUrl, displayName } : null;
 
   return (
-    <div className={`pb-page lp-page ${publicFontClasses}`}>
+    <div className="pb-page lp-page">
       <ScrollMotion />
       <PublicHeader account={account} current="home" overlay />
 
       <main>
         <section className="lp-hero" data-scroll-scene="top">
-          {wall.length > 0 ? (
-            <div aria-hidden="true" className="lp-wall">
-              <div className="lp-wall-tilt">
-                <div className="lp-wall-drift" data-scroll-y="5">
-                  {wall.map((row, rowIndex) => (
-                    <div className="lp-wall-row" data-scroll-boost key={`${rowIndex}-${row[0].key}`}>
-                      {[0, 1].map((set) => (
-                        <span className="lp-wall-set" key={set}>
-                          {row.map((tile) => (
-                            <span className="lp-wall-tile" key={tile.key}>
-                              <QuietImage height={144} src={tile.imageUrl} width={256} />
-                            </span>
-                          ))}
-                        </span>
-                      ))}
-                    </div>
-                  ))}
-                </div>
-              </div>
-            </div>
-          ) : null}
+          <HeroWall wall={wall} />
 
           <div className="lp-hero-copy">
             <h1>
@@ -158,45 +340,7 @@ export function PublicHomepage({
             </Link>
           </div>
 
-          {tournaments.length > 0 ? (
-            <div className="lp-latest">
-              <div className="lp-latest-head">
-                <h2>Latest tournaments</h2>
-                <Link href="/turnirji">View all</Link>
-              </div>
-              <ul className="lp-cards">
-                {tournaments.map((card, index) => {
-                  // A tournament without a photo borrows a hero portrait, dimmed, so the row is never a blank box.
-                  const portrait = tiles.length > 0 ? tiles[(index * 5 + 3) % tiles.length].imageUrl : null;
-
-                  return (
-                    <li key={card.id}>
-                      <Link className="lp-card" href={card.href}>
-                        <span className="lp-card-picture">
-                          {card.imageUrl ? (
-                            <QuietImage
-                              fill
-                              sizes="(max-width: 760px) 100vw, (max-width: 1100px) 50vw, 33vw"
-                              src={card.imageUrl}
-                            />
-                          ) : (
-                            <QuietImage className="lp-card-portrait" height={144} src={portrait} width={256} />
-                          )}
-                        </span>
-                        <span className="lp-card-text">
-                          {card.phase === "live" || card.phase === "registration" ? (
-                            <span className="lp-card-state">{card.statusLabel}</span>
-                          ) : null}
-                          <span className="lp-card-date">{card.stats[0].value}</span>
-                          <strong className="lp-card-title">{card.title}</strong>
-                        </span>
-                      </Link>
-                    </li>
-                  );
-                })}
-              </ul>
-            </div>
-          ) : null}
+          <LatestTournaments tiles={tiles} tournaments={tournaments} />
         </section>
 
         <section aria-labelledby="lp-games-title" className="lp-section lp-games">
@@ -207,100 +351,15 @@ export function PublicHomepage({
             a win probability line from the first minute to the last. The hero, team and player tables add them up
             across all public tournaments.
           </p>
-          {figures.length > 0 || topTeam ? (
-            <dl className="lp-figures">
-              {figures.map((figure) => (
-                <div key={figure.label}>
-                  <dt>{figure.label}</dt>
-                  <dd>{figure.value}</dd>
-                </div>
-              ))}
-              {topTeam ? (
-                <div>
-                  <dt>Most wins{topTeamSeries ? `, ${topTeamSeries} in series` : ""}</dt>
-                  <dd className="lp-figure-team">
-                    <QuietImage height={40} src={topTeam.logoUrl} width={40} />
-                    {teamCard.href ? <Link href={teamCard.href}>{teamCard.title}</Link> : teamCard.title}
-                  </dd>
-                </div>
-              ) : null}
-            </dl>
-          ) : null}
+          <Figures durationCard={durationCard} homepageData={homepageData} teamCard={teamCard} />
           <Link className="pb-button" href="/stats?tab=matches">
             Browse the matches
           </Link>
         </section>
 
-        {mosaic.length > 0 ? (
-          <section aria-labelledby="lp-heroes-title" className="lp-section lp-heroes">
-            <SectionTitle big="picked?" id="lp-heroes-title" small="Who gets" />
-            <span aria-hidden="true" className="pb-rule" />
-            <p className="lp-lead">
-              {topHeroGames && games !== null
-                ? `${heroCard.title} was picked in ${topHeroGames} of ${formatStatsValue(games, "count")} games, more than any other hero. `
-                : null}
-              Pick, ban and win rates for every hero, filtered by tournament, patch or team.
-            </p>
-            <Link className="pb-button" href="/stats?tab=heroes">
-              View all heroes
-            </Link>
-            <div className={mosaicMoves ? "lp-mosaic is-moving" : "lp-mosaic"}>
-              {mosaic.map((row, rowIndex) => {
-                const pace = MOSAIC_ROW_PACE[rowIndex % MOSAIC_ROW_PACE.length];
-                const seconds = Math.round(row.length * MOSAIC_SECONDS_PER_TILE * pace);
-                // Every second row slides to the right (home.css), so its copy enters from the left.
-                const slidesRight = rowIndex % 2 === 1;
-                // The same heroes again, next to the first set: the row slides by one set and starts over.
-                const copy = mosaicMoves ? (
-                  <ul aria-hidden="true" className="lp-mosaic-set lp-mosaic-copy">
-                    {row.map((tile) => (
-                      <MosaicTile copy key={tile.key} tile={tile} />
-                    ))}
-                  </ul>
-                ) : null;
+        <HeroMosaic games={games} heroCard={heroCard} tiles={tiles} />
 
-                return (
-                  <div
-                    className="lp-mosaic-row"
-                    key={row[0].key}
-                    style={mosaicMoves ? { animationDuration: `${seconds}s` } : undefined}
-                  >
-                    {slidesRight ? copy : null}
-                    <ul className="lp-mosaic-set">
-                      {row.map((tile) => (
-                        <MosaicTile key={tile.key} tile={tile} />
-                      ))}
-                    </ul>
-                    {slidesRight ? null : copy}
-                  </div>
-                );
-              })}
-            </div>
-          </section>
-        ) : null}
-
-        <section aria-labelledby="lp-team-title" className="lp-closing" data-scroll-scene>
-          <div className="lp-closing-copy">
-            <SectionTitle big="your team" id="lp-team-title" small="Bring" />
-            <span aria-hidden="true" className="pb-rule" />
-            <p className="lp-lead">
-              Create a team, invite your players and register for tournaments. Import your own matches to get the
-              numbers for your players and your team.
-            </p>
-            <Link className="pb-button" href={isAuthenticated ? "/dashboard" : "/register"}>
-              {isAuthenticated ? "Open dashboard" : "Create account"}
-            </Link>
-          </div>
-          {crests.length > 0 ? (
-            <div aria-hidden="true" className="lp-crests" data-scroll-y="-6">
-              {crests.map((team) => (
-                <span className="lp-crest" key={team.teamId ?? team.slug ?? team.logoUrl}>
-                  <QuietImage height={120} src={team.logoUrl} width={120} />
-                </span>
-              ))}
-            </div>
-          ) : null}
-        </section>
+        <ClosingBanner isAuthenticated={isAuthenticated} teams={homepageData.topTeams} />
       </main>
 
       <PublicFooter isAuthenticated={isAuthenticated} />

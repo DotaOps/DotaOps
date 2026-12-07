@@ -1,11 +1,12 @@
-import {
-  ApiRequestError,
-  getApi,
-  getApiAuthenticated,
-  patchApiAuthenticated,
-  postApiAuthenticated
-} from "@/lib/api";
+import { ApiRequestError, getApi } from "@/lib/api";
 import type { Tournament, TournamentStatus } from "@/lib/types";
+
+/*
+ * The public tournament list and detail (#154): `GET /api/public/tournaments` and
+ * `GET /api/public/tournaments/{idOrSlug}`. The detail's matches, groups, standings and bracket come from the same
+ * family through tournament-match-data, tournament-group-data and tournament-bracket-data
+ * (docs/api/tournament-match-api.md).
+ */
 
 interface BackendTournamentDto {
   id?: string | null;
@@ -39,23 +40,6 @@ interface BackendTournamentDto {
   updatedAt?: string | null;
 }
 
-export interface TournamentWriteInput {
-  checkInClosesAt?: string | null;
-  checkInOpensAt?: string | null;
-  description?: string | null;
-  endsAt?: string | null;
-  format?: string | null;
-  maxTeams?: number | null;
-  prizePool?: string | null;
-  registrationClosesAt?: string | null;
-  registrationOpensAt?: string | null;
-  rules?: string | null;
-  slug?: string | null;
-  startsAt?: string | null;
-  timezone?: string | null;
-  title?: string | null;
-}
-
 const validStatuses: TournamentStatus[] = [
   "draft",
   "registration",
@@ -81,7 +65,7 @@ function normalizeTeamSize(value?: number | null) {
   return value === 1 || value === 3 || value === 5 ? value : null;
 }
 
-export function mapTournamentDto(value: BackendTournamentDto): Tournament {
+function mapTournamentDto(value: BackendTournamentDto): Tournament {
   if (!value.id || !value.slug || !value.title) {
     throw new Error("Tournament API returned an incomplete tournament record.");
   }
@@ -154,7 +138,7 @@ export async function getPublicTournaments(): Promise<Tournament[]> {
   const tournaments: Tournament[] = [];
 
   for (let page = 0; page < MAX_TOURNAMENT_PAGES; page += 1) {
-    const payload = await getApi<unknown>(`/tournaments?page=${page}&size=${TOURNAMENT_PAGE_SIZE}`);
+    const payload = await getApi<unknown>(`/public/tournaments?page=${page}&size=${TOURNAMENT_PAGE_SIZE}`);
     tournaments.push(...safeMapTournamentList(payload));
 
     const meta = isRecord(payload) && isRecord(payload.page) ? payload.page : null;
@@ -169,7 +153,7 @@ export async function getPublicTournaments(): Promise<Tournament[]> {
 
 export async function getPublicTournamentBySlug(slug: string): Promise<Tournament | null> {
   try {
-    return safeMapTournament(await getApi<unknown>(`/tournaments/${encodeURIComponent(slug)}`));
+    return safeMapTournament(await getApi<unknown>(`/public/tournaments/${encodeURIComponent(slug)}`));
   } catch (error) {
     if (error instanceof ApiRequestError && error.status === 404) {
       return null;
@@ -177,58 +161,4 @@ export async function getPublicTournamentBySlug(slug: string): Promise<Tournamen
 
     throw error;
   }
-}
-
-export async function getOrganizerTournamentsForCurrentUser(): Promise<Tournament[]> {
-  return safeMapTournamentList(await getApiAuthenticated<unknown>("/organizer/tournaments"));
-}
-
-export async function getOrganizerTournamentForCurrentUser(
-  tournamentId: string
-): Promise<Tournament> {
-  const tournament = safeMapTournament(
-    await getApiAuthenticated<unknown>(`/organizer/tournaments/${tournamentId}`)
-  );
-
-  if (!tournament) {
-    throw new ApiRequestError("Organizer tournament was not found.", 404);
-  }
-
-  return tournament;
-}
-
-export async function createOrganizerTournament(input: TournamentWriteInput): Promise<Tournament> {
-  return mapTournamentDto(
-    await postApiAuthenticated<BackendTournamentDto>("/organizer/tournaments", input)
-  );
-}
-
-export async function updateOrganizerTournament(
-  tournamentId: string,
-  input: TournamentWriteInput
-): Promise<Tournament> {
-  return mapTournamentDto(
-    await patchApiAuthenticated<BackendTournamentDto>(
-      `/organizer/tournaments/${tournamentId}`,
-      input
-    )
-  );
-}
-
-export async function publishOrganizerTournament(tournamentId: string): Promise<Tournament> {
-  return mapTournamentDto(
-    await postApiAuthenticated<BackendTournamentDto>(
-      `/organizer/tournaments/${tournamentId}/publish`,
-      {}
-    )
-  );
-}
-
-export async function archiveOrganizerTournament(tournamentId: string): Promise<Tournament> {
-  return mapTournamentDto(
-    await postApiAuthenticated<BackendTournamentDto>(
-      `/organizer/tournaments/${tournamentId}/archive`,
-      {}
-    )
-  );
 }

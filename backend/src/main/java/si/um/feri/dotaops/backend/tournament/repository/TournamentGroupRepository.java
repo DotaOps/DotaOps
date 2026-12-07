@@ -12,6 +12,7 @@ import org.springframework.stereotype.Repository;
 
 import si.um.feri.dotaops.backend.tournament.domain.GroupMatchPairing;
 import si.um.feri.dotaops.backend.tournament.domain.GroupStanding;
+import si.um.feri.dotaops.backend.tournament.domain.PublicTournamentVisibility;
 import si.um.feri.dotaops.backend.tournament.domain.TournamentGroup;
 import si.um.feri.dotaops.backend.tournament.domain.TournamentGroupTeam;
 
@@ -39,8 +40,7 @@ public class TournamentGroupRepository {
                 selectGroupSql() + """
                 join public.tournaments t on t.id = tg.tournament_id
                 where tg.tournament_id = ?
-                  and t.is_public = true
-                  and t.status in ('registration', 'published', 'live', 'finished')
+                  and """ + PublicTournamentVisibility.sqlCondition("t") + """
                 order by tg.sort_order asc, tg.name asc, tg.id asc
                 """,
                 this::mapGroup,
@@ -66,8 +66,7 @@ public class TournamentGroupRepository {
                   select 1
                   from public.tournaments t
                   where t.id = ?
-                    and t.is_public = true
-                    and t.status in ('registration', 'published', 'live', 'finished')
+                    and """ + PublicTournamentVisibility.sqlCondition("t") + """
                 )
                 """,
                 Boolean.class,
@@ -84,8 +83,7 @@ public class TournamentGroupRepository {
                   from public.tournament_groups tg
                   join public.tournaments t on t.id = tg.tournament_id
                   where tg.id = ?
-                    and t.is_public = true
-                    and t.status in ('registration', 'published', 'live', 'finished')
+                    and """ + PublicTournamentVisibility.sqlCondition("t") + """
                 )
                 """,
                 Boolean.class,

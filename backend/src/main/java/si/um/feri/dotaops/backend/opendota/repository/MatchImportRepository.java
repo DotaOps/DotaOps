@@ -323,8 +323,34 @@ public class MatchImportRepository {
                             "Match import completed.",
                             null,
                             matchImport.requestedBy());
+                    reportUnknownHeroes(importId, matchImport.requestedBy());
                     return matchImport;
                 });
+    }
+
+    /**
+     * Writes a diagnostic event when players of this import have a hero id the catalog does not know (#158). The
+     * players keep the id, and the next hero sync links them ({@link HeroRepository#linkPreviouslyImportedHeroes}).
+     */
+    private void reportUnknownHeroes(UUID importId, UUID requestedBy) {
+        List<Integer> unknown = jdbcTemplate.queryForList(
+                """
+                select distinct dota_hero_id
+                from public.match_players
+                where match_import_id = ? and hero_id is null and dota_hero_id > 0
+                order by dota_hero_id
+                """,
+                Integer.class,
+                importId);
+        if (!unknown.isEmpty()) {
+            appendEvent(
+                    importId,
+                    MatchImportStatus.READY,
+                    "Hero ids %s are not in the hero catalog. The players keep the ids; a hero sync links them."
+                            .formatted(unknown),
+                    null,
+                    requestedBy);
+        }
     }
 
     /**

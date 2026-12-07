@@ -30,7 +30,12 @@ public record PublicTournamentOverviewResponse(
         List<PublicTournamentGroupResponse> groups,
         List<PublicTournamentMatchResponse> matches,
         PublicTournamentMetricsResponse metrics,
-        PublicTournamentLinksResponse links
+        PublicTournamentLinksResponse links,
+        OffsetDateTime checkInOpensAt,
+        OffsetDateTime checkInClosesAt,
+        long registrationsCount,
+        String imageUrl,
+        OffsetDateTime updatedAt
 ) {
 
     private static final String GAME = "Dota 2";
@@ -84,7 +89,12 @@ public record PublicTournamentOverviewResponse(
                 groups,
                 matches,
                 metrics,
-                links);
+                links,
+                null,
+                null,
+                teams.size(),
+                null,
+                null);
     }
 
     public static PublicTournamentOverviewResponse from(
@@ -118,6 +128,11 @@ public record PublicTournamentOverviewResponse(
                 groups,
                 matches,
                 metrics,
-                PublicTournamentLinksResponse.forTournament(tournament.id()));
+                PublicTournamentLinksResponse.forTournament(tournament.id()),
+                tournament.checkInOpensAt(),
+                tournament.checkInClosesAt(),
+                tournament.registrationsCount(),
+                tournament.imageUrl(),
+                tournament.updatedAt());
     }
 }

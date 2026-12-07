@@ -483,9 +483,9 @@ Spodnje vrzeli so potrjena neskladja trenutne implementacije s canonical modelom
 | G-04 | **RAZREŠENO za Organizer:** organizer route-i in repository/service checki zahtevajo exact ORGANIZER + managed tournament, ADMIN pa je izrecen override. Širša enotnost admin override-ov na vseh PLAYER-only produktnih tokovih ostaja ločena | Tournament authorization uporablja zamrznjeno kombinacijo global role + capability; preostala admin-role konsolidacija ni Organizer bypass | **RAZREŠENO — 05 / #144**; preostanek **10 / #149** |
 | G-05 | **RAZREŠENO:** RLS in Spring Captain capability zahtevata PLAYER, current captain ID, aktivno članstvo in nedisbandano ekipo; direct protected ownership/membership/registration state politike so fail-closed | V35 še vedno prepreči browser DML, V36 pa isto mejo izrazi tudi kot defense-in-depth | **RAZREŠENO — 05 / #144** |
 | G-06 | **RAZREŠENO:** frontend globalni role tipi ne vsebujejo Captain, metadata fallback je vedno PLAYER, backend implicitni provisioning pa iz metadata ne dodeli vloge | Client metadata ne odpre privileged UI ali application authority | **RAZREŠENO — 05 / #144** |
-| G-07 | Public RLS vrača whole-row profile/team/tournament/registration podatke; ProfileResponse vključuje gaming ID-je, role in sync čase; manual-player note je public-shaped; neaktivna članstva ostanejo vidna | Kršitev minimal disclosure in field classification | **06 / #145** |
+| G-07 | **RAZREŠENO (V50):** anon bere le javne stolpce profiles, teams, team_manual_players, tournament_registration_members, tournament_groups in match_imports; javni seznam ekip turnirja ne vrača več opombe manual playerja; nekdanji člani aktivnih ekip so javni (dopolnilo 6. 12.), razpuščene ekipe ostanejo skrite | Minimal disclosure za anon je uveljavljen v bazi in testiran | **RAZREŠENO — 06 / #145**; projekcije za authenticated ostanejo za **10 / #149** |
 | G-08 | **RAZREŠENO:** backend javne analytics poizvedbe uporabljajo `PublicTournamentVisibility` (#171), V40 pa isti pogoj statusa doda v `private.can_read_tournament` in javne `v_*` viewe | Draft ali archived turnir z `is_public = true` ne uhaja več prek Data API ali analytics poti | **RAZREŠENO — 06 / #145** (baza) in **32 / #171** (backend) |
-| G-09 | V34 authenticated vrne USAGE na private schema, starejše funkcije pa nimajo sistematičnega REVOKE EXECUTE FROM PUBLIC; SECURITY DEFINER analytics refresh je posebej občutljiv | Potrjena DB-role least-privilege vrzel; private ni izpostavljena PostgREST schema, zato to ni trditev o potrjenem remote RPC exploitu | **06 / #145** |
+| G-09 | **RAZREŠENO (V50):** EXECUTE na private funkcijah in public trigger funkcijah je odvzet PUBLIC, anon in authenticated; nazaj so dodeljeni le RLS helperji, authenticated nima več USAGE na private, nove funkcije privzeto niso izvršljive za PUBLIC | `refresh_dotaops_analytics` in `write_audit_log` nista izvršljiva brskalniškim vlogam | **RAZREŠENO — 06 / #145** |
 | G-10 | Import status/events lahko bere vsak authenticated; create/retry ni zanesljivo vezan na requesterja ali managed match/tournament | IDOR in cross-organizer import scope | **07 / #146** |
 | G-11 | Compare dovoljuje protected podatke za trenutna teammate-a brez omejitve na konkretni team/tournament context | Private all-history drugega playerja se lahko razkrije zaradi samega članstva | **07 / #146** |
 | G-12 | Steam cookie ima production-nevarne defaulte/fallback secret, ni server-side revocation; frontend logout ne pokliče tudi Steam logouta; CSRF je izklopljen | Seja lahko ostane veljavna, cookie mutacije in production konfiguracija niso fail-closed | **08 / #147** |
@@ -530,3 +530,56 @@ Backend skeniranje odvisnosti in SBOM (CycloneDX) za obe aplikaciji še nista vk
 - **Odjava.** `POST /api/auth/steam/logout` zapiše `jti` piškotka v `private.steam_session_revocations` (V49) do izteka piškotka, nato piškotek izbriše z istimi atributi. Filter ob vsaki zahtevi s piškotkom preveri preklic, zato kopija piškotka po odjavi dobi 401. Next.js pot `/api/steam/logout` zdaj pokliče backend, preden izbriše piškotek v brskalniku.
 - **Izvor zahtev (CSRF).** Pisanje (ne GET/HEAD/OPTIONS), ki ga overi Steam piškotek, mora imeti `Origin` s seznama `CORS_ALLOWED_ORIGIN_PATTERNS`; če brskalnik `Origin` izpusti, šteje izvor iz `Referer`. `Origin: null` in tuji izvori dobijo 403. Zahteve z `Authorization: Bearer` tega preverjanja ne potrebujejo, ker jih brskalnik ne pošlje sam. Next.js Steam proxy že sam zavrne pisanja z drugega izvora in posreduje `Origin` backendu.
 - **Omejevanje.** Števci `RequestRateLimiter` so v `private.rate_limit_counters` (en upsert na ključ in okno), ključ je obseg in uporabnik ali IP naslov. Vse instance backenda si delijo štetje; odgovor je povsod 429 `RATE_LIMITED`. IP naslov določi `ClientIpAddressResolver`: `X-Forwarded-For` šteje le od zaupanja vrednega proxyja. Števec se prišteje v transakciji klicatelja, zato zahteva, ki kasneje pade, svoj prispevek vrne; omejitve se preverijo pred drugim delom.
+
+## 19. Pravice brskalniških vlog v bazi (#145)
+
+Frontend Supabase uporablja le za prijavo in storage; vse strani berejo prek Springa, ki se poveže kot lastnik migracij. Spodnje pravice zato veljajo za vsakogar, ki ima javni anon ključ in kliče PostgREST neposredno. V50 jih nastavi, `DatabasePolicyIntegrationTest` pa ob vsakem buildu preveri, da se seznam ni spremenil.
+
+- **Funkcije.** Nobena funkcija v `private` ni izvršljiva za PUBLIC. RLS politike kličejo helperje kot vloga, ki poizveduje, zato ta potrebuje EXECUTE (ne USAGE na shemi, ker politika hrani funkcijo, ne imena):
+  - `anon` in `authenticated`: `can_read_tournament`, `can_read_match`, `can_read_match_game`, `can_read_registration`, `can_manage_tournament`, `is_team_captain`, `is_active_team_member`, `current_profile_id`;
+  - samo `authenticated`: `can_officiate_tournament`, `can_officiate_match`, `can_officiate_match_game`, `is_admin`, `is_organizer`, `storage_profile_avatar_owner`, `storage_team_asset_owner`.
+  Vsi so SECURITY DEFINER s fiksnim `search_path` in odgovorijo le da ali ne o klicatelju.
+- **Shema `private`.** Brskalniške vloge nimajo USAGE, zato funkcije ne morejo poklicati po imenu.
+- **Nove funkcije** po V50 privzeto niso izvršljive za PUBLIC, `anon` ali `authenticated`. Migracija, ki želi funkcijo ponuditi brskalniku, jo dodeli izrecno in jo doda v test.
+- **Tabele.** Brskalniške vloge nimajo TRUNCATE (ta obide RLS), REFERENCES ali TRIGGER; INSERT, UPDATE in DELETE je odvzel že V35. `anon` bere le javne stolpce: brez povezave na auth uporabnika, platformne vloge in časov sinhronizacije profila, ustvarjalca ekipe, opombe kapetana o manual playerju, nastavitev skupine, naročnika in napake uvoza. Nima dostopa do `notification_outbox`, `profile_external_accounts`, `team_join_requests`, `team_invitations`, `match_import_events` in `audit_log`.
+- **Članstva.** Nekdanji člani aktivne ekipe so javni (dopolnilo javne pogodbe 6. 12. 2026). Vrstice razpuščenih ekip ostanejo skrite.
+
+## 20. Varnostna matrika in regresijski testi (#149)
+
+Vsaka vrstica ima dovoljen in zavrnjen primer; zadnji stolpec pove, kateri test jo drži. `✓` pomeni dovoljeno, `✗` zavrnjeno (401 brez prijave, 403 s prijavo, 42501 v bazi), `lastno` pomeni dovoljeno le na lastnem objektu. Captain ni vloga, ampak zmožnost aktivnega člana na lastni ekipi; organizer je zmožnost na lastnih ali delegiranih turnirjih.
+
+### 20.1 API (Spring)
+
+| Vir | Neprijavljen | Player | Captain | Organizer | Admin | Test |
+|---|---|---|---|---|---|---|
+| Javni turnirji, ekipe, statistika, igre | ✓ | ✓ | ✓ | ✓ | ✓ | `SecurityMatrixApiIntegrationTest`, `PublicTournamentOverviewIntegrationTest`, `PublicGamesIntegrationTest` |
+| Lasten profil, obvestila, nadzorna plošča | ✗ | lastno | lastno | lastno | lastno | `SecurityMatrixApiIntegrationTest` |
+| Polja profila (vloga, Steam, OpenDota) | ✗ | ✗ | ✗ | ✗ | ✗ | `SecurityMatrixApiIntegrationTest.aProfileUpdateCannotRaiseTheRoleOrSetTheSteamId` |
+| Urejanje ekipe, vabila, člani | ✗ | ✗ | lastno | ✗ | ✓ | `SecurityMatrixApiIntegrationTest`, `TeamRosterApiIntegrationTest` |
+| Upravljanje turnirja, prijave, osebje | ✗ | ✗ | ✗ | lastno | ✓ | `SecurityMatrixApiIntegrationTest`, `RegistrationReviewConcurrencyIntegrationTest` |
+| Tekme: urnik, začetek, rezultat | ✗ | ✗ | ✗ | lastno | ✓ | `SecurityMatrixApiIntegrationTest`, `MatchActionConcurrencyIntegrationTest` |
+| Povezovanje iger s tekmo | ✗ | ✗ | ✗ | lastno | ✓ | `LinkedMatchImportIntegrationTest.onlyManagersOfTheTournamentCanLinkGames` |
+| Uvoz lastnih iger | ✗ | lastno | lastno | lastno | lastno | `OwnMatchImportIntegrationTest` |
+| Osebna analitika | ✗ | lastno | lastno | lastno | lastno | `PersonalAnalyticsIntegrationTest` |
+| Analitika ekipe in primerjava | ✗ | član ekipe | član ekipe | član ekipe | ✓ | `AnalyticsComparisonIntegrationTest`, `TeamAnalyticsIntegrationTest` |
+| Revizijski dnevnik, osvežitev analitike | ✗ | ✗ | ✗ | ✗ | ✓ | `SecurityMatrixApiIntegrationTest` |
+| Steam seja: odjava prekliče piškotek, tuj izvor, ponarejen `X-Forwarded-For`, skupno štetje | – | ✓ / ✗ | ✓ / ✗ | ✓ / ✗ | ✓ / ✗ | `SteamSessionSecurityIntegrationTest` |
+
+### 20.2 Baza (Supabase vloge `anon` in `authenticated`)
+
+| Vir | anon | authenticated | Test |
+|---|---|---|---|
+| INSERT, UPDATE, DELETE na katerikoli tabeli v `public` in `private` | ✗ | ✗ | `SecurityMatrixDatabaseIntegrationTest.browserRolesCannotWriteAnyTable` |
+| RLS vklopljen na vsaki tabeli v `public` | – | – | `SecurityMatrixDatabaseIntegrationTest.everyPublicTableHasRowLevelSecurity` |
+| Tabele v `private` | ✗ | ✗ | `SecurityMatrixDatabaseIntegrationTest.browserRolesCannotReadPrivateTables` |
+| Javni stolpci profilov, ekip, turnirjev, tekem | ✓ | ✓ | `DatabasePolicyIntegrationTest.anonReadsOnlyTheDocumentedTablesAndColumns`, `SecurityMatrixDatabaseIntegrationTest.signedInUsersDoNotReadPrivateColumns` |
+| Zasebni stolpci (povezava na auth, vloga, opombe, kontakt, nastavitve) | ✗ | ✗ | isto |
+| Obvestila, zunanji računi, vabila | ✗ | lastno | `SecurityMatrixDatabaseIntegrationTest.aPlayerReadsOnlyTheirOwnPrivateRows` |
+| Osnutki in zasebni turnirji | ✗ | organizator, admin, prijavljeni kapetan | `PublicTournamentLifecycleDatabaseIntegrationTest`, `RoleCapabilityPolicyIntegrationTest` |
+| Revizijski dnevnik | ✗ | admin | `DatabasePolicyIntegrationTest.onlyAdminCanReadAuditLogThroughAuthenticatedRole` |
+| Viewi in materializirani viewi | ✗ | ✗ | `DatabasePolicyIntegrationTest.browserRolesHaveNoPrivilegesOnViews` |
+| Funkcije v `private` | le RLS helperji (§19) | le RLS helperji (§19) | `DatabasePolicyIntegrationTest.browserRolesExecuteOnlyTheDocumentedPolicyHelpers`, `browserRolesCannotCallPrivateFunctions` |
+| SECURITY DEFINER brez `search_path`, nova funkcija z EXECUTE za PUBLIC | ✗ | ✗ | `DatabasePolicyIntegrationTest` |
+
+Vsi testi tečejo v `backend-ci.yml` (korak »Run Postgres integration tests«) na sveže migrirani bazi Postgres 16 brez produkcijskih podatkov. Ponovno odprta neposredna mutacija, nov grant ali izgubljeno preverjanje lastništva podre CI. Da je ta CI obvezen pogoj za merge v `development` in `main`, je nastavitev zaščite vej na GitHubu.
+
