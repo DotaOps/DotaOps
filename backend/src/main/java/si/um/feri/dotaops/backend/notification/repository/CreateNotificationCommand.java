@@ -14,6 +14,7 @@ public record CreateNotificationCommand(
         String title,
         String message,
         Map<String, Object> payload,
-        OffsetDateTime nextAttemptAt
+        OffsetDateTime nextAttemptAt,
+        String eventKey
 ) {
 }
