@@ -50,6 +50,16 @@ public class HeroRepository {
                 .findFirst();
     }
 
+    public int linkPreviouslyImportedHeroes() {
+        return jdbcTemplate.update(
+                """
+                update public.match_players mp
+                set hero_id = h.id, updated_at = now()
+                from public.heroes h
+                where mp.hero_id is null and mp.dota_hero_id = h.dota_hero_id
+                """);
+    }
+
     public Hero upsert(HeroUpsertCommand command) {
         return jdbcTemplate.queryForObject(
                 """

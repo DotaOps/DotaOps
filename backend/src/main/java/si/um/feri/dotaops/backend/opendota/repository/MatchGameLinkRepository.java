@@ -65,12 +65,20 @@ public class MatchGameLinkRepository {
                 .findFirst();
     }
 
-    public int nextGameNumber(UUID matchId) {
+    public int nextGameNumber(UUID matchId, int bestOf) {
         Integer next = jdbcTemplate.queryForObject(
-                "select coalesce(max(game_number), 0) + 1 from public.match_games where match_id = ?",
+                """
+                select min(slot.game_number)
+                from generate_series(1, ?) as slot(game_number)
+                where not exists (
+                  select 1 from public.match_games mg
+                  where mg.match_id = ? and mg.game_number = slot.game_number and mg.dota_match_id is not null
+                )
+                """,
                 Integer.class,
+                bestOf,
                 matchId);
-        return next == null ? 1 : next;
+        return next == null ? bestOf + 1 : next;
     }
 
     public UUID insertGame(UUID matchId, int gameNumber, String dotaMatchId) {

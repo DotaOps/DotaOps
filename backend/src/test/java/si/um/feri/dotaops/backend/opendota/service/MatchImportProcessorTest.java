@@ -168,6 +168,32 @@ class MatchImportProcessorTest {
     }
 
     @Test
+    void restartedWorkerProcessesTheSameImportAfterTheProviderRetryDelay() throws Exception {
+        MatchImportWorkerProperties workerProperties = new MatchImportWorkerProperties(
+                true, null, 1, Duration.ofMinutes(2), 3, Duration.ofSeconds(30), Duration.ofMinutes(5), Duration.ZERO);
+        ClaimedMatchImport initial = claimed(null, null, 1);
+        ClaimedMatchImport recovery = new ClaimedMatchImport(initial.matchImport(), UUID.randomUUID(), 2);
+        when(repository.claimNext(workerProperties.lease(), 3)).thenReturn(Optional.of(initial), Optional.of(recovery));
+        when(payloadSource.fetch(Long.parseLong(DOTA_MATCH_ID)))
+                .thenThrow(new OpenDotaClientException(OpenDotaErrorCode.RATE_LIMITED, "Rate limited.", null, Duration.ofMinutes(4)))
+                .thenReturn(fetched(rawMatch(null, null)));
+        when(repository.completeClaim(eq(IMPORT_ID), eq(recovery.claimToken()), any(), isNull(), any()))
+                .thenReturn(Optional.of(matchImport(MatchImportStatus.READY, null, null)));
+
+        new MatchImportWorker(processor, workerProperties).poll();
+        verify(repository).retryClaimLater(IMPORT_ID, CLAIM, OpenDotaErrorCode.RATE_LIMITED, "Rate limited.", Duration.ofMinutes(4));
+        verify(analyticsRefreshService, never()).requestRefreshAfterSuccessfulImport(anyString());
+
+        MatchImportProcessor restarted = new MatchImportProcessor(repository, linkedGameRepository, payloadSource,
+                new OpenDotaMatchNormalizationService(objectMapper), new GameSideResolver(), new RawRetentionPolicy(false),
+                analyticsRefreshService, workerProperties);
+        new MatchImportWorker(restarted, workerProperties).poll();
+
+        verify(repository).completeClaim(eq(IMPORT_ID), eq(recovery.claimToken()), any(), isNull(), any());
+        verify(analyticsRefreshService).requestRefreshAfterSuccessfulImport(DOTA_MATCH_ID);
+    }
+
+    @Test
     void importStaysReadyWhenAnalyticsRefreshSchedulingFails() throws Exception {
         when(payloadSource.fetch(Long.parseLong(DOTA_MATCH_ID))).thenReturn(fetched(rawMatch(null, null)));
         when(repository.completeClaim(any(), any(), any(), any(), any()))
@@ -184,7 +210,7 @@ class MatchImportProcessorTest {
 
     @Test
     void processDueImportsFailsAbandonedClaimsThenDrainsUpToTheBatchSize() throws Exception {
-        when(repository.claimNext(Duration.ofMinutes(2)))
+        when(repository.claimNext(Duration.ofMinutes(2), 3))
                 .thenReturn(Optional.of(claimed(null, null, 1)))
                 .thenReturn(Optional.of(claimed(null, null, 1)))
                 .thenReturn(Optional.empty());
@@ -195,12 +221,12 @@ class MatchImportProcessorTest {
         assertThat(processor.processDueImports(5)).isEqualTo(2);
         verify(repository).failAbandoned(3);
         verify(repository).failMalformed();
-        verify(repository, times(3)).claimNext(Duration.ofMinutes(2));
+        verify(repository, times(3)).claimNext(Duration.ofMinutes(2), 3);
     }
 
     @Test
     void anUnexpectedFailureInOneImportDoesNotStopTheBatch() throws Exception {
-        when(repository.claimNext(Duration.ofMinutes(2)))
+        when(repository.claimNext(Duration.ofMinutes(2), 3))
                 .thenReturn(Optional.of(claimed(null, null, 1)))
                 .thenReturn(Optional.of(claimed(null, null, 1)))
                 .thenReturn(Optional.empty());

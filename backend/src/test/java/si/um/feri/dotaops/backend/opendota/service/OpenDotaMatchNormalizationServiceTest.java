@@ -8,6 +8,7 @@ import org.junit.jupiter.api.Test;
 import si.um.feri.dotaops.backend.opendota.domain.OpenDotaRawMatchResponse;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class OpenDotaMatchNormalizationServiceTest {
 
@@ -74,7 +75,7 @@ class OpenDotaMatchNormalizationServiceTest {
     }
 
     @Test
-    void missingAccountIdAndUnknownSlotDoNotAbortNormalization() throws Exception {
+    void missingAndAnonymousAccountsRetainTheirSlots() throws Exception {
         OpenDotaRawMatchResponse rawMatch = rawMatch("""
                 {
                   "match_id": 7894561230,
@@ -82,7 +83,7 @@ class OpenDotaMatchNormalizationServiceTest {
                   "radiant_win": true,
                   "players": [
                     {"player_slot": 64, "hero_id": 1, "kills": -1, "deaths": 2, "assists": 3},
-                    {"player_slot": 200, "hero_id": 2, "kills": 4, "deaths": 5, "assists": 6}
+                    {"account_id": 4294967295, "player_slot": 200, "hero_id": 2, "kills": 4, "deaths": 5, "assists": 6}
                   ]
                 }
                 """);
@@ -93,7 +94,22 @@ class OpenDotaMatchNormalizationServiceTest {
         assertThat(normalized.players().getFirst().dotaAccountId()).isNull();
         assertThat(normalized.players().getFirst().teamSide()).isEqualTo("RADIANT");
         assertThat(normalized.players().getFirst().kills()).isZero();
+        assertThat(normalized.players().get(1).dotaAccountId()).isNull();
         assertThat(normalized.players().get(1).teamSide()).isEqualTo("DIRE");
+    }
+
+    @Test
+    void rejectsDuplicatePlayerSlotsBeforeStoringAnything() throws Exception {
+        OpenDotaRawMatchResponse rawMatch = rawMatch("""
+                {"match_id": 7894561230, "players": [
+                  {"player_slot": 128, "hero_id": 1},
+                  {"player_slot": 128, "hero_id": 2}
+                ]}
+                """);
+
+        assertThatThrownBy(() -> service.normalize("7894561230", rawMatch))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("player slots must be distinct");
     }
 
     private OpenDotaRawMatchResponse rawMatch(String json) throws Exception {
