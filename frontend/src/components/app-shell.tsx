@@ -300,7 +300,7 @@ export function AppShell({ children, initialProfile }: { children: ReactNode; in
   );
 }
 
-function AccessNotice({ action, detail, title }: { action: ReactNode; detail: string; title: string }) {
+function AccessNotice({ action, detail, title }: Readonly<{ action: ReactNode; detail: string; title: string }>) {
   return (
     <section className="route-access-panel">
       <h1>{title}</h1>
