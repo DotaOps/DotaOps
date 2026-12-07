@@ -325,10 +325,26 @@ class MigrationIntegrationTest extends PostgresIntegrationTestSupport {
                 "2 days",
                 "1 day");
 
-        new ResourceDatabasePopulator(
-                new ClassPathResource("db/migration/V30__backfill_team_captain_roster_membership.sql"))
-                .execute(jdbcTemplate.getDataSource());
+        // V30 runs over the whole database, as it did historically, before V46 existed. It runs in a transaction that
+        // is rolled back, without the V46 index, so it neither trips on nor changes other tests' rows.
+        inRolledBackTransaction(() -> {
+            jdbcTemplate.execute("drop index public.team_members_one_active_team_per_profile_idx");
+            new ResourceDatabasePopulator(
+                    new ClassPathResource("db/migration/V30__backfill_team_captain_roster_membership.sql"))
+                    .execute(jdbcTemplate.getDataSource());
+            assertCaptainBackfill(historicalCaptainProfileId, missingCaptainProfileId, historicalTeamId, missingTeamId,
+                    latestHistoricalMemberId);
+            return null;
+        });
+    }
 
+    private void assertCaptainBackfill(
+            UUID historicalCaptainProfileId,
+            UUID missingCaptainProfileId,
+            UUID historicalTeamId,
+            UUID missingTeamId,
+            UUID latestHistoricalMemberId
+    ) {
         List<UUID> reactivatedMemberIds = jdbcTemplate.queryForList(
                 """
                 select id
