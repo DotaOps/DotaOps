@@ -97,9 +97,12 @@ public class GameSideResolver {
             return new IdEvidence(knownSide.equals("R") ? known : other, false);
         }
 
-        // Neither team is identified. If both teams and both payload sides carry ids, this is the wrong game.
-        boolean allIdsPresent = aId != null && bId != null && radiantId != null && direId != null;
-        return allIdsPresent ? IdEvidence.CONFLICT : IdEvidence.NONE;
+        // A known id unmatched against a complete pair on the other side is enough to rule out the game.
+        boolean localPairComplete = aId != null && bId != null;
+        boolean providerPairComplete = radiantId != null && direId != null;
+        boolean incompatible = (localPairComplete && (radiantId != null || direId != null))
+                || (providerPairComplete && (aId != null || bId != null));
+        return incompatible ? IdEvidence.CONFLICT : IdEvidence.NONE;
     }
 
     private UUID rosterEvidence(Evidence evidence) {

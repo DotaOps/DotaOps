@@ -41,6 +41,8 @@ class GameSideResolverTest {
         assertFailure(resolve(team(A, 100L), team(B, 200L), null, 300L, 400L), OpenDotaErrorCode.SIDE_CONFLICT);
         // A is on Radiant, but Dire is a third team instead of B.
         assertFailure(resolve(team(A, 100L), team(B, 200L), null, 100L, 999L), OpenDotaErrorCode.SIDE_CONFLICT);
+        assertFailure(resolve(team(A, 100L), team(B, 200L), A, 300L, null), OpenDotaErrorCode.SIDE_CONFLICT);
+        assertFailure(resolve(team(A, 100L), team(B, null), A, 300L, 400L), OpenDotaErrorCode.SIDE_CONFLICT);
     }
 
     @Test
