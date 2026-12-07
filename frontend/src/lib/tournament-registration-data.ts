@@ -224,12 +224,20 @@ export async function reviewTournamentRegistration(
   tournamentId: string,
   registrationId: string,
   action: ReviewRegistrationAction,
-  seedNumber?: number | null
+  options: {
+    /** The status the organizer saw; the backend answers 409 STALE_STATE if it has changed since (#150). */
+    expectedStatus?: Exclude<RegistrationStatus, "checked-in">;
+    seedNumber?: number | null;
+  } = {}
 ) {
+  const { expectedStatus, seedNumber } = options;
   return mapTournamentRegistration(
     await postApiAuthenticated<unknown>(
       `/organizer/tournaments/${tournamentId}/registrations/${registrationId}/${action}`,
-      action === "approve" && seedNumber ? { seedNumber } : {}
+      {
+        ...(expectedStatus ? { expectedStatus } : {}),
+        ...(action === "approve" && seedNumber ? { seedNumber } : {})
+      }
     )
   );
 }

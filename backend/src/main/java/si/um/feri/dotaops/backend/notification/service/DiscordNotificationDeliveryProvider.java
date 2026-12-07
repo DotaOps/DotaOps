@@ -5,6 +5,7 @@ import org.springframework.stereotype.Component;
 import si.um.feri.dotaops.backend.notification.domain.NotificationChannel;
 import si.um.feri.dotaops.backend.notification.domain.NotificationOutbox;
 
+/** No discord transport exists yet (#176). A row on this channel fails for good instead of passing as delivered. */
 @Component
 public class DiscordNotificationDeliveryProvider implements NotificationDeliveryProvider {
 
@@ -15,6 +16,6 @@ public class DiscordNotificationDeliveryProvider implements NotificationDelivery
 
     @Override
     public void deliver(NotificationOutbox notification) {
-        // Placeholder for a future Discord transport integration.
+        throw NotificationDeliveryException.notConfigured("Discord");
     }
 }

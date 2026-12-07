@@ -43,6 +43,7 @@ public class AdminAuditLogService {
                     "check_in_opens_at", "check_in_closes_at", "published_at", "updated_at"),
             "public.tournament_registrations", Set.of(
                     "status", "seed_number", "reviewed_at", "checked_in_at", "updated_at"),
+            "public.tournament_staff", Set.of("tournament_id", "profile_id", "staff_role"),
             "public.matches", Set.of(
                     "stage_name", "round_name", "round_number", "series_number", "bracket_position", "best_of",
                     "status", "scheduled_at", "started_at", "finished_at", "team_a_id", "team_b_id",
@@ -63,6 +64,7 @@ public class AdminAuditLogService {
             "public.teams", "Team",
             "public.team_members", "Team member",
             "public.tournaments", "Tournament",
+            "public.tournament_staff", "Tournament staff",
             "public.tournament_registrations", "Tournament registration",
             "public.matches", "Match",
             "public.match_games", "Match game",

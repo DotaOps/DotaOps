@@ -56,8 +56,6 @@ const RANGE_LABELS: Record<AnalyticsRange, string> = {
 
 const RANGE_ORDER: readonly AnalyticsRange[] = ["all", "30d", "90d", "custom"];
 
-const DAY_MS = 86_400_000;
-
 function pad(value: number) {
   return String(value).padStart(2, "0");
 }
@@ -68,7 +66,8 @@ function localDateOf(instant: string | null, shiftDays = 0) {
     return "";
   }
 
-  const date = new Date(new Date(instant).getTime() + shiftDays * DAY_MS);
+  const date = new Date(instant);
+  date.setDate(date.getDate() + shiftDays);
   return Number.isNaN(date.getTime()) ? "" : `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 }
 

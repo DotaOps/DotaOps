@@ -42,7 +42,7 @@ Vloge niso implicitna hierarhija. **ORGANIZER** ne podeduje Player ali Captain p
 
 PLAYER in ORGANIZER sta dovoljeni uporabniški izbiri, vendar se ORGANIZER sme persistirati šele prek izrecnega, validiranega Spring Boot profile-provisioning requesta v avtenticirani seji. Signup metadata lahko prenese samo onboarding željo; samodejni DB/backend provisioning in frontend fallback ustvarita oziroma prikažeta PLAYER ter iz metadata ne dodelita globalne vloge. Trenutni email-confirmation signup brez takojšnje seje zato varno ostane PLAYER, dokler ločen post-confirm onboarding tok ponovno ne zbere izrecne izbire; ta UX follow-up ni authorization izjema. ADMIN se ne sme samodejno dodeliti iz browser inputa, JWT user metadata ali signup payload-a; dodeli se samo prek zaupanja vrednega, auditiranega administrativnega toka. Po provisioningu je avtoritativen vir vloge application profil v PostgreSQL, ne Supabase user metadata in ne frontend stanje.
 
-**REFEREE** in **ANALYST** nista vlogi niti aktivni capability DotaOps 1.0. Morebitne legacy enum vrednosti v tournament_staff ne podelijo 1.0 dovoljenj. GitHub nalogi #13 in #46 ostaneta zaprti oziroma deferred.
+**REFEREE** in **ANALYST** sta dodelitvi v `tournament_staff` za posamezen turnir. Dodelitev velja za profil z aplikacijsko vlogo ORGANIZER. Spring Boot preveri dodelitev pri vsaki zaščiteni operaciji.
 
 ## 3. Captain in object capabilities
 
@@ -287,10 +287,10 @@ Matrika je normativna. Kjer endpoint še ne obstaja, zamrzne njegov prihodnji au
 | Operacija | Unauthenticated | PLAYER | PLAYER + Captain | ORGANIZER | ADMIN |
 |---|---|---|---|---|---|
 | Public tournament view | DA — is_public in registration/published/live/finished | DA | DA | DA | DA |
-| Private/draft tournament view | NE | Samo dovoljen team/registration projection | Enako za lastno registrirano ekipo | DA — samo managed tournament | DA — globalni admin scope |
+| Private/draft tournament view | NE | Samo dovoljen team/registration projection | Enako za lastno registrirano ekipo | DA — upravljavec ali izrecno dodeljeni sodnik oziroma analitik | DA — globalni admin scope |
 | Create tournament | NE | NE | NE | DA — postane manager ustvarjenega turnirja | DA — eksplicitni admin tok |
 | Edit/publish/archive tournament | NE | NE | NE | DA — samo organizer ownership ali owner/organizer staff capability | DA — globalni override |
-| Tournament staff read/manage | NE | NE | NE | DA — samo managed tournament; 1.0 lahko podeli/odvzame le owner/organizer relationship po varnem backend workflowu | DA — globalni, auditirani override |
+| Tournament staff read/manage | NE | NE | NE | DA — za upravljani turnir lahko dodeli ali odvzame organizer, referee ali analyst; lastništvo je zaščiteno | DA — globalni, auditirani override |
 | Register team | NE | NE | DA — samo lastna ekipa, odprt registration lifecycle in veljaven roster | NE, ne sme impersonirati captain-a | DA — izjemni backend tok |
 | Cancel/withdraw registration | NE | NE | DA — samo lastna ekipa in dovoljen pred-lock lifecycle | NE; manager uporablja review/reject workflow | DA — izjemni backend tok |
 | Read own-team registration | NE | DA — kot aktiven član, sanitiziran team scope | DA — lastna ekipa, tudi captain-private kontaktni podatki | Samo če upravlja povezani turnir | DA |
@@ -299,9 +299,9 @@ Matrika je normativna. Kjer endpoint še ne obstaja, zamrzne njegov prihodnji au
 | Public groups/standings/bracket | DA — samo public lifecycle | DA | DA | DA | DA |
 | Manage groups/standings/bracket | NE | NE | NE | DA — samo managed tournament | DA |
 | Public match schedule/result | DA — samo public tournament lifecycle in minimalni DTO | DA | DA | DA | DA |
-| Schedule/start/cancel/result/finish match | NE | NE | NE | DA — samo match povezan z managed tournamentom | DA |
+| Schedule/start/cancel/result/finish match | NE | NE | NE | DA — samo pri upravljanem turnirju ali izrecni dodelitvi referee | DA |
 
-Tournament_staff **owner** in **organizer** sta object capabilities. Za ne-admin upravljanje mora biti actor hkrati globalni ORGANIZER. Referee/analyst vrednosti ne podelijo DotaOps 1.0 dovoljenj.
+Tournament_staff **owner** in **organizer** podelita upravljanje turnirja profilu z aplikacijsko vlogo ORGANIZER. Vloga referee dovoljuje delo s tekmami in pripadajočimi uvozi. Vloga analyst dovoljuje branje analitike dodeljenega turnirja. Dodelitve se beležijo v revizijski dnevnik. Omejitve neposrednih zapisov prek Supabase Data API iz V35 ostajajo v veljavi.
 
 ### 9.4 OpenDota in analytics
 
@@ -309,16 +309,16 @@ Tournament_staff **owner** in **organizer** sta object capabilities. Za ne-admin
 |---|---|---|---|---|---|
 | Hero catalog read | DA — public reference fields | DA | DA | DA | DA |
 | Personal/profile-anchored import create | NE | DA — samo za svoj profile context, kadar endpoint to podpira | Enako | NE | DA |
-| Tournament/match import create | NE | NE | NE samo zaradi Captain capabilityja | DA — samo povezan managed tournament/match | DA |
-| Import status/events | NE, razen posebej sanitiziran public match status | DA — samo self-requested/profile-anchored import | Enako; team scope sam ne razširi zgodovine | DA — samo managed tournament/match import | DA |
-| Import retry | NE | DA — samo svoj import in enak ali strožji scope kot create/read | Enako | DA — samo managed tournament/match import | DA |
+| Tournament/match import create | NE | NE | NE samo zaradi Captain capabilityja | DA — samo tekma upravljanega turnirja ali turnirja z dodelitvijo referee | DA |
+| Import status/events | NE, razen posebej sanitiziran public match status | DA — samo self-requested/profile-anchored import | Enako; team scope sam ne razširi zgodovine | DA — uvozi tekem upravljanega turnirja ali turnirja z dodelitvijo referee | DA |
+| Import retry | NE | DA — samo svoj import in enak ali strožji scope kot create/read | Enako | DA — uvozi tekem upravljanega turnirja ali turnirja z dodelitvijo referee | DA |
 | Raw import diagnostics/payload | NE | NE; dobi le sanitiziran status/error code | NE | NE; dobi le potrebni managed status | DA — operativni, auditiran scope |
 | Personal Analytics | NE | DA — self | DA — self | NE | Samo namenski, auditiran admin/support scope |
 | Hero Mastery | NE | DA — self/private | DA — self/private | NE | Samo namenski, auditiran admin/support scope |
 | Player Compare | Samo izrecno public podatki | DA — katerakoli dva igralca nad public turnirskimi igrami; soigralca dodatno nad igrami skupne ekipe | Enako; teammate relation ne odpre all-history | NE (od 6. 12. 2026) | DA — namenski auditiran scope |
 | Protected Team Analytics | NE | DA — active member svoje ekipe | DA — lastna ekipa | NE (od 6. 12. 2026) | DA |
 | Public Team Analytics | DA — agregati iz public-eligible tekem | DA | DA | DA | DA |
-| Tournament Analytics | DA — public endpoint/public lifecycle | DA — public | DA — public oziroma dovoljen registered-team projection | DA — samo public (private od 6. 12. 2026 ne) | DA |
+| Tournament Analytics | DA — public endpoint/public lifecycle | DA — public | DA — public oziroma dovoljen registered-team projection | DA — public ali z izrecno dodelitvijo analyst za izbrani turnir | DA |
 | Organizer Analytics | NE | NE | NE | NE (od 6. 12. 2026) | DA — globalni admin scope |
 | Public Analytics | DA — samo public lifecycle in privacy-approved source | DA | DA | DA | DA |
 | Analytics refresh/maintenance | NE | NE | NE | NE | DA — namenski backend/admin endpoint |
@@ -510,3 +510,23 @@ Ta dokument ne pušča odprte vloge, privacy razreda ali trust-boundary vprašan
 | **41 / #180 — Konsolidiraj in utrdi storage upload pipeline** | En signed upload/confirm/download lifecycle, content verification in orphan cleanup |
 
 Nobena follow-up naloga ne sme ponovno uvesti CAPTAIN kot globalne vloge, dodati REFEREE/ANALYST v DotaOps 1.0, spremeniti RLS v nadomestilo za Spring authorization ali razširiti neposredni Supabase allowlist brez izrecne spremembe tega canonical dokumenta.
+
+## 17. Ranljivosti odvisnosti (#148)
+
+- `frontend-ci.yml` po `npm ci` zažene `npm audit --omit=dev --audit-level=high`. Produkcijska odvisnost z ranljivostjo stopnje high ali critical ustavi CI.
+- Popravek ima prednost pred izjemo: najprej nadgradnja neposredne odvisnosti (npr. `next`, ki potegne `postcss`, `sharp` in druge), nato ciljna nadgradnja tranzitivne. Splošnih `overrides` ne uporabljamo.
+- Izjema je dovoljena le, če popravka še ni ali ranljiva pot v DotaOps ni dosegljiva. Vpiše se v spodnjo tabelo in v `.github/` ne utiša celotnega audita.
+
+| CVE / GHSA | Paket | Vpliv na DotaOps | Omilitev | Lastnik | Velja do |
+|---|---|---|---|---|---|
+| – | – | Trenutno ni izjem (7. 12. 2026: `npm audit --omit=dev` brez ranljivosti po nadgradnji na `next` 16.5.1). | – | – | – |
+
+Backend skeniranje odvisnosti in SBOM (CycloneDX) za obe aplikaciji še nista vključena; čakata na izbiro orodja (glej `docs/open-issues-plan.md`, Decisions for you).
+
+## 18. Steam seja, odjava, izvor zahtev in omejevanje (#147)
+
+- **Skrivnost seje.** `STEAM_SESSION_JWT_SECRET` nima več nadomestka v `SUPABASE_JWT_SECRET`. Ko Steam vrača na `https` naslov (produkcija), se backend ne zažene brez lastne skrivnosti (vsaj 32 bajtov, različna od Supabase skrivnosti) in brez `STEAM_SESSION_COOKIE_SECURE=true` (`SteamSessionSettingsCheck`). Lokalno, prek `http`, manjkajoča skrivnost le izklopi Steam prijavo z opozorilom.
+- **Piškotek.** Vedno `HttpOnly`, v produkciji `Secure`, `SameSite=Lax`. Lax je izbran, ker se brskalnik po Steam OpenID vrne na stran z navigacijo z drugega izvora (GET) in mora piškotek poslati; `Strict` bi uporabnika po prijavi prikazal kot neprijavljenega. Pred ponarejenimi pisanji ščiti preverjanje izvora spodaj, ne SameSite.
+- **Odjava.** `POST /api/auth/steam/logout` zapiše `jti` piškotka v `private.steam_session_revocations` (V49) do izteka piškotka, nato piškotek izbriše z istimi atributi. Filter ob vsaki zahtevi s piškotkom preveri preklic, zato kopija piškotka po odjavi dobi 401. Next.js pot `/api/steam/logout` zdaj pokliče backend, preden izbriše piškotek v brskalniku.
+- **Izvor zahtev (CSRF).** Pisanje (ne GET/HEAD/OPTIONS), ki ga overi Steam piškotek, mora imeti `Origin` s seznama `CORS_ALLOWED_ORIGIN_PATTERNS`; če brskalnik `Origin` izpusti, šteje izvor iz `Referer`. `Origin: null` in tuji izvori dobijo 403. Zahteve z `Authorization: Bearer` tega preverjanja ne potrebujejo, ker jih brskalnik ne pošlje sam. Next.js Steam proxy že sam zavrne pisanja z drugega izvora in posreduje `Origin` backendu.
+- **Omejevanje.** Števci `RequestRateLimiter` so v `private.rate_limit_counters` (en upsert na ključ in okno), ključ je obseg in uporabnik ali IP naslov. Vse instance backenda si delijo štetje; odgovor je povsod 429 `RATE_LIMITED`. IP naslov določi `ClientIpAddressResolver`: `X-Forwarded-For` šteje le od zaupanja vrednega proxyja. Števec se prišteje v transakciji klicatelja, zato zahteva, ki kasneje pade, svoj prispevek vrne; omejitve se preverijo pred drugim delom.

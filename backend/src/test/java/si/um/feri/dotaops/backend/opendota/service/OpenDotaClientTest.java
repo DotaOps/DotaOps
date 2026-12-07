@@ -334,6 +334,39 @@ class OpenDotaClientTest {
     }
 
     @Test
+    void longProviderRetryWindowIsReturnedToTheWorkerWithoutSleeping() {
+        RestClient.Builder builder = RestClient.builder();
+        MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
+        List<Duration> sleeps = new ArrayList<>();
+        OpenDotaClient client = client(properties(), builder, 3, sleeps);
+        server.expect(requestTo("https://api.opendota.com/api/matches/" + MATCH_ID))
+                .andExpect(method(GET))
+                .andRespond(withStatus(HttpStatus.TOO_MANY_REQUESTS).header("Retry-After", "240"));
+
+        assertThatThrownBy(() -> client.fetchMatch(MATCH_ID)).isInstanceOfSatisfying(
+                OpenDotaClientException.class, failure -> {
+                    assertThat(failure.errorCode()).isEqualTo(OpenDotaErrorCode.RATE_LIMITED);
+                    assertThat(failure.retryAfter()).isEqualTo(Duration.ofMinutes(4));
+                });
+        assertThat(sleeps).isEmpty();
+        server.verify();
+    }
+
+    @Test
+    void matchPayloadMustBelongToTheRequestedGame() {
+        RestClient.Builder builder = RestClient.builder();
+        MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
+        OpenDotaClient client = client(properties(), builder, 2, new ArrayList<>());
+        server.expect(requestTo("https://api.opendota.com/api/matches/" + MATCH_ID))
+                .andRespond(withSuccess("{\"match_id\":" + (MATCH_ID + 1) + ",\"players\":[]}", MediaType.APPLICATION_JSON));
+
+        assertThatThrownBy(() -> client.fetchMatch(MATCH_ID)).isInstanceOfSatisfying(
+                OpenDotaClientException.class, failure -> assertThat(failure.errorCode())
+                        .isEqualTo(OpenDotaErrorCode.INVALID_PROVIDER_RESPONSE));
+        server.verify();
+    }
+
+    @Test
     void fetchMatchRetriesServerErrorsThenReturnsProviderUnavailable() {
         RestClient.Builder builder = RestClient.builder();
         MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();

@@ -3,7 +3,9 @@ package si.um.feri.dotaops.backend.tournament.repository;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.OffsetDateTime;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -12,6 +14,7 @@ import org.springframework.stereotype.Repository;
 
 import si.um.feri.dotaops.backend.tournament.domain.Tournament;
 import si.um.feri.dotaops.backend.tournament.domain.TournamentFormat;
+import si.um.feri.dotaops.backend.tournament.domain.TournamentStaffRole;
 import si.um.feri.dotaops.backend.tournament.domain.TournamentStatus;
 import si.um.feri.dotaops.backend.tournament.mapper.TournamentSettingsMapper;
 
@@ -106,7 +109,7 @@ public class TournamentRepository {
                 .findFirst();
     }
 
-    public List<Tournament> findManageable(UUID profileId, boolean admin, String search, int size, long offset) {
+    public List<Tournament> findAccessible(UUID profileId, boolean admin, String search, int size, long offset) {
         String normalizedSearch = normalizeSearch(search);
 
         return jdbcTemplate.query(
@@ -119,7 +122,6 @@ public class TournamentRepository {
                       from public.tournament_staff ts
                       where ts.tournament_id = t.id
                         and ts.profile_id = ?
-                        and ts.staff_role in ('owner', 'organizer')
                     )
                   )
                   and (
@@ -143,7 +145,7 @@ public class TournamentRepository {
                 offset);
     }
 
-    public long countManageable(UUID profileId, boolean admin, String search) {
+    public long countAccessible(UUID profileId, boolean admin, String search) {
         String normalizedSearch = normalizeSearch(search);
         Long count = jdbcTemplate.queryForObject(
                 """
@@ -157,7 +159,6 @@ public class TournamentRepository {
                       from public.tournament_staff ts
                       where ts.tournament_id = t.id
                         and ts.profile_id = ?
-                        and ts.staff_role in ('owner', 'organizer')
                     )
                   )
                   and (
@@ -217,6 +218,41 @@ public class TournamentRepository {
                 profileId);
 
         return Boolean.TRUE.equals(canManage);
+    }
+
+    public Map<UUID, TournamentStaffRole> findStaffRoles(UUID profileId, List<UUID> tournamentIds) {
+        if (tournamentIds.isEmpty()) return Map.of();
+        return jdbcTemplate.query(
+                """
+                select tournament_id, staff_role::text
+                from public.tournament_staff
+                where profile_id = ? and tournament_id = any (?)
+                """,
+                statement -> {
+                    statement.setObject(1, profileId);
+                    statement.setArray(2, statement.getConnection().createArrayOf("uuid", tournamentIds.toArray()));
+                },
+                result -> {
+                    Map<UUID, TournamentStaffRole> roles = new HashMap<>();
+                    while (result.next()) {
+                        roles.put(result.getObject("tournament_id", UUID.class),
+                                TournamentStaffRole.fromDatabaseValue(result.getString("staff_role")));
+                    }
+                    return roles;
+                });
+    }
+
+    public boolean hasStaffRole(UUID tournamentId, UUID profileId, TournamentStaffRole role) {
+        return Boolean.TRUE.equals(jdbcTemplate.queryForObject(
+                """
+                select exists (
+                  select 1 from public.tournament_staff
+                  where tournament_id = ? and profile_id = ?
+                    and staff_role = cast(? as public.dotaops_tournament_staff_role)
+                )
+                """,
+                Boolean.class,
+                tournamentId, profileId, role.databaseValue()));
     }
 
     public void lockForUpdate(UUID tournamentId) {
@@ -404,6 +440,20 @@ public class TournamentRepository {
                         where id = ?
                         """ + returningTournamentSql(),
                         this::mapTournament,
+                        tournamentId)
+                .stream()
+                .findFirst();
+    }
+
+    public Optional<Tournament> finish(UUID tournamentId, OffsetDateTime finishedAt) {
+        return jdbcTemplate.query(
+                        """
+                        update public.tournaments
+                        set status = 'finished', ends_at = greatest(starts_at, ?), updated_at = now()
+                        where id = ?
+                        """ + returningTournamentSql(),
+                        this::mapTournament,
+                        finishedAt,
                         tournamentId)
                 .stream()
                 .findFirst();

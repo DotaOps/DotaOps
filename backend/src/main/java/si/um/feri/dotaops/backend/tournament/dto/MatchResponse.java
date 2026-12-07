@@ -33,6 +33,14 @@ public record MatchResponse(
 ) {
 
     public static MatchResponse from(TournamentMatch match) {
+        return from(match, true);
+    }
+
+    public static MatchResponse fromPublic(TournamentMatch match) {
+        return from(match, false);
+    }
+
+    private static MatchResponse from(TournamentMatch match, boolean includeCancellationReason) {
         return new MatchResponse(
                 match.id(),
                 match.tournamentId(),
@@ -51,7 +59,7 @@ public record MatchResponse(
                 match.startedAt(),
                 match.finishedAt(),
                 match.cancelledAt(),
-                match.cancellationReason(),
+                includeCancellationReason ? match.cancellationReason() : null,
                 match.roundNumber(),
                 match.bracketPosition(),
                 match.stageName(),

@@ -47,8 +47,7 @@ public class MatchImportService {
      */
     public MatchImportResponse importMatch(CreateMatchImportRequest request, String clientIp) {
         AuthenticatedActor actor = requireAdmin();
-        String dotaMatchId = normalizeDotaMatchId(request.dotaMatchId());
-        parseDotaMatchId(dotaMatchId);
+        String dotaMatchId = Long.toString(parseDotaMatchId(normalizeDotaMatchId(request.dotaMatchId())));
         UUID requestedBy = actor.requireProfileId();
 
         Optional<MatchImport> existing = matchImportRepository.findByDotaMatchId(dotaMatchId);
@@ -114,9 +113,13 @@ public class MatchImportService {
     @Transactional(readOnly = true)
     public MatchImportResponse getImportByDotaMatchId(String dotaMatchId) {
         String normalized = normalizeDotaMatchId(dotaMatchId);
+        String canonical = Long.toString(parseDotaMatchId(normalized));
         AuthenticatedActor actor = currentUserProvider.requireActor();
 
         return responseFrom(matchImportRepository.findByDotaMatchId(normalized)
+                .or(() -> canonical.equals(normalized)
+                        ? Optional.empty()
+                        : matchImportRepository.findByDotaMatchId(canonical))
                 .filter(matchImport -> canRead(actor, matchImport))
                 .orElseThrow(() -> new ResourceNotFoundException("Match import", "dotaMatchId", normalized)));
     }

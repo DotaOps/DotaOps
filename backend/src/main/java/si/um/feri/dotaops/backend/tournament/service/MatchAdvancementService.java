@@ -8,6 +8,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import si.um.feri.dotaops.backend.common.error.ConflictException;
+import si.um.feri.dotaops.backend.common.error.StaleStateException;
 import si.um.feri.dotaops.backend.tournament.domain.MatchAdvancementSlot;
 import si.um.feri.dotaops.backend.tournament.domain.MatchSlotSourceType;
 import si.um.feri.dotaops.backend.tournament.domain.MatchStatus;
@@ -67,6 +68,9 @@ public class MatchAdvancementService {
             UUID previousLoserTeamId,
             UUID actorProfileId
     ) {
+        if (!finishedMatch.tournamentId().equals(slot.tournamentId())) {
+            throw new ConflictException("Advancement can only update matches in the same tournament.");
+        }
         if (slot.sourceType() == MatchSlotSourceType.MANUAL && slot.slotTeamId() != null) {
             throw new ConflictException("Manual match slots cannot be overwritten by automatic advancement.");
         }
@@ -78,31 +82,34 @@ public class MatchAdvancementService {
 
         UUID previousAdvancedTeamId = advancingTeam(slot.sourceType(), previousWinnerTeamId, previousLoserTeamId);
         UUID currentTeamId = currentTeamId(slot);
-        boolean teamWouldChange = currentTeamId != null && !currentTeamId.equals(advancedTeamId);
-        boolean currentTeamCameFromPreviousResult = previousAdvancedTeamId != null
-                && previousAdvancedTeamId.equals(currentTeamId);
-
-        if (slot.locked()) {
-            throw new ConflictException("Automatic advancement cannot write to a locked match slot.");
-        }
-
-        if (teamWouldChange && !currentTeamCameFromPreviousResult) {
-            throw new ConflictException("Automatic advancement cannot overwrite a manually assigned match slot.");
-        }
-
-        if (teamWouldChange && slot.targetHasStartedOrResult()) {
-            throw new ConflictException(
-                    "Downstream match is already affected by the previous result; result change requires confirmation.");
-        }
-
         boolean slotNeedsUpdate = !Objects.equals(slot.slotTeamId(), advancedTeamId);
         boolean matchNeedsUpdate = !Objects.equals(slot.targetTeamId(), advancedTeamId);
         if (!slotNeedsUpdate && !matchNeedsUpdate) {
             return;
         }
 
-        advancementRepository.updateSlotTeam(slot.slotId(), advancedTeamId);
-        advancementRepository.updateTargetMatchTeam(slot.targetMatchId(), slot.slot(), advancedTeamId);
+        if (slot.locked()) {
+            throw new ConflictException("Automatic advancement cannot write to a locked match slot.");
+        }
+
+        if (wouldOverwriteAssignment(slot.slotTeamId(), previousAdvancedTeamId, advancedTeamId)
+                || wouldOverwriteAssignment(slot.targetTeamId(), previousAdvancedTeamId, advancedTeamId)) {
+            throw new ConflictException("Automatic advancement cannot overwrite a manually assigned match slot.");
+        }
+
+        if (slot.targetHasStartedOrResult()) {
+            throw new ConflictException("The downstream match has already started or closed. Its teams cannot be changed.");
+        }
+
+        // The writes repeat what was read as a condition. A row that no longer matches was changed outside the
+        // tournament lock; refusing rolls back the whole result (#152).
+        if (slotNeedsUpdate && !advancementRepository.updateSlotTeam(slot.slotId(), slot.slotTeamId(), advancedTeamId)) {
+            throw new StaleStateException("The next match's slot changed while this result was saved. Reload and try again.");
+        }
+        if (matchNeedsUpdate && !advancementRepository.updateTargetMatchTeam(
+                slot.targetMatchId(), slot.slot(), slot.targetTeamId(), advancedTeamId)) {
+            throw new StaleStateException("The next match changed while this result was saved. Reload and try again.");
+        }
         advancementRepository.insertAudit(new CreateMatchAdvancementAuditCommand(
                 finishedMatch.tournamentId(),
                 finishedMatch.id(),
@@ -114,6 +121,10 @@ public class MatchAdvancementService {
                 auditReason(slot.sourceType(), previousMatch, previousAdvancedTeamId, advancedTeamId),
                 auditMessage(finishedMatch.id(), slot, advancedTeamId),
                 actorProfileId));
+    }
+
+    private boolean wouldOverwriteAssignment(UUID current, UUID previous, UUID next) {
+        return current != null && !current.equals(previous) && !current.equals(next);
     }
 
     private UUID validateWinner(TournamentMatch match) {

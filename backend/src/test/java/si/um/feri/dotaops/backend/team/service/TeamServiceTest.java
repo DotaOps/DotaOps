@@ -14,6 +14,7 @@ import org.springframework.security.access.AccessDeniedException;
 import si.um.feri.dotaops.backend.auth.domain.AuthenticatedProfile;
 import si.um.feri.dotaops.backend.auth.domain.ProfileRole;
 import si.um.feri.dotaops.backend.auth.service.CurrentUserProvider;
+import si.um.feri.dotaops.backend.common.error.ActiveTeamConflictException;
 import si.um.feri.dotaops.backend.common.error.BadRequestException;
 import si.um.feri.dotaops.backend.common.error.ConflictException;
 import si.um.feri.dotaops.backend.storage.service.StoredImage;
@@ -237,8 +238,8 @@ class TeamServiceTest {
                 null,
                 null,
                 null)))
-                .isInstanceOf(ConflictException.class)
-                .hasMessage("Profile already belongs to an active team.");
+                .isInstanceOf(ActiveTeamConflictException.class)
+                .hasMessage("Profile already belongs to another active team.");
 
         verify(teamRepository, never()).create(any());
     }

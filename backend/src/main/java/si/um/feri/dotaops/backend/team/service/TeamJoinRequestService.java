@@ -11,6 +11,8 @@ import org.springframework.transaction.annotation.Transactional;
 import si.um.feri.dotaops.backend.auth.domain.AuthenticatedProfile;
 import si.um.feri.dotaops.backend.auth.domain.ProfileRole;
 import si.um.feri.dotaops.backend.auth.service.CurrentUserProvider;
+import si.um.feri.dotaops.backend.common.error.ActiveTeamConflictException;
+import si.um.feri.dotaops.backend.common.error.ApiException;
 import si.um.feri.dotaops.backend.common.error.BadRequestException;
 import si.um.feri.dotaops.backend.common.error.ResourceNotFoundException;
 import si.um.feri.dotaops.backend.team.domain.Team;
@@ -197,7 +199,7 @@ public class TeamJoinRequestService {
 
     private void ensureRequesterHasNoOtherActiveTeam(Team team, UUID requesterProfileId) {
         if (teamRepository.existsCurrentTeamForProfileExcluding(requesterProfileId, team.id())) {
-            throw new BadRequestException("Profile already belongs to another active team.");
+            throw new ActiveTeamConflictException();
         }
     }
 
@@ -250,7 +252,10 @@ public class TeamJoinRequestService {
         return new BadRequestException("Team join request data violates a database constraint.");
     }
 
-    private BadRequestException membershipConstraintException(DataIntegrityViolationException exception) {
+    private ApiException membershipConstraintException(DataIntegrityViolationException exception) {
+        if (ActiveTeamConflictException.isCausedBy(exception)) {
+            return new ActiveTeamConflictException();
+        }
         String message = exception.getMostSpecificCause().getMessage();
         if (message != null && message.contains("team_members_one_active_profile_per_team_idx")) {
             return new BadRequestException("Profile is already an active team member.");

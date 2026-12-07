@@ -17,7 +17,7 @@ import si.um.feri.dotaops.backend.tournament.domain.TournamentStatus;
 import si.um.feri.dotaops.backend.tournament.domain.Tournament;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatCode;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
@@ -49,13 +49,25 @@ class NotificationOutboxServiceTest {
     }
 
     @Test
-    void enqueueFailureIsSwallowed() {
+    void submittedNotificationCarriesAnEventKeyPerRegistration() {
+        service.createTeamApplicationSubmittedNotification(tournament(), registration());
+
+        ArgumentCaptor<CreateNotificationCommand> captor = ArgumentCaptor.forClass(CreateNotificationCommand.class);
+        verify(notificationOutboxWriter).enqueue(captor.capture());
+        assertThat(captor.getValue().eventKey())
+                .isEqualTo("team_application_submitted:registration:" + REGISTRATION_ID);
+    }
+
+    /** #156: a failed write is not swallowed, so the change it reports rolls back with it. */
+    @Test
+    void enqueueFailurePropagates() {
         doThrow(new IllegalStateException("database unavailable"))
                 .when(notificationOutboxWriter)
                 .enqueue(org.mockito.ArgumentMatchers.any(CreateNotificationCommand.class));
 
-        assertThatCode(() -> service.createTeamApplicationApprovedNotification(registration()))
-                .doesNotThrowAnyException();
+        assertThatThrownBy(() -> service.createTeamApplicationApprovedNotification(registration()))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessage("database unavailable");
     }
 
     private static Tournament tournament() {

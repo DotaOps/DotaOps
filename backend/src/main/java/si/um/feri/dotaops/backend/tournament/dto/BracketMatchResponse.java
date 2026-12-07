@@ -32,7 +32,7 @@ public record BracketMatchResponse(
         List<MatchSlotResponse> slots
 ) {
 
-    public static BracketMatchResponse from(BracketMatch match) {
+    public static BracketMatchResponse from(BracketMatch match, boolean includeCancellationReason) {
         return new BracketMatchResponse(
                 match.id(),
                 match.tournamentId(),
@@ -55,7 +55,7 @@ public record BracketMatchResponse(
                 match.startedAt(),
                 match.finishedAt(),
                 match.cancelledAt(),
-                match.cancellationReason(),
+                includeCancellationReason ? match.cancellationReason() : null,
                 match.slots().stream()
                         .map(MatchSlotResponse::from)
                         .toList());

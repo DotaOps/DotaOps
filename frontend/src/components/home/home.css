@@ -1,0 +1,674 @@
+/*
+ * The home page. Section order: the headline over a wall of hero portraits, the latest tournaments, the game pages,
+ * the moving mosaic of heroes, and the closing banner. Shared pieces (header, footer, button, rule, colours) are in
+ * components/public/public.css.
+ */
+
+/*
+ * A hero portrait is 256 pixels wide, so no tile is wider than that. The wall's tiles only grow past 208px on a
+ * screen so wide that its rows would otherwise end before the screen does.
+ */
+.lp-page {
+  --lp-wall-tile: max(clamp(124px, 11vw, 208px), 7.5vw);
+  --lp-mosaic-tile: clamp(132px, 11.5vw, 192px);
+}
+
+/* Section titles: a small muted line over a large one. */
+
+.lp-title {
+  font-family: var(--pb-display);
+  font-weight: 700;
+  line-height: 0.98;
+  text-transform: uppercase;
+  text-wrap: balance;
+}
+
+.lp-title span {
+  display: block;
+}
+
+.lp-title-small {
+  color: var(--pb-smoke);
+  font-size: clamp(1.5rem, 3.5vw, 3.5rem);
+  font-weight: 600;
+}
+
+/* Sized so that the longest one ("minute by minute") stays on one line from tablet width up. */
+.lp-title-big {
+  font-size: clamp(2.25rem, 7.6vw, 8rem);
+  letter-spacing: -0.01em;
+}
+
+/*
+ * A title that scroll-motion.tsx has taken hold of waits below its place, faded out, and comes in when it scrolls
+ * into view. Without the script, or with reduced motion, it has neither class and is simply there.
+ */
+.lp-fade {
+  opacity: 0;
+  transform: translateY(100px);
+  transition:
+    opacity 1.6s ease-out,
+    transform 1.6s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+.lp-fade.is-in {
+  opacity: 1;
+  transform: none;
+}
+
+.lp-lead {
+  max-width: 62ch;
+  color: var(--pb-bone);
+  font-size: clamp(1rem, 1.35vw, 1.25rem);
+  line-height: 1.6;
+  text-wrap: pretty;
+}
+
+/* A centered section: title, rule, text, button, each under the other. */
+
+/* One column as wide as the section: the mosaic is wider, and must not widen the column the title is centered in. */
+.lp-section {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
+  gap: clamp(22px, 2.6vw, 36px);
+  padding: clamp(88px, 13vw, 200px) var(--pb-gutter) 0;
+  text-align: center;
+}
+
+/* Headline over the wall */
+
+.lp-hero {
+  position: relative;
+  isolation: isolate;
+}
+
+.lp-wall {
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: -1;
+  height: clamp(620px, 100svh, 1040px);
+  overflow: hidden;
+}
+
+/* Dark where the headline sits, and fading to black before the tournament cards. */
+.lp-wall::after {
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(180deg, rgba(0, 0, 0, 0.86) 0%, transparent 24%, transparent 52%, var(--pb-black) 96%),
+    linear-gradient(90deg, rgba(0, 0, 0, 0.94) 0%, rgba(0, 0, 0, 0.72) 36%, rgba(0, 0, 0, 0.3) 100%);
+  content: "";
+}
+
+/* Flex centering, not grid: a row wider than its box then overflows on both sides instead of only to the right. */
+.lp-wall-tilt {
+  position: absolute;
+  inset: -16% -10%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transform: rotate(-5deg);
+}
+
+.lp-wall-drift {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
+/*
+ * A wall row holds its tiles twice and slides slowly from a quarter of its width to minus a quarter: one set's width,
+ * so the loop has no seam, and the row covers the screen the whole way. Scrolling speeds it up (scroll-motion.tsx).
+ */
+.lp-wall-row {
+  display: flex;
+  animation: lp-wall-slide 280s linear infinite;
+}
+
+.lp-wall-row:nth-child(even) {
+  animation-direction: reverse;
+}
+
+.lp-wall-row:nth-child(3n) {
+  animation-duration: 340s;
+}
+
+.lp-wall-set {
+  display: flex;
+  gap: 4px;
+  padding-right: 4px;
+}
+
+@keyframes lp-wall-slide {
+  from {
+    transform: translateX(25%);
+  }
+
+  to {
+    transform: translateX(-25%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lp-wall-row {
+    animation: none;
+  }
+}
+
+/* Every second row sits half a tile to the side, so the portraits do not line up in columns. */
+.lp-wall-row:nth-child(even) {
+  margin-left: calc(var(--lp-wall-tile) * -1);
+}
+
+.lp-wall-tile {
+  flex: none;
+  width: var(--lp-wall-tile);
+  aspect-ratio: 16 / 9;
+  background: var(--pb-coal);
+}
+
+.lp-wall-tile img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  filter: saturate(0.85) brightness(0.78);
+}
+
+.lp-hero-copy {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: clamp(18px, 2.2vw, 28px);
+  min-height: clamp(520px, 80svh, 840px);
+  padding: 120px var(--pb-gutter) 40px;
+}
+
+.lp-hero h1 {
+  font-family: var(--pb-display);
+  font-size: clamp(2.25rem, 5.3vw, 5rem);
+  font-weight: 700;
+  line-height: 1.04;
+  text-transform: uppercase;
+  text-wrap: balance;
+}
+
+.lp-hero h1 span {
+  display: block;
+}
+
+.lp-hero-source {
+  color: var(--pb-ash);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+/* Latest tournaments */
+
+.lp-latest {
+  padding: 0 var(--pb-gutter);
+}
+
+.lp-latest-head {
+  display: flex;
+  align-items: baseline;
+  gap: 22px;
+  margin-bottom: 18px;
+  font-size: 0.875rem;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+.lp-latest-head h2 {
+  font: inherit;
+  letter-spacing: inherit;
+}
+
+.lp-latest-head a {
+  color: var(--pb-ash);
+  font-weight: 600;
+  transition: color 120ms ease;
+}
+
+.lp-latest-head a:hover {
+  color: #fff;
+}
+
+.lp-cards {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(12px, 1.6vw, 24px);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.lp-card {
+  position: relative;
+  display: block;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border-bottom: 2px solid rgba(236, 230, 217, 0.3);
+  background: var(--pb-coal);
+  transition: border-color 160ms ease;
+}
+
+.lp-card:hover {
+  border-color: var(--pb-bone);
+}
+
+.lp-card-picture {
+  position: absolute;
+  inset: 0;
+}
+
+.lp-card-picture img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 400ms ease;
+}
+
+.lp-card:hover .lp-card-picture img {
+  transform: scale(1.04);
+}
+
+/* A borrowed hero portrait is smaller than the card: soften it so the enlargement does not show. */
+.lp-card-picture .lp-card-portrait {
+  filter: blur(1px) saturate(0.8) brightness(0.7);
+}
+
+.lp-card-text {
+  position: absolute;
+  inset: auto 0 0;
+  display: grid;
+  gap: 4px;
+  padding: 64px clamp(14px, 1.6vw, 22px) clamp(12px, 1.4vw, 18px);
+  background: linear-gradient(180deg, transparent, rgba(0, 0, 0, 0.9) 68%);
+}
+
+.lp-card-state {
+  justify-self: start;
+  margin-bottom: 4px;
+  padding: 3px 9px;
+  background: var(--pb-ember);
+  color: #fff;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.lp-card-date {
+  color: var(--pb-ash);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.lp-card-title {
+  font-size: clamp(1.0625rem, 1.7vw, 1.5rem);
+  font-weight: 700;
+  line-height: 1.2;
+  text-wrap: balance;
+}
+
+/* Every game, minute by minute */
+
+.lp-figures {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 28px 0;
+  margin: clamp(8px, 1.6vw, 24px) 0;
+}
+
+.lp-figures > div {
+  display: flex;
+  flex-direction: column-reverse;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 0 clamp(20px, 3.4vw, 56px);
+  border-left: 1px solid var(--pb-line);
+}
+
+.lp-figures > div:first-child {
+  border-left: 0;
+}
+
+.lp-figures dt {
+  color: var(--pb-ash);
+  font-size: 0.9375rem;
+}
+
+.lp-figures dd {
+  margin: 0;
+  font-family: var(--pb-display);
+  font-size: clamp(1.75rem, 3.1vw, 2.75rem);
+  font-weight: 600;
+  line-height: 1.1;
+}
+
+.lp-figure-team {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+}
+
+.lp-figure-team img {
+  width: 40px;
+  height: 40px;
+  object-fit: contain;
+}
+
+.lp-figure-team a {
+  border-bottom: 1px solid var(--pb-line);
+  transition: border-color 120ms ease;
+}
+
+.lp-figure-team a:hover {
+  border-color: var(--pb-bone);
+}
+
+/*
+ * Who gets picked: rows of every hero, sliding by themselves. A row holds its heroes twice, one set after the other,
+ * and slides by one set's width, so the loop has no seam. The rows keep moving under the pointer.
+ */
+
+.lp-mosaic {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: min(100%, 1280px);
+  margin-top: clamp(20px, 3vw, 44px);
+  /* Room for the tile under the pointer, which grows. */
+  padding: 16px 0;
+  overflow: hidden;
+}
+
+/* A single short row, standing still. */
+.lp-mosaic:not(.is-moving) {
+  align-items: center;
+}
+
+.lp-mosaic.is-moving {
+  mask-image: linear-gradient(90deg, transparent, #000 12%, #000 88%, transparent);
+}
+
+.lp-mosaic-row {
+  display: flex;
+  width: max-content;
+}
+
+/* The row under the pointer goes on top, so its grown tile covers the row below as well as the one above. */
+.lp-mosaic-row:hover {
+  position: relative;
+  z-index: 1;
+}
+
+/* The gap after the last tile belongs to the set: two sets are then exactly twice one. */
+.lp-mosaic-set {
+  display: flex;
+  gap: 4px;
+  margin: 0;
+  padding: 0 4px 0 0;
+  list-style: none;
+}
+
+/* The duration is set per row in the markup (public-homepage.tsx). */
+.is-moving .lp-mosaic-row {
+  animation: lp-mosaic-slide 130s linear infinite;
+}
+
+/*
+ * Every second row slides to the right. Its copy comes first in the markup, so the row starts one set to the left
+ * with its own heroes in view, like the other rows.
+ */
+.is-moving .lp-mosaic-row:nth-child(even) {
+  animation-direction: reverse;
+}
+
+@keyframes lp-mosaic-slide {
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+/*
+ * Keyboard: the rows go back to their start and stand still, so the browser can scroll the focused hero into view
+ * (a sliding row may have carried it out to the left, where nothing scrolls).
+ */
+.lp-mosaic:has(a:focus-visible) .lp-mosaic-row {
+  animation: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .lp-mosaic.is-moving:has(a:focus-visible) .lp-mosaic-row:nth-child(even) {
+    transform: translateX(-50%);
+  }
+}
+
+/* Reduced motion: one set per row, standing still; the mosaic scrolls sideways instead. */
+@media (prefers-reduced-motion: reduce) {
+  .lp-mosaic.is-moving {
+    overflow-x: auto;
+    mask-image: none;
+  }
+
+  .is-moving .lp-mosaic-row {
+    animation: none;
+  }
+
+  .lp-mosaic-copy {
+    display: none;
+  }
+}
+
+.lp-tile {
+  position: relative;
+  flex: none;
+  width: var(--lp-mosaic-tile);
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  background: var(--pb-coal);
+  transition:
+    transform 200ms ease-out,
+    box-shadow 200ms ease-out;
+}
+
+.lp-tile > a,
+.lp-tile > span {
+  display: block;
+  height: 100%;
+}
+
+.lp-tile-image {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.lp-tile-caption {
+  position: absolute;
+  inset: auto 0 0;
+  display: grid;
+  gap: 1px;
+  padding: 22px 10px 7px;
+  background: linear-gradient(180deg, transparent, rgba(0, 0, 0, 0.92));
+  font-size: 0.8125rem;
+  line-height: 1.3;
+  opacity: 0;
+  text-align: left;
+  transition: opacity 160ms ease;
+}
+
+.lp-tile-caption strong {
+  font-size: 0.9375rem;
+}
+
+.lp-tile-caption span {
+  color: var(--pb-ash);
+}
+
+/* A hero with a page grows out of its row under the pointer or the keyboard focus, and shows its name. */
+.lp-tile:has(> a:hover),
+.lp-tile:has(> a:focus-visible) {
+  z-index: 1;
+  box-shadow: 3px 3px 10px #000;
+  transform: scale(1.16);
+}
+
+.lp-tile > a:hover .lp-tile-caption,
+.lp-tile > a:focus-visible .lp-tile-caption {
+  opacity: 1;
+}
+
+.lp-tile > a:focus-visible {
+  outline-offset: -3px;
+}
+
+/* A device without hover has no way to reveal the caption, so it stays on. */
+@media (hover: none) {
+  .lp-tile-caption {
+    opacity: 1;
+  }
+}
+
+/* Bring your team */
+
+.lp-closing {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 0.9fr);
+  align-items: center;
+  gap: clamp(24px, 5vw, 80px);
+  margin-top: clamp(96px, 13vw, 200px);
+  padding: clamp(64px, 8vw, 120px) var(--pb-gutter);
+  overflow: hidden;
+  background: linear-gradient(100deg, #171512 0%, #0b0a09 62%);
+}
+
+.lp-closing-copy {
+  display: grid;
+  justify-items: start;
+  gap: clamp(20px, 2.2vw, 30px);
+}
+
+.lp-closing .lp-title-big {
+  font-size: clamp(2.25rem, 5.6vw, 5.75rem);
+}
+
+.lp-crests {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: clamp(14px, 2.2vw, 36px);
+  align-items: center;
+  justify-items: center;
+}
+
+/* Rows of logos alternate half a column sideways, like the portraits. */
+.lp-crest {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  aspect-ratio: 1;
+  opacity: 0.6;
+  filter: grayscale(1);
+}
+
+.lp-crest:nth-child(8n + 5),
+.lp-crest:nth-child(8n + 6),
+.lp-crest:nth-child(8n + 7),
+.lp-crest:nth-child(8n + 8) {
+  translate: 50% 0;
+}
+
+.lp-crest img {
+  width: min(100%, 120px);
+  height: auto;
+  max-height: 100%;
+  object-fit: contain;
+}
+
+@media (max-width: 1100px) {
+  /* A narrower screen needs fewer wall tiles in a row; the rest would only cost rendering. */
+  .lp-wall-tile:nth-child(n + 15) {
+    display: none;
+  }
+
+  /* Shorter sets, so less time per loop for the same speed. */
+  .lp-wall-row:nth-child(n) {
+    animation-duration: 200s;
+  }
+
+  .lp-cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  /* Three cards in two columns: the first spans both. */
+  .lp-cards > li:first-child:nth-last-child(3) {
+    grid-column: 1 / -1;
+  }
+
+  .lp-cards > li:first-child:nth-last-child(3) .lp-card {
+    aspect-ratio: 21 / 9;
+  }
+}
+
+@media (max-width: 760px) {
+  .lp-wall-tile:nth-child(n + 12) {
+    display: none;
+  }
+
+  .lp-hero-copy {
+    min-height: clamp(460px, 74svh, 640px);
+    padding-top: 132px;
+  }
+
+  .lp-cards {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .lp-cards > li:first-child:nth-last-child(3) .lp-card {
+    aspect-ratio: 16 / 9;
+  }
+
+  .lp-figures {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 28px 0;
+    width: 100%;
+  }
+
+  .lp-figures > div {
+    padding: 0 12px;
+  }
+
+  .lp-figures > div:nth-child(odd) {
+    border-left: 0;
+  }
+
+  .lp-closing {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .lp-crests {
+    order: -1;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 12px;
+  }
+
+  .lp-crest:nth-child(n) {
+    translate: none;
+  }
+}

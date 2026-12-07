@@ -103,6 +103,7 @@ export function StaffAnalytics() {
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [refreshResult, setRefreshResult] = useState<AnalyticsRefreshResult | null>(null);
   const [refreshError, setRefreshError] = useState<string | null>(null);
+  const [comparisonRefreshVersion, setComparisonRefreshVersion] = useState(0);
 
   const navigate = useCallback(
     (next: { filters?: AnalyticsUrlFilters; tab?: StaffAnalyticsTab }) => {
@@ -156,6 +157,8 @@ export function StaffAnalytics() {
       overview.reload();
     } else if (tab === "public") {
       publicAggregate.reload();
+    } else if (tab === "compare") {
+      setComparisonRefreshVersion((version) => version + 1);
     }
   }
 
@@ -191,6 +194,7 @@ export function StaffAnalytics() {
         activeTab={tab}
         analytics={overview.data}
         appliedFilters={appliedFilters}
+        comparisonRefreshVersion={comparisonRefreshVersion}
         isRefreshing={isRefreshing}
         onRefreshAnalytics={refreshAnalytics}
         onTournamentDrilldownChange={setTournamentDrilldown}
@@ -268,6 +272,7 @@ function OrganizerRoleAnalyticsPanel({
   activeTab,
   analytics,
   appliedFilters,
+  comparisonRefreshVersion,
   isRefreshing,
   onRefreshAnalytics,
   onTournamentDrilldownChange,
@@ -278,6 +283,7 @@ function OrganizerRoleAnalyticsPanel({
   /** Null outside the overview tab, which is the only one that reads it. */
   analytics: OrganizerAnalyticsResponse | null;
   appliedFilters: AnalyticsFilters;
+  comparisonRefreshVersion: number;
   isRefreshing: boolean;
   onRefreshAnalytics: () => Promise<void>;
   onTournamentDrilldownChange: (analytics: OrganizerTournamentAnalyticsResponse | null) => void;
@@ -296,7 +302,7 @@ function OrganizerRoleAnalyticsPanel({
 
   if (activeTab === "compare") {
     return tournamentDrilldown ? (
-      <TeamComparisonPanel appliedFilters={appliedFilters} analytics={tournamentDrilldown} />
+      <TeamComparisonPanel appliedFilters={appliedFilters} analytics={tournamentDrilldown} refreshVersion={comparisonRefreshVersion} />
     ) : (
       <section className="analytics-terminal-panel analytics-data-panel ops-panel">
         <SectionHeader
@@ -532,12 +538,34 @@ function OrganizerTournamentDrilldown({
   );
 }
 
+export function AssignedTournamentAnalytics({ tournamentId }: { tournamentId: string }) {
+  const data = useAnalyticsResource({
+    enabled: true,
+    errorMessage: analyticsErrorMessage,
+    key: tournamentId,
+    load: () => getOrganizerTournamentAnalytics(tournamentId)
+  });
+  if (data.status === "error") {
+    return <PanelError message={data.error ?? "Tournament analytics unavailable."} onRetry={data.reload} />;
+  }
+  if (!data.data) {
+    return <PanelLoading label="Loading tournament analytics" />;
+  }
+  return (
+    <div className="analytics-terminal real-analytics-dashboard an-staff">
+      <OrganizerTournamentAnalyticsView analytics={data.data} appliedFilters={{}} scoped />
+    </div>
+  );
+}
+
 function OrganizerTournamentAnalyticsView({
   analytics,
-  appliedFilters
+  appliedFilters,
+  scoped = false
 }: Readonly<{
   analytics: OrganizerTournamentAnalyticsResponse;
   appliedFilters: AnalyticsFilters;
+  scoped?: boolean;
 }>) {
   return (
     <div className="analytics-drilldown-results">
@@ -600,18 +628,20 @@ function OrganizerTournamentAnalyticsView({
         </div>
       </section>
 
-      <OrganizerTeamAnalytics analytics={analytics} appliedFilters={appliedFilters} />
-
-      <TeamComparisonPanel analytics={analytics} appliedFilters={appliedFilters} />
-
-      <section className="analytics-terminal-panel analytics-data-panel ops-panel">
-        <SectionHeader
-          eyebrow="Recent imports"
-          title="Import Job Signal"
-          description="Recent match import jobs linked to this tournament."
-        />
-        <RecentImportsList imports={analytics.recentImports} />
-      </section>
+      {!scoped ? (
+        <>
+          <OrganizerTeamAnalytics analytics={analytics} appliedFilters={appliedFilters} />
+          <TeamComparisonPanel analytics={analytics} appliedFilters={appliedFilters} />
+          <section className="analytics-terminal-panel analytics-data-panel ops-panel">
+            <SectionHeader
+              eyebrow="Recent imports"
+              title="Import Job Signal"
+              description="Recent match import jobs linked to this tournament."
+            />
+            <RecentImportsList imports={analytics.recentImports} />
+          </section>
+        </>
+      ) : null}
     </div>
   );
 }

@@ -19,6 +19,8 @@ import si.um.feri.dotaops.backend.auth.domain.AuthenticatedActor;
 import si.um.feri.dotaops.backend.auth.domain.ProfileRole;
 import si.um.feri.dotaops.backend.auth.service.CurrentUserProvider;
 import si.um.feri.dotaops.backend.auth.service.SupabasePrincipal;
+import si.um.feri.dotaops.backend.common.error.ActiveTeamConflictException;
+import si.um.feri.dotaops.backend.common.error.ApiException;
 import si.um.feri.dotaops.backend.common.error.BadRequestException;
 import si.um.feri.dotaops.backend.common.error.ResourceNotFoundException;
 import si.um.feri.dotaops.backend.common.security.DatabaseActorContext;
@@ -594,7 +596,7 @@ public class TeamRosterService {
 
     private void ensureNoOtherActiveTeam(UUID profileId, UUID targetTeamId) {
         if (teamRepository.existsCurrentTeamForProfileExcluding(profileId, targetTeamId)) {
-            throw new BadRequestException("Profile already belongs to another active team.");
+            throw new ActiveTeamConflictException();
         }
     }
 
@@ -693,7 +695,10 @@ public class TeamRosterService {
                 .orElse(null);
     }
 
-    private BadRequestException membershipConstraintException(DataIntegrityViolationException exception) {
+    private ApiException membershipConstraintException(DataIntegrityViolationException exception) {
+        if (ActiveTeamConflictException.isCausedBy(exception)) {
+            return new ActiveTeamConflictException();
+        }
         String message = exception.getMostSpecificCause().getMessage();
         if (message != null && message.contains("team_members_one_active_profile_per_team_idx")) {
             return new BadRequestException("Profile is already an active team member.");

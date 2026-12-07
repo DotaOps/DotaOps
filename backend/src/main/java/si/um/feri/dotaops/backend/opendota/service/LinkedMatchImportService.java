@@ -3,6 +3,7 @@ package si.um.feri.dotaops.backend.opendota.service;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -28,6 +29,7 @@ import si.um.feri.dotaops.backend.opendota.repository.MatchGameLinkRepository.Ga
 import si.um.feri.dotaops.backend.opendota.repository.MatchImportRepository;
 import si.um.feri.dotaops.backend.tournament.domain.MatchStatus;
 import si.um.feri.dotaops.backend.tournament.domain.TournamentMatch;
+import si.um.feri.dotaops.backend.tournament.domain.TournamentStaffRole;
 import si.um.feri.dotaops.backend.tournament.repository.MatchRepository;
 import si.um.feri.dotaops.backend.tournament.repository.TournamentRepository;
 
@@ -82,8 +84,7 @@ public class LinkedMatchImportService {
     @Transactional
     public LinkedMatchGame linkGame(UUID matchId, LinkGameCommand command, String clientIp) {
         AuthenticatedActor actor = currentUserProvider.requireActor();
-        TournamentMatch match = findMatch(matchId);
-        ensureCanManage(actor, match);
+        TournamentMatch match = lockManagedMatch(actor, matchId);
         ensureLinkable(match);
         String dotaMatchId = normalizeDotaMatchId(command.dotaMatchId());
         UUID radiantPick = validatePick(match, command.radiantTeamId());
@@ -93,12 +94,11 @@ public class LinkedMatchImportService {
         return link(match, dotaMatchId, command.gameNumber(), radiantPick, actor.requireProfileId());
     }
 
-    /** Links several games of one series in the order given, numbered after the games already linked. */
+    /** Links several games in the order given, using the lowest available game numbers. */
     @Transactional
     public List<LinkedMatchGame> linkSeries(UUID matchId, List<String> dotaMatchIds, String clientIp) {
         AuthenticatedActor actor = currentUserProvider.requireActor();
-        TournamentMatch match = findMatch(matchId);
-        ensureCanManage(actor, match);
+        TournamentMatch match = lockManagedMatch(actor, matchId);
         ensureLinkable(match);
         if (dotaMatchIds == null || dotaMatchIds.isEmpty()) {
             throw new BadRequestException("At least one Dota match id is required.");
@@ -117,6 +117,8 @@ public class LinkedMatchImportService {
 
         requestRateLimiter.checkMatchImport(actor.requireProfileId(), clientIp);
         databaseActorContext.apply(actor);
+        // Lock provider ids in a stable order even when two series submit overlapping sets.
+        normalized.stream().sorted().forEach(matchImportRepository::lockDotaMatchId);
         List<LinkedMatchGame> linked = new ArrayList<>();
         for (String dotaMatchId : normalized) {
             linked.add(link(match, dotaMatchId, null, null, actor.requireProfileId()));
@@ -133,6 +135,8 @@ public class LinkedMatchImportService {
     @Transactional
     public LinkedMatchGame linkTrusted(UUID matchId, String dotaMatchId, int gameNumber, UUID requestedBy) {
         TournamentMatch match = findMatch(matchId);
+        tournamentRepository.lockForUpdate(match.tournamentId());
+        match = findMatch(matchId);
         ensureLinkable(match);
         return link(match, normalizeDotaMatchId(dotaMatchId), gameNumber, null, requestedBy);
     }
@@ -144,24 +148,22 @@ public class LinkedMatchImportService {
     @Transactional
     public LinkedMatchGame pickSides(UUID matchId, int gameNumber, UUID radiantTeamId, String clientIp) {
         AuthenticatedActor actor = currentUserProvider.requireActor();
-        TournamentMatch match = findMatch(matchId);
-        ensureCanManage(actor, match);
+        TournamentMatch match = lockManagedMatch(actor, matchId);
+        ensureLinkable(match);
         if (radiantTeamId == null) {
             throw new BadRequestException("radiantTeamId is required.");
         }
 
         UUID radiant = validatePick(match, radiantTeamId);
         LinkedMatchGame game = findGame(matchId, gameNumber);
-        if (game.importState() != null && game.importState().status() == MatchImportStatus.PROCESSING) {
-            throw new ConflictException("This game is being imported right now. Try again in a moment.");
-        }
+        Optional<MatchImport> matchImport = lockGameImport(game);
 
         requestRateLimiter.checkMatchImport(actor.requireProfileId(), clientIp);
         databaseActorContext.apply(actor);
         linkRepository.setExplicitSides(game.gameId(), radiant, otherTeam(match, radiant));
-        if (game.importState() != null) {
+        if (matchImport.isPresent()) {
             matchImportRepository.requeue(
-                    game.importState().importId(),
+                    matchImport.orElseThrow().id(),
                     actor.requireProfileId(),
                     "Sides picked by the organizer; queued.");
         }
@@ -173,12 +175,9 @@ public class LinkedMatchImportService {
     @Transactional
     public void unlinkGame(UUID matchId, int gameNumber) {
         AuthenticatedActor actor = currentUserProvider.requireActor();
-        TournamentMatch match = findMatch(matchId);
-        ensureCanManage(actor, match);
+        lockManagedMatch(actor, matchId);
         LinkedMatchGame game = findGame(matchId, gameNumber);
-        if (game.importState() != null && game.importState().status() == MatchImportStatus.PROCESSING) {
-            throw new ConflictException("This game is being imported right now. Try again in a moment.");
-        }
+        lockGameImport(game);
 
         databaseActorContext.apply(actor);
         linkRepository.deleteGame(game.gameId());
@@ -186,11 +185,14 @@ public class LinkedMatchImportService {
 
     private LinkedMatchGame link(
             TournamentMatch match,
-            String dotaMatchId,
+            String requestedDotaMatchId,
             Integer requestedGameNumber,
             UUID radiantPick,
             UUID requestedBy
     ) {
+        matchImportRepository.lockDotaMatchId(requestedDotaMatchId);
+        Optional<MatchImport> existingImport = matchImportRepository.findByDotaMatchIdForUpdate(requestedDotaMatchId);
+        String dotaMatchId = existingImport.map(MatchImport::dotaMatchId).orElse(requestedDotaMatchId);
         Optional<GameOwner> owner = linkRepository.findGameByDotaMatchId(dotaMatchId);
         if (owner.isPresent() && owner.orElseThrow().matchId() != null) {
             GameOwner existing = owner.orElseThrow();
@@ -204,8 +206,9 @@ public class LinkedMatchImportService {
 
             throw new ConflictException("This OpenDota game is already linked as game %d.".formatted(existing.gameNumber()));
         }
+        ensureNotProcessing(existingImport);
 
-        int gameNumber = requestedGameNumber == null ? linkRepository.nextGameNumber(match.id()) : requestedGameNumber;
+        int gameNumber = requestedGameNumber == null ? linkRepository.nextGameNumber(match.id(), match.bestOf()) : requestedGameNumber;
         if (gameNumber < 1 || gameNumber > match.bestOf()) {
             throw new BadRequestException("Game number must be between 1 and %d for this series.".formatted(match.bestOf()));
         }
@@ -240,7 +243,6 @@ public class LinkedMatchImportService {
         }
 
         String message = "Linked as game %d; queued.".formatted(gameNumber);
-        Optional<MatchImport> existingImport = matchImportRepository.findByDotaMatchId(dotaMatchId);
         if (existingImport.isPresent()) {
             // Re-run so the players pick up this series' teams.
             matchImportRepository.requeue(existingImport.orElseThrow().id(), requestedBy, message);
@@ -249,6 +251,32 @@ public class LinkedMatchImportService {
         }
 
         return findGame(match.id(), gameNumber);
+    }
+
+    private TournamentMatch lockManagedMatch(AuthenticatedActor actor, UUID matchId) {
+        TournamentMatch match = findMatch(matchId);
+        ensureCanManage(actor, match);
+        tournamentRepository.lockForUpdate(match.tournamentId());
+        TournamentMatch lockedMatch = findMatch(matchId);
+        ensureCanManage(actor, lockedMatch);
+        return lockedMatch;
+    }
+
+    private Optional<MatchImport> lockGameImport(LinkedMatchGame game) {
+        if (game.dotaMatchId() == null) {
+            return Optional.empty();
+        }
+        matchImportRepository.lockDotaMatchId(game.dotaMatchId().replaceFirst("^0+(?=[0-9])", ""));
+        Optional<MatchImport> matchImport = matchImportRepository.findByDotaMatchIdForUpdate(game.dotaMatchId())
+                .filter(row -> Objects.equals(row.matchGameId(), game.gameId()));
+        ensureNotProcessing(matchImport);
+        return matchImport;
+    }
+
+    private static void ensureNotProcessing(Optional<MatchImport> matchImport) {
+        if (matchImport.map(MatchImport::status).orElse(null) == MatchImportStatus.PROCESSING) {
+            throw new ConflictException("This game is being imported right now. Try again in a moment.");
+        }
     }
 
     private TournamentMatch findMatch(UUID matchId) {
@@ -268,11 +296,12 @@ public class LinkedMatchImportService {
         }
 
         if (actor.role() == ProfileRole.ORGANIZER
-                && tournamentRepository.canManage(match.tournamentId(), profileId, false)) {
+                && (tournamentRepository.canManage(match.tournamentId(), profileId, false)
+                || tournamentRepository.hasStaffRole(match.tournamentId(), profileId, TournamentStaffRole.REFEREE))) {
             return;
         }
 
-        throw new AccessDeniedException("Only the tournament owner, tournament organizers, or admins can link games.");
+        throw new AccessDeniedException("Only tournament managers, assigned referees, or admins can link games.");
     }
 
     private static void ensureLinkable(TournamentMatch match) {
@@ -311,7 +340,7 @@ public class LinkedMatchImportService {
             throw new BadRequestException("Dota match id must be a positive number.");
         }
 
-        return normalized;
+        return Long.toString(Long.parseLong(normalized));
     }
 
     /**

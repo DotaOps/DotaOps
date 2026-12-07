@@ -1,5 +1,6 @@
 package si.um.feri.dotaops.backend.integration;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.util.Map;
 import java.util.UUID;
@@ -18,9 +19,11 @@ import org.springframework.context.annotation.Primary;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.TestPropertySource;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 import si.um.feri.dotaops.backend.auth.service.SupabaseJwtTestSupport;
+import si.um.feri.dotaops.backend.common.security.RequestRateLimiter;
 import si.um.feri.dotaops.backend.opendota.domain.ClaimedMatchImport;
 import si.um.feri.dotaops.backend.opendota.domain.FetchedMatchPayload;
 import si.um.feri.dotaops.backend.opendota.domain.PayloadProvenance;
@@ -70,6 +73,11 @@ class LinkedMatchImportIntegrationTest extends PostgresIntegrationTestSupport {
 
     @Autowired
     private StubPayloadSource payloads;
+
+    // Every test links games as the same organizer within seconds, which passes the per-user import limit.
+    // RequestRateLimiterTest covers the limit; this class tests linking.
+    @MockitoBean
+    private RequestRateLimiter requestRateLimiter;
 
     private UUID organizerProfileId;
     private UUID teamA;
@@ -282,6 +290,34 @@ class LinkedMatchImportIntegrationTest extends PostgresIntegrationTestSupport {
                 .andExpect(jsonPath("$.data.coverage.excluded.missingHero").value(1))
                 .andExpect(jsonPath("$.data.recentMatches[0].context").value("application"))
                 .andExpect(jsonPath("$.data.heroes.length()").value(0));
+    }
+
+    @Test
+    void aStandaloneGameCanBeLinkedOnlyAfterItsCurrentClaimFinishes() throws Exception {
+        String dotaMatchId = randomDotaMatchId();
+        MatchImport queued = matchImportRepository.createQueued(dotaMatchId, organizerProfileId);
+        UUID claimToken = UUID.randomUUID();
+        jdbcTemplate.update("""
+                update public.match_imports
+                set status = 'processing', claim_token = ?, attempt_count = 1,
+                    lease_expires_at = now() + interval '5 minutes'
+                where id = ?
+                """, claimToken, queued.id());
+        var link = post("/api/organizer/matches/" + matchId + "/games")
+                .header("Authorization", bearer(ORGANIZER_AUTH_USER_ID))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"dotaMatchId\":\"0" + dotaMatchId + "\"}");
+
+        mockMvc.perform(link).andExpect(status().isConflict());
+        assertThat(matchImportRepository.findById(queued.id()).orElseThrow().matchId()).isNull();
+
+        matchImportRepository.retryClaimLater(queued.id(), claimToken, OpenDotaErrorCode.PROVIDER_TIMEOUT,
+                "OpenDota timed out.", Duration.ofMinutes(1)).orElseThrow();
+        mockMvc.perform(link)
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.data.dotaMatchId").value(dotaMatchId))
+                .andExpect(jsonPath("$.data.matchImport.id").value(queued.id().toString()));
+        assertThat(matchImportRepository.findById(queued.id()).orElseThrow().matchId()).isEqualTo(matchId);
     }
 
     @Test

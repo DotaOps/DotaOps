@@ -6,6 +6,7 @@ import { useCallback, useEffect, useState } from "react";
 
 import { useCurrentUserProfile } from "@/components/current-user-profile-context";
 import { usePublicSeriesGames } from "@/components/tournaments/series-game-links";
+import { TournamentNotFound } from "@/components/tournaments/tournament-not-found";
 import {
   TournamentRegistration,
   registrationStatusLabel,
@@ -65,9 +66,11 @@ export function TournamentDetail({
   tournament: initialTournament
 }: TournamentDetailProps) {
   const shellProfile = useCurrentUserProfile();
-  const [latestTournament, setLatestTournament] = useState<{ baseline: Tournament; value: Tournament } | null>(null);
+  const [latestTournament, setLatestTournament] = useState<{ baseline: Tournament; value: Tournament | null } | null>(null);
   const [lastRefreshAt, setLastRefreshAt] = useState(0);
-  const tournament = latestTournament?.baseline === initialTournament ? latestTournament.value : initialTournament;
+  const lastPublicCheck = latestTournament?.baseline === initialTournament ? latestTournament : null;
+  const tournament = lastPublicCheck?.value ?? initialTournament;
+  const isUnavailable = lastPublicCheck?.value === null;
   const now = Math.max(lastRefreshAt, referenceTime);
   const registration = useTournamentRegistration(tournament, now, shellProfile, initialRegistration);
   const [groups, setGroups] = useState(initialGroups);
@@ -86,37 +89,42 @@ export function TournamentDetail({
   const tournamentId = tournament.id;
 
   const refresh = useCallback(async () => {
+    const currentTournament = await getPublicTournamentBySlug(initialTournament.slug);
+    setLatestTournament({ baseline: initialTournament, value: currentTournament });
+    if (!currentTournament || (currentTournament.status === "finished" && isClosed)) {
+      return;
+    }
+
     setLastRefreshAt(Date.now());
     setGamesRefresh((current) => current + 1);
-    const [groupsResult, bracketResult, matchesResult, tournamentResult] = await Promise.allSettled([
+    const [groupsResult, bracketResult, matchesResult] = await Promise.allSettled([
       getPublicGroupsStandingsData(tournamentId),
       getPublicTournamentBracket(tournamentId),
       getPublicTournamentMatches(tournamentId),
-      getPublicTournamentBySlug(initialTournament.slug),
       shouldReloadRegistration ? reloadRegistration() : Promise.resolve()
     ]);
 
     if (groupsResult.status === "fulfilled") setGroups(groupsResult.value);
     if (bracketResult.status === "fulfilled") setBracket(bracketResult.value);
     if (matchesResult.status === "fulfilled") setMatches(matchesResult.value);
-    if (tournamentResult.status === "fulfilled" && tournamentResult.value) {
-      setLatestTournament({ baseline: initialTournament, value: tournamentResult.value });
-    }
-
-    const failed = [groupsResult, bracketResult, matchesResult, tournamentResult].find((result) => result.status === "rejected");
+    const failed = [groupsResult, bracketResult, matchesResult].find((result) => result.status === "rejected");
 
     if (failed?.status === "rejected") {
       throw failed.reason;
     }
-  }, [initialTournament, reloadRegistration, shouldReloadRegistration, tournamentId]);
+  }, [initialTournament, isClosed, reloadRegistration, shouldReloadRegistration, tournamentId]);
 
   const live = useTournamentLiveRefresh({
-    enabled: !isClosed,
+    enabled: !isUnavailable,
     hiddenIntervalMs: 60_000,
-    intervalMs: 30_000,
+    intervalMs: isClosed ? 60_000 : 30_000,
     label: "public tournament",
     onRefresh: refresh
   });
+
+  if (isUnavailable) {
+    return <TournamentNotFound />;
+  }
 
   const tabs: Array<{ count: number; id: DetailTab; label: string }> = [
     { count: matches.length, id: "matches" as const, label: "Matches" },

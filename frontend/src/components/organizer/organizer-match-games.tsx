@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { FormEvent } from "react";
 
 import { formatWhen } from "@/components/organizer/organizer-shared";
@@ -19,7 +19,6 @@ import {
   needsSidePick,
   parseSeriesMatchIds,
   pickLinkedGameSides,
-  seriesGameNumbers,
   sideSourceText,
   unlinkMatchGame,
   type LinkedMatchGame
@@ -59,13 +58,19 @@ export function OrganizerMatchGames({ match }: { match: TournamentMatch }) {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
+  const loadVersion = useRef(0);
 
   const load = useCallback(async () => {
+    const version = ++loadVersion.current;
     try {
-      setGames(await listLinkedMatchGames(match.id));
+      const current = await listLinkedMatchGames(match.id);
+      if (version !== loadVersion.current) return;
+      setGames(current);
       setLoadError(null);
     } catch (caught) {
+      if (version !== loadVersion.current) return;
       setLoadError(linkedGameActionError(caught, "The games of this series couldn't be loaded."));
+      throw caught;
     }
   }, [match.id]);
 
@@ -75,7 +80,6 @@ export function OrganizerMatchGames({ match }: { match: TournamentMatch }) {
 
   const linked = useMemo(() => (games ?? []).filter((game) => game.dotaMatchId), [games]);
   const free = useMemo(() => freeGameNumbers(games ?? [], match.bestOf), [games, match.bestOf]);
-  const seriesNumbers = useMemo(() => seriesGameNumbers(games ?? [], match.bestOf), [games, match.bestOf]);
   const hasActive = linked.some(isImportActive);
 
   useTournamentLiveRefresh({
@@ -83,9 +87,7 @@ export function OrganizerMatchGames({ match }: { match: TournamentMatch }) {
     hiddenIntervalMs: 60_000,
     intervalMs: 4_000,
     label: "linked match games",
-    onRefresh: async () => {
-      setGames(await listLinkedMatchGames(match.id));
-    }
+    onRefresh: load
   });
 
   /** Runs one mutation; returns true when it succeeded. The list is reloaded either way. */
@@ -100,7 +102,7 @@ export function OrganizerMatchGames({ match }: { match: TournamentMatch }) {
       setActionError(linkedGameActionError(caught, fallback));
       return false;
     } finally {
-      await load();
+      await load().catch(() => undefined);
       setBusy(null);
     }
   }
@@ -119,7 +121,7 @@ export function OrganizerMatchGames({ match }: { match: TournamentMatch }) {
       {loadError ? (
         <p className="ui-alert ui-alert-error" role="alert">
           {loadError}{" "}
-          <button className="ui-button ui-button-quiet ui-button-sm" onClick={() => void load()} type="button">
+          <button className="ui-button ui-button-quiet ui-button-sm" onClick={() => void load().catch(() => undefined)} type="button">
             Try again
           </button>
         </p>
@@ -157,7 +159,6 @@ export function OrganizerMatchGames({ match }: { match: TournamentMatch }) {
           busy={busy !== null}
           freeGames={free}
           match={match}
-          seriesNumbers={seriesNumbers}
           onLinkGame={(input) => run("link", () => linkMatchGame(match.id, input), "The game couldn't be linked.")}
           onLinkSeries={(ids) => run("link", () => linkMatchSeries(match.id, ids), "The games couldn't be linked.")}
         />
@@ -300,15 +301,13 @@ function LinkForm({
   freeGames,
   match,
   onLinkGame,
-  onLinkSeries,
-  seriesNumbers
+  onLinkSeries
 }: {
   busy: boolean;
   freeGames: number[];
   match: TournamentMatch;
   onLinkGame: (input: { dotaMatchId: string; gameNumber: number; radiantTeamId?: string }) => Promise<boolean>;
   onLinkSeries: (ids: string[]) => Promise<boolean>;
-  seriesNumbers: number[];
 }) {
   const [mode, setMode] = useState<LinkMode>("game");
   const [dotaMatchId, setDotaMatchId] = useState("");
@@ -316,10 +315,9 @@ function LinkForm({
   const [radiantTeamId, setRadiantTeamId] = useState("");
   const [seriesText, setSeriesText] = useState("");
   const idProblem = dotaMatchIdProblem(dotaMatchId);
-  const series = parseSeriesMatchIds(seriesText, seriesNumbers.length);
-  const canLinkSeries = seriesNumbers.length >= 2;
+  const series = parseSeriesMatchIds(seriesText, freeGames.length);
+  const canLinkSeries = freeGames.length >= 2;
   const formId = `org-link-${match.id}`;
-  // Always send a number: the backend's "next" is after the highest game and would skip a gap left by an unlink.
   // A picked number that got linked meanwhile falls back to the first free game.
   const chosenNumber = gameNumber && freeGames.includes(Number(gameNumber)) ? Number(gameNumber) : freeGames[0];
 
@@ -440,15 +438,15 @@ function LinkForm({
             disabled={busy}
             onChange={(event) => setSeriesText(event.target.value)}
             placeholder={"One match ID per line, in playing order\n7891234567\n7891239876"}
-            rows={Math.min(Math.max(seriesNumbers.length, 2), 4)}
+            rows={Math.min(Math.max(freeGames.length, 2), 4)}
             value={seriesText}
           />
           <div className="org-games-series-foot">
             <span className={series.error ? "org-field-error" : "ui-field-hint"} id={`${formId}-series-hint`}>
               {series.error ??
                 (series.ids.length > 0
-                  ? `Becomes ${series.ids.length === 1 ? `game ${seriesNumbers[0]}` : `games ${seriesNumbers.slice(0, series.ids.length).join(", ")}`}; sides are detected automatically.`
-                  : `They become games ${seriesNumbers.join(", ")} in that order. Sides are detected automatically.`)}
+                  ? `Becomes ${series.ids.length === 1 ? `game ${freeGames[0]}` : `games ${freeGames.slice(0, series.ids.length).join(", ")}`}; sides are detected automatically.`
+                  : `They become games ${freeGames.join(", ")} in that order. Sides are detected automatically.`)}
             </span>
             <button
               className="ui-button ui-button-primary ui-button-sm"

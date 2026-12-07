@@ -3,6 +3,7 @@ package si.um.feri.dotaops.backend.tournament.service;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -10,6 +11,7 @@ import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -23,16 +25,22 @@ import si.um.feri.dotaops.backend.common.error.ResourceNotFoundException;
 import si.um.feri.dotaops.backend.common.security.DatabaseActorContext;
 import si.um.feri.dotaops.backend.tournament.domain.BracketMatch;
 import si.um.feri.dotaops.backend.tournament.domain.BracketParticipant;
+import si.um.feri.dotaops.backend.tournament.domain.BracketMatchSlot;
+import si.um.feri.dotaops.backend.tournament.domain.GroupStanding;
 import si.um.feri.dotaops.backend.tournament.domain.MatchSlotName;
 import si.um.feri.dotaops.backend.tournament.domain.MatchSlotSourceType;
 import si.um.feri.dotaops.backend.tournament.domain.MatchStatus;
 import si.um.feri.dotaops.backend.tournament.domain.Tournament;
+import si.um.feri.dotaops.backend.tournament.domain.TournamentFormat;
+import si.um.feri.dotaops.backend.tournament.domain.TournamentStatus;
 import si.um.feri.dotaops.backend.tournament.domain.TournamentMatch;
 import si.um.feri.dotaops.backend.tournament.dto.BracketResponse;
 import si.um.feri.dotaops.backend.tournament.dto.GenerateBracketRequest;
 import si.um.feri.dotaops.backend.tournament.repository.CreateBracketMatchCommand;
 import si.um.feri.dotaops.backend.tournament.repository.CreateMatchSlotCommand;
 import si.um.feri.dotaops.backend.tournament.repository.TournamentBracketRepository;
+import si.um.feri.dotaops.backend.tournament.repository.TournamentGroupRepository;
+import si.um.feri.dotaops.backend.tournament.repository.MatchRepository;
 import si.um.feri.dotaops.backend.tournament.repository.TournamentRepository;
 
 @Service
@@ -41,9 +49,12 @@ public class TournamentBracketService {
     private static final String DEFAULT_STAGE_NAME = "Playoffs";
     private static final String BRACKET_TYPE = "single_elimination";
     private static final int MAX_STAGE_NAME_LENGTH = 80;
+    private static final int QUALIFIERS_PER_GROUP = 2;
 
     private final TournamentBracketRepository bracketRepository;
     private final TournamentRepository tournamentRepository;
+    private final TournamentGroupRepository groupRepository;
+    private final MatchRepository matchRepository;
     private final CurrentUserProvider currentUserProvider;
     private final DatabaseActorContext databaseActorContext;
     private final MatchAdvancementService matchAdvancementService;
@@ -51,12 +62,16 @@ public class TournamentBracketService {
     public TournamentBracketService(
             TournamentBracketRepository bracketRepository,
             TournamentRepository tournamentRepository,
+            TournamentGroupRepository groupRepository,
+            MatchRepository matchRepository,
             CurrentUserProvider currentUserProvider,
             DatabaseActorContext databaseActorContext,
             MatchAdvancementService matchAdvancementService
     ) {
         this.bracketRepository = bracketRepository;
         this.tournamentRepository = tournamentRepository;
+        this.groupRepository = groupRepository;
+        this.matchRepository = matchRepository;
         this.currentUserProvider = currentUserProvider;
         this.databaseActorContext = databaseActorContext;
         this.matchAdvancementService = matchAdvancementService;
@@ -67,40 +82,112 @@ public class TournamentBracketService {
         String stageName = normalizeStageName(request == null ? null : request.stageName());
         boolean forceRegenerate = request != null && Boolean.TRUE.equals(request.forceRegenerate());
         AuthenticatedActor actor = currentUserProvider.requireActor();
+        tournamentRepository.lockForUpdate(tournamentId);
         Tournament tournament = findTournament(tournamentId);
         ensureCanManage(actor, tournament.id());
-        databaseActorContext.apply(actor);
+        if (tournament.status() == TournamentStatus.FINISHED || tournament.status() == TournamentStatus.ARCHIVED) {
+            throw new ConflictException("Brackets cannot be generated after the tournament closes.");
+        }
+        if (tournament.format() == TournamentFormat.ROUND_ROBIN) {
+            throw new ConflictException("Round-robin tournaments use the group standings as their final result.");
+        }
+        if (tournament.format() == TournamentFormat.GROUPS_PLAYOFF && !DEFAULT_STAGE_NAME.equals(stageName)) {
+            throw new BadRequestException("Group-stage qualifiers must play in the Playoffs stage.");
+        }
 
-        if (bracketRepository.bracketExists(tournament.id(), stageName)) {
+        boolean alreadyGenerated = bracketRepository.bracketExists(tournament.id(), stageName);
+        if (alreadyGenerated) {
             if (!forceRegenerate) {
                 throw new ConflictException("Bracket already exists for this tournament stage.");
             }
 
             if (bracketRepository.hasBlockingMatchesForRegeneration(tournament.id(), stageName)) {
-                throw new ConflictException("Bracket cannot be regenerated after non-bye matches are live or finished.");
+                throw new ConflictException("Bracket cannot be regenerated after competition or linked imports have been recorded.");
             }
-
-            bracketRepository.deleteBracket(tournament.id(), stageName);
         }
 
-        List<SeededParticipant> participants = seededParticipants(bracketRepository.findApprovedParticipants(tournament.id()));
+        List<SeededParticipant> participants = seededParticipants(tournament.format() == TournamentFormat.GROUPS_PLAYOFF
+                ? playoffParticipants(tournament.id()) : bracketRepository.findApprovedParticipants(tournament.id()));
         if (participants.size() < 2) {
             throw new BadRequestException("Tournament must have at least 2 approved teams before generating a bracket.");
         }
 
+        databaseActorContext.apply(actor);
+        if (alreadyGenerated) {
+            bracketRepository.deleteBracket(tournament.id(), stageName);
+        }
         int bracketSize = nextPowerOfTwo(participants.size());
         Map<Integer, SeededParticipant> participantsBySeed = participants.stream()
                 .collect(Collectors.toMap(SeededParticipant::effectiveSeed, Function.identity()));
-        List<BracketMatch> generatedMatches = createMatches(
-                tournament,
-                stageName,
-                bracketSize,
-                participants.size(),
-                participantsBySeed);
+        List<BracketMatch> generatedMatches;
+        try {
+            generatedMatches = createMatches(
+                    tournament,
+                    stageName,
+                    bracketSize,
+                    participants.size(),
+                    participantsBySeed);
+        } catch (DataIntegrityViolationException exception) {
+            // V48's index refuses a second match at the same position: another request generated this stage.
+            if (isBracketPositionConflict(exception)) {
+                throw new ConflictException("Bracket already exists for this tournament stage.");
+            }
+            throw exception;
+        }
         advanceGeneratedByeMatches(generatedMatches, actor.profileId());
         generatedMatches = bracketRepository.findBracket(tournament.id(), stageName);
 
         return BracketResponse.from(tournament.id(), stageName, BRACKET_TYPE, bracketSize, generatedMatches);
+    }
+
+    void ensureGroupCorrectionPreservesPlayoffSeeds(UUID tournamentId) {
+        List<UUID> seededTeams = bracketRepository.findBracket(tournamentId, DEFAULT_STAGE_NAME).stream()
+                .filter(match -> match.roundNumber() == 1)
+                .flatMap(match -> match.slots().stream())
+                .filter(slot -> slot.sourceType() == MatchSlotSourceType.SEED && slot.seedNumber() != null)
+                .sorted(Comparator.comparingInt(BracketMatchSlot::seedNumber))
+                .map(BracketMatchSlot::teamId)
+                .toList();
+        if (!seededTeams.isEmpty()
+                && !seededTeams.equals(playoffParticipants(tournamentId).stream().map(BracketParticipant::teamId).toList())) {
+            throw new ConflictException("This correction would change the generated playoff seeds.");
+        }
+    }
+
+    private List<BracketParticipant> playoffParticipants(UUID tournamentId) {
+        var groups = groupRepository.findByTournamentId(tournamentId);
+        Map<UUID, Integer> groupOrder = groups.stream()
+                .collect(Collectors.toMap(group -> group.id(), group -> group.sortOrder()));
+        var groupMatches = matchRepository.findOrganizerByTournamentId(tournamentId).stream()
+                .filter(match -> groupOrder.containsKey(match.groupId()))
+                .toList();
+        if (groups.isEmpty()
+                || groupMatches.stream().anyMatch(match -> match.status() != MatchStatus.FINISHED && match.status() != MatchStatus.CANCELLED)
+                || groups.stream().anyMatch(group -> groupMatches.stream().noneMatch(
+                        match -> group.id().equals(match.groupId()) && match.status() == MatchStatus.FINISHED))) {
+            throw new ConflictException("Complete the group stage before generating the playoffs.");
+        }
+
+        Map<UUID, BracketParticipant> approved = bracketRepository.findApprovedParticipants(tournamentId).stream()
+                .collect(Collectors.toMap(BracketParticipant::teamId, Function.identity()));
+        var groupStandings = groupRepository.findOrganizerStandingsByTournamentId(tournamentId).stream()
+                .filter(standing -> approved.containsKey(standing.teamId()))
+                .collect(Collectors.groupingBy(GroupStanding::groupId));
+        if (groupStandings.values().stream().flatMap(List::stream).map(GroupStanding::teamId).distinct().count() != approved.size()) {
+            throw new ConflictException("Assign all active approved teams to groups before generating the playoffs.");
+        }
+        if (groups.stream().anyMatch(group -> groupStandings.getOrDefault(group.id(), List.of()).size() < QUALIFIERS_PER_GROUP)) {
+            throw new ConflictException("Each group must have at least two active approved teams to qualify.");
+        }
+
+        return groups.stream()
+                .flatMap(group -> groupStandings.get(group.id()).stream()
+                        .sorted(Comparator.comparingInt(GroupStanding::rank))
+                        .limit(QUALIFIERS_PER_GROUP))
+                .sorted(Comparator.comparingInt(GroupStanding::rank).thenComparingInt(standing -> groupOrder.get(standing.groupId())))
+                .map(standing -> approved.get(standing.teamId()))
+                .map(team -> new BracketParticipant(team.registrationId(), team.teamId(), team.teamName(), null, team.registeredAt()))
+                .toList();
     }
 
     @Transactional(readOnly = true)
@@ -111,7 +198,7 @@ public class TournamentBracketService {
         }
 
         List<BracketMatch> matches = bracketRepository.findBracket(tournamentId, stageName);
-        return BracketResponse.from(tournamentId, stageName, BRACKET_TYPE, inferBracketSize(matches), matches);
+        return BracketResponse.fromPublic(tournamentId, stageName, BRACKET_TYPE, inferBracketSize(matches), matches);
     }
 
     @Transactional(readOnly = true)
@@ -132,14 +219,12 @@ public class TournamentBracketService {
             int approvedTeamCount,
             Map<Integer, SeededParticipant> participantsBySeed
     ) {
-        List<BracketMatch> allMatches = new ArrayList<>();
         List<BracketMatch> previousRoundMatches = createFirstRoundMatches(
                 tournament,
                 stageName,
                 bracketSize,
                 approvedTeamCount,
                 participantsBySeed);
-        allMatches.addAll(previousRoundMatches);
 
         int roundNumber = 2;
         while (previousRoundMatches.size() > 1) {
@@ -166,7 +251,6 @@ public class TournamentBracketService {
                 roundMatches.add(match);
             }
 
-            allMatches.addAll(roundMatches);
             previousRoundMatches = roundMatches;
             roundNumber++;
         }
@@ -396,6 +480,11 @@ public class TournamentBracketService {
         }
 
         throw new AccessDeniedException("Only the tournament owner, tournament organizers, or admins can generate brackets.");
+    }
+
+    private static boolean isBracketPositionConflict(DataIntegrityViolationException exception) {
+        String message = exception.getMostSpecificCause().getMessage();
+        return message != null && message.contains("matches_bracket_position_idx");
     }
 
     private String normalizeStageName(String value) {

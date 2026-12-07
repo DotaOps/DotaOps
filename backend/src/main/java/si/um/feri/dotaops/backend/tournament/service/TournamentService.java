@@ -2,9 +2,12 @@ package si.um.feri.dotaops.backend.tournament.service;
 
 import java.text.Normalizer;
 import java.time.OffsetDateTime;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.PageImpl;
@@ -25,8 +28,11 @@ import si.um.feri.dotaops.backend.common.security.DatabaseActorContext;
 import si.um.feri.dotaops.backend.storage.service.StoredImage;
 import si.um.feri.dotaops.backend.storage.service.SupabaseImageStorageService;
 import si.um.feri.dotaops.backend.tournament.domain.Tournament;
+import si.um.feri.dotaops.backend.tournament.domain.MatchStatus;
+import si.um.feri.dotaops.backend.tournament.domain.TournamentMatch;
 import si.um.feri.dotaops.backend.tournament.domain.TournamentFormat;
 import si.um.feri.dotaops.backend.tournament.domain.TournamentSettings;
+import si.um.feri.dotaops.backend.tournament.domain.TournamentStaffRole;
 import si.um.feri.dotaops.backend.tournament.domain.TournamentStatus;
 import si.um.feri.dotaops.backend.tournament.dto.CreateTournamentRequest;
 import si.um.feri.dotaops.backend.tournament.dto.TournamentDetailResponse;
@@ -36,6 +42,7 @@ import si.um.feri.dotaops.backend.tournament.dto.TournamentSettingsDto;
 import si.um.feri.dotaops.backend.tournament.dto.UpdateTournamentRequest;
 import si.um.feri.dotaops.backend.tournament.mapper.TournamentSettingsMapper;
 import si.um.feri.dotaops.backend.tournament.repository.CreateTournamentCommand;
+import si.um.feri.dotaops.backend.tournament.repository.MatchRepository;
 import si.um.feri.dotaops.backend.tournament.repository.TournamentRegistrationRepository;
 import si.um.feri.dotaops.backend.tournament.repository.TournamentRepository;
 import si.um.feri.dotaops.backend.tournament.repository.UpdateTournamentCommand;
@@ -49,6 +56,7 @@ public class TournamentService {
 
     private final TournamentRepository tournamentRepository;
     private final TournamentRegistrationRepository registrationRepository;
+    private final MatchRepository matchRepository;
     private final CurrentUserProvider currentUserProvider;
     private final DatabaseActorContext databaseActorContext;
     private final TournamentSettingsMapper settingsMapper;
@@ -57,6 +65,7 @@ public class TournamentService {
     public TournamentService(
             TournamentRepository tournamentRepository,
             TournamentRegistrationRepository registrationRepository,
+            MatchRepository matchRepository,
             CurrentUserProvider currentUserProvider,
             DatabaseActorContext databaseActorContext,
             TournamentSettingsMapper settingsMapper,
@@ -64,6 +73,7 @@ public class TournamentService {
     ) {
         this.tournamentRepository = tournamentRepository;
         this.registrationRepository = registrationRepository;
+        this.matchRepository = matchRepository;
         this.currentUserProvider = currentUserProvider;
         this.databaseActorContext = databaseActorContext;
         this.settingsMapper = settingsMapper;
@@ -107,12 +117,16 @@ public class TournamentService {
         int safeSize = Math.min(Math.max(size, 1), 100);
         long offset = (long) safePage * safeSize;
 
-        List<TournamentResponse> tournaments = tournamentRepository
-                .findManageable(profileId, actor.isAdmin(), search, safeSize, offset)
-                .stream()
-                .map(TournamentResponse::from)
+        List<Tournament> accessible = tournamentRepository.findAccessible(profileId, actor.isAdmin(), search, safeSize, offset);
+        Map<UUID, TournamentStaffRole> roles = actor.isAdmin() ? Map.of() : tournamentRepository.findStaffRoles(
+                profileId, accessible.stream().map(Tournament::id).toList());
+        List<TournamentResponse> tournaments = accessible.stream()
+                .filter(tournament -> actor.isAdmin() || profileId.equals(tournament.organizerProfileId())
+                        || roles.containsKey(tournament.id()))
+                .map(tournament -> TournamentResponse.from(tournament, profileId.equals(tournament.organizerProfileId())
+                        ? TournamentStaffRole.OWNER : roles.getOrDefault(tournament.id(), TournamentStaffRole.ORGANIZER)))
                 .toList();
-        long total = tournamentRepository.countManageable(profileId, actor.isAdmin(), search);
+        long total = tournamentRepository.countAccessible(profileId, actor.isAdmin(), search);
 
         return PageResponse.from(new PageImpl<>(
                 tournaments,
@@ -124,9 +138,17 @@ public class TournamentService {
     public TournamentResponse getOrganizerTournament(UUID tournamentId) {
         AuthenticatedActor actor = currentUserProvider.requireActor();
         Tournament tournament = findTournament(tournamentId);
-        ensureCanManage(actor, tournament.id());
-
-        return TournamentResponse.from(tournament);
+        ensureOrganizerOrAdmin(actor);
+        UUID profileId = actor.requireProfileId();
+        if (actor.isAdmin() || tournamentRepository.canManage(tournamentId, profileId, false)) {
+            return TournamentResponse.from(tournament, profileId.equals(tournament.organizerProfileId())
+                    ? TournamentStaffRole.OWNER : TournamentStaffRole.ORGANIZER);
+        }
+        TournamentStaffRole role = tournamentRepository.findStaffRoles(profileId, List.of(tournamentId)).get(tournamentId);
+        if (role != TournamentStaffRole.REFEREE && role != TournamentStaffRole.ANALYST) {
+            throw new AccessDeniedException("Only staff assigned to this tournament can access it.");
+        }
+        return TournamentResponse.from(tournament, role);
     }
 
     @Transactional
@@ -298,6 +320,55 @@ public class TournamentService {
         return tournamentRepository.start(tournamentId)
                 .map(TournamentResponse::from)
                 .orElseThrow(() -> new ResourceNotFoundException("Tournament", "id", tournamentId));
+    }
+
+    @Transactional
+    public TournamentResponse finishTournament(UUID tournamentId) {
+        AuthenticatedActor actor = currentUserProvider.requireActor();
+        tournamentRepository.lockForUpdate(tournamentId);
+        Tournament tournament = findTournament(tournamentId);
+        ensureCanManage(actor, tournamentId);
+        if (tournament.status() == TournamentStatus.FINISHED) {
+            return TournamentResponse.from(tournament);
+        }
+        if (tournament.status() != TournamentStatus.LIVE) {
+            throw new ConflictException("Only a live tournament can be finished.");
+        }
+
+        List<TournamentMatch> matches = matchRepository.findOrganizerByTournamentId(tournamentId);
+        if (matches.stream().anyMatch(match -> match.status() != MatchStatus.FINISHED && match.status() != MatchStatus.CANCELLED)) {
+            throw new ConflictException("Finish or cancel the remaining matches before closing the tournament.");
+        }
+        if (tournament.format() == TournamentFormat.ROUND_ROBIN) {
+            if (matches.stream().noneMatch(match -> match.groupId() != null && match.status() == MatchStatus.FINISHED)) {
+                throw new ConflictException("Complete the round-robin fixtures before closing the tournament.");
+            }
+        } else if (!hasDecidedFinal(matches)) {
+            throw new ConflictException("A completed playoff final is required before closing the tournament.");
+        }
+
+        databaseActorContext.apply(actor);
+        return tournamentRepository.finish(tournamentId, OffsetDateTime.now())
+                .map(TournamentResponse::from)
+                .orElseThrow(() -> new ResourceNotFoundException("Tournament", "id", tournamentId));
+    }
+
+    private boolean hasDecidedFinal(List<TournamentMatch> matches) {
+        var stages = matches.stream()
+                .filter(match -> match.groupId() == null)
+                .collect(Collectors.groupingBy(TournamentMatch::stageName));
+        if (stages.containsKey("Playoffs")) {
+            return stageHasDecidedFinal(stages.get("Playoffs"));
+        }
+        return stages.values().stream().anyMatch(this::stageHasDecidedFinal);
+    }
+
+    private boolean stageHasDecidedFinal(List<TournamentMatch> matches) {
+        return matches.stream().max(Comparator.comparingInt(TournamentMatch::roundNumber))
+                .filter(match -> match.status() == MatchStatus.FINISHED && match.winnerTeamId() != null
+                        && match.teamAId() != null && match.teamBId() != null)
+                .filter(match -> matches.stream().filter(other -> other.roundNumber() == match.roundNumber()).count() == 1)
+                .isPresent();
     }
 
     /** Uploads a new tournament photo (png, jpeg or webp, up to 5 MB) and points the tournament at it. */

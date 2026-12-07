@@ -289,16 +289,19 @@ class MatchImportRepositoryIntegrationTest extends PostgresIntegrationTestSuppor
             UUID importId = matchImportRepository.createQueued(dotaMatchId, requester).id();
             parkOtherImports(importId);
 
-            ClaimedMatchImport first = matchImportRepository.claimNext(Duration.ofMinutes(5)).orElseThrow();
+            ClaimedMatchImport first = matchImportRepository.claimNext(Duration.ofMinutes(5), 5).orElseThrow();
             assertThat(first.id()).isEqualTo(importId);
             assertThat(first.attemptCount()).isOne();
             assertThat(first.matchImport().status()).isEqualTo(MatchImportStatus.PROCESSING);
-            assertThat(matchImportRepository.claimNext(Duration.ofMinutes(5))).as("lease still active").isEmpty();
+            assertThat(matchImportRepository.claimNext(Duration.ofMinutes(5), 5)).as("lease still active").isEmpty();
 
             jdbcTemplate.update(
                     "update public.match_imports set lease_expires_at = now() - interval '1 second' where id = ?",
                     importId);
-            ClaimedMatchImport second = matchImportRepository.claimNext(Duration.ofMinutes(5)).orElseThrow();
+            assertThat(matchImportRepository.completeClaim(importId, first.claimToken(), normalized(dotaMatchId, players()), null, null))
+                    .as("an expired lease cannot write even before another worker claims the import")
+                    .isEmpty();
+            ClaimedMatchImport second = matchImportRepository.claimNext(Duration.ofMinutes(5), 5).orElseThrow();
 
             assertThat(second.attemptCount()).isEqualTo(2);
             assertThat(second.claimToken()).isNotEqualTo(first.claimToken());
@@ -323,7 +326,7 @@ class MatchImportRepositoryIntegrationTest extends PostgresIntegrationTestSuppor
             UUID requester = upsertProfile(UUID.randomUUID(), "admin");
             UUID importId = matchImportRepository.createQueued(numericDotaMatchId(), requester).id();
             parkOtherImports(importId);
-            ClaimedMatchImport claimed = matchImportRepository.claimNext(Duration.ofMinutes(5)).orElseThrow();
+            ClaimedMatchImport claimed = matchImportRepository.claimNext(Duration.ofMinutes(5), 5).orElseThrow();
 
             MatchImport waiting = matchImportRepository.retryClaimLater(
                             importId,
@@ -335,13 +338,13 @@ class MatchImportRepositoryIntegrationTest extends PostgresIntegrationTestSuppor
 
             assertThat(waiting.status()).isEqualTo(MatchImportStatus.QUEUED);
             assertThat(waiting.errorCode()).isEqualTo(OpenDotaErrorCode.RATE_LIMITED);
-            assertThat(matchImportRepository.claimNext(Duration.ofMinutes(5))).as("not due yet").isEmpty();
+            assertThat(matchImportRepository.claimNext(Duration.ofMinutes(5), 5)).as("not due yet").isEmpty();
             assertThat(matchImportRepository.findEvents(importId).getLast().message())
                     .isEqualTo("OpenDota rate limit exceeded. Retrying in 60 s.");
 
             MatchImport requeued = matchImportRepository.requeue(importId, requester, "Retry requested; queued.").orElseThrow();
             assertThat(requeued.errorCode()).isNull();
-            assertThat(matchImportRepository.claimNext(Duration.ofMinutes(5)).orElseThrow().attemptCount()).isOne();
+            assertThat(matchImportRepository.claimNext(Duration.ofMinutes(5), 5).orElseThrow().attemptCount()).isOne();
             return null;
         });
     }
@@ -352,7 +355,7 @@ class MatchImportRepositoryIntegrationTest extends PostgresIntegrationTestSuppor
             UUID requester = upsertProfile(UUID.randomUUID(), "admin");
             UUID importId = matchImportRepository.createQueued(numericDotaMatchId(), requester).id();
             parkOtherImports(importId);
-            matchImportRepository.claimNext(Duration.ofMinutes(5)).orElseThrow();
+            matchImportRepository.claimNext(Duration.ofMinutes(5), 5).orElseThrow();
             jdbcTemplate.update(
                     """
                     update public.match_imports
@@ -361,12 +364,13 @@ class MatchImportRepositoryIntegrationTest extends PostgresIntegrationTestSuppor
                     """,
                     importId);
 
+            assertThat(matchImportRepository.claimNext(Duration.ofMinutes(5), 3)).isEmpty();
             assertThat(matchImportRepository.failAbandoned(3)).isOne();
 
             MatchImport failed = matchImportRepository.findById(importId).orElseThrow();
             assertThat(failed.status()).isEqualTo(MatchImportStatus.ERROR);
             assertThat(failed.errorCode()).isEqualTo(OpenDotaErrorCode.PROCESSING_ABANDONED);
-            assertThat(matchImportRepository.claimNext(Duration.ofMinutes(5))).isEmpty();
+            assertThat(matchImportRepository.claimNext(Duration.ofMinutes(5), 5)).isEmpty();
             return null;
         });
     }
@@ -384,7 +388,7 @@ class MatchImportRepositoryIntegrationTest extends PostgresIntegrationTestSuppor
             parkOtherImports(valid);
             jdbcTemplate.update("update public.match_imports set status = 'queued' where id = ?", malformed);
 
-            assertThat(matchImportRepository.claimNext(Duration.ofMinutes(5)).orElseThrow().id()).isEqualTo(valid);
+            assertThat(matchImportRepository.claimNext(Duration.ofMinutes(5), 5).orElseThrow().id()).isEqualTo(valid);
             assertThat(matchImportRepository.failMalformed()).as("rows left by other tests may be swept too").isPositive();
 
             MatchImport failed = matchImportRepository.findById(malformed).orElseThrow();
@@ -413,7 +417,7 @@ class MatchImportRepositoryIntegrationTest extends PostgresIntegrationTestSuppor
                     matchId);
             UUID importId = matchImportRepository.createQueued(dotaMatchId, organizer).id();
             parkOtherImports(importId);
-            ClaimedMatchImport claimed = matchImportRepository.claimNext(Duration.ofMinutes(5)).orElseThrow();
+            ClaimedMatchImport claimed = matchImportRepository.claimNext(Duration.ofMinutes(5), 5).orElseThrow();
 
             matchImportRepository.completeClaim(
                     importId,
