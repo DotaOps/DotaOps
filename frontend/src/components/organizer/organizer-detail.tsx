@@ -44,6 +44,7 @@ import {
 } from "@/lib/organizer-tournament-data";
 import {
   checkInTournamentRegistration,
+  isStaleReview,
   listOrganizerTournamentRegistrations,
   reviewTournamentRegistration,
   type TournamentRegistration
@@ -161,6 +162,10 @@ export function OrganizerDetail({
       return true;
     } catch (caught) {
       setProblem(apiProblem(caught, fallback));
+      if (isStaleReview(caught)) {
+        // Another organizer decided first: show the registration as it is now.
+        void reload();
+      }
       return false;
     } finally {
       setIsMutating(false);
@@ -172,7 +177,9 @@ export function OrganizerDetail({
       () =>
         action === "check-in"
           ? checkInTournamentRegistration(tournament.id, registration.id)
-          : reviewTournamentRegistration(tournament.id, registration.id, action),
+          : reviewTournamentRegistration(tournament.id, registration.id, action, {
+              expectedStatus: registration.status
+            }),
       `${registration.teamName} ${reviewNotice[action]}.`,
       "That review action didn't go through."
     );

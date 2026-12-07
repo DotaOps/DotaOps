@@ -18,6 +18,7 @@ import si.um.feri.dotaops.backend.auth.service.CurrentUserProvider;
 import si.um.feri.dotaops.backend.common.error.ApiException;
 import si.um.feri.dotaops.backend.common.error.BadRequestException;
 import si.um.feri.dotaops.backend.common.error.ConflictException;
+import si.um.feri.dotaops.backend.common.error.StaleStateException;
 import si.um.feri.dotaops.backend.common.error.ResourceNotFoundException;
 import si.um.feri.dotaops.backend.common.security.DatabaseActorContext;
 import si.um.feri.dotaops.backend.notification.service.NotificationOutboxService;
@@ -128,21 +129,25 @@ public class TournamentRegistrationService {
             UUID registrationId,
             ReviewTournamentRegistrationRequest request
     ) {
-        return reviewRegistration(
-                tournamentId,
-                registrationId,
-                TournamentRegistrationStatus.APPROVED,
-                request == null ? null : request.seedNumber());
+        return reviewRegistration(tournamentId, registrationId, TournamentRegistrationStatus.APPROVED, request);
     }
 
     @Transactional
-    public TournamentRegistrationResponse rejectRegistration(UUID tournamentId, UUID registrationId) {
-        return reviewRegistration(tournamentId, registrationId, TournamentRegistrationStatus.REJECTED, null);
+    public TournamentRegistrationResponse rejectRegistration(
+            UUID tournamentId,
+            UUID registrationId,
+            ReviewTournamentRegistrationRequest request
+    ) {
+        return reviewRegistration(tournamentId, registrationId, TournamentRegistrationStatus.REJECTED, request);
     }
 
     @Transactional
-    public TournamentRegistrationResponse waitlistRegistration(UUID tournamentId, UUID registrationId) {
-        return reviewRegistration(tournamentId, registrationId, TournamentRegistrationStatus.WAITLISTED, null);
+    public TournamentRegistrationResponse waitlistRegistration(
+            UUID tournamentId,
+            UUID registrationId,
+            ReviewTournamentRegistrationRequest request
+    ) {
+        return reviewRegistration(tournamentId, registrationId, TournamentRegistrationStatus.WAITLISTED, request);
     }
 
     @Transactional
@@ -167,15 +172,26 @@ public class TournamentRegistrationService {
             UUID tournamentId,
             UUID registrationId,
             TournamentRegistrationStatus status,
-            Integer seedNumber
+            ReviewTournamentRegistrationRequest request
     ) {
+        Integer seedNumber = request == null ? null : request.seedNumber();
+        TournamentRegistrationStatus expectedStatus = request == null ? null : request.expectedStatus();
         AuthenticatedActor actor = currentUserProvider.requireActor();
         tournamentRepository.lockForUpdate(tournamentId);
         Tournament tournament = ensureTournamentExists(tournamentId);
         TournamentRegistration existing = findRegistration(tournamentId, registrationId);
         ensureCanManage(actor, tournamentId);
         if (existing.status() == status && (seedNumber == null || Objects.equals(existing.seedNumber(), seedNumber))) {
+            // The same decision twice, or two organizers making it at once: the second one changes nothing.
             return toResponse(existing);
+        }
+        if (expectedStatus != null && expectedStatus != existing.status()) {
+            throw new StaleStateException("This registration is now %s; reload it before reviewing it again."
+                    .formatted(existing.status().databaseValue()));
+        }
+        if (existing.status() != status && !existing.status().canBeReviewedTo(status)) {
+            throw new ConflictException("A registration cannot move from %s to %s."
+                    .formatted(existing.status().databaseValue(), status.databaseValue()));
         }
         validateReview(status, seedNumber, tournament, existing);
         databaseActorContext.apply(actor);

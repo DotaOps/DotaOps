@@ -17,6 +17,17 @@ public enum TournamentRegistrationStatus {
         this.databaseValue = databaseValue;
     }
 
+    /**
+     * The moves an organizer's review may make (#150). A review decides a registration: it can approve, reject or
+     * waitlist it from any status, and change an earlier decision, but nothing goes back to pending. Staying in the
+     * same status is not a move; the service answers it unchanged. Reviews are further limited to tournaments whose
+     * status accepts registration changes ({@code TournamentStatus.acceptsRegistrationChanges}) and to
+     * registrations that have not checked in.
+     */
+    public boolean canBeReviewedTo(TournamentRegistrationStatus target) {
+        return target != PENDING && target != this;
+    }
+
     @JsonValue
     public String databaseValue() {
         return databaseValue;

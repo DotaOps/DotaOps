@@ -76,16 +76,18 @@ public class TournamentRegistrationController {
     @PostMapping("/organizer/tournaments/{tournamentId}/registrations/{registrationId}/reject")
     ApiResponse<TournamentRegistrationResponse> rejectRegistration(
             @PathVariable UUID tournamentId,
-            @PathVariable UUID registrationId
+            @PathVariable UUID registrationId,
+            @Valid @RequestBody(required = false) ReviewTournamentRegistrationRequest request
     ) {
-        return ApiResponse.of(registrationService.rejectRegistration(tournamentId, registrationId));
+        return ApiResponse.of(registrationService.rejectRegistration(tournamentId, registrationId, request));
     }
 
     @PostMapping("/organizer/tournaments/{tournamentId}/registrations/{registrationId}/waitlist")
     ApiResponse<TournamentRegistrationResponse> waitlistRegistration(
             @PathVariable UUID tournamentId,
-            @PathVariable UUID registrationId
+            @PathVariable UUID registrationId,
+            @Valid @RequestBody(required = false) ReviewTournamentRegistrationRequest request
     ) {
-        return ApiResponse.of(registrationService.waitlistRegistration(tournamentId, registrationId));
+        return ApiResponse.of(registrationService.waitlistRegistration(tournamentId, registrationId, request));
     }
 }
