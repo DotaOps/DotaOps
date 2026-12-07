@@ -160,7 +160,7 @@ Raw payload columns can't be dropped for more space: with `stub` they hold under
 - the V42 game-page data: the patch and both curves per game, player timelines, kills, teamfights, and the heroes, items, abilities and patches catalogs;
 - the four `mv_*` views.
 
-The hashes cover business columns only: no generated ids, load timestamps or `refreshed_at`. Two loads from the same manifest, cache and backend version give equal fingerprints. The views count only tournament games, so the PLAYER account's own imports don't change them. A manual hero sync from OpenDota (`HeroSyncController`) can change the heroes part; the replay itself syncs heroes from the cache.
+The hashes cover business columns only: no generated ids, load timestamps or `refreshed_at`. Two loads from the same manifest, cache and backend version give equal fingerprints. The views count only tournament games, so the PLAYER account's own imports don't change them. A manual hero sync from OpenDota (`HeroSyncController`) can change the heroes part; the replay itself syncs heroes from the cache. So can the startup bootstrap (#158): the backend syncs from live OpenDota when the catalog is empty or was last confirmed more than `DOTAOPS_HERO_BOOTSTRAP_MAX_AGE` ago (7 days). It changes the fingerprint only if OpenDota's list differs from the cache, for example after a new hero. Set `DOTAOPS_HERO_BOOTSTRAP_ENABLED=false` on the backend host to keep the catalog exactly as loaded.
 
 All actions need the local stack running: psql runs inside the `supabase_db_dotaops` container. The hosted connection comes only from the environment. Set it in the shell for the session, never in a file:
 
@@ -361,7 +361,8 @@ Open item, not covered here: where the backend runs during the defense. The fron
 
 1. **Wake the project.** In the dashboard, resume the project if it is paused. Free projects pause after about a week of low activity, and Supabase emails a warning first. Any visit or API traffic in the week before keeps it awake.
 2. **Start the backend** against the hosted project and check `GET /actuator/health`. On Render's free plan, also check that the keep-alive job ran in the last 10 minutes (section 4.5).
-3. **Size and data:** run `.\scripts\hosted-demo.ps1 -Action Check`. It needs the local stack running for its psql. It should show a matching fingerprint and a size under 450 MB, far from the 500 MB read-only limit.
-4. **Smoke test**, as in section 4.3, step 6: public tournaments, `/stats` and a game page as a guest, the organizer's team analytics for Team Liquid at TI 2026, and the PLAYER's personal page. Import the latest games, and check that the import list shows them as full or basic. Then walk through [demo-script.md](demo-script.md) once.
-5. **Keep the logins at hand:** the organizer password is in your password manager, and you are signed in to Steam on the defense machine.
-6. If anything fails: the load is idempotent, so `-Action Load -ConfirmHostedLoad` repairs a partial load in 5–10 minutes. A project that went read-only needs the steps in section 2.4.
+3. **Hero catalog:** the backend log at startup says either `Hero catalog has N active heroes` or `Hero catalog synced from OpenDota`. A warning that the sync failed means OpenDota was unreachable; the catalog keeps what it had, and `POST /api/admin/heroes/sync` as an admin retries. That resync is safe to repeat: a second run changes nothing.
+4. **Size and data:** run `.\scripts\hosted-demo.ps1 -Action Check`. It needs the local stack running for its psql. It should show a matching fingerprint and a size under 450 MB, far from the 500 MB read-only limit.
+5. **Smoke test**, as in section 4.3, step 6: public tournaments, `/stats` and a game page as a guest, the organizer's team analytics for Team Liquid at TI 2026, and the PLAYER's personal page. Import the latest games, and check that the import list shows them as full or basic. Then walk through [demo-script.md](demo-script.md) once.
+6. **Keep the logins at hand:** the organizer password is in your password manager, and you are signed in to Steam on the defense machine.
+7. If anything fails: the load is idempotent, so `-Action Load -ConfirmHostedLoad` repairs a partial load in 5–10 minutes. A project that went read-only needs the steps in section 2.4.

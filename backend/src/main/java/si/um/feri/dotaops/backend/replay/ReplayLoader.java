@@ -41,6 +41,7 @@ import si.um.feri.dotaops.backend.opendota.service.CatalogSyncService.CatalogSyn
 import si.um.feri.dotaops.backend.opendota.service.HeroSyncService;
 import si.um.feri.dotaops.backend.opendota.service.LinkedMatchImportService;
 import si.um.feri.dotaops.backend.opendota.service.MatchImportProcessor;
+import si.um.feri.dotaops.backend.opendota.domain.HeroCatalogSource;
 import si.um.feri.dotaops.backend.opendota.service.OpenDotaClient;
 import si.um.feri.dotaops.backend.opendota.service.OpenDotaConstantsCache;
 import si.um.feri.dotaops.backend.replay.ReplayManifest.Event;
@@ -521,7 +522,8 @@ public class ReplayLoader {
         }
 
         try {
-            report.heroesSynced(heroSyncService.syncHeroes(openDotaClient.parseHeroes(Files.readString(heroes))).syncedCount());
+            report.heroesSynced(heroSyncService.syncHeroes(
+                    openDotaClient.parseHeroes(Files.readString(heroes)), HeroCatalogSource.OPENDOTA_CACHE).syncedCount());
         } catch (IOException exception) {
             throw new UncheckedIOException("Could not read " + heroes, exception);
         }

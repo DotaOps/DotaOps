@@ -328,6 +328,8 @@ Done on 7 December, except step 5: the matrix is §20 of the security model, and
 
 **Proof:** an empty database gets the full catalog without hand-written SQL, and a second run changes nothing.
 
+Done on 7 December. V52 adds `is_active`, `source` (`opendota` or `opendota_cache`) and `last_synced_at` to `heroes`. A sync validates the whole list first and runs as one transaction. It updates a hero only when a field changed, deactivates heroes the source no longer lists (they stay for old games but leave the lookup), and reports inserted, updated, unchanged, deactivated and duplicate ids. An empty or invalid list changes nothing. `HeroCatalogBootstrap` syncs from OpenDota after startup when the catalog is empty or older than `DOTAOPS_HERO_BOOTSTRAP_MAX_AGE` (7 days); `DOTAOPS_HERO_BOOTSTRAP_ENABLED=false` turns it off, and tests and the replay keep it off. A failure only logs a warning. An import whose players have unknown hero ids writes an import event naming them; the ids are kept and the next sync links them. The capped lookup was `GET /api/lookups/heroes` (10 by default, at most 100 of 127 heroes): it now returns every active hero. The manual resync stays at `POST /api/admin/heroes/sync` and is in the hosted-demo checklist. Proof: against an empty Postgres 16, the first backend start inserted all 127 heroes from OpenDota and the second saw a fresh catalog and changed nothing. `HeroCatalogIntegrationTest` covers the first fill, a resync, a change, a dropped and returning hero, duplicates, a bad or empty list and a late link.
+
 ### #155 (16) Audit actor and coverage · M
 
 **Already there**
