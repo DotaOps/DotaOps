@@ -20,6 +20,7 @@ public class DatabaseActorContext {
         setLocal("request.jwt.claim.sub", actor.optionalAuthUserId().map(UUID::toString).orElse(""));
         setLocal("request.dotaops.auth_user_id", actor.optionalAuthUserId().map(UUID::toString).orElse(""));
         setLocal("request.dotaops.profile_id", actor.optionalProfileId().map(UUID::toString).orElse(""));
+        setLocal("request.dotaops.actor_role", actor.role().databaseValue());
     }
 
     private void setLocal(String key, String value) {

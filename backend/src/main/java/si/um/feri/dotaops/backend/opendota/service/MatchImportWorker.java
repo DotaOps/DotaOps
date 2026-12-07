@@ -4,6 +4,7 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
+import si.um.feri.dotaops.backend.common.audit.AuditContext;
 import si.um.feri.dotaops.backend.config.properties.MatchImportWorkerProperties;
 
 /**
@@ -26,6 +27,6 @@ public class MatchImportWorker {
             fixedDelayString = "${dotaops.imports.worker.poll-interval:5s}",
             initialDelayString = "${dotaops.imports.worker.poll-interval:5s}")
     public void poll() {
-        processor.processDueImports(properties.batchSize());
+        AuditContext.runAsSystem("match-import-worker", () -> processor.processDueImports(properties.batchSize()));
     }
 }
