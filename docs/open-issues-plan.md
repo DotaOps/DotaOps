@@ -195,7 +195,9 @@ Done on 7 December: `MatchAction` holds the table of actions each match status a
 
 **Proof:** of two conflicting requests, exactly one succeeds, and the other gets 409 and changes nothing.
 
-### #152 (13) Serialize bracket generation and advancement · M
+### #152 (13) Serialize bracket generation and advancement · M · done in V48
+
+Done on 7 December: V48 adds `matches_bracket_position_idx`, unique on tournament, stage, round and position where a position is set; it stops with the duplicates named instead of deleting any (the local database had none). Generation answers 409 if the index catches a second bracket. Advancement writes a slot and the next match only if they still hold the team it read, the slot is unlocked and the match has not started; otherwise 409 `STALE_STATE` rolls the result back. `BracketConcurrencyIntegrationTest` covers two generate requests at once, a regenerate after a match went live, two feeder results at once, the same result twice and the guarded writes.
 
 **Already there**
 
