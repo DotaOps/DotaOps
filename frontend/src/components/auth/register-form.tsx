@@ -333,7 +333,7 @@ export function RegisterForm() {
               Registration is temporarily locked. Try again in {cooldownSeconds}s.
             </p>
           ) : null}
-          {notice ? <p className="au-message au-message-ok" role="status">{notice}</p> : null}
+          {notice ? <output className="au-message au-message-ok">{notice}</output> : null}
 
           <button
             className="pb-button pb-button-solid au-submit"
