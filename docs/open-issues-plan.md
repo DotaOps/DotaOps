@@ -123,7 +123,9 @@ Done on 7 December: V46 resolves duplicates (left-but-active rows, rows in disba
 
 **Proof:** the concurrent test passes on repeated runs, and the migration clears the 41 on a copy of the local database.
 
-### #156 (17) Atomic notification outbox · M
+### #156 (17) Atomic notification outbox · M · done in V47
+
+Done on 7 December: the writer is `MANDATORY` and errors propagate, V47 adds the event key (unique per recipient and channel) and the claim columns, `NotificationOutboxWorker` claims with `skip locked` and a lease (settings `dotaops.notifications.worker.*`, env `DOTAOPS_NOTIFICATION_WORKER_*`), and email and Discord rows fail for good until #176 adds the providers. `NotificationOutboxIntegrationTest` covers rollback, duplicates, two workers, an expired lease and the retry limit.
 
 **Already there**
 

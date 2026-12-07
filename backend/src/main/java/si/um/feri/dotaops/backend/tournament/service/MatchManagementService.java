@@ -5,8 +5,6 @@ import java.time.ZoneOffset;
 import java.util.List;
 import java.util.UUID;
 
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -33,8 +31,6 @@ import si.um.feri.dotaops.backend.tournament.repository.TournamentRepository;
 
 @Service
 public class MatchManagementService {
-
-    private static final Logger LOGGER = LoggerFactory.getLogger(MatchManagementService.class);
 
     private final MatchRepository matchRepository;
     private final TournamentRepository tournamentRepository;
@@ -342,18 +338,15 @@ public class MatchManagementService {
         return OffsetDateTime.now(ZoneOffset.UTC);
     }
 
+    /** Written in the scheduling transaction (#156): the schedule and its notifications commit or roll back together. */
     private void notifyMatchScheduled(TournamentMatch match) {
-        try {
-            String tournamentTitle = tournamentRepository.findById(match.tournamentId())
-                    .map(Tournament::title)
-                    .orElse("DotaOps turnir");
-            matchRepository.findTeamCaptainsByMatchId(match.id())
-                    .forEach(recipient -> notificationOutboxService.createMatchScheduledNotification(
-                            match,
-                            tournamentTitle,
-                            recipient));
-        } catch (RuntimeException exception) {
-            LOGGER.warn("Match scheduled notification enqueue failed for match {}.", match.id(), exception);
-        }
+        String tournamentTitle = tournamentRepository.findById(match.tournamentId())
+                .map(Tournament::title)
+                .orElse("DotaOps turnir");
+        matchRepository.findTeamCaptainsByMatchId(match.id())
+                .forEach(recipient -> notificationOutboxService.createMatchScheduledNotification(
+                        match,
+                        tournamentTitle,
+                        recipient));
     }
 }
