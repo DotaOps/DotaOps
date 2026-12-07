@@ -63,7 +63,7 @@ class AnalyticsLookupServiceTest {
 
     @Test
     void heroesLookupReturnsPublicReferenceDataWithoutCurrentUser() {
-        when(lookupRepository.findHeroes(10)).thenReturn(List.of(new AnalyticsLookupRepository.HeroLookup(
+        when(lookupRepository.findHeroes(null)).thenReturn(List.of(new AnalyticsLookupRepository.HeroLookup(
                 HERO_ID,
                 1,
                 "npc_dota_hero_antimage",
@@ -71,7 +71,7 @@ class AnalyticsLookupServiceTest {
                 null,
                 null)));
 
-        var response = service.heroes(10);
+        var response = service.heroes(null);
 
         assertThat(response).hasSize(1);
         assertThat(response.getFirst().heroId()).isEqualTo(HERO_ID);

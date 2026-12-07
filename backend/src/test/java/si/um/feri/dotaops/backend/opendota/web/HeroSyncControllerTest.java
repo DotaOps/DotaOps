@@ -72,6 +72,9 @@ class HeroSyncControllerTest {
                 2,
                 1,
                 1,
+                0,
+                java.util.List.of(),
+                java.util.List.of(),
                 NOW,
                 NOW.plusSeconds(2)));
 
