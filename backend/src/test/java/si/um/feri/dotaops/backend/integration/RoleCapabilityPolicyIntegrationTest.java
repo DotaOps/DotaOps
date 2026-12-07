@@ -232,7 +232,7 @@ class RoleCapabilityPolicyIntegrationTest extends PostgresIntegrationTestSupport
     }
 
     private boolean canManageTournament(UUID authUserId, UUID tournamentId) {
-        return Boolean.TRUE.equals(asAuthenticated(authUserId, () -> jdbcTemplate.queryForObject(
+        return Boolean.TRUE.equals(asPolicyHelperFor(authUserId, () -> jdbcTemplate.queryForObject(
                 "select private.can_manage_tournament(?)",
                 Boolean.class,
                 tournamentId)));
@@ -268,14 +268,14 @@ class RoleCapabilityPolicyIntegrationTest extends PostgresIntegrationTestSupport
     }
 
     private boolean isTeamCaptain(UUID authUserId, UUID teamId) {
-        return Boolean.TRUE.equals(asAuthenticated(authUserId, () -> jdbcTemplate.queryForObject(
+        return Boolean.TRUE.equals(asPolicyHelperFor(authUserId, () -> jdbcTemplate.queryForObject(
                 "select private.is_team_captain(?)",
                 Boolean.class,
                 teamId)));
     }
 
     private boolean storageOwnsTeamAsset(UUID authUserId, UUID teamId) {
-        return Boolean.TRUE.equals(asAuthenticated(authUserId, () -> jdbcTemplate.queryForObject(
+        return Boolean.TRUE.equals(asPolicyHelperFor(authUserId, () -> jdbcTemplate.queryForObject(
                 "select private.storage_team_asset_owner(?)",
                 Boolean.class,
                 "teams/" + teamId + "/logo.webp")));
