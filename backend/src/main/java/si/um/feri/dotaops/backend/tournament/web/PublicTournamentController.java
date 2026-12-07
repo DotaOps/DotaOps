@@ -5,6 +5,7 @@ import java.util.UUID;
 
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.Pattern;
 
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -45,9 +46,12 @@ public class PublicTournamentController {
         return ApiResponse.of(publicTournamentService.listPublicTournaments(search, page, size));
     }
 
-    @GetMapping("/{tournamentId}")
-    ApiResponse<PublicTournamentOverviewResponse> getOverview(@PathVariable UUID tournamentId) {
-        return ApiResponse.of(publicTournamentService.getOverview(tournamentId));
+    /** The tournament by its id or its slug. */
+    @GetMapping("/{tournamentIdOrSlug}")
+    ApiResponse<PublicTournamentOverviewResponse> getOverview(
+            @PathVariable @Pattern(regexp = "[A-Za-z0-9-]{1,120}") String tournamentIdOrSlug
+    ) {
+        return ApiResponse.of(publicTournamentService.getOverview(tournamentIdOrSlug));
     }
 
     @GetMapping("/{tournamentId}/teams")

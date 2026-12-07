@@ -378,6 +378,18 @@ Done on 7 December; details in [audit-log.md](audit-log.md). `AuditingTransactio
 
 **Left out:** merging the organizer routes.
 
+Done on 7 December; the contract is in [api/tournament-match-api.md](api/tournament-match-api.md).
+
+- **Canonical public routes:** the `/api/public/tournaments` family. The detail now also takes a slug, and the list and detail gained the fields the frontend read from the old routes: check-in window, registrations, settings and image.
+- **Public match path:** `/api/public/matches/{matchId}`, with its games at `/api/public/games?seriesId=`.
+- **Old public routes:** they keep their response shapes and are marked with `Deprecation`, `Sunset` (1 February 2027) and a successor `Link`.
+- **Removed:**
+  - the group write aliases outside `/organizer`;
+  - the dead `getMatches` and `getRoadmap` with `lib/data.ts`, `lib/mock-data.ts` and `priority-roadmap.tsx`;
+  - the duplicate organizer writes in `tournament-data.ts`.
+- **One visibility rule:** every public tournament query uses `PublicTournamentVisibility`.
+- **Frontend modules:** the four tournament modules stay separate, one per concern. Each calls only canonical routes, so merging them would only move code.
+
 ### #182 (43) OpenAPI · M
 
 **Already there:** no generator in `backend/pom.xml`. The folder `docs/api/` exists.

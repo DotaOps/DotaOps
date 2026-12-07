@@ -72,6 +72,7 @@ public class SecurityConfig {
                                 "/api/public/games",
                                 "/api/public/games/*",
                                 "/api/public/tournaments/**",
+                                "/api/public/matches/*",
                                 "/api/tournament-groups/*/teams",
                                 "/api/tournament-groups/*/standings",
                                 "/api/public/tournament-groups/*/standings").permitAll()
@@ -112,8 +113,7 @@ public class SecurityConfig {
                                 "/api/tournaments/**",
                                 "/api/teams/**",
                                 "/api/matches/**",
-                                "/api/analytics/**",
-                                "/api/roadmap").permitAll()
+                                "/api/analytics/**").permitAll()
                         .requestMatchers(
                                 "/api/organizer/tournaments",
                                 "/api/organizer/tournaments/**").hasAnyRole("ORGANIZER", "ADMIN")

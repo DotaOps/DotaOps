@@ -3,7 +3,7 @@ import { Suspense } from "react";
 
 import { TournamentDetail } from "@/components/tournaments/tournament-detail";
 import { TournamentsLoadingSkeleton } from "@/components/tournaments-loading-skeleton";
-import { getTournamentBySlug } from "@/lib/data";
+import { getPublicTournamentBySlug as getTournamentBySlug } from "@/lib/tournament-data";
 import { getPublicTournamentAnalytics, type TournamentAnalyticsMetric } from "@/lib/analytics-data";
 import { getPublicGroupsStandingsData, type PublicGroupsStandingsData } from "@/lib/tournament-group-data";
 import { getPublicTournamentBracket, type TournamentBracket } from "@/lib/tournament-bracket-data";

@@ -12,6 +12,7 @@ import java.util.UUID;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 
+import si.um.feri.dotaops.backend.tournament.domain.PublicTournamentVisibility;
 import si.um.feri.dotaops.backend.tournament.domain.Tournament;
 import si.um.feri.dotaops.backend.tournament.domain.TournamentFormat;
 import si.um.feri.dotaops.backend.tournament.domain.TournamentStaffRole;
@@ -37,8 +38,7 @@ public class TournamentRepository {
 
         return jdbcTemplate.query(
                 selectTournamentSql() + """
-                where t.is_public = true
-                  and t.status in ('registration', 'published', 'live', 'finished')
+                where """ + PublicTournamentVisibility.sqlCondition("t") + """
                   and (
                     cast(? as text) is null
                     or t.title ilike '%' || cast(? as text) || '%'
@@ -63,8 +63,7 @@ public class TournamentRepository {
                 """
                 select count(*)
                 from public.tournaments t
-                where t.is_public = true
-                  and t.status in ('registration', 'published', 'live', 'finished')
+                where """ + PublicTournamentVisibility.sqlCondition("t") + """
                   and (
                     cast(? as text) is null
                     or t.title ilike '%' || cast(? as text) || '%'
@@ -85,8 +84,7 @@ public class TournamentRepository {
         return jdbcTemplate.query(
                         selectTournamentSql() + """
                         where t.slug = ?
-                          and t.is_public = true
-                          and t.status in ('registration', 'published', 'live', 'finished')
+                          and """ + PublicTournamentVisibility.sqlCondition("t") + """
                         limit 1
                         """,
                         this::mapTournament,
@@ -99,8 +97,7 @@ public class TournamentRepository {
         return jdbcTemplate.query(
                         selectTournamentSql() + """
                         where t.id = ?
-                          and t.is_public = true
-                          and t.status in ('registration', 'published', 'live', 'finished')
+                          and """ + PublicTournamentVisibility.sqlCondition("t") + """
                         limit 1
                         """,
                         this::mapTournament,
