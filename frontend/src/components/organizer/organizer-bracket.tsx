@@ -46,7 +46,7 @@ export function OrganizerBracket({
       {tournament.format === "groups_playoff" || roundRobin ? (
         <OrganizerGroups approved={approved} onChanged={onChanged} tournament={tournament} />
       ) : null}
-      {!roundRobin ? <BracketSection approvedCount={approved.length} onChanged={onChanged} tournamentId={tournament.id} /> : null}
+      {!roundRobin ? <BracketSection approvedCount={approved.length} onChanged={onChanged} tournament={tournament} /> : null}
     </div>
   );
 }
@@ -54,12 +54,14 @@ export function OrganizerBracket({
 function BracketSection({
   approvedCount,
   onChanged,
-  tournamentId
+  tournament
 }: {
   approvedCount: number;
   onChanged: () => void;
-  tournamentId: string;
+  tournament: OrganizerTournament;
 }) {
+  const tournamentId = tournament.id;
+  const canGenerate = tournament.status !== "finished" && tournament.status !== "archived";
   const [state, setState] = useState<Load<TournamentBracket | null>>({ status: "loading" });
   const [error, setError] = useState<string | null>(null);
   const [isGenerating, setIsGenerating] = useState(false);
@@ -83,6 +85,7 @@ function BracketSection({
   }, [load]);
 
   async function generate() {
+    if (!canGenerate || isGenerating) return;
     setIsGenerating(true);
     setError(null);
 
@@ -116,19 +119,21 @@ function BracketSection({
       {state.status === "ready" && !hasBracket ? (
         <EmptyState
           action={
-            <button
+            canGenerate ? <button
               className="ui-button ui-button-primary"
               disabled={isGenerating || approvedCount < 2}
               onClick={() => void generate()}
               type="button"
             >
               {isGenerating ? "Generating…" : "Generate bracket"}
-            </button>
+            </button> : undefined
           }
           detail={
-            approvedCount < 2
+            !canGenerate ? undefined : approvedCount < 2
               ? "Approve at least two teams first."
-              : `${approvedCount} approved teams will be seeded into the bracket.`
+              : tournament.format === "groups_playoff"
+                ? "The top two teams from each completed group qualify for the playoffs."
+                : `${approvedCount} approved teams will be seeded into the bracket.`
           }
           title="No bracket yet."
         />

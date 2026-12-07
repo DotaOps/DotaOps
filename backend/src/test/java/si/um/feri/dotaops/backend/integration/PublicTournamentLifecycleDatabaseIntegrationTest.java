@@ -150,6 +150,26 @@ class PublicTournamentLifecycleDatabaseIntegrationTest extends PostgresIntegrati
         });
     }
 
+    @Test
+    void browserRolesReadTournamentIdentityWithoutPrivateColumns() {
+        Map<String, List<String>> protectedColumns = Map.of(
+                "tournaments", List.of("created_by", "settings"),
+                "tournament_registrations", List.of("message", "contact_email", "metadata", "checked_in_at", "reviewed_by"),
+                "matches", List.of("notes", "settings", "cancellation_reason"));
+        for (String role : List.of("anon", "authenticated")) {
+            protectedColumns.forEach((table, columns) -> {
+                assertThat(jdbcTemplate.queryForObject(
+                        "select has_column_privilege(?, ?, 'id', 'SELECT')", Boolean.class, role, "public." + table))
+                        .as("%s can read the id of %s subject to RLS", role, table).isTrue();
+                for (String column : columns) {
+                    assertThat(jdbcTemplate.queryForObject(
+                            "select has_column_privilege(?, ?, ?, 'SELECT')", Boolean.class, role, "public." + table, column))
+                            .as("%s has no SELECT grant on %s.%s", role, table, column).isFalse();
+                }
+            });
+        }
+    }
+
     @ParameterizedTest
     @EnumSource(value = TournamentStatus.class, names = {"DRAFT", "ARCHIVED"})
     void organizerAdminAndCaptainKeepReadingTheirNonPublicTournament(TournamentStatus status) {

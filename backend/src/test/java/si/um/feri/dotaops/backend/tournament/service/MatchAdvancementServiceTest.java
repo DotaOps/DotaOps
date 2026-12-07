@@ -152,6 +152,17 @@ class MatchAdvancementServiceTest {
     }
 
     @Test
+    void correctionKeepingTheWinnerDoesNotWriteToTheLockedDownstreamMatch() {
+        TournamentMatch finished = match(MatchStatus.FINISHED, TEAM_A_ID, TEAM_B_ID, TEAM_A_ID);
+        when(advancementRepository.findDependentSlots(SOURCE_MATCH_ID))
+                .thenReturn(List.of(slot(MatchSlotName.TEAM_A, MatchSlotSourceType.WINNER, TEAM_A_ID, true, MatchStatus.LIVE)));
+
+        service.advanceAfterResult(finished, finished, ACTOR_PROFILE_ID);
+
+        verifyNoAdvancementWrites();
+    }
+
+    @Test
     void resultChangeIsRejectedWhenDownstreamMatchIsLive() {
         TournamentMatch previous = match(MatchStatus.FINISHED, TEAM_A_ID, TEAM_B_ID, TEAM_B_ID);
         TournamentMatch changed = match(MatchStatus.FINISHED, TEAM_A_ID, TEAM_B_ID, TEAM_A_ID);
@@ -160,7 +171,7 @@ class MatchAdvancementServiceTest {
 
         assertThatThrownBy(() -> service.advanceAfterResult(previous, changed, ACTOR_PROFILE_ID))
                 .isInstanceOf(ConflictException.class)
-                .hasMessage("Downstream match is already affected by the previous result; result change requires confirmation.");
+                .hasMessage("The downstream match has already started or closed. Its teams cannot be changed.");
         verifyNoAdvancementWrites();
     }
 
@@ -173,7 +184,7 @@ class MatchAdvancementServiceTest {
 
         assertThatThrownBy(() -> service.advanceAfterResult(previous, changed, ACTOR_PROFILE_ID))
                 .isInstanceOf(ConflictException.class)
-                .hasMessage("Downstream match is already affected by the previous result; result change requires confirmation.");
+                .hasMessage("The downstream match has already started or closed. Its teams cannot be changed.");
         verifyNoAdvancementWrites();
     }
 

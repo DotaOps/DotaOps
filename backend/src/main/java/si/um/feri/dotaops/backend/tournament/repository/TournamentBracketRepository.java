@@ -39,6 +39,7 @@ public class TournamentBracketRepository {
                 join public.teams tm on tm.id = tr.team_id
                 where tr.tournament_id = ?
                   and tr.status = 'approved'
+                  and tm.disbanded_at is null
                 order by tr.seed_number nulls last, tr.created_at asc, tm.name asc, tr.id asc
                 """,
                 this::mapParticipant,
@@ -70,6 +71,7 @@ public class TournamentBracketRepository {
                   from public.matches m
                   where m.tournament_id = ?
                     and m.stage_name = ?
+                    and m.group_id is null
                 )
                 """,
                 Boolean.class,
@@ -87,12 +89,16 @@ public class TournamentBracketRepository {
                   from public.matches m
                   where m.tournament_id = ?
                     and m.stage_name = ?
-                    and m.status in ('live', 'finished')
-                    and not exists (
-                      select 1
-                      from public.match_slots ms
-                      where ms.match_id = m.id
-                        and ms.source_type = 'bye'
+                    and m.group_id is null
+                    and (
+                      m.status in ('live', 'cancelled')
+                      or (m.status = 'finished' and not exists (
+                        select 1 from public.match_slots ms
+                        where ms.match_id = m.id and ms.source_type = 'bye'
+                      ))
+                      or m.dota_match_id is not null
+                      or exists (select 1 from public.match_games mg where mg.match_id = m.id)
+                      or exists (select 1 from public.match_imports mi where mi.match_id = m.id)
                     )
                 )
                 """,
@@ -109,6 +115,7 @@ public class TournamentBracketRepository {
                 delete from public.matches
                 where tournament_id = ?
                   and stage_name = ?
+                  and group_id is null
                 """,
                 tournamentId,
                 stageName);
@@ -238,6 +245,7 @@ public class TournamentBracketRepository {
                 left join public.teams tw on tw.id = m.winner_team_id
                 where m.tournament_id = ?
                   and m.stage_name = ?
+                  and m.group_id is null
                 order by m.round_number asc, m.bracket_position asc, m.id asc
                 """,
                 this::mapMatchWithoutSlots,
@@ -293,6 +301,7 @@ public class TournamentBracketRepository {
                 left join public.teams tm on tm.id = ms.team_id
                 where m.tournament_id = ?
                   and m.stage_name = ?
+                  and m.group_id is null
                 order by m.round_number asc, m.bracket_position asc, ms.slot asc
                 """,
                 this::mapSlot,

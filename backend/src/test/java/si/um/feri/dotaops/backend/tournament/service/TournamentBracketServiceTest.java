@@ -18,16 +18,21 @@ import si.um.feri.dotaops.backend.common.error.ConflictException;
 import si.um.feri.dotaops.backend.common.security.DatabaseActorContext;
 import si.um.feri.dotaops.backend.tournament.domain.BracketMatch;
 import si.um.feri.dotaops.backend.tournament.domain.BracketParticipant;
+import si.um.feri.dotaops.backend.tournament.domain.GroupStanding;
+import si.um.feri.dotaops.backend.tournament.domain.MatchStatus;
 import si.um.feri.dotaops.backend.tournament.domain.MatchSlotSourceType;
 import si.um.feri.dotaops.backend.tournament.domain.Tournament;
 import si.um.feri.dotaops.backend.tournament.domain.TournamentFormat;
+import si.um.feri.dotaops.backend.tournament.domain.TournamentGroup;
 import si.um.feri.dotaops.backend.tournament.domain.TournamentMatch;
 import si.um.feri.dotaops.backend.tournament.domain.TournamentSettings;
 import si.um.feri.dotaops.backend.tournament.domain.TournamentStatus;
 import si.um.feri.dotaops.backend.tournament.dto.GenerateBracketRequest;
 import si.um.feri.dotaops.backend.tournament.repository.CreateBracketMatchCommand;
 import si.um.feri.dotaops.backend.tournament.repository.CreateMatchSlotCommand;
+import si.um.feri.dotaops.backend.tournament.repository.MatchRepository;
 import si.um.feri.dotaops.backend.tournament.repository.TournamentBracketRepository;
+import si.um.feri.dotaops.backend.tournament.repository.TournamentGroupRepository;
 import si.um.feri.dotaops.backend.tournament.repository.TournamentRepository;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -51,12 +56,16 @@ class TournamentBracketServiceTest {
 
     private final TournamentBracketRepository bracketRepository = mock(TournamentBracketRepository.class);
     private final TournamentRepository tournamentRepository = mock(TournamentRepository.class);
+    private final TournamentGroupRepository groupRepository = mock(TournamentGroupRepository.class);
+    private final MatchRepository matchRepository = mock(MatchRepository.class);
     private final CurrentUserProvider currentUserProvider = mock(CurrentUserProvider.class);
     private final DatabaseActorContext databaseActorContext = mock(DatabaseActorContext.class);
     private final MatchAdvancementService matchAdvancementService = mock(MatchAdvancementService.class);
     private final TournamentBracketService service = new TournamentBracketService(
             bracketRepository,
             tournamentRepository,
+            groupRepository,
+            matchRepository,
             currentUserProvider,
             databaseActorContext,
             matchAdvancementService);
@@ -205,7 +214,7 @@ class TournamentBracketServiceTest {
 
         assertThatThrownBy(() -> service.generateBracket(TOURNAMENT_ID, new GenerateBracketRequest("Playoffs", true)))
                 .isInstanceOf(ConflictException.class)
-                .hasMessage("Bracket cannot be regenerated after non-bye matches are live or finished.");
+                .hasMessage("Bracket cannot be regenerated after competition or linked imports have been recorded.");
         verify(bracketRepository, never()).deleteBracket(TOURNAMENT_ID, "Playoffs");
     }
 
@@ -238,6 +247,46 @@ class TournamentBracketServiceTest {
                 .isInstanceOf(AccessDeniedException.class)
                 .hasMessage("Only the tournament owner, tournament organizers, or admins can generate brackets.");
         verify(bracketRepository, never()).findApprovedParticipants(TOURNAMENT_ID);
+    }
+
+    @Test
+    void groupPlayoffsSeedGroupWinnersAndRunnersUpInsteadOfRegistrationOrder() {
+        UUID groupA = UUID.randomUUID();
+        UUID groupB = UUID.randomUUID();
+        when(tournamentRepository.findById(TOURNAMENT_ID)).thenReturn(Optional.of(tournament(TournamentFormat.GROUPS_PLAYOFF)));
+        when(bracketRepository.findApprovedParticipants(TOURNAMENT_ID)).thenReturn(participants(6));
+        when(groupRepository.findByTournamentId(TOURNAMENT_ID)).thenReturn(List.of(
+                new TournamentGroup(groupA, TOURNAMENT_ID, "A", 1, true, NOW, NOW),
+                new TournamentGroup(groupB, TOURNAMENT_ID, "B", 2, true, NOW, NOW)));
+        TournamentMatch firstGroupMatch = groupMatch(groupA, MatchStatus.FINISHED);
+        TournamentMatch secondGroupMatch = groupMatch(groupB, MatchStatus.FINISHED);
+        TournamentMatch unfinishedGroupMatch = groupMatch(groupB, MatchStatus.LIVE);
+        when(matchRepository.findOrganizerByTournamentId(TOURNAMENT_ID))
+                .thenReturn(List.of(firstGroupMatch, unfinishedGroupMatch), List.of(firstGroupMatch, secondGroupMatch));
+        when(groupRepository.findOrganizerStandingsByTournamentId(TOURNAMENT_ID)).thenReturn(List.of(
+                standing(groupA, 3, 1), standing(groupA, 1, 2), standing(groupA, 2, 3),
+                standing(groupB, 6, 1), standing(groupB, 4, 2), standing(groupB, 5, 3)));
+
+        assertThatThrownBy(() -> service.generateBracket(TOURNAMENT_ID, null))
+                .isInstanceOf(ConflictException.class).hasMessage("Complete the group stage before generating the playoffs.");
+        var bracket = service.generateBracket(TOURNAMENT_ID, null);
+
+        assertThat(bracket.bracketSize()).isEqualTo(4);
+        assertThat(createdMatches.get(0).teamAId()).isEqualTo(teamId(3));
+        assertThat(createdMatches.get(0).teamBId()).isEqualTo(teamId(4));
+        assertThat(createdMatches.get(1).teamAId()).isEqualTo(teamId(6));
+        assertThat(createdMatches.get(1).teamBId()).isEqualTo(teamId(1));
+    }
+
+    private static TournamentMatch groupMatch(UUID groupId, MatchStatus status) {
+        TournamentMatch match = mock(TournamentMatch.class);
+        when(match.groupId()).thenReturn(groupId);
+        when(match.status()).thenReturn(status);
+        return match;
+    }
+
+    private static GroupStanding standing(UUID groupId, int team, int rank) {
+        return new GroupStanding(groupId, "Group", TOURNAMENT_ID, teamId(team), "Team " + team, 0, 0, 0, 0, 0, 0, 0, 0, rank);
     }
 
     private void assertSeedPair(int slotStartIndex, int leftSeed, int rightSeed) {
@@ -306,12 +355,16 @@ class TournamentBracketServiceTest {
     }
 
     private static Tournament tournament() {
+        return tournament(TournamentFormat.SINGLE_ELIMINATION);
+    }
+
+    private static Tournament tournament(TournamentFormat format) {
         return new Tournament(
                 TOURNAMENT_ID,
                 "bracket-cup",
                 "Bracket Cup",
                 TournamentStatus.PUBLISHED,
-                TournamentFormat.SINGLE_ELIMINATION,
+                format,
                 ORGANIZER_PROFILE_ID,
                 "Organizer",
                 "Qualifier",
@@ -328,7 +381,7 @@ class TournamentBracketServiceTest {
                 null,
                 null,
                 NOW.minusDays(1),
-                new TournamentSettings(8, 2, 5, 1, TournamentFormat.SINGLE_ELIMINATION, false, true),
+                new TournamentSettings(8, 2, 5, 1, format, false, true),
                 0,
                 NOW.minusDays(5),
                 NOW.minusDays(1),

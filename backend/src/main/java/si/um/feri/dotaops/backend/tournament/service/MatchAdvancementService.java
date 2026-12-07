@@ -67,6 +67,9 @@ public class MatchAdvancementService {
             UUID previousLoserTeamId,
             UUID actorProfileId
     ) {
+        if (!finishedMatch.tournamentId().equals(slot.tournamentId())) {
+            throw new ConflictException("Advancement can only update matches in the same tournament.");
+        }
         if (slot.sourceType() == MatchSlotSourceType.MANUAL && slot.slotTeamId() != null) {
             throw new ConflictException("Manual match slots cannot be overwritten by automatic advancement.");
         }
@@ -78,27 +81,23 @@ public class MatchAdvancementService {
 
         UUID previousAdvancedTeamId = advancingTeam(slot.sourceType(), previousWinnerTeamId, previousLoserTeamId);
         UUID currentTeamId = currentTeamId(slot);
-        boolean teamWouldChange = currentTeamId != null && !currentTeamId.equals(advancedTeamId);
-        boolean currentTeamCameFromPreviousResult = previousAdvancedTeamId != null
-                && previousAdvancedTeamId.equals(currentTeamId);
+        boolean slotNeedsUpdate = !Objects.equals(slot.slotTeamId(), advancedTeamId);
+        boolean matchNeedsUpdate = !Objects.equals(slot.targetTeamId(), advancedTeamId);
+        if (!slotNeedsUpdate && !matchNeedsUpdate) {
+            return;
+        }
 
         if (slot.locked()) {
             throw new ConflictException("Automatic advancement cannot write to a locked match slot.");
         }
 
-        if (teamWouldChange && !currentTeamCameFromPreviousResult) {
+        if (wouldOverwriteAssignment(slot.slotTeamId(), previousAdvancedTeamId, advancedTeamId)
+                || wouldOverwriteAssignment(slot.targetTeamId(), previousAdvancedTeamId, advancedTeamId)) {
             throw new ConflictException("Automatic advancement cannot overwrite a manually assigned match slot.");
         }
 
-        if (teamWouldChange && slot.targetHasStartedOrResult()) {
-            throw new ConflictException(
-                    "Downstream match is already affected by the previous result; result change requires confirmation.");
-        }
-
-        boolean slotNeedsUpdate = !Objects.equals(slot.slotTeamId(), advancedTeamId);
-        boolean matchNeedsUpdate = !Objects.equals(slot.targetTeamId(), advancedTeamId);
-        if (!slotNeedsUpdate && !matchNeedsUpdate) {
-            return;
+        if (slot.targetHasStartedOrResult()) {
+            throw new ConflictException("The downstream match has already started or closed. Its teams cannot be changed.");
         }
 
         advancementRepository.updateSlotTeam(slot.slotId(), advancedTeamId);
@@ -114,6 +113,10 @@ public class MatchAdvancementService {
                 auditReason(slot.sourceType(), previousMatch, previousAdvancedTeamId, advancedTeamId),
                 auditMessage(finishedMatch.id(), slot, advancedTeamId),
                 actorProfileId));
+    }
+
+    private boolean wouldOverwriteAssignment(UUID current, UUID previous, UUID next) {
+        return current != null && !current.equals(previous) && !current.equals(next);
     }
 
     private UUID validateWinner(TournamentMatch match) {
