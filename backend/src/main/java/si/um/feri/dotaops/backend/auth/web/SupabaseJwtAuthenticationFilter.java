@@ -14,6 +14,7 @@ import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.web.AuthenticationEntryPoint;
 import org.springframework.security.web.authentication.WebAuthenticationDetailsSource;
 import org.springframework.stereotype.Component;
@@ -30,6 +31,7 @@ import si.um.feri.dotaops.backend.auth.steam.service.SteamSessionTokenService;
 import si.um.feri.dotaops.backend.auth.service.SupabaseAuthorities;
 import si.um.feri.dotaops.backend.auth.service.SupabaseJwtVerifier;
 import si.um.feri.dotaops.backend.auth.service.SupabasePrincipal;
+import si.um.feri.dotaops.backend.common.security.JsonAccessDeniedHandler;
 
 @Component
 public class SupabaseJwtAuthenticationFilter extends OncePerRequestFilter {
@@ -42,19 +44,22 @@ public class SupabaseJwtAuthenticationFilter extends OncePerRequestFilter {
     private final SteamSessionTokenService steamSessionTokenService;
     private final SteamSessionCookieService steamSessionCookieService;
     private final AuthenticationEntryPoint authenticationEntryPoint;
+    private final JsonAccessDeniedHandler accessDeniedHandler;
 
     public SupabaseJwtAuthenticationFilter(
             SupabaseJwtVerifier jwtVerifier,
             AuthenticatedProfileRepository profileRepository,
             SteamSessionTokenService steamSessionTokenService,
             SteamSessionCookieService steamSessionCookieService,
-            AuthenticationEntryPoint authenticationEntryPoint
+            AuthenticationEntryPoint authenticationEntryPoint,
+            JsonAccessDeniedHandler accessDeniedHandler
     ) {
         this.jwtVerifier = jwtVerifier;
         this.profileRepository = profileRepository;
         this.steamSessionTokenService = steamSessionTokenService;
         this.steamSessionCookieService = steamSessionCookieService;
         this.authenticationEntryPoint = authenticationEntryPoint;
+        this.accessDeniedHandler = accessDeniedHandler;
     }
 
     @Override
@@ -111,6 +116,11 @@ public class SupabaseJwtAuthenticationFilter extends OncePerRequestFilter {
 
         try {
             SteamSessionClaims claims = steamSessionTokenService.verify(sessionToken.orElseThrow());
+            // CORS checks the supplied Origin. Cookie-authenticated writes must supply one.
+            if (!isReadOnly(request.getMethod()) && !StringUtils.hasText(request.getHeader(HttpHeaders.ORIGIN))) {
+                accessDeniedHandler.handle(request, response, new AccessDeniedException("Request origin is required."));
+                return;
+            }
             Optional<AuthenticatedProfile> profile = profileRepository.findByProfileId(claims.profileId());
             if (profile.isEmpty()) {
                 throw new BadCredentialsException("Steam session profile was not found.");
@@ -137,6 +147,10 @@ public class SupabaseJwtAuthenticationFilter extends OncePerRequestFilter {
                     steamSessionCookieService.clearSessionCookie().toString());
             filterChain.doFilter(request, response);
         }
+    }
+
+    private boolean isReadOnly(String method) {
+        return "GET".equals(method) || "HEAD".equals(method) || "OPTIONS".equals(method);
     }
 
     private Optional<String> steamSessionCookie(HttpServletRequest request) {

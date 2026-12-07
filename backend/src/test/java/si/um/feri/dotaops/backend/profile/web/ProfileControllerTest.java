@@ -285,6 +285,7 @@ class ProfileControllerTest {
 
         mockMvc.perform(patch("/api/me/profile")
                         .cookie(steamSessionCookie())
+                        .header("Origin", "http://localhost:3000")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {

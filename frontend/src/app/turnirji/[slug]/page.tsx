@@ -1,6 +1,8 @@
 import { notFound } from "next/navigation";
+import { Suspense } from "react";
 
 import { TournamentDetail } from "@/components/tournaments/tournament-detail";
+import { TournamentsLoadingSkeleton } from "@/components/tournaments-loading-skeleton";
 import { getTournamentBySlug } from "@/lib/data";
 import { getPublicTournamentAnalytics, type TournamentAnalyticsMetric } from "@/lib/analytics-data";
 import { getPublicGroupsStandingsData, type PublicGroupsStandingsData } from "@/lib/tournament-group-data";
@@ -20,30 +22,32 @@ export const dynamic = "force-dynamic";
 
 export default async function TournamentDetailPage({ params }: TournamentDetailPageProps) {
   const { slug } = await params;
-  const tournamentPromise = getTournamentBySlug(slug);
-  // The viewer's team and registrations don't need the tournament row, so they start right away.
-  const registrationPromise = getServerProfile().then((profile) =>
-    profile
-      ? loadTournamentRegistrationContext(
-          tournamentPromise.then((found) => found ?? { id: "", slug }),
-          profile
-        )
-      : null
-  );
-  registrationPromise.catch(() => undefined);
-  const tournament = await tournamentPromise;
+  const tournament = await getTournamentBySlug(slug);
 
   if (!tournament) {
     notFound();
   }
 
+  // Resolve the public row before streaming so a missing tournament can still set HTTP 404.
+  return (
+    <Suspense fallback={<TournamentsLoadingSkeleton />}>
+      <TournamentContent tournament={tournament} />
+    </Suspense>
+  );
+}
+
+async function TournamentContent({
+  tournament
+}: {
+  tournament: NonNullable<Awaited<ReturnType<typeof getTournamentBySlug>>>;
+}) {
   // Fetch everything in parallel; a failing source hides its tab instead of failing the page.
   const [groupsResult, bracketResult, matchesResult, analyticsResult, registrationResult] = await Promise.allSettled([
     getPublicGroupsStandingsData(tournament.id),
     getPublicTournamentBracket(tournament.id),
     getPublicTournamentMatches(tournament.id),
     getPublicTournamentAnalytics(tournament.id),
-    registrationPromise
+    getServerProfile().then((profile) => profile ? loadTournamentRegistrationContext(tournament, profile) : null)
   ]);
 
   const groups: PublicGroupsStandingsData = groupsResult.status === "fulfilled"

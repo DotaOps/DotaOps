@@ -234,6 +234,14 @@ public class ProfileRepository {
         return updateByColumn("id", profileId, command);
     }
 
+    public void enableOrganizerForAuthUser(UUID authUserId) {
+        jdbcTemplate.update("""
+                update public.profiles
+                set role = 'organizer'::public.dotaops_user_role, updated_at = now()
+                where auth_user_id = ? and role = 'player'::public.dotaops_user_role
+                """, authUserId);
+    }
+
     public Optional<Profile> updateRoleById(UUID profileId, ProfileRole role) {
         return jdbcTemplate.query(
                         """

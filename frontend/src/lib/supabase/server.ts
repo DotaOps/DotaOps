@@ -1,6 +1,8 @@
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
 
+import { REMEMBER_COOKIE_NAME, sessionCookieOptions } from "./persistence";
+
 function getSupabaseConfig() {
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const supabaseKey =
@@ -28,7 +30,11 @@ async function createServerSupabaseClient({
       setAll(cookiesToSet) {
         try {
           cookiesToSet.forEach(({ name, value, options }) => {
-            cookieStore.set(name, value, options);
+            cookieStore.set(
+              name,
+              value,
+              sessionCookieOptions(options, cookieStore.get(REMEMBER_COOKIE_NAME)?.value === "1")
+            );
           });
         } catch {
           // Server Components cannot write cookies directly.

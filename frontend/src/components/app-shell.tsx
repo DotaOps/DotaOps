@@ -23,7 +23,7 @@ import type { ReactNode } from "react";
 
 import { CurrentUserProfileProvider } from "@/components/current-user-profile-context";
 import { UserAvatar } from "@/components/user-avatar";
-import { enforceSessionOnlyPersistence, getCurrentUserProfile, type CurrentUserProfile } from "@/lib/auth";
+import { getCurrentUserProfile, type CurrentUserProfile } from "@/lib/auth";
 import { isAdminRole, isOrganizerRole, routeAccessForPath } from "@/lib/route-access";
 import { getSupabaseBrowserClient } from "@/lib/supabase";
 import { classNames } from "@/lib/utils";
@@ -90,6 +90,7 @@ export function AppShell({ children, initialProfile }: { children: ReactNode; in
     setPendingHref(null);
   }
   const lastCheckRef = useRef(0);
+  const profileRequest = useRef(0);
   const canUseOrganizer = isOrganizerRole(profile?.role);
   const canUseAdmin = isAdminRole(profile?.role);
   const isPublicContentGuest = access === "public-content" && !profile;
@@ -98,33 +99,18 @@ export function AppShell({ children, initialProfile }: { children: ReactNode; in
 
   const refreshProfile = useCallback(async () => {
     lastCheckRef.current = Date.now();
+    const request = ++profileRequest.current;
 
     try {
       const loaded = await getCurrentUserProfile();
-      setProfile(loaded);
+      if (request === profileRequest.current) {
+        setProfile(loaded);
+      }
       return loaded;
     } catch {
       return null;
     }
   }, []);
-
-  // "Remember me" off: a new browser session signs the user out. Checked once per page load.
-  useEffect(() => {
-    let isMounted = true;
-
-    enforceSessionOnlyPersistence()
-      .then((wasCleared) => {
-        if (isMounted && wasCleared) {
-          setProfile(null);
-          router.refresh();
-        }
-      })
-      .catch(() => undefined);
-
-    return () => {
-      isMounted = false;
-    };
-  }, [router]);
 
   // No profile yet on a private page (just signed in, or the server saw no session): ask once per pathname.
   useEffect(() => {
@@ -150,11 +136,16 @@ export function AppShell({ children, initialProfile }: { children: ReactNode; in
   // Background re-validation: Supabase sign-in/out events, and returning to the tab.
   useEffect(() => {
     const supabase = getSupabaseBrowserClient();
+    let refreshTimer: number | undefined;
     const subscription = supabase?.auth.onAuthStateChange((event) => {
       if (event === "SIGNED_OUT") {
+        window.clearTimeout(refreshTimer);
+        profileRequest.current++;
         setProfile(null);
-      } else if (event === "SIGNED_IN" || event === "USER_UPDATED") {
-        void refreshProfile();
+      } else if (event === "SIGNED_IN" || event === "USER_UPDATED" || event === "TOKEN_REFRESHED") {
+        window.clearTimeout(refreshTimer);
+        // Supabase auth callbacks run while its session lock is held.
+        refreshTimer = window.setTimeout(() => void refreshProfile(), 0);
       }
     }).data.subscription;
 
@@ -168,6 +159,7 @@ export function AppShell({ children, initialProfile }: { children: ReactNode; in
     document.addEventListener("visibilitychange", onVisible);
 
     return () => {
+      window.clearTimeout(refreshTimer);
       subscription?.unsubscribe();
       document.removeEventListener("visibilitychange", onVisible);
     };
@@ -178,25 +170,8 @@ export function AppShell({ children, initialProfile }: { children: ReactNode; in
       return;
     }
 
-    try {
-      const ts = localStorage.getItem("dotaops:just_signed_in");
-
-      if (ts) {
-        const t = Number(ts);
-
-        if (!Number.isNaN(t) && Date.now() - t < 3000) {
-          // Recently signed in; wait a bit for session visibility instead of redirecting.
-          return;
-        }
-
-        // Remove stale flag
-        localStorage.removeItem("dotaops:just_signed_in");
-      }
-    } catch {
-      // localStorage unavailable — fall back to normal redirect
-    }
-
-    router.replace(`/login?next=${encodeURIComponent(pathname)}`);
+    const destination = pathname + window.location.search;
+    router.replace(`/login?next=${encodeURIComponent(destination)}`);
   }, [isPrivateAuthCheckPending, isPrivateRoute, pathname, profile, router]);
 
   useEffect(() => {

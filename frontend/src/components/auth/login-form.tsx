@@ -3,12 +3,12 @@
 import { Info, KeyRound, LogIn, Mail, RadioTower } from "lucide-react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import type { FormEvent } from "react";
 
 import { dashboardPathForRole, getCurrentUserProfile, loginWithEmailPassword } from "@/lib/auth";
 import { safeLocalRedirectPath } from "@/lib/route-access";
+import { STEAM_API_PATH } from "@/lib/steam-session";
 
 // The sign-in animation (and GSAP with it) only loads once someone submits the form.
 const loadPortalOverlay = () => import("@/components/auth/login-portal-overlay");
@@ -16,8 +16,13 @@ const LoginPortalOverlay = dynamic(() => loadPortalOverlay().then((module) => mo
   ssr: false
 });
 
-export function LoginForm() {
-  const router = useRouter();
+export function LoginForm({
+  emailConfirmation,
+  steamLogin
+}: {
+  emailConfirmation?: string;
+  steamLogin?: string;
+}) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [remember, setRemember] = useState(false);
@@ -28,8 +33,14 @@ export function LoginForm() {
   const [portalRole, setPortalRole] = useState<string | null>(null);
 
   const enterWorkspace = useCallback((destination: string) => {
-    router.replace(destination);
-  }, [router]);
+    window.location.replace(destination);
+  }, []);
+
+  const callbackError =
+    steamLogin === "failed" ? "Steam sign-in was not completed. Please try again."
+      : steamLogin === "unavailable" ? "Steam sign-in is currently unavailable. You can still sign in with email."
+        : emailConfirmation === "failed" ? "The confirmation link could not be completed. If you already confirmed your email, sign in."
+          : emailConfirmation === "profile" ? "Email confirmed. Sign in to finish setting up your profile." : null;
 
   useEffect(() => {
     let isMounted = true;
@@ -61,11 +72,6 @@ export function LoginForm() {
     try {
       void loadPortalOverlay();
       const result = await loginWithEmailPassword({ email, password, remember });
-      try {
-        localStorage.setItem("dotaops:just_signed_in", String(Date.now()));
-      } catch {
-        // ignore if storage is unavailable
-      }
       setNotice(result.message ?? "Dashboard uplink prepared.");
       const destination = getRedirectTarget(result.dashboardPath);
       setPortalRole(result.role ?? null);
@@ -130,7 +136,9 @@ export function LoginForm() {
             <span>Remember this terminal session</span>
           </label>
 
-          {error ? <p className="auth-message auth-error">{error}</p> : null}
+          {error || (!isLoading && callbackError) ? (
+            <p className="auth-message auth-error" role="alert">{error ?? callbackError}</p>
+          ) : null}
           {notice ? <p className="auth-message auth-success">{notice}</p> : null}
 
           <button className="auth-submit" disabled={isLoading} type="submit">
@@ -142,6 +150,9 @@ export function LoginForm() {
         <div className="auth-card-secondary">
           <p>
             New operator? <Link href="/register">Create account</Link>
+          </p>
+          <p>
+            <a href={`${STEAM_API_PATH}/login`}>Sign in with Steam</a>
           </p>
           <div>
             <Info size={18} />

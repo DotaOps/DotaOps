@@ -2,7 +2,6 @@
 
 import { Camera, ExternalLink, UserRound } from "lucide-react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 
@@ -27,6 +26,7 @@ interface ProfileFormState {
 }
 
 const MAX_AVATAR_BYTES = 5 * 1024 * 1024;
+const AVATAR_CONTENT_TYPES = ["image/jpeg", "image/png", "image/webp", "image/gif"];
 
 function roleLabel(role: ProfileRole) {
   switch (role) {
@@ -83,7 +83,6 @@ export function ProfilePage() {
 }
 
 function ProfileEditor({ initialProfile }: { initialProfile: CurrentUserProfile }) {
-  const router = useRouter();
   const refreshShellProfile = useRefreshCurrentUserProfile();
   const [profile, setProfile] = useState<CurrentUserProfile>(initialProfile);
   const [form, setForm] = useState<ProfileFormState>(() => formStateFromProfile(initialProfile));
@@ -98,10 +97,13 @@ function ProfileEditor({ initialProfile }: { initialProfile: CurrentUserProfile 
   const avatarInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
-    if (new URLSearchParams(window.location.search).get("steamLogin") === "success") {
+    const status = new URLSearchParams(window.location.search).get("steamLogin");
+    if (status === "success" && initialProfile.steamId) {
       void Promise.resolve().then(() => setNotice("Steam account connected."));
+    } else if (status === "failed") {
+      void Promise.resolve().then(() => setError("Steam connection was not completed. Please try again."));
     }
-  }, []);
+  }, [initialProfile.steamId]);
 
   useEffect(() => {
     return () => {
@@ -157,7 +159,7 @@ function ProfileEditor({ initialProfile }: { initialProfile: CurrentUserProfile 
 
     try {
       await signOutCurrentUser();
-      router.push("/login");
+      window.location.replace("/login");
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Sign out failed.");
       setIsSigningOut(false);
@@ -185,8 +187,8 @@ function ProfileEditor({ initialProfile }: { initialProfile: CurrentUserProfile 
     setError(null);
     setNotice(null);
 
-    if (!file.type.startsWith("image/")) {
-      setError("Avatar must be an image.");
+    if (!AVATAR_CONTENT_TYPES.includes(file.type) || file.size === 0) {
+      setError("Choose a PNG, JPEG, WebP or GIF image.");
       return;
     }
 
@@ -195,40 +197,19 @@ function ProfileEditor({ initialProfile }: { initialProfile: CurrentUserProfile 
       return;
     }
 
-    const localPreviewUrl = URL.createObjectURL(file);
-    setAvatarPreviewUrl((current) => {
-      if (current?.startsWith("blob:")) {
-        URL.revokeObjectURL(current);
-      }
-
-      return localPreviewUrl;
-    });
+    setAvatarPreviewUrl(URL.createObjectURL(file));
     setIsUploadingAvatar(true);
 
     try {
-      const result = await uploadCurrentUserAvatar(file);
-
-      if (result.avatarUrl) {
-        setProfile((current) => ({ ...current, avatarUrl: result.avatarUrl }));
-        void refreshShellProfile?.();
-        setAvatarPreviewUrl((current) => {
-          if (current?.startsWith("blob:")) {
-            URL.revokeObjectURL(current);
-          }
-
-          return result.avatarUrl;
-        });
-      }
-
-      setNotice(result.persisted ? "Avatar updated." : result.message);
+      const avatarUrl = await uploadCurrentUserAvatar(file);
+      setProfile((current) => ({ ...current, avatarUrl }));
+      void refreshShellProfile?.();
+      setNotice("Avatar updated.");
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Avatar upload failed.");
     } finally {
+      setAvatarPreviewUrl(null);
       setIsUploadingAvatar(false);
-
-      if (avatarInputRef.current) {
-        avatarInputRef.current.value = "";
-      }
     }
   }
 
@@ -263,9 +244,13 @@ function ProfileEditor({ initialProfile }: { initialProfile: CurrentUserProfile 
             <Camera size={14} />
           </button>
           <input
-            accept="image/*"
+            accept={AVATAR_CONTENT_TYPES.join(",")}
             hidden
-            onChange={(event) => handleAvatarFile(event.target.files?.[0])}
+            onChange={(event) => {
+              const file = event.target.files?.[0];
+              event.target.value = "";
+              void handleAvatarFile(file);
+            }}
             ref={avatarInputRef}
             type="file"
           />
@@ -378,14 +363,16 @@ function ProfileEditor({ initialProfile }: { initialProfile: CurrentUserProfile 
               <span className={steamConnected ? "ui-pill ui-pill-ok" : "ui-pill"}>
                 {steamConnected ? "Connected" : "Not connected"}
               </span>
-              <button
-                className={steamConnected ? "ui-button ui-button-ghost ui-button-sm" : "ui-button ui-button-primary ui-button-sm"}
-                disabled={isLinkingSteam}
-                onClick={connectSteam}
-                type="button"
-              >
-                {isLinkingSteam ? "Redirecting…" : steamConnected ? "Reconnect" : "Connect Steam"}
-              </button>
+              {(!steamConnected || profile.email) ? (
+                <button
+                  className={steamConnected ? "ui-button ui-button-ghost ui-button-sm" : "ui-button ui-button-primary ui-button-sm"}
+                  disabled={isLinkingSteam}
+                  onClick={connectSteam}
+                  type="button"
+                >
+                  {isLinkingSteam ? "Redirecting…" : steamConnected ? "Reconnect" : "Connect Steam"}
+                </button>
+              ) : null}
             </div>
           </li>
           <li>
