@@ -19,9 +19,11 @@ import org.springframework.context.annotation.Primary;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.TestPropertySource;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 import si.um.feri.dotaops.backend.auth.service.SupabaseJwtTestSupport;
+import si.um.feri.dotaops.backend.common.security.RequestRateLimiter;
 import si.um.feri.dotaops.backend.opendota.domain.ClaimedMatchImport;
 import si.um.feri.dotaops.backend.opendota.domain.FetchedMatchPayload;
 import si.um.feri.dotaops.backend.opendota.domain.PayloadProvenance;
@@ -71,6 +73,11 @@ class LinkedMatchImportIntegrationTest extends PostgresIntegrationTestSupport {
 
     @Autowired
     private StubPayloadSource payloads;
+
+    // Every test links games as the same organizer within seconds, which passes the per-user import limit.
+    // RequestRateLimiterTest covers the limit; this class tests linking.
+    @MockitoBean
+    private RequestRateLimiter requestRateLimiter;
 
     private UUID organizerProfileId;
     private UUID teamA;
