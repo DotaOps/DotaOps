@@ -1,12 +1,10 @@
 /*
  * Player + organizer dashboard.
- * Flat surfaces, one accent (the next-step CTA), sentence-case labels.
+ * Flat surfaces, one solid button (the next step), sentence-case labels. The page frame pads it.
  * The admin view still uses the role-* styles in globals.css.
  */
 
 .dash {
-  min-height: 100vh;
-  background: var(--ops-bg);
   color: var(--ops-text);
 }
 
@@ -14,28 +12,37 @@
   display: grid;
   gap: 32px;
   width: 100%;
-  padding: 56px 48px 80px;
+  grid-template-columns: minmax(0, 1fr);
 }
 
-/* Header: deliberately quiet, so the next step is the loudest thing on the page. */
+/* Header: the page title, as on every page. */
 .dash-header {
   display: flex;
-  align-items: baseline;
+  align-items: flex-end;
   justify-content: space-between;
-  gap: 16px;
+  gap: 12px 16px;
+  flex-wrap: wrap;
 }
 
 .dash-header h1 {
   margin: 0;
-  color: var(--ops-muted);
-  font-size: 0.95rem;
-  font-weight: 600;
-  letter-spacing: 0;
+  font-size: clamp(1.75rem, 2.7vw, 2.5rem);
+  line-height: 1.1;
+}
+
+.dash-header h1::after {
+  display: block;
+  width: 56px;
+  height: 3px;
+  margin-top: 16px;
+  background: var(--pb-ember);
+  content: "";
 }
 
 .dash-header-links {
   display: flex;
-  gap: 20px;
+  gap: 8px 20px;
+  flex-wrap: wrap;
 }
 
 .dash-header-links a {
@@ -51,7 +58,7 @@
 }
 
 .dash-header-links a:focus-visible {
-  outline: 2px solid var(--ops-primary);
+  outline: 2px solid var(--pb-bone);
   outline-offset: 2px;
 }
 
@@ -60,18 +67,16 @@
   display: grid;
   gap: 12px;
   padding: 36px 40px;
-  border: 1px solid var(--ops-line-soft);
-  border-left: 3px solid var(--ops-primary);
-  border-radius: 8px;
+  border: 1px solid var(--ops-line);
+  border-radius: 3px;
   background: var(--ops-surface);
 }
 
 .dash-lead-title {
   margin: 0;
-  font-size: clamp(1.5rem, 1.1rem + 1.2vw, 2rem);
+  font-size: clamp(1.375rem, 1.1rem + 0.9vw, 1.75rem);
   font-weight: 700;
   line-height: 1.2;
-  letter-spacing: -0.01em;
 }
 
 .dash-lead-detail {
@@ -198,14 +203,13 @@ a.ui-card:hover .dash-card-link {
 .dash-bone-label { width: 88px; height: 14px; }
 .dash-bone-title { width: min(420px, 80%); height: 32px; }
 .dash-bone-line { width: min(360px, 70%); height: 16px; }
-.dash-bone-button { width: 168px; height: 42px; margin-top: 12px; border-radius: 6px; }
+.dash-bone-button { width: 168px; height: 42px; margin-top: 12px; border-radius: 3px; }
 .dash-bone-value { width: 64px; height: 40px; }
 .dash-bone-card { min-height: 120px; }
 
 @media (max-width: 860px) {
   .dash-inner {
     gap: 24px;
-    padding: 24px 20px 48px;
   }
 
   .dash-lead {

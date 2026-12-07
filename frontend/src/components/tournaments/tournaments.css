@@ -8,7 +8,7 @@
   width: fit-content;
   padding: 4px;
   border: 1px solid var(--ops-line-soft);
-  border-radius: 8px;
+  border-radius: 3px;
   background: var(--ops-surface);
 }
 
@@ -19,7 +19,7 @@
   min-height: 32px;
   padding: 0 12px;
   border: 0;
-  border-radius: 6px;
+  border-radius: 3px;
   background: transparent;
   color: var(--ops-muted);
   font: inherit;
@@ -193,7 +193,7 @@ a.tl-row:focus-visible {
 .td-cta-bone {
   width: 160px;
   height: 40px;
-  border-radius: 6px;
+  border-radius: 3px;
 }
 
 .td-panel {
@@ -226,8 +226,8 @@ a.tl-row:focus-visible {
   flex-wrap: wrap;
   gap: 10px;
   padding: 10px 14px;
-  border: 1px solid rgba(233, 195, 73, 0.3);
-  border-radius: 6px;
+  border: 1px solid rgba(205, 170, 95, 0.3);
+  border-radius: 3px;
   background: var(--ops-secondary-soft);
   font-size: 0.875rem;
 }
@@ -359,7 +359,7 @@ a.tl-row:focus-visible {
   display: grid;
   overflow: hidden;
   border: 1px solid var(--ops-line-soft);
-  border-radius: 6px;
+  border-radius: 3px;
   background: var(--ops-surface);
 }
 
@@ -417,7 +417,7 @@ a.tl-row:focus-visible {
 
 /* Skeleton */
 .tl-bone-title { width: 180px; height: 32px; }
-.tl-bone-filters { width: 380px; height: 42px; border-radius: 8px; }
+.tl-bone-filters { width: 380px; height: 42px; border-radius: 3px; }
 .tl-bone-row { height: 64px; border-radius: 0; }
 
 @media (max-width: 860px) {
@@ -485,7 +485,7 @@ a.tl-row:focus-visible {
   flex: none;
   place-items: center;
   overflow: hidden;
-  border-radius: 4px;
+  border-radius: 3px;
   background: var(--ops-surface-elevated);
   color: var(--ops-muted);
   font-size: 0.5625rem;
@@ -529,7 +529,7 @@ a.tl-row:focus-visible {
   align-items: center;
   gap: 8px;
   min-width: 0;
-  border-radius: 4px;
+  border-radius: 3px;
   color: inherit;
   text-decoration: none;
 }
@@ -562,7 +562,7 @@ a.td-bteam:focus-visible {
   height: 40px;
   overflow: hidden;
   border: 1px solid var(--ops-line-soft);
-  border-radius: 6px;
+  border-radius: 3px;
   background: var(--ops-surface-low);
   color: var(--ops-muted);
   font-size: 0.75rem;
