@@ -23,6 +23,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import si.um.feri.dotaops.backend.BackendApplication;
 import si.um.feri.dotaops.backend.auth.domain.AuthenticatedProfile;
 import si.um.feri.dotaops.backend.auth.domain.ProfileRole;
+import si.um.feri.dotaops.backend.common.api.DeprecatedRouteFilter;
 import si.um.feri.dotaops.backend.auth.repository.AuthenticatedProfileRepository;
 import si.um.feri.dotaops.backend.auth.service.SupabaseJwtTestSupport;
 import si.um.feri.dotaops.backend.tournament.dto.AddTeamToGroupRequest;
@@ -38,6 +39,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -85,7 +87,7 @@ class TournamentGroupControllerTest {
 
     @Test
     void createGroupRequiresAuthentication() throws Exception {
-        mockMvc.perform(post("/api/tournaments/" + TOURNAMENT_ID + "/groups")
+        mockMvc.perform(post("/api/organizer/tournaments/" + TOURNAMENT_ID + "/groups")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
@@ -101,7 +103,7 @@ class TournamentGroupControllerTest {
         when(groupService.createGroup(eq(TOURNAMENT_ID), any(CreateTournamentGroupRequest.class)))
                 .thenReturn(groupResponse());
 
-        mockMvc.perform(post("/api/tournaments/" + TOURNAMENT_ID + "/groups")
+        mockMvc.perform(post("/api/organizer/tournaments/" + TOURNAMENT_ID + "/groups")
                         .header("Authorization", bearerToken())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
@@ -113,7 +115,7 @@ class TournamentGroupControllerTest {
                 .andExpect(status().isCreated())
                 .andExpect(header().string(
                         "Location",
-                        "/api/tournaments/" + TOURNAMENT_ID + "/groups/" + GROUP_ID))
+                        "/api/organizer/tournaments/" + TOURNAMENT_ID + "/groups/" + GROUP_ID))
                 .andExpect(jsonPath("$.data.id").value(GROUP_ID.toString()))
                 .andExpect(jsonPath("$.data.name").value("Group A"));
     }
@@ -123,7 +125,7 @@ class TournamentGroupControllerTest {
         when(groupService.addTeam(eq(GROUP_ID), any(AddTeamToGroupRequest.class)))
                 .thenReturn(groupTeamResponse());
 
-        mockMvc.perform(post("/api/tournament-groups/" + GROUP_ID + "/teams")
+        mockMvc.perform(post("/api/organizer/tournament-groups/" + GROUP_ID + "/teams")
                         .header("Authorization", bearerToken())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
@@ -135,16 +137,52 @@ class TournamentGroupControllerTest {
                 .andExpect(status().isCreated())
                 .andExpect(header().string(
                         "Location",
-                        "/api/tournament-groups/" + GROUP_ID + "/teams/" + TEAM_ID))
+                        "/api/organizer/tournament-groups/" + GROUP_ID + "/teams/" + TEAM_ID))
                 .andExpect(jsonPath("$.data.teamId").value(TEAM_ID.toString()))
                 .andExpect(jsonPath("$.data.seedNumber").value(2));
+    }
+
+    /** #154: the group writes live only under /api/organizer; the old aliases are gone. */
+    @Test
+    void groupWriteAliasesOutsideOrganizerAreRemoved() throws Exception {
+        mockMvc.perform(post("/api/tournaments/" + TOURNAMENT_ID + "/groups")
+                        .header("Authorization", bearerToken())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\": \"Group A\"}"))
+                .andExpect(status().is4xxClientError());
+        mockMvc.perform(post("/api/tournament-groups/" + GROUP_ID + "/teams")
+                        .header("Authorization", bearerToken())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"teamId\": \"%s\"}".formatted(TEAM_ID)))
+                .andExpect(status().is4xxClientError());
+
+        verify(groupService, Mockito.never()).createGroup(any(), any());
+        verify(groupService, Mockito.never()).addTeam(any(), any());
+    }
+
+    /** The legacy standings path is an alias of the public one: same handler, plus the deprecation headers. */
+    @Test
+    void legacyStandingsAliasReturnsTheSameContractWithDeprecationHeaders() throws Exception {
+        when(groupService.getPublicStandings(GROUP_ID)).thenReturn(List.of(standingResponse()));
+
+        String canonical = mockMvc.perform(get("/api/public/tournament-groups/" + GROUP_ID + "/standings"))
+                .andExpect(status().isOk())
+                .andExpect(header().doesNotExist("Deprecation"))
+                .andReturn().getResponse().getContentAsString();
+        mockMvc.perform(get("/api/tournament-groups/" + GROUP_ID + "/standings"))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Deprecation", DeprecatedRouteFilter.DEPRECATION))
+                .andExpect(header().string("Sunset", DeprecatedRouteFilter.SUNSET))
+                .andExpect(header().string("Link",
+                        "</api/public/tournament-groups/" + GROUP_ID + "/standings>; rel=\"successor-version\""))
+                .andExpect(content().json(canonical));
     }
 
     @Test
     void publicStandingsDoNotRequireAuthentication() throws Exception {
         when(groupService.getPublicStandings(GROUP_ID)).thenReturn(List.of(standingResponse()));
 
-        mockMvc.perform(get("/api/tournament-groups/" + GROUP_ID + "/standings"))
+        mockMvc.perform(get("/api/public/tournament-groups/" + GROUP_ID + "/standings"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data[0].groupName").value("Group A"))
                 .andExpect(jsonPath("$.data[0].teamId").value(TEAM_ID.toString()))

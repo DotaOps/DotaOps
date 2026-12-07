@@ -1,6 +1,7 @@
 /*
- * DotaOps UI kit: flat dark surfaces, one accent for the primary action,
- * sentence-case labels, generous spacing, quick 120ms feedback.
+ * DotaOps UI kit, in the landing page's style: flat coal panels on black, titles in capitals in the display face,
+ * the outline button that fills on hover (solid for the one main action), ember for what is selected or dangerous,
+ * sentence-case labels, quick 120ms feedback.
  * Pages compose from these ui-* classes; page-specific layout stays in the page's own CSS.
  */
 
@@ -32,14 +33,27 @@
 
 .ui-page-title {
   margin: 0;
-  font-size: 1.75rem;
+  font-family: var(--pb-display);
+  font-size: clamp(1.75rem, 2.7vw, 2.5rem);
   font-weight: 700;
-  line-height: 1.2;
-  letter-spacing: -0.01em;
+  line-height: 1.1;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  overflow-wrap: anywhere;
+}
+
+/* The accent rule of a landing title. */
+.ui-page-title::after {
+  display: block;
+  width: 56px;
+  height: 3px;
+  margin-top: 16px;
+  background: var(--pb-ember);
+  content: "";
 }
 
 .ui-page-subtitle {
-  margin: 6px 0 0;
+  margin: 14px 0 0;
   color: var(--ops-muted);
   font-size: 0.9375rem;
 }
@@ -58,8 +72,11 @@
 
 .ui-section-title {
   margin: 0;
-  font-size: 1.0625rem;
-  font-weight: 650;
+  font-family: var(--pb-display);
+  font-size: 1.125rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
 }
 
 .ui-section-desc {
@@ -105,8 +122,9 @@
 }
 
 .ui-mono {
-  font-family: var(--ops-font-mono, ui-monospace, monospace);
+  font-family: var(--ops-font-mono);
   font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
 }
 
 /* Surfaces */
@@ -116,7 +134,7 @@
   gap: 16px;
   padding: 24px;
   border: 1px solid var(--ops-line-soft);
-  border-radius: 8px;
+  border-radius: 3px;
   background: var(--ops-surface);
   color: inherit;
   text-decoration: none;
@@ -127,7 +145,7 @@
 
 a.ui-card:hover,
 a.ui-card:focus-visible {
-  border-color: rgba(255, 255, 255, 0.22);
+  border-color: rgba(236, 230, 217, 0.4);
   background: var(--ops-surface-low);
 }
 
@@ -175,7 +193,7 @@ a.ui-card:focus-visible {
   font-variant-numeric: tabular-nums;
 }
 
-/* Buttons */
+/* Buttons: the landing page's outline that fills on hover. */
 .ui-button {
   display: inline-flex;
   align-items: center;
@@ -183,82 +201,87 @@ a.ui-card:focus-visible {
   gap: 8px;
   min-height: 40px;
   padding: 0 16px;
-  border: 1px solid transparent;
-  border-radius: 6px;
+  border: 2px solid transparent;
+  border-radius: 3px;
   background: transparent;
-  color: var(--ops-text);
+  color: var(--pb-bone);
   font: inherit;
-  font-size: 0.9375rem;
-  font-weight: 600;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  line-height: 1.1;
   text-decoration: none;
+  text-transform: uppercase;
   white-space: nowrap;
   cursor: pointer;
   transition:
     background-color 120ms ease,
     border-color 120ms ease,
-    color 120ms ease,
-    transform 120ms ease;
-}
-
-.ui-button:active:not(:disabled) {
-  transform: translateY(1px);
+    color 120ms ease;
 }
 
 .ui-button:disabled {
   cursor: not-allowed;
-  opacity: 0.5;
+  opacity: 0.45;
 }
 
+/* The one main action of a form or a page. */
 .ui-button-primary {
-  background: var(--ops-primary);
-  color: #160807;
+  border-color: var(--pb-bone);
+  background: var(--pb-bone);
+  color: var(--pb-black);
 }
 
 .ui-button-primary:hover:not(:disabled),
 .ui-button-primary:focus-visible {
-  background: #ff6d67;
+  border-color: #fff;
+  background: #fff;
 }
 
 .ui-button-ghost {
-  border-color: var(--ops-line-soft);
+  border-color: rgba(236, 230, 217, 0.4);
 }
 
 .ui-button-ghost:hover:not(:disabled),
 .ui-button-ghost:focus-visible {
-  border-color: var(--ops-muted);
+  border-color: var(--pb-bone);
+  background: var(--pb-bone);
+  color: var(--pb-black);
 }
 
 .ui-button-quiet {
   padding: 0 8px;
-  color: var(--ops-muted);
+  color: var(--pb-ash);
 }
 
 .ui-button-quiet:hover:not(:disabled),
 .ui-button-quiet:focus-visible {
-  color: var(--ops-text);
+  color: #fff;
 }
 
 .ui-button-danger {
-  border-color: rgba(255, 84, 78, 0.4);
-  color: var(--ops-primary);
+  border-color: rgba(226, 72, 45, 0.6);
+  color: var(--ops-danger);
 }
 
 .ui-button-danger:hover:not(:disabled),
 .ui-button-danger:focus-visible {
-  background: var(--ops-primary-soft);
+  border-color: var(--pb-ember);
+  background: var(--pb-ember);
+  color: var(--pb-black);
 }
 
 .ui-button-sm {
   min-height: 32px;
   padding: 0 12px;
-  font-size: 0.875rem;
+  font-size: 0.6875rem;
 }
 
 .ui-button:focus-visible,
 a.ui-card:focus-visible,
 .ui-link:focus-visible,
 .ui-input:focus-visible {
-  outline: 2px solid var(--ops-primary);
+  outline: 2px solid var(--pb-bone);
   outline-offset: 2px;
 }
 
@@ -270,36 +293,36 @@ a.ui-card:focus-visible,
 }
 
 .ui-link:hover {
-  color: var(--ops-text);
+  color: #fff;
 }
 
-/* Pills / status */
+/* Tags / status: a thin outline in the colour of the state. */
 .ui-pill {
   display: inline-flex;
   align-items: center;
   gap: 6px;
   flex-shrink: 0;
-  padding: 3px 10px;
-  border: 1px solid var(--ops-line-soft);
-  border-radius: 999px;
+  padding: 3px 9px;
+  border: 1px solid var(--ops-line);
+  border-radius: 2px;
   color: var(--ops-muted);
   font-size: 0.8125rem;
   white-space: nowrap;
 }
 
 .ui-pill-ok {
-  border-color: rgba(110, 231, 168, 0.35);
+  border-color: rgba(132, 189, 144, 0.42);
   color: var(--ops-green);
 }
 
 .ui-pill-warn {
-  border-color: rgba(233, 195, 73, 0.35);
+  border-color: rgba(205, 170, 95, 0.42);
   color: var(--ops-secondary);
 }
 
 .ui-pill-accent {
-  border-color: rgba(255, 84, 78, 0.4);
-  color: var(--ops-primary);
+  border-color: rgba(226, 72, 45, 0.55);
+  color: var(--ops-danger);
 }
 
 /* Segmented control */
@@ -310,7 +333,7 @@ a.ui-card:focus-visible,
   width: fit-content;
   padding: 4px;
   border: 1px solid var(--ops-line-soft);
-  border-radius: 8px;
+  border-radius: 3px;
   background: var(--ops-surface);
 }
 
@@ -321,12 +344,12 @@ a.ui-card:focus-visible,
   min-height: 30px;
   padding: 0 12px;
   border: 0;
-  border-radius: 6px;
+  border-radius: 2px;
   background: transparent;
   color: var(--ops-muted);
   font: inherit;
   font-size: 0.8125rem;
-  font-weight: 500;
+  font-weight: 600;
   cursor: pointer;
   transition:
     background-color 120ms ease,
@@ -337,9 +360,10 @@ a.ui-card:focus-visible,
   color: var(--ops-text);
 }
 
-.ui-segment.is-active {
-  background: var(--ops-surface-elevated);
-  color: var(--ops-text);
+.ui-segment.is-active,
+.ui-segment.is-active:hover:not(:disabled) {
+  background: var(--pb-bone);
+  color: var(--pb-black);
 }
 
 .ui-segment:disabled {
@@ -348,7 +372,7 @@ a.ui-card:focus-visible,
 }
 
 .ui-segment:focus-visible {
-  outline: 2px solid var(--ops-primary);
+  outline: 2px solid var(--pb-bone);
   outline-offset: 2px;
 }
 
@@ -383,8 +407,8 @@ a.ui-card:focus-visible,
   width: 100%;
   min-height: 42px;
   padding: 10px 12px;
-  border: 1px solid var(--ops-line-soft);
-  border-radius: 6px;
+  border: 1px solid var(--ops-line);
+  border-radius: 3px;
   background: var(--ops-bg);
   color: var(--ops-text);
   font: inherit;
@@ -393,11 +417,11 @@ a.ui-card:focus-visible,
 }
 
 .ui-input:hover {
-  border-color: rgba(255, 255, 255, 0.2);
+  border-color: rgba(236, 230, 217, 0.4);
 }
 
 .ui-input:focus-visible {
-  border-color: var(--ops-primary);
+  border-color: var(--pb-bone);
   outline-offset: 0;
 }
 
@@ -417,18 +441,18 @@ textarea.ui-input {
   margin: 0;
   padding: 12px 16px;
   border: 1px solid var(--ops-line-soft);
-  border-radius: 6px;
+  border-radius: 3px;
   font-size: 0.875rem;
 }
 
 .ui-alert-error {
-  border-color: rgba(255, 84, 78, 0.4);
+  border-color: rgba(226, 72, 45, 0.5);
   background: var(--ops-primary-soft);
-  color: #ffb4b0;
+  color: var(--ops-danger);
 }
 
 .ui-alert-success {
-  border-color: rgba(110, 231, 168, 0.35);
+  border-color: rgba(132, 189, 144, 0.4);
   background: var(--ops-green-soft);
   color: var(--ops-green);
 }
@@ -438,8 +462,8 @@ textarea.ui-input {
   justify-items: start;
   gap: 8px;
   padding: 32px 24px;
-  border: 1px dashed var(--ops-line-soft);
-  border-radius: 8px;
+  border: 1px dashed var(--ops-line);
+  border-radius: 3px;
   color: var(--ops-muted);
 }
 
@@ -463,10 +487,10 @@ textarea.ui-input {
   justify-content: space-between;
   gap: 16px;
   padding: 12px 16px 12px 20px;
-  border: 1px solid var(--ops-line-soft);
-  border-radius: 8px;
+  border: 1px solid var(--ops-line);
+  border-radius: 3px;
   background: var(--ops-surface-elevated);
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.6);
   animation: ui-rise 120ms ease-out;
 }
 
@@ -486,7 +510,7 @@ textarea.ui-input {
   align-items: center;
   justify-content: center;
   padding: 24px;
-  background: rgba(0, 0, 0, 0.55);
+  background: rgba(0, 0, 0, 0.72);
   animation: ui-fade-in 120ms ease-out;
 }
 
@@ -558,7 +582,7 @@ textarea.ui-input {
   overflow: hidden;
   width: 40px;
   height: 40px;
-  border-radius: 50%;
+  border-radius: 3px;
   background: var(--ops-surface-elevated) center / cover no-repeat;
   color: var(--ops-text);
   font-size: 0.8125rem;
@@ -568,7 +592,7 @@ textarea.ui-input {
 /* Skeleton */
 .ui-bone {
   display: block;
-  border-radius: 4px;
+  border-radius: 2px;
   background: var(--ops-surface-elevated);
   animation: ui-pulse 1.4s ease-in-out infinite;
 }
@@ -620,10 +644,10 @@ textarea.ui-input {
   gap: 4px;
   max-width: min(300px, calc(100vw - 16px));
   padding: 10px 12px;
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  border-radius: 6px;
+  border: 1px solid var(--ops-line);
+  border-radius: 3px;
   background: var(--ops-surface-elevated);
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.6);
   color: var(--ops-text);
   font-size: 0.8125rem;
   line-height: 1.4;
@@ -668,7 +692,7 @@ textarea.ui-input {
 }
 
 .st-spread-area {
-  fill: rgba(255, 255, 255, 0.08);
+  fill: rgba(236, 230, 217, 0.08);
 }
 
 .st-spread-line {

@@ -42,6 +42,20 @@ abstract class PostgresIntegrationTestSupport {
         });
     }
 
+    /**
+     * Calls a private helper the way an RLS policy does for this user: as the backend role, with the JWT subject set.
+     * Browser roles have no USAGE on the private schema since V50, so they cannot name the helper themselves.
+     */
+    protected <T> T asPolicyHelperFor(UUID authUserId, Supplier<T> operation) {
+        return inRolledBackTransaction(() -> {
+            jdbcTemplate.queryForObject(
+                    "select set_config('request.jwt.claim.sub', ?, true)",
+                    String.class,
+                    authUserId.toString());
+            return operation.get();
+        });
+    }
+
     protected <T> T asAuthenticatedWithTemporaryGrant(
             UUID authUserId,
             String grantSql,

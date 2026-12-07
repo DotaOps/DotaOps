@@ -123,7 +123,7 @@ All three were measured on the throwaway clean load (132 MB):
 | Option | Result | Cost |
 | --- | --- | --- |
 | `vacuum full` on `audit_log`, `match_players`, `match_games`, `match_imports`, `match_game_objectives`, `match_game_draft` | 132 → 122 MB | Locks each table while it runs; run before the demo opens. |
-| Delete the audit rows of the replay's game imports, then `vacuum full public.audit_log` | 132 → **45 MB** | Removes the per-row audit of a machine load. The audit of structure writes (tournaments, series, profiles, teams) stays. Rows: `table_name in ('public.match_players', 'public.match_games', 'public.match_imports')`, 32,580 rows, 66 MB. |
+| Delete the audit rows of the replay's game imports, then `vacuum full public.audit_log` | 132 → **45 MB** | Removes the per-row audit of a machine load. The audit of structure writes (tournaments, series, profiles, teams) stays. Rows: `table_name in ('public.match_players', 'public.match_games', 'public.match_imports')`, 32,580 rows, 66 MB. Since V53 the log is append-only: run the delete in a transaction that first calls `select set_config('dotaops.audit_maintenance', 'on', true);`. New rows are smaller too, because V53 redacts the raw payloads. |
 | Drop indexes | Not worth it: about 16 MB in total | Slower analytics. |
 
 Raw payload columns can't be dropped for more space: with `stub` they hold under 2 MB. The audit trim is the only lever that matters, and it is not needed at the projected size.
@@ -160,7 +160,7 @@ Raw payload columns can't be dropped for more space: with `stub` they hold under
 - the V42 game-page data: the patch and both curves per game, player timelines, kills, teamfights, and the heroes, items, abilities and patches catalogs;
 - the four `mv_*` views.
 
-The hashes cover business columns only: no generated ids, load timestamps or `refreshed_at`. Two loads from the same manifest, cache and backend version give equal fingerprints. The views count only tournament games, so the PLAYER account's own imports don't change them. A manual hero sync from OpenDota (`HeroSyncController`) can change the heroes part; the replay itself syncs heroes from the cache.
+The hashes cover business columns only: no generated ids, load timestamps or `refreshed_at`. Two loads from the same manifest, cache and backend version give equal fingerprints. The views count only tournament games, so the PLAYER account's own imports don't change them. A manual hero sync from OpenDota (`HeroSyncController`) can change the heroes part; the replay itself syncs heroes from the cache. So can the startup bootstrap (#158): the backend syncs from live OpenDota when the catalog is empty or was last confirmed more than `DOTAOPS_HERO_BOOTSTRAP_MAX_AGE` ago (7 days). It changes the fingerprint only if OpenDota's list differs from the cache, for example after a new hero. Set `DOTAOPS_HERO_BOOTSTRAP_ENABLED=false` on the backend host to keep the catalog exactly as loaded.
 
 All actions need the local stack running: psql runs inside the `supabase_db_dotaops` container. The hosted connection comes only from the environment. Set it in the shell for the session, never in a file:
 
@@ -331,10 +331,12 @@ Plan section 9 asks for two logins and no shared-password logins. None of the re
   The password never enters the repository, a script or the database in plain text.
 - **PLAYER (your Steam account).** Steam OpenID through the backend. The backend creates or links the profile with `private.upsert_steam_profile` and issues its own session cookie. There is no Supabase password. The backend needs:
   - `STEAM_WEB_API_KEY`;
-  - a freshly generated `STEAM_SESSION_JWT_SECRET`;
+  - a freshly generated `STEAM_SESSION_JWT_SECRET` (32+ random bytes, not the Supabase JWT secret). Since #147 there is no fallback: with an `https` return URL the backend refuses to start without it, with the Supabase secret, or without `STEAM_SESSION_COOKIE_SECURE=true`;
   - `STEAM_OPENID_REALM` set to the frontend origin, and `STEAM_OPENID_RETURN_URL` set to that origin plus `/api/steam/callback`;
   - `FRONTEND_AUTH_REDIRECT_URL` set to the frontend profile URL and the frontend origin permitted in `CORS_ALLOWED_ORIGIN_PATTERNS`;
   - `STEAM_SESSION_COOKIE_SECURE=true` behind HTTPS.
+
+Rate-limit counters live in the database (`private.rate_limit_counters`, V49), so every backend instance shares them; `DOTAOPS_RATE_LIMIT_STORE=memory` keeps them in one instance's memory instead. Logout revokes the Steam session in `private.steam_session_revocations`, so a copied cookie stops working too.
 
 The Next.js Steam routes keep the session cookie on the frontend's origin, including when Render and Vercel use different domains. Keep the cookie name at its default, or set the same `STEAM_SESSION_COOKIE_NAME` on both services. For email sign-ups, add the frontend origin plus `/auth/confirm` to the Supabase Auth redirect allowlist.
 
@@ -359,7 +361,8 @@ Open item, not covered here: where the backend runs during the defense. The fron
 
 1. **Wake the project.** In the dashboard, resume the project if it is paused. Free projects pause after about a week of low activity, and Supabase emails a warning first. Any visit or API traffic in the week before keeps it awake.
 2. **Start the backend** against the hosted project and check `GET /actuator/health`. On Render's free plan, also check that the keep-alive job ran in the last 10 minutes (section 4.5).
-3. **Size and data:** run `.\scripts\hosted-demo.ps1 -Action Check`. It needs the local stack running for its psql. It should show a matching fingerprint and a size under 450 MB, far from the 500 MB read-only limit.
-4. **Smoke test**, as in section 4.3, step 6: public tournaments, `/stats` and a game page as a guest, the organizer's team analytics for Team Liquid at TI 2026, and the PLAYER's personal page. Import the latest games, and check that the import list shows them as full or basic. Then walk through [demo-script.md](demo-script.md) once.
-5. **Keep the logins at hand:** the organizer password is in your password manager, and you are signed in to Steam on the defense machine.
-6. If anything fails: the load is idempotent, so `-Action Load -ConfirmHostedLoad` repairs a partial load in 5–10 minutes. A project that went read-only needs the steps in section 2.4.
+3. **Hero catalog:** the backend log at startup says either `Hero catalog has N active heroes` or `Hero catalog synced from OpenDota`. A warning that the sync failed means OpenDota was unreachable; the catalog keeps what it had, and `POST /api/admin/heroes/sync` as an admin retries. That resync is safe to repeat: a second run changes nothing.
+4. **Size and data:** run `.\scripts\hosted-demo.ps1 -Action Check`. It needs the local stack running for its psql. It should show a matching fingerprint and a size under 450 MB, far from the 500 MB read-only limit.
+5. **Smoke test**, as in section 4.3, step 6: public tournaments, `/stats` and a game page as a guest, the organizer's team analytics for Team Liquid at TI 2026, and the PLAYER's personal page. Import the latest games, and check that the import list shows them as full or basic. Then walk through [demo-script.md](demo-script.md) once.
+6. **Keep the logins at hand:** the organizer password is in your password manager, and you are signed in to Steam on the defense machine.
+7. If anything fails: the load is idempotent, so `-Action Load -ConfirmHostedLoad` repairs a partial load in 5–10 minutes. A project that went read-only needs the steps in section 2.4.

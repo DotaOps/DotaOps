@@ -250,7 +250,8 @@ public class AnalyticsLookupRepository {
                 parameters.toArray());
     }
 
-    public List<HeroLookup> findHeroes(int limit) {
+    /** Active heroes by name; {@code limit} {@code null} returns all of them. */
+    public List<HeroLookup> findHeroes(Integer limit) {
         return jdbcTemplate.query(
                 """
                 select
@@ -261,8 +262,9 @@ public class AnalyticsLookupRepository {
                   image_url,
                   icon_url
                 from public.heroes
+                where is_active
                 order by localized_name asc, dota_hero_id asc
-                limit ?
+                limit cast(? as integer)
                 """,
                 (resultSet, rowNumber) -> new HeroLookup(
                         resultSet.getObject("id", UUID.class),

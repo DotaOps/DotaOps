@@ -1,112 +1,296 @@
-import {
-  Activity,
-  ArrowRight,
-  BarChart3,
-  CalendarDays,
-  Clock,
-  Shield,
-  Trophy
-} from "lucide-react";
 import Link from "next/link";
-import { HeroIcon } from "@/components/analytics/hero-icon";
-import { AnimatedHomepageBackground } from "@/components/home/animated-homepage-background";
-import { HeaderProfileLink } from "@/components/header-profile-link";
-import { TeamLogo } from "@/components/stats/team-logo";
-import { TournamentCover } from "@/components/tournaments/tournament-image";
+
+import { ScrollMotion } from "@/components/home/scroll-motion";
+import { PublicFooter } from "@/components/public/public-footer";
+import { PublicHeader } from "@/components/public/public-header";
+import { QuietImage } from "@/components/public/quiet-image";
 import type { PublicHomepageData } from "@/lib/homepage-data";
 import { featuredTournamentCard } from "@/lib/homepage-featured";
-import { homepagePreviewCards, type HomePreviewCard } from "@/lib/homepage-preview";
+import { dealRows, heroTiles, wallRows, type HomeHeroTile } from "@/lib/homepage-mosaic";
+import { homepagePreviewCards } from "@/lib/homepage-preview";
+import { formatStatsValue } from "@/lib/public-stats-table";
 import { tournamentReferenceTime } from "@/lib/tournament-phase";
-import type { Tournament } from "@/lib/types";
 
-function formatCount(value: number | null) {
-  return value === null ? "No data" : String(value);
+import "@/components/public/public.css";
+import "./home.css";
+
+// The wall behind the headline. Its tiles are small (a portrait is 256 pixels wide), so it takes this many rows and
+// tiles to cover the first screen at any width; home.css hides the tiles a narrow screen does not need.
+const WALL_ROWS = 18;
+const WALL_ROW_TILES = 20;
+// The wall shows the most played heroes only, so the first screen loads this many portraits at most.
+const WALL_HEROES = 60;
+// Each row starts this many heroes after the row above: more than a row holds, so neighbouring rows share no hero.
+const WALL_ROW_STEP = 23;
+// The mosaic: every hero, in rows that slide by themselves. A row narrower than the page cannot loop: 8 tiles are
+// wider than the mosaic at any screen width (home.css sizes both).
+const MOSAIC_ROWS = 4;
+const MOSAIC_MIN_ROW_TILES = 8;
+// A row's loop takes this long per tile, times the row's pace, so no two neighbouring rows move alike.
+const MOSAIC_SECONDS_PER_TILE = 5.5;
+const MOSAIC_ROW_PACE = [1, 1.28, 0.98, 1.14];
+
+function plural(count: number, one: string, many: string) {
+  return `${formatStatsValue(count, "count")} ${count === 1 ? one : many}`;
 }
 
-function formatDate(value: string | null | undefined) {
-  if (!value) {
-    return "Schedule pending";
-  }
+/** The line under the headline: what the numbers on this page are counted from. */
+function seasonLine(games: number | null, tournaments: number) {
+  const gamesText = games !== null && games > 0 ? plural(games, "game", "games") : null;
+  const tournamentsText = tournaments > 0 ? plural(tournaments, "tournament", "tournaments") : null;
 
-  const date = new Date(value);
-
-  if (Number.isNaN(date.getTime())) {
-    return "Schedule pending";
-  }
-
-  const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-  const month = months[date.getUTCMonth()] ?? "Jan";
-  const day = String(date.getUTCDate()).padStart(2, "0");
-  const year = date.getUTCFullYear();
-  const hour = String(date.getUTCHours()).padStart(2, "0");
-  const minute = String(date.getUTCMinutes()).padStart(2, "0");
-
-  return `${month} ${day}, ${year}, ${hour}:${minute} UTC`;
+  return gamesText && tournamentsText ? `${gamesText} from ${tournamentsText}` : (gamesText ?? tournamentsText);
 }
 
-function statusLabel(status: Tournament["status"]) {
-  return status
-    .split("_")
-    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
-    .join(" ");
+/** A section's title. It fades in when it scrolls into view (data-scroll-fade, see scroll-motion.tsx). */
+function SectionTitle({ big, id, small }: Readonly<{ big: string; id: string; small: string }>) {
+  return (
+    <h2 className="lp-title" data-scroll-fade id={id}>
+      <span className="lp-title-small">{small}</span> <span className="lp-title-big">{big}</span>
+    </h2>
+  );
 }
 
-function PreviewMedia({ media }: Readonly<{ media: HomePreviewCard["media"] }>) {
-  switch (media.kind) {
-    case "hero":
-      return <HeroIcon iconUrl={media.imageUrl} name={media.name} size={54} />;
-    case "team":
-      return <TeamLogo logoUrl={media.logoUrl} name={media.name} size={54} />;
-    case "duration":
-      return (
-        <span aria-hidden="true" className="public-preview-glyph">
-          <Clock size={26} />
-        </span>
-      );
-  }
-}
-
-function PreviewCard({ card }: Readonly<{ card: HomePreviewCard }>) {
+/** A hero of the mosaic. `copy` marks the second set of a sliding row, which the keyboard skips. */
+function MosaicTile({ copy = false, tile }: Readonly<{ copy?: boolean; tile: HomeHeroTile }>) {
   const body = (
     <>
-      <span className="public-preview-media">
-        <PreviewMedia media={card.media} />
+      <QuietImage className="lp-tile-image" height={144} src={tile.imageUrl} width={256} />
+      <span className="lp-tile-caption">
+        <strong>{tile.name}</strong>
+        {tile.games ? <span>{tile.games}</span> : null}
       </span>
-      <span className="public-preview-text">
-        <span className="public-preview-label">{card.label}</span>
-        <strong className="public-preview-title">{card.title}</strong>
-        {card.note ? (
-          <span className="public-preview-note">{card.note}</span>
-        ) : (
-          <dl className="public-preview-stats">
-            {card.stats.map((stat) => (
-              <div key={stat.label}>
-                <dt>{stat.label}</dt>
-                <dd>{stat.value}</dd>
-              </div>
-            ))}
-          </dl>
-        )}
-      </span>
-      {card.href ? <ArrowRight aria-hidden="true" className="public-preview-arrow" size={16} /> : null}
     </>
   );
 
-  return card.href ? (
-    <Link className="public-preview-card" href={card.href}>
-      {body}
-    </Link>
-  ) : (
-    <article className="public-preview-card">{body}</article>
+  return (
+    <li className="lp-tile">
+      {tile.href ? (
+        <Link href={tile.href} tabIndex={copy ? -1 : undefined}>
+          {body}
+        </Link>
+      ) : (
+        <span>{body}</span>
+      )}
+    </li>
   );
 }
 
-function registrationLabel(tournament: Tournament) {
-  if (tournament.teamsCount > 0) {
-    return `${tournament.registrationsCount}/${tournament.teamsCount} teams`;
+type TournamentCard = ReturnType<typeof featuredTournamentCard>;
+type PreviewCard = ReturnType<typeof homepagePreviewCards>[number];
+
+/** The portraits behind the headline. */
+function HeroWall({ wall }: Readonly<{ wall: HomeHeroTile[][] }>) {
+  if (wall.length === 0) {
+    return null;
   }
 
-  return `${tournament.registrationsCount} registered`;
+  return (
+    <div aria-hidden="true" className="lp-wall">
+      <div className="lp-wall-tilt">
+        <div className="lp-wall-drift" data-scroll-y="5">
+          {wall.map((row, rowIndex) => (
+            <div className="lp-wall-row" data-scroll-boost key={`${rowIndex}-${row[0].key}`}>
+              {[0, 1].map((set) => (
+                <span className="lp-wall-set" key={set}>
+                  {row.map((tile) => (
+                    <span className="lp-wall-tile" key={tile.key}>
+                      <QuietImage height={144} src={tile.imageUrl} width={256} />
+                    </span>
+                  ))}
+                </span>
+              ))}
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function LatestTournaments({ tiles, tournaments }: Readonly<{ tiles: HomeHeroTile[]; tournaments: TournamentCard[] }>) {
+  if (tournaments.length === 0) {
+    return null;
+  }
+
+  return (
+    <div className="lp-latest">
+      <div className="lp-latest-head">
+        <h2>Latest tournaments</h2>
+        <Link href="/turnirji">View all</Link>
+      </div>
+      <ul className="lp-cards">
+        {tournaments.map((card, index) => {
+          // A tournament without a photo borrows a hero portrait, dimmed, so the row is never a blank box.
+          const portrait = tiles.length > 0 ? tiles[(index * 5 + 3) % tiles.length].imageUrl : null;
+
+          return (
+            <li key={card.id}>
+              <Link className="lp-card" href={card.href}>
+                <span className="lp-card-picture">
+                  {card.imageUrl ? (
+                    <QuietImage
+                      fill
+                      sizes="(max-width: 760px) 100vw, (max-width: 1100px) 50vw, 33vw"
+                      src={card.imageUrl}
+                    />
+                  ) : (
+                    <QuietImage className="lp-card-portrait" height={144} src={portrait} width={256} />
+                  )}
+                </span>
+                <span className="lp-card-text">
+                  {card.phase === "live" || card.phase === "registration" ? (
+                    <span className="lp-card-state">{card.statusLabel}</span>
+                  ) : null}
+                  <span className="lp-card-date">{card.stats[0].value}</span>
+                  <strong className="lp-card-title">{card.title}</strong>
+                </span>
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+}
+
+/** The platform's numbers in one row, ending with the team that has won the most. */
+function Figures({
+  durationCard,
+  homepageData,
+  teamCard
+}: Readonly<{ durationCard: PreviewCard; homepageData: PublicHomepageData; teamCard: PreviewCard }>) {
+  const games = homepageData.analyzedMatchesCount;
+  const figures = [
+    games !== null && games > 0 ? { label: "Games analyzed", value: formatStatsValue(games, "count") } : null,
+    homepageData.publicTournamentCount > 0
+      ? { label: "Public tournaments", value: formatStatsValue(homepageData.publicTournamentCount, "count") }
+      : null,
+    durationCard.note === null ? { label: "Average game", value: durationCard.title } : null
+  ].filter((figure) => figure !== null);
+  const topTeam = teamCard.note === null ? homepageData.topTeams[0] : null;
+  const topTeamSeries = teamCard.stats.find((stat) => stat.label === "Series")?.value ?? null;
+
+  if (figures.length === 0 && !topTeam) {
+    return null;
+  }
+
+  return (
+    <dl className="lp-figures">
+      {figures.map((figure) => (
+        <div key={figure.label}>
+          <dt>{figure.label}</dt>
+          <dd>{figure.value}</dd>
+        </div>
+      ))}
+      {topTeam ? (
+        <div>
+          <dt>Most wins{topTeamSeries ? `, ${topTeamSeries} in series` : ""}</dt>
+          <dd className="lp-figure-team">
+            <QuietImage height={40} src={topTeam.logoUrl} width={40} />
+            {teamCard.href ? <Link href={teamCard.href}>{teamCard.title}</Link> : teamCard.title}
+          </dd>
+        </div>
+      ) : null}
+    </dl>
+  );
+}
+
+/** One row of the mosaic. A moving row holds its heroes twice and loops. */
+function MosaicRow({ moves, row, rowIndex }: Readonly<{ moves: boolean; row: HomeHeroTile[]; rowIndex: number }>) {
+  const pace = MOSAIC_ROW_PACE[rowIndex % MOSAIC_ROW_PACE.length];
+  const seconds = Math.round(row.length * MOSAIC_SECONDS_PER_TILE * pace);
+  // Every second row slides to the right (home.css), so its copy enters from the left.
+  const slidesRight = rowIndex % 2 === 1;
+  // The same heroes again, next to the first set: the row slides by one set and starts over.
+  const copy = moves ? (
+    <ul aria-hidden="true" className="lp-mosaic-set lp-mosaic-copy">
+      {row.map((tile) => (
+        <MosaicTile copy key={tile.key} tile={tile} />
+      ))}
+    </ul>
+  ) : null;
+
+  return (
+    <div className="lp-mosaic-row" style={moves ? { animationDuration: `${seconds}s` } : undefined}>
+      {slidesRight ? copy : null}
+      <ul className="lp-mosaic-set">
+        {row.map((tile) => (
+          <MosaicTile key={tile.key} tile={tile} />
+        ))}
+      </ul>
+      {slidesRight ? null : copy}
+    </div>
+  );
+}
+
+function HeroMosaic({
+  games,
+  heroCard,
+  tiles
+}: Readonly<{ games: number | null; heroCard: PreviewCard; tiles: HomeHeroTile[] }>) {
+  const mosaic = dealRows(tiles, MOSAIC_ROWS, MOSAIC_MIN_ROW_TILES);
+
+  if (mosaic.length === 0) {
+    return null;
+  }
+
+  // Too few heroes for a row that loops: the one short row stands still.
+  const mosaicMoves = mosaic[0].length >= MOSAIC_MIN_ROW_TILES;
+  const topHeroGames = heroCard.stats.find((stat) => stat.label === "Games")?.value ?? null;
+
+  return (
+    <section aria-labelledby="lp-heroes-title" className="lp-section lp-heroes">
+      <SectionTitle big="picked?" id="lp-heroes-title" small="Who gets" />
+      <span aria-hidden="true" className="pb-rule" />
+      <p className="lp-lead">
+        {topHeroGames && games !== null
+          ? `${heroCard.title} was picked in ${topHeroGames} of ${formatStatsValue(games, "count")} games, more than any other hero. `
+          : null}
+        Pick, ban and win rates for every hero, filtered by tournament, patch or team.
+      </p>
+      <Link className="pb-button" href="/stats?tab=heroes">
+        View all heroes
+      </Link>
+      <div className={mosaicMoves ? "lp-mosaic is-moving" : "lp-mosaic"}>
+        {mosaic.map((row, rowIndex) => (
+          <MosaicRow key={row[0].key} moves={mosaicMoves} row={row} rowIndex={rowIndex} />
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function ClosingBanner({
+  isAuthenticated,
+  teams
+}: Readonly<{ isAuthenticated: boolean; teams: PublicHomepageData["topTeams"] }>) {
+  const crests = teams.filter((team) => team.logoUrl);
+
+  return (
+    <section aria-labelledby="lp-team-title" className="lp-closing" data-scroll-scene>
+      <div className="lp-closing-copy">
+        <SectionTitle big="your team" id="lp-team-title" small="Bring" />
+        <span aria-hidden="true" className="pb-rule" />
+        <p className="lp-lead">
+          Create a team, invite your players and register for tournaments. Import your own matches to get the
+          numbers for your players and your team.
+        </p>
+        <Link className="pb-button" href={isAuthenticated ? "/dashboard" : "/register"}>
+          {isAuthenticated ? "Open dashboard" : "Create account"}
+        </Link>
+      </div>
+      {crests.length > 0 ? (
+        <div aria-hidden="true" className="lp-crests" data-scroll-y="-6">
+          {crests.map((team) => (
+            <span className="lp-crest" key={team.teamId ?? team.slug ?? team.logoUrl}>
+              <QuietImage height={120} src={team.logoUrl} width={120} />
+            </span>
+          ))}
+        </div>
+      ) : null}
+    </section>
+  );
 }
 
 export function PublicHomepage({
@@ -114,310 +298,71 @@ export function PublicHomepage({
   displayName = "Profile",
   homepageData,
   isAuthenticated = false
-}: {
+}: Readonly<{
   avatarUrl?: string | null;
   displayName?: string;
   homepageData: PublicHomepageData;
   isAuthenticated?: boolean;
-}) {
-  const platformStats = [
-    {
-      icon: Trophy,
-      label: "Public tournaments",
-      value: formatCount(homepageData.publicTournamentCount)
-    },
-    {
-      icon: CalendarDays,
-      label: "Registrations open",
-      value: formatCount(homepageData.registrationOpenCount)
-    },
-    {
-      icon: Activity,
-      label: "Active or published",
-      value: formatCount(homepageData.activeOrPublishedCount)
-    },
-    {
-      icon: BarChart3,
-      label: "Analyzed matches",
-      value: formatCount(homepageData.analyzedMatchesCount)
-    }
-  ];
+}>) {
+  const games = homepageData.analyzedMatchesCount;
+  const tiles = heroTiles(homepageData.heroesByGames);
+  const wall = wallRows(tiles.slice(0, WALL_HEROES), WALL_ROWS, WALL_ROW_TILES, WALL_ROW_STEP);
   const referenceTime = tournamentReferenceTime();
-  const featuredCards = homepageData.featuredTournaments
-    .slice(0, 6)
-    .map((tournament) => featuredTournamentCard(tournament, referenceTime));
-  const previewCards = homepagePreviewCards({
-    analyzedGames: homepageData.analyzedMatchesCount,
+  const tournaments = homepageData.featuredTournaments.map((tournament) =>
+    featuredTournamentCard(tournament, referenceTime)
+  );
+  const [heroCard, teamCard, durationCard] = homepagePreviewCards({
+    analyzedGames: games,
     averageGameSeconds: homepageData.averageDurationSeconds,
-    topHero: homepageData.topHeroPreview,
-    topTeam: homepageData.topTeamPreview
+    topHero: homepageData.heroesByGames[0] ?? null,
+    topTeam: homepageData.topTeams[0] ?? null
   });
+  const season = seasonLine(games, homepageData.publicTournamentCount);
+  const account = isAuthenticated ? { avatarUrl, displayName } : null;
 
   return (
-    <div className="public-home">
-      <AnimatedHomepageBackground />
-      <header className="public-home-header">
-        <Link href="/" className="public-brand">
-          DotaOps
-        </Link>
-        <nav aria-label="Public navigation">
-          {isAuthenticated ? (
-            <HeaderProfileLink avatarUrl={avatarUrl} displayName={displayName} />
-          ) : (
-            <>
-              <Link href="/turnirji">Tournaments</Link>
-              <Link href="/login">Login</Link>
-              <Link href="/register">Register</Link>
-            </>
-          )}
-        </nav>
-      </header>
+    <div className="pb-page lp-page">
+      <ScrollMotion />
+      <PublicHeader account={account} current="home" overlay />
 
       <main>
-        <section className="public-hero">
-          <div className="public-hero-backdrop" />
-          <div className="public-hero-map" aria-hidden="true" />
-          <div className="public-hero-radar" aria-hidden="true" />
-          <div className="public-hero-particles" aria-hidden="true" />
-          <div className="public-hero-copy">
-            <span>Public Operations Hub</span>
+        <section className="lp-hero" data-scroll-scene="top">
+          <HeroWall wall={wall} />
+
+          <div className="lp-hero-copy">
             <h1>
-              Dota 2 tournament operations <strong>&amp; analytics</strong>
+              <span>Run the tournament.</span> <span>Read the game.</span>
             </h1>
-            <p>
-              A public command center for Dota 2 tournaments, team registration windows, and
-              match insights. Browse the tournament catalog, then create an account when your
-              roster is ready to operate.
-            </p>
-            <div className="public-hero-actions">
-              <Link
-                className="public-button public-button-primary"
-                href={isAuthenticated ? "/dashboard" : "/register"}
-              >
-                {isAuthenticated ? "Open Dashboard" : "Create account"}
-              </Link>
-              <Link className="public-button public-button-secondary" href="/turnirji">
-                Browse tournaments
-              </Link>
-              {!isAuthenticated && (
-                <Link className="public-button public-button-secondary" href="/login">
-                  Login
-                </Link>
-              )}
-            </div>
-          </div>
-        </section>
-
-        <section className="public-ticker" aria-label="Public platform statistics">
-          <div className="public-ticker-track">
-            {[0, 1].map((group) => (
-              <div className="public-ticker-group" aria-hidden={group > 0} key={group}>
-                {platformStats.map((stat) => {
-                  const Icon = stat.icon;
-
-                  return (
-                    <span key={`${group}-${stat.label}`}>
-                      <Icon size={14} /> {stat.label}: {stat.value}
-                    </span>
-                  );
-                })}
-              </div>
-            ))}
-          </div>
-        </section>
-
-        <section className="public-section public-spotlight" aria-labelledby="public-featured-heading">
-          <div className="public-section-heading">
-            <div>
-              <span>Public tournaments</span>
-              <h2 id="public-featured-heading">
-                {featuredCards.length > 0 ? "Featured tournaments" : "Tournament feed warming up"}
-              </h2>
-              <p>
-                {featuredCards.length > 0
-                  ? "Open registrations, upcoming events and the latest results, with brackets, games and team stats."
-                  : "No public tournaments are published yet."}
-              </p>
-            </div>
-            <Link href="/turnirji">
-              Full tournament hub <ArrowRight size={16} />
+            {season ? <p className="lp-hero-source">{season}</p> : null}
+            <span aria-hidden="true" className="pb-rule" />
+            <Link className="pb-button" href="/stats">
+              Explore the stats
             </Link>
           </div>
 
-          {featuredCards.length > 0 ? (
-            <ul className="public-feature-grid">
-              {featuredCards.map((card) => (
-                <li key={card.id}>
-                  <Link
-                    aria-describedby={`featured-${card.id}-details`}
-                    aria-labelledby={`featured-${card.id}-title featured-${card.id}-status`}
-                    className="public-feature-card"
-                    href={card.href}
-                  >
-                    <div className="public-feature-media">
-                      <TournamentCover
-                        className="public-feature-image"
-                        imageUrl={card.imageUrl}
-                        sizes="(max-width: 760px) 100vw, (max-width: 1180px) 50vw, 440px"
-                        title={card.title}
-                      />
-                      <span
-                        className={`public-feature-chip public-feature-chip-${card.phase}`}
-                        id={`featured-${card.id}-status`}
-                      >
-                        {card.statusLabel}
-                      </span>
-                    </div>
-                    <div className="public-feature-body">
-                      <span className="public-feature-label">{card.formatLabel}</span>
-                      <strong className="public-feature-title" id={`featured-${card.id}-title`}>
-                        {card.title}
-                      </strong>
-                      <div className="public-feature-details" id={`featured-${card.id}-details`}>
-                        {card.description ? <p className="public-feature-desc">{card.description}</p> : null}
-                        <div className="public-feature-foot">
-                          <dl className="public-feature-stats">
-                            {card.stats.map((stat) => (
-                              <div key={stat.label}>
-                                <dt>{stat.label}</dt>
-                                <dd>{stat.value}</dd>
-                              </div>
-                            ))}
-                          </dl>
-                          <ArrowRight aria-hidden="true" className="public-feature-arrow" size={16} />
-                        </div>
-                      </div>
-                    </div>
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <article className="public-empty-card">
-              <Trophy size={32} />
-              <h3>No public tournaments published yet.</h3>
-              <p>Published tournament circuits will appear here as soon as organizers make them public.</p>
-              <Link className="public-button public-button-secondary" href="/turnirji">
-                Open tournaments
-              </Link>
-            </article>
-          )}
+          <LatestTournaments tiles={tiles} tournaments={tournaments} />
         </section>
 
-        <section className="public-section public-ops-section">
-          <div className="public-landing-split">
-            <div className="public-registration-panel">
-              <h2>
-                <CalendarDays size={22} /> Registration Windows
-              </h2>
-              {homepageData.upcomingTournaments.length > 0 ? (
-                <div className="public-match-list">
-                  {homepageData.upcomingTournaments.map((tournament) => (
-                    <Link
-                      className="public-match-row public-tournament-row"
-                      href={`/turnirji/${tournament.slug}`}
-                      key={tournament.id}
-                    >
-                      <span>{statusLabel(tournament.status)}</span>
-                      <strong>
-                        {tournament.title} <em>{tournament.format}</em>
-                      </strong>
-                      <small>
-                        <Clock size={13} /> {formatDate(tournament.startsAt)}
-                      </small>
-                      <strong>
-                        {registrationLabel(tournament)} <em>{tournament.organizer}</em>
-                      </strong>
-                    </Link>
-                  ))}
-                </div>
-              ) : (
-                <article className="public-empty-card public-empty-card-compact">
-                  <h3>No upcoming public tournaments.</h3>
-                  <p>Registration windows and published tournament schedules will be listed here.</p>
-                </article>
-              )}
-            </div>
-
-            <div className="public-analytics-panel">
-              <div className="public-preview-head">
-                <h2>
-                  <BarChart3 size={22} /> Analytics Preview
-                </h2>
-                {homepageData.hasAnalyticsData ? (
-                  <Link className="public-preview-more" href="/stats">
-                    Open stats <ArrowRight size={15} />
-                  </Link>
-                ) : null}
-              </div>
-              {homepageData.hasAnalyticsData ? (
-                <>
-                  <p className="public-preview-scope">All public tournament games, as on the stats pages.</p>
-                  <div className="public-preview-list">
-                    {previewCards.map((card) => (
-                      <PreviewCard card={card} key={card.key} />
-                    ))}
-                  </div>
-                </>
-              ) : (
-                <article className="public-empty-card public-empty-card-compact">
-                  <h3>Analytics will appear after tournament matches are available.</h3>
-                  <p>Match insights will surface here once tournament results have been processed.</p>
-                </article>
-              )}
-            </div>
-          </div>
-        </section>
-
-        <section className="public-final-cta">
-          <span className="public-final-cta-kicker">Team-ready tournament operations</span>
-          <h2>Ready to join the operations?</h2>
-          <p>
-            Create an account to manage a team workspace, register for tournaments, or operate
-            tournament circuits with structured team and tournament workflows.
+        <section aria-labelledby="lp-games-title" className="lp-section lp-games">
+          <SectionTitle big="minute by minute" id="lp-games-title" small="Every game," />
+          <span aria-hidden="true" className="pb-rule" />
+          <p className="lp-lead">
+            Each imported game gets its own page: the draft, gold and experience curves, every kill and teamfight, and
+            a win probability line from the first minute to the last. The hero, team and player tables add them up
+            across all public tournaments.
           </p>
-          <div>
-            <Link
-              className="public-button public-button-primary"
-              href={isAuthenticated ? "/dashboard" : "/register"}
-            >
-              {isAuthenticated ? "Open Dashboard" : "Create account"}
-            </Link>
-            <Link className="public-button public-button-secondary" href="/turnirji">
-              Public Tournaments
-            </Link>
-            {!isAuthenticated && (
-              <Link className="public-button public-button-secondary" href="/login">
-                Login
-              </Link>
-            )}
-          </div>
+          <Figures durationCard={durationCard} homepageData={homepageData} teamCard={teamCard} />
+          <Link className="pb-button" href="/stats?tab=matches">
+            Browse the matches
+          </Link>
         </section>
+
+        <HeroMosaic games={games} heroCard={heroCard} tiles={tiles} />
+
+        <ClosingBanner isAuthenticated={isAuthenticated} teams={homepageData.topTeams} />
       </main>
 
-      <footer className="public-footer">
-        <div>
-          <strong>DotaOps</strong>
-          <p>(c) 2026 DotaOps Analytics Engine. All rights reserved.</p>
-        </div>
-        <nav aria-label="Footer links">
-          <Link href="/turnirji">Public Tournaments</Link>
-          {isAuthenticated ? (
-            <>
-              <Link href="/dashboard">Dashboard</Link>
-              <Link href="/profile">Profile</Link>
-            </>
-          ) : (
-            <>
-              <Link href="/login">Login</Link>
-              <Link href="/register">Register</Link>
-            </>
-          )}
-          <span>
-            <Shield size={16} /> Public hub
-          </span>
-        </nav>
-      </footer>
+      <PublicFooter isAuthenticated={isAuthenticated} />
     </div>
   );
 }

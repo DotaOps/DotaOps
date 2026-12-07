@@ -15,6 +15,7 @@ import si.um.feri.dotaops.backend.tournament.domain.PublicTournamentMatch;
 import si.um.feri.dotaops.backend.tournament.domain.Tournament;
 import si.um.feri.dotaops.backend.tournament.dto.PublicBracketResponse;
 import si.um.feri.dotaops.backend.tournament.dto.PublicGroupStandingResponse;
+import si.um.feri.dotaops.backend.tournament.dto.PublicMatchDetailResponse;
 import si.um.feri.dotaops.backend.tournament.dto.PublicTeamResponse;
 import si.um.feri.dotaops.backend.tournament.dto.PublicTournamentGroupResponse;
 import si.um.feri.dotaops.backend.tournament.dto.PublicTournamentListItemResponse;
@@ -59,9 +60,38 @@ public class PublicTournamentService {
                 total));
     }
 
+    /** A public tournament by its id or its slug: the frontend's links use the slug. */
+    @Transactional(readOnly = true)
+    public PublicTournamentOverviewResponse getOverview(String tournamentIdOrSlug) {
+        UUID tournamentId = parseUuid(tournamentIdOrSlug);
+        Tournament tournament = tournamentId != null
+                ? findPublicTournament(tournamentId)
+                : tournamentRepository.findPublicBySlug(tournamentIdOrSlug)
+                        .orElseThrow(() -> new ResourceNotFoundException("Tournament", "slug", tournamentIdOrSlug));
+        return overviewOf(tournament);
+    }
+
     @Transactional(readOnly = true)
     public PublicTournamentOverviewResponse getOverview(UUID tournamentId) {
+        return overviewOf(findPublicTournament(tournamentId));
+    }
+
+    /** One public match (series); 404 when the match or its tournament is not public. */
+    @Transactional(readOnly = true)
+    public PublicMatchDetailResponse getMatch(UUID matchId) {
+        UUID tournamentId = publicTournamentRepository.findPublicMatchTournamentId(matchId)
+                .orElseThrow(() -> new ResourceNotFoundException("Match", "id", matchId));
         Tournament tournament = findPublicTournament(tournamentId);
+        PublicTournamentMatchResponse match = publicTournamentRepository.findMatches(tournamentId)
+                .stream()
+                .filter(candidate -> candidate.id().equals(matchId))
+                .findFirst()
+                .map(PublicTournamentMatchResponse::from)
+                .orElseThrow(() -> new ResourceNotFoundException("Match", "id", matchId));
+        return PublicMatchDetailResponse.from(tournament, match);
+    }
+
+    private PublicTournamentOverviewResponse overviewOf(Tournament tournament) {
         List<PublicTeamResponse> teams = listTeamsForPublicTournament(tournament.id());
         List<PublicTournamentGroupResponse> groups = listGroupsForPublicTournament(tournament.id());
         List<PublicTournamentMatchResponse> matches = listMatchesForPublicTournament(tournament.id());
@@ -151,6 +181,14 @@ public class PublicTournamentService {
 
     private PublicTournamentMetricsResponse metricsForPublicTournament(UUID tournamentId) {
         return PublicTournamentMetricsResponse.from(publicTournamentRepository.findMetrics(tournamentId));
+    }
+
+    private static UUID parseUuid(String value) {
+        try {
+            return value == null ? null : UUID.fromString(value);
+        } catch (IllegalArgumentException notUuid) {
+            return null;
+        }
     }
 
     private String normalizeStageName(String value) {

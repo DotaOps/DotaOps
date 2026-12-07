@@ -20,7 +20,6 @@ export interface PublicTournamentManualPlayer {
   displayName: string;
   id: string;
   nickname: string | null;
-  note: string | null;
 }
 
 export interface PublicTournamentGroup {
@@ -153,8 +152,7 @@ function mapPublicTeam(value: unknown): PublicTournamentTeam {
       .map((player) => ({
         displayName: text(player.displayName, "Manual player"),
         id: text(player.id),
-        nickname: nullableText(player.nickname),
-        note: nullableText(player.note)
+        nickname: nullableText(player.nickname)
       })),
     name: text(value.name, "Unknown team"),
     seedNumber: nullableNumber(value.seedNumber),

@@ -2,14 +2,20 @@ package si.um.feri.dotaops.backend.opendota.service;
 
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import java.util.TreeSet;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
 import si.um.feri.dotaops.backend.common.error.BadRequestException;
+import si.um.feri.dotaops.backend.opendota.domain.HeroCatalogSource;
+import si.um.feri.dotaops.backend.opendota.domain.OpenDotaErrorCode;
 import si.um.feri.dotaops.backend.opendota.domain.OpenDotaHeroResponse;
 import si.um.feri.dotaops.backend.opendota.repository.HeroRepository;
 import si.um.feri.dotaops.backend.opendota.repository.HeroUpsertCommand;
@@ -30,41 +36,59 @@ public class HeroSyncService {
         this.heroRepository = heroRepository;
     }
 
+    /** Syncs the catalog from the live OpenDota hero list: the manual admin resync and the startup bootstrap. */
     @Transactional
     public HeroSyncResponse syncHeroes() {
-        return syncHeroes(openDotaClient.fetchHeroes());
+        return syncHeroes(openDotaClient.fetchHeroes(), HeroCatalogSource.OPENDOTA);
     }
 
-    /** Upserts the given heroes by {@code dota_hero_id}; the replay passes the hero list stored in its cache. */
+    /**
+     * Makes the catalog match {@code heroes}, the source's full list: upserts each hero by {@code dota_hero_id},
+     * deactivates the active heroes the list leaves out, and links imported players whose hero was missing. Every
+     * hero is validated before anything is written, and the whole sync is one transaction, so a bad or empty list
+     * leaves the catalog as it was.
+     */
     @Transactional
-    public HeroSyncResponse syncHeroes(List<OpenDotaHeroResponse> heroes) {
+    public HeroSyncResponse syncHeroes(List<OpenDotaHeroResponse> heroes, HeroCatalogSource source) {
         OffsetDateTime startedAt = OffsetDateTime.now(ZoneOffset.UTC);
-        int insertedCount = 0;
-        int updatedCount = 0;
+        if (heroes.isEmpty()) {
+            throw new OpenDotaClientException(
+                    OpenDotaErrorCode.INVALID_PROVIDER_RESPONSE,
+                    "The hero list is empty; the catalog was left unchanged.");
+        }
 
+        Map<Integer, HeroUpsertCommand> commands = new LinkedHashMap<>();
+        Set<Integer> duplicates = new TreeSet<>();
         for (OpenDotaHeroResponse hero : heroes) {
             HeroUpsertCommand command = toCommand(hero);
-            boolean existing = heroRepository.existsByDotaHeroId(command.dotaHeroId());
-
-            heroRepository.upsert(command);
-
-            if (existing) {
-                updatedCount++;
-            } else {
-                insertedCount++;
+            if (commands.putIfAbsent(command.dotaHeroId(), command) != null) {
+                duplicates.add(command.dotaHeroId());
             }
         }
 
-        if (!heroes.isEmpty()) {
-            heroRepository.linkPreviouslyImportedHeroes();
+        int insertedCount = 0;
+        int updatedCount = 0;
+        int unchangedCount = 0;
+        for (HeroUpsertCommand command : commands.values()) {
+            switch (heroRepository.upsert(command, source)) {
+                case INSERTED -> insertedCount++;
+                case UPDATED -> updatedCount++;
+                case UNCHANGED -> unchangedCount++;
+            }
         }
-        OffsetDateTime finishedAt = OffsetDateTime.now(ZoneOffset.UTC);
+        heroRepository.markSynced(commands.keySet());
+        List<Integer> deactivated = heroRepository.deactivateAllExcept(commands.keySet());
+        heroRepository.linkPreviouslyImportedHeroes();
+
         return new HeroSyncResponse(
-                insertedCount + updatedCount,
+                commands.size(),
                 insertedCount,
                 updatedCount,
+                unchangedCount,
+                deactivated.stream().sorted().toList(),
+                List.copyOf(duplicates),
                 startedAt,
-                finishedAt);
+                OffsetDateTime.now(ZoneOffset.UTC));
     }
 
     private HeroUpsertCommand toCommand(OpenDotaHeroResponse hero) {

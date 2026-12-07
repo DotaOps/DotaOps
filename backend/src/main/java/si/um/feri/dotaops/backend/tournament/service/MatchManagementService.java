@@ -15,14 +15,17 @@ import si.um.feri.dotaops.backend.auth.service.CurrentUserProvider;
 import si.um.feri.dotaops.backend.common.error.BadRequestException;
 import si.um.feri.dotaops.backend.common.error.ConflictException;
 import si.um.feri.dotaops.backend.common.error.ResourceNotFoundException;
+import si.um.feri.dotaops.backend.common.error.StaleStateException;
 import si.um.feri.dotaops.backend.common.security.DatabaseActorContext;
 import si.um.feri.dotaops.backend.notification.service.NotificationOutboxService;
+import si.um.feri.dotaops.backend.tournament.domain.MatchAction;
 import si.um.feri.dotaops.backend.tournament.domain.MatchStatus;
 import si.um.feri.dotaops.backend.tournament.domain.Tournament;
 import si.um.feri.dotaops.backend.tournament.domain.TournamentMatch;
 import si.um.feri.dotaops.backend.tournament.domain.TournamentStaffRole;
 import si.um.feri.dotaops.backend.tournament.domain.TournamentStatus;
 import si.um.feri.dotaops.backend.tournament.dto.CancelMatchRequest;
+import si.um.feri.dotaops.backend.tournament.dto.MatchActionRequest;
 import si.um.feri.dotaops.backend.tournament.dto.MatchResponse;
 import si.um.feri.dotaops.backend.tournament.dto.ScheduleMatchRequest;
 import si.um.feri.dotaops.backend.tournament.dto.SubmitMatchResultRequest;
@@ -95,8 +98,7 @@ public class MatchManagementService {
         }
 
         AuthenticatedActor actor = currentUserProvider.requireActor();
-        TournamentMatch match = lockEditableMatch(actor, matchId);
-        ensureCanSchedule(match);
+        TournamentMatch match = lockEditableMatch(actor, matchId, MatchAction.SCHEDULE, request.expectedUpdatedAt());
         databaseActorContext.apply(actor);
 
         TournamentMatch updated = matchRepository.schedule(match.id(), request.scheduledAt())
@@ -106,9 +108,9 @@ public class MatchManagementService {
     }
 
     @Transactional
-    public MatchResponse startMatch(UUID matchId) {
+    public MatchResponse startMatch(UUID matchId, MatchActionRequest request) {
         AuthenticatedActor actor = currentUserProvider.requireActor();
-        TournamentMatch match = lockEditableMatch(actor, matchId);
+        TournamentMatch match = lockEditableMatch(actor, matchId, MatchAction.START, expectedUpdatedAt(request));
         ensureCanStart(match);
         databaseActorContext.apply(actor);
 
@@ -120,8 +122,11 @@ public class MatchManagementService {
     @Transactional
     public MatchResponse cancelMatch(UUID matchId, CancelMatchRequest request) {
         AuthenticatedActor actor = currentUserProvider.requireActor();
-        TournamentMatch match = lockEditableMatch(actor, matchId);
-        ensureCanCancel(match);
+        TournamentMatch match = lockEditableMatch(
+                actor,
+                matchId,
+                MatchAction.CANCEL,
+                request == null ? null : request.expectedUpdatedAt());
         databaseActorContext.apply(actor);
 
         return matchRepository.cancel(match.id(), normalizeReason(request == null ? null : request.reason()), now())
@@ -130,10 +135,9 @@ public class MatchManagementService {
     }
 
     @Transactional
-    public MatchResponse finishMatch(UUID matchId) {
+    public MatchResponse finishMatch(UUID matchId, MatchActionRequest request) {
         AuthenticatedActor actor = currentUserProvider.requireActor();
-        TournamentMatch match = lockEditableMatch(actor, matchId);
-        ensureCanFinish(match);
+        TournamentMatch match = lockEditableMatch(actor, matchId, MatchAction.FINISH, expectedUpdatedAt(request));
         validateExistingFinishedResult(match);
         databaseActorContext.apply(actor);
 
@@ -150,13 +154,14 @@ public class MatchManagementService {
         }
 
         AuthenticatedActor actor = currentUserProvider.requireActor();
-        TournamentMatch match = lockEditableMatch(actor, matchId);
-        ensureCanSubmitResult(match);
-        validateResult(match, request.scoreA(), request.scoreB(), request.winnerTeamId());
+        TournamentMatch match = lockMatch(actor, matchId);
         if (match.status() == MatchStatus.FINISHED && match.scoreA() == request.scoreA() && match.scoreB() == request.scoreB()
                 && request.winnerTeamId().equals(match.winnerTeamId())) {
+            // The same result twice, or sent by two organizers at once: the second one changes nothing.
             return MatchResponse.from(match);
         }
+        ensureAllowed(match, MatchAction.SUBMIT_RESULT, request.expectedUpdatedAt());
+        validateResult(match, request.scoreA(), request.scoreB(), request.winnerTeamId());
         databaseActorContext.apply(actor);
 
         TournamentMatch updated = matchRepository.submitResult(
@@ -174,7 +179,36 @@ public class MatchManagementService {
         return MatchResponse.from(updated);
     }
 
-    private TournamentMatch lockEditableMatch(AuthenticatedActor actor, UUID matchId) {
+    private TournamentMatch lockEditableMatch(
+            AuthenticatedActor actor,
+            UUID matchId,
+            MatchAction action,
+            OffsetDateTime expectedUpdatedAt
+    ) {
+        TournamentMatch match = lockMatch(actor, matchId);
+        ensureAllowed(match, action, expectedUpdatedAt);
+        return match;
+    }
+
+    /**
+     * #151: a request made from a version of the match that has since changed is stale, and the action table
+     * ({@link MatchAction}) decides what the current status allows. Both answer 409 and change nothing.
+     */
+    private static void ensureAllowed(TournamentMatch match, MatchAction action, OffsetDateTime expectedUpdatedAt) {
+        if (expectedUpdatedAt != null
+                && (match.updatedAt() == null || !match.updatedAt().toInstant().equals(expectedUpdatedAt.toInstant()))) {
+            throw new StaleStateException("This match has changed since it was loaded; reload it and try again.");
+        }
+        if (!action.isAllowedFrom(match.status())) {
+            throw new ConflictException(action.refusalFrom(match.status()));
+        }
+    }
+
+    private static OffsetDateTime expectedUpdatedAt(MatchActionRequest request) {
+        return request == null ? null : request.expectedUpdatedAt();
+    }
+
+    private TournamentMatch lockMatch(AuthenticatedActor actor, UUID matchId) {
         UUID tournamentId = findMatch(matchId).tournamentId();
         tournamentRepository.lockForUpdate(tournamentId);
         ensureCanManage(actor, tournamentId);
@@ -206,64 +240,12 @@ public class MatchManagementService {
         throw new AccessDeniedException("Only tournament managers, assigned referees, or admins can manage matches.");
     }
 
-    private void ensureCanSchedule(TournamentMatch match) {
-        if (match.status() == MatchStatus.FINISHED) {
-            throw new ConflictException("Finished matches cannot be rescheduled.");
-        }
-
-        if (match.status() == MatchStatus.CANCELLED) {
-            throw new ConflictException("Cancelled matches cannot be rescheduled.");
-        }
-
-        if (match.status() == MatchStatus.LIVE) {
-            throw new ConflictException("Live matches cannot be rescheduled.");
-        }
-    }
-
     private void ensureCanStart(TournamentMatch match) {
-        if (match.status() == MatchStatus.FINISHED) {
-            throw new ConflictException("Finished matches cannot be started.");
-        }
-
-        if (match.status() == MatchStatus.CANCELLED) {
-            throw new ConflictException("Cancelled matches cannot be started.");
-        }
-
-        if (match.status() == MatchStatus.LIVE) {
-            throw new ConflictException("Match is already live.");
-        }
-
         if (match.scheduledAt() != null && match.scheduledAt().isAfter(now())) {
             throw new ConflictException("Match cannot be started before its scheduled time.");
         }
 
         ensureRealTeams(match);
-    }
-
-    private void ensureCanCancel(TournamentMatch match) {
-        if (match.status() == MatchStatus.FINISHED) {
-            throw new ConflictException("Finished matches cannot be cancelled.");
-        }
-
-        if (match.status() == MatchStatus.CANCELLED) {
-            throw new ConflictException("Match is already cancelled.");
-        }
-    }
-
-    private void ensureCanFinish(TournamentMatch match) {
-        if (match.status() == MatchStatus.CANCELLED) {
-            throw new ConflictException("Cancelled matches cannot be finished.");
-        }
-
-        if (match.status() == MatchStatus.FINISHED) {
-            throw new ConflictException("Match is already finished.");
-        }
-    }
-
-    private void ensureCanSubmitResult(TournamentMatch match) {
-        if (match.status() == MatchStatus.CANCELLED) {
-            throw new ConflictException("Cancelled matches cannot receive results.");
-        }
     }
 
     private void validateExistingFinishedResult(TournamentMatch match) {

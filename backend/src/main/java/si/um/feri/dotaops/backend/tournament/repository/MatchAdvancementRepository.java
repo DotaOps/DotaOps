@@ -52,29 +52,46 @@ public class MatchAdvancementRepository {
                 sourceMatchId);
     }
 
-    public void updateSlotTeam(UUID slotId, UUID teamId) {
-        jdbcTemplate.update(
+    /**
+     * Writes the advanced team only if the slot still holds {@code expectedTeamId} and is unlocked (#152).
+     *
+     * @return false when the slot changed since it was read; the caller must roll back
+     */
+    public boolean updateSlotTeam(UUID slotId, UUID expectedTeamId, UUID teamId) {
+        return jdbcTemplate.update(
                 """
                 update public.match_slots
                 set team_id = ?,
                     updated_at = now()
                 where id = ?
+                  and team_id is not distinct from ?
+                  and not is_locked
                 """,
                 teamId,
-                slotId);
+                slotId,
+                expectedTeamId) == 1;
     }
 
-    public void updateTargetMatchTeam(UUID matchId, MatchSlotName slot, UUID teamId) {
+    /**
+     * Writes the advanced team into the match's side only if that side still holds {@code expectedTeamId} and the
+     * match has not started or closed (#152).
+     *
+     * @return false when the match changed since it was read; the caller must roll back
+     */
+    public boolean updateTargetMatchTeam(UUID matchId, MatchSlotName slot, UUID expectedTeamId, UUID teamId) {
         String column = slot == MatchSlotName.TEAM_A ? "team_a_id" : "team_b_id";
-        jdbcTemplate.update(
+        return jdbcTemplate.update(
                 """
                 update public.matches
-                set %s = ?,
+                set %1$s = ?,
                     updated_at = now()
                 where id = ?
+                  and %1$s is not distinct from ?
+                  and status in ('scheduled', 'ready')
                 """.formatted(column),
                 teamId,
-                matchId);
+                matchId,
+                expectedTeamId) == 1;
     }
 
     public void insertAudit(CreateMatchAdvancementAuditCommand command) {

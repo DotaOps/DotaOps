@@ -1,7 +1,5 @@
 "use client";
 
-import { BarChart3, Gamepad2, Shield, Trophy } from "lucide-react";
-import type { LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -18,17 +16,14 @@ const roleOptions: Array<{
   role: RequestedAuthRole;
   label: string;
   detail: string;
-  icon: LucideIcon;
 }> = [
   {
-    detail: "Create or join teams. Team captain status is assigned after creating or managing a team.",
-    icon: Gamepad2,
+    detail: "Join a team or create your own. Creating a team makes you its captain.",
     label: "Player",
     role: "player"
   },
   {
     detail: "Create and manage tournaments.",
-    icon: Trophy,
     label: "Organizer",
     role: "organizer"
   }
@@ -194,196 +189,165 @@ export function RegisterForm() {
   }
 
   return (
-    <main className="auth-register-main">
-      <section className="auth-register-copy">
-        <span>Dominate the Draft</span>
-        <h1>
-          Create your <strong>DotaOps account</strong>
-        </h1>
-        <p>
-          Join the elite analytical engine for professional teams and tournament organizers. Access
-          tactical prediction models and full-spectrum match telemetry.
+    <main className="au-main">
+      <section className="au-panel au-panel-wide">
+        <h1 className="au-title">Create your account</h1>
+        <span aria-hidden="true" className="pb-rule" />
+        <p className="au-intro">
+          Players join or create teams and register them for tournaments. Organizers create and run tournaments.
         </p>
-        <div className="auth-register-benefits">
-          <article>
-            <BarChart3 size={30} />
-            <h2>Real-time Data</h2>
-            <p>Synchronized telemetry from all active match clusters.</p>
-          </article>
-          <article>
-            <Shield size={30} />
-            <h2>Secure Core</h2>
-            <p>Enterprise-grade encryption for team roster and strategy locks.</p>
-          </article>
-        </div>
-      </section>
 
-      <section className="auth-card auth-register-card">
-        <form className="auth-form auth-register-form" onSubmit={onSubmit}>
-          <div className="auth-form-grid">
-            <label>
-              <span>Username / Nickname</span>
+        <form className="au-form" onSubmit={onSubmit}>
+          <div className="au-grid">
+            <label className="au-field">
+              <span>Nickname</span>
               <input
                 aria-invalid={Boolean(fieldErrors.nickname)}
                 onChange={(event) => setNickname(event.target.value)}
-                placeholder="Terminal ID"
                 required
                 value={nickname}
               />
               {fieldErrors.nickname ? (
-                <small className="auth-field-error">{fieldErrors.nickname}</small>
+                <small className="au-field-error">{fieldErrors.nickname}</small>
               ) : null}
             </label>
-            <label>
-              <span>Display Name</span>
+            <label className="au-field">
+              <span>Display name</span>
               <input
                 aria-invalid={Boolean(fieldErrors.displayName)}
                 onChange={(event) => setDisplayName(event.target.value)}
-                placeholder="Operative Name"
                 required
                 value={displayName}
               />
               {fieldErrors.displayName ? (
-                <small className="auth-field-error">{fieldErrors.displayName}</small>
+                <small className="au-field-error">{fieldErrors.displayName}</small>
               ) : null}
             </label>
-            <label className="auth-form-wide">
-              <span>Email Address</span>
+            <label className="au-field au-wide">
+              <span>Email</span>
               <input
                 aria-invalid={Boolean(fieldErrors.email)}
                 autoComplete="email"
                 onChange={(event) => setEmail(event.target.value)}
-                placeholder="hq@network.ops"
                 required
                 type="email"
                 value={email}
               />
               {fieldErrors.email ? (
-                <small className="auth-field-error">{fieldErrors.email}</small>
+                <small className="au-field-error">{fieldErrors.email}</small>
               ) : null}
             </label>
-            <label>
+            <label className="au-field">
               <span>Password</span>
               <input
                 aria-invalid={Boolean(fieldErrors.password)}
                 autoComplete="new-password"
                 onChange={(event) => setPassword(event.target.value)}
-                placeholder="............"
                 required
                 type="password"
                 value={password}
               />
               {fieldErrors.password ? (
-                <small className="auth-field-error">{fieldErrors.password}</small>
+                <small className="au-field-error">{fieldErrors.password}</small>
               ) : null}
             </label>
-            <label>
-              <span>Confirm Password</span>
+            <label className="au-field">
+              <span>Confirm password</span>
               <input
                 aria-invalid={Boolean(fieldErrors.confirmPassword)}
                 autoComplete="new-password"
                 onChange={(event) => setConfirmPassword(event.target.value)}
-                placeholder="............"
                 required
                 type="password"
                 value={confirmPassword}
               />
               {fieldErrors.confirmPassword ? (
-                <small className="auth-field-error">{fieldErrors.confirmPassword}</small>
+                <small className="au-field-error">{fieldErrors.confirmPassword}</small>
               ) : null}
             </label>
           </div>
 
-          <div className="auth-optional-section">
-            <span>Optional Profile Details</span>
-            <div className="auth-form-grid">
-              <label>
-                <span>Country / Region</span>
+          <fieldset className="au-group">
+            <legend>Optional</legend>
+            <div className="au-grid">
+              <label className="au-field">
+                <span>Country or region code</span>
                 <input
                   aria-invalid={Boolean(fieldErrors.countryCode)}
                   maxLength={2}
                   onChange={(event) => setCountryCode(event.target.value)}
-                  placeholder="Sector"
+                  placeholder="SI"
                   value={countryCode}
                 />
                 {fieldErrors.countryCode ? (
-                  <small className="auth-field-error">{fieldErrors.countryCode}</small>
+                  <small className="au-field-error">{fieldErrors.countryCode}</small>
                 ) : null}
               </label>
-              <label>
-                <span>Steam ID / Profile Link</span>
+              <label className="au-field">
+                <span>Steam ID or profile link</span>
                 <input
                   onChange={(event) => setSteamIdOrProfile(event.target.value)}
                   placeholder="steamcommunity.com/id/..."
                   value={steamIdOrProfile}
                 />
               </label>
-              <label className="auth-form-wide">
-                <span>Short Bio</span>
+              <label className="au-field au-wide">
+                <span>Short bio</span>
                 <textarea
                   aria-invalid={Boolean(fieldErrors.bio)}
                   onChange={(event) => setBio(event.target.value)}
-                  placeholder="Brief operative history..."
                   rows={4}
                   value={bio}
                 />
                 {fieldErrors.bio ? (
-                  <small className="auth-field-error">{fieldErrors.bio}</small>
+                  <small className="au-field-error">{fieldErrors.bio}</small>
                 ) : null}
               </label>
             </div>
-          </div>
+          </fieldset>
 
-          <div className="auth-role-section">
-            <span>Operational Role</span>
-            <div className="auth-role-grid">
-              {roleOptions.map((option) => {
-                const Icon = option.icon;
-
-                return (
-                  <button
-                    className={classNames(
-                      "auth-role-option",
-                      requestedRole === option.role && "is-selected"
-                    )}
-                    key={option.role}
-                    onClick={() => setRequestedRole(option.role)}
-                    type="button"
-                  >
-                    <Icon size={26} />
-                    <strong>{option.label}</strong>
-                    <small>{option.detail}</small>
-                  </button>
-                );
-              })}
+          <fieldset className="au-group">
+            <legend>Account type</legend>
+            <div className="au-roles">
+              {roleOptions.map((option) => (
+                <button
+                  aria-pressed={requestedRole === option.role}
+                  className={classNames("au-role", requestedRole === option.role && "is-selected")}
+                  key={option.role}
+                  onClick={() => setRequestedRole(option.role)}
+                  type="button"
+                >
+                  <strong>{option.label}</strong>
+                  <small>{option.detail}</small>
+                </button>
+              ))}
             </div>
-            <p>
-              Team captain access follows team ownership. If email confirmation is required,
-              confirm your address to finish setting up your chosen role.
+            <p className="au-note">
+              If you are asked to confirm your email, open the link we send you before logging in.
             </p>
-          </div>
+          </fieldset>
 
-          {error ? <p className="auth-message auth-error" role="alert">{error}</p> : null}
+          {error ? <p className="au-message au-message-error" role="alert">{error}</p> : null}
           {cooldownSeconds > 0 ? (
-            <p className="auth-message auth-cooldown" aria-live="polite">
+            <p className="au-message" aria-live="polite">
               Registration is temporarily locked. Try again in {cooldownSeconds}s.
             </p>
           ) : null}
-          {notice ? <p className="auth-message auth-success" role="status">{notice}</p> : null}
+          {notice ? <output className="au-message au-message-ok">{notice}</output> : null}
 
           <button
-            className="auth-submit auth-register-submit"
+            className="pb-button pb-button-solid au-submit"
             disabled={submitted || isLoading || cooldownSeconds > 0}
             type="submit"
           >
             {isLoading
-              ? "Registering..."
+              ? "Creating account..."
               : cooldownSeconds > 0
                 ? `Retry in ${cooldownSeconds}s`
-                : "Register"}
+                : "Create account"}
           </button>
 
-          <p className="auth-switch-link">
+          <p className="au-aside">
             Already have an account? <Link href="/login">Login</Link>
           </p>
         </form>

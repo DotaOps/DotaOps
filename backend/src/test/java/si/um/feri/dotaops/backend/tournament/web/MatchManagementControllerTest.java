@@ -136,10 +136,10 @@ class MatchManagementControllerTest {
 
     @Test
     void organizerCanStartCancelAndSubmitResult() throws Exception {
-        when(matchManagementService.startMatch(MATCH_ID)).thenReturn(matchResponse("live", 0, 0, null));
+        when(matchManagementService.startMatch(MATCH_ID, null)).thenReturn(matchResponse("live", 0, 0, null));
         when(matchManagementService.cancelMatch(eq(MATCH_ID), any(CancelMatchRequest.class)))
                 .thenReturn(matchResponse("cancelled", 0, 0, null));
-        when(matchManagementService.finishMatch(MATCH_ID)).thenReturn(matchResponse("finished", 2, 1, TEAM_A_ID));
+        when(matchManagementService.finishMatch(MATCH_ID, null)).thenReturn(matchResponse("finished", 2, 1, TEAM_A_ID));
         when(matchManagementService.submitResult(eq(MATCH_ID), any(SubmitMatchResultRequest.class)))
                 .thenReturn(matchResponse("finished", 2, 1, TEAM_A_ID));
 

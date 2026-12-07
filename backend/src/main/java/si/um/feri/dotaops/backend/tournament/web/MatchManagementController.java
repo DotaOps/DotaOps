@@ -15,6 +15,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import si.um.feri.dotaops.backend.common.api.ApiResponse;
 import si.um.feri.dotaops.backend.tournament.dto.CancelMatchRequest;
+import si.um.feri.dotaops.backend.tournament.dto.MatchActionRequest;
 import si.um.feri.dotaops.backend.tournament.dto.MatchResponse;
 import si.um.feri.dotaops.backend.tournament.dto.ScheduleMatchRequest;
 import si.um.feri.dotaops.backend.tournament.dto.SubmitMatchResultRequest;
@@ -54,8 +55,11 @@ public class MatchManagementController {
     }
 
     @PostMapping("/organizer/matches/{matchId}/start")
-    ApiResponse<MatchResponse> startMatch(@PathVariable UUID matchId) {
-        return ApiResponse.of(matchManagementService.startMatch(matchId));
+    ApiResponse<MatchResponse> startMatch(
+            @PathVariable UUID matchId,
+            @RequestBody(required = false) MatchActionRequest request
+    ) {
+        return ApiResponse.of(matchManagementService.startMatch(matchId, request));
     }
 
     @PostMapping("/organizer/matches/{matchId}/cancel")
@@ -67,8 +71,11 @@ public class MatchManagementController {
     }
 
     @PostMapping("/organizer/matches/{matchId}/finish")
-    ApiResponse<MatchResponse> finishMatch(@PathVariable UUID matchId) {
-        return ApiResponse.of(matchManagementService.finishMatch(matchId));
+    ApiResponse<MatchResponse> finishMatch(
+            @PathVariable UUID matchId,
+            @RequestBody(required = false) MatchActionRequest request
+    ) {
+        return ApiResponse.of(matchManagementService.finishMatch(matchId, request));
     }
 
     @PatchMapping("/organizer/matches/{matchId}/result")
