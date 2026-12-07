@@ -144,7 +144,9 @@ Done on 7 December: the writer is `MANDATORY` and errors propagate, V47 adds the
 
 **Proof:** a domain change that rolls back leaves no outbox row, and two workers never deliver the same row.
 
-### #150 (11) Serialize registration approval · S–M
+### #150 (11) Serialize registration approval · S–M · done
+
+Done on 7 December: the approve, reject and waitlist bodies take an optional `expectedStatus`. When the registration has moved since, the review answers 409 `STALE_STATE` and changes nothing; the organizer page sends the status it shows and reloads the list on that answer. `TournamentRegistrationStatus.canBeReviewedTo` holds the allowed moves: any decided status from any status, never back to pending. The same decision twice still returns the registration unchanged. With #156 the notification commits with the review. `RegistrationReviewConcurrencyIntegrationTest` covers four approvals racing for the last place, the same approval twice, an approve and a reject at once, and a stale review. Writing it found that every review without a seed number failed on Postgres (`seed_number` got a text parameter, since 7295a36); the parameter is now cast to integer.
 
 **Already there**
 
