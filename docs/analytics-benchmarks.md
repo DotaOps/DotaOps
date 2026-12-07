@@ -28,9 +28,9 @@ ranked against OpenDota's (section 20.2: standalone data is not compared with th
 
 ## 3. Personal benchmarks
 
-**Population.** The same games as the personal snapshot (own player rows, standalone imports included, cancelled
-games left out), limited to games that have a played-at time and a `benchmarks` object. The newest `window` games are
-used (`10`, `20` or `50`; default `20`).
+**Population.** The same games as the personal snapshot (own player rows with a known outcome, standalone imports
+included, cancelled games left out). Team, tournament and time filters are applied before selecting the newest
+`window` games with a played-at time and usable benchmarks (`10`, `20` or `50`, default `20`).
 
 **Metrics.** The ten OpenDota keys: `gold_per_min`, `xp_per_min`, `kills_per_min`, `deaths_per_min`,
 `assists_per_min`, `last_hits_per_min`, `denies_per_min`, `hero_damage_per_min`, `tower_damage` (a game total in
@@ -86,6 +86,8 @@ cohort member's value, name or id is returned.
 ## 5. API
 
 ### `GET /api/me/analytics/benchmarks?window=20`
+
+Optional filters are `teamId`, `tournamentId`, `from` (inclusive) and `to` (exclusive), as on the personal snapshot.
 
 `ROLE_PLAYER` only, like the snapshot.
 

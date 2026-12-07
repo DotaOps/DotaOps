@@ -33,8 +33,15 @@ public class MePersonalAnalyticsController {
 
     /** The player's own games against OpenDota's per-hero benchmarks (#165, docs/analytics-benchmarks.md). */
     @GetMapping("/benchmarks")
-    ApiResponse<PersonalBenchmarksResponse> benchmarks(@RequestParam(required = false) Integer window) {
-        return ApiResponse.of(benchmarkService.personal(window));
+    ApiResponse<PersonalBenchmarksResponse> benchmarks(
+            @RequestParam(required = false) Integer window,
+            @RequestParam(required = false) UUID tournamentId,
+            @RequestParam(required = false) UUID teamId,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) OffsetDateTime from,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) OffsetDateTime to
+    ) {
+        return ApiResponse.of(benchmarkService.personal(window,
+                new AnalyticsFilters(tournamentId, teamId, null, null, from, to, AnalyticsFilters.DEFAULT_LIMIT)));
     }
 
     @GetMapping("/snapshot")

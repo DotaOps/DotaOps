@@ -21,6 +21,15 @@ import si.um.feri.dotaops.backend.analytics.domain.PersonalGameFact;
 @Repository
 public class PersonalAnalyticsRepository {
 
+    static final String OWN_GAME_OUTCOME = """
+            case
+              when mg.id is null then mp.is_winner
+              when mg.winner_team_id is null and mg.match_id is not null then null
+              when mg.winner_team_id is null or mp.team_id is null then mp.is_winner
+              else mg.winner_team_id = mp.team_id
+            end
+            """;
+
     private final JdbcTemplate jdbcTemplate;
 
     public PersonalAnalyticsRepository(JdbcTemplate jdbcTemplate) {
@@ -83,19 +92,12 @@ public class PersonalAnalyticsRepository {
                 left join public.tournaments t on t.id = m.tournament_id
                 left join public.teams team on team.id = mp.team_id
                 left join public.heroes h on h.id = mp.hero_id
-                cross join lateral (
-                  select case
-                    when mg.id is null then mp.is_winner
-                    when mg.winner_team_id is null and mg.match_id is not null then null
-                    when mg.winner_team_id is null or mp.team_id is null then mp.is_winner
-                    else mg.winner_team_id = mp.team_id
-                  end as won
-                ) outcome
+                cross join lateral (select %s as won) outcome
                 where mp.profile_id = ?
                   and coalesce(mg.id, m.id) is not null
                   and (mg.id is null or mg.status <> 'cancelled')
                   and (m.id is null or m.status <> 'cancelled')
-                """ + extraWhere + """
+                """.formatted(OWN_GAME_OUTCOME) + extraWhere + """
 
                 order by coalesce(mg.id, m.id), mp.id
                 """,

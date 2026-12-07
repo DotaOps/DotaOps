@@ -1721,14 +1721,14 @@ export async function getPublicAnalyticsSnapshot(filters?: AnalyticsFilters): Pr
 }
 
 
-export async function getMyPlayerHeroPerformance(filters?: AnalyticsFilters) {
+export async function getMyPlayerHeroPerformance(filters?: AnalyticsFilters, signal?: AbortSignal) {
   return analyticsArrayPayload(
-    await getApiAuthenticated<unknown>(`/me/analytics/heroes${queryString(filters)}`),
+    await getApiAuthenticated<unknown>(`/me/analytics/heroes${queryString(filters)}`, undefined, { signal }),
     "player hero performance"
   ).map(mapPlayerHeroPerformance);
 }
 
-export async function getMyHeroMastery(heroId: string, filters?: AnalyticsFilters) {
+export async function getMyHeroMastery(heroId: string, filters?: AnalyticsFilters, signal?: AbortSignal) {
   const cleanHeroId = heroId.trim();
   if (!cleanHeroId) {
     throw new Error("Hero id is required for hero mastery analytics.");
@@ -1739,7 +1739,9 @@ export async function getMyHeroMastery(heroId: string, filters?: AnalyticsFilter
       `/me/analytics/heroes/${encodeURIComponent(cleanHeroId)}/mastery${queryString(filters, {
         omitHeroId: true,
         omitProfileId: true
-      })}`
+      })}`,
+      undefined,
+      { signal }
     )
   );
 }
@@ -1784,7 +1786,7 @@ export async function getTeamPlayerLookups(teamId: string, limit?: number) {
 }
 
 
-export async function compareAnalyticsTeams({ filters, teamAId, teamBId }: CompareAnalyticsTeamsInput) {
+export async function compareAnalyticsTeams({ filters, teamAId, teamBId }: CompareAnalyticsTeamsInput, signal?: AbortSignal) {
   const params = new URLSearchParams();
 
   setStringParam(params, "teamAId", teamAId);
@@ -1797,11 +1799,11 @@ export async function compareAnalyticsTeams({ filters, teamAId, teamBId }: Compa
   setLimitParam(params, filters?.limit);
 
   return mapTeamComparisonResponse(
-    await getApiAuthenticated<unknown>(`/analytics/compare/teams?${params.toString()}`)
+    await getApiAuthenticated<unknown>(`/analytics/compare/teams?${params.toString()}`, undefined, { signal })
   );
 }
 
-export async function compareAnalyticsPlayers({ filters, profileAId, profileBId }: CompareAnalyticsPlayersInput) {
+export async function compareAnalyticsPlayers({ filters, profileAId, profileBId }: CompareAnalyticsPlayersInput, signal?: AbortSignal) {
   const params = new URLSearchParams();
 
   setStringParam(params, "profileAId", profileAId);
@@ -1815,7 +1817,7 @@ export async function compareAnalyticsPlayers({ filters, profileAId, profileBId 
   setLimitParam(params, filters?.limit);
 
   return mapPlayerComparisonResponse(
-    await getApiAuthenticated<unknown>(`/analytics/compare/players?${params.toString()}`)
+    await getApiAuthenticated<unknown>(`/analytics/compare/players?${params.toString()}`, undefined, { signal })
   );
 }
 

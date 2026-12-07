@@ -13,6 +13,7 @@ import java.util.UUID;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 
+import si.um.feri.dotaops.backend.analytics.domain.AnalyticsFilters;
 import si.um.feri.dotaops.backend.analytics.domain.BenchmarkCohortEntry;
 import si.um.feri.dotaops.backend.analytics.domain.PersonalBenchmarkValue;
 import si.um.feri.dotaops.backend.analytics.domain.TeamBenchmarkMetric;
@@ -43,13 +44,34 @@ public class BenchmarkRepository {
      * cancelled games left out), limited to games with a played-at time. A game without benchmarks comes back once
      * with a {@code null} key.
      */
-    public List<PersonalBenchmarkValue> findPersonalValues(UUID profileId) {
+    public List<PersonalBenchmarkValue> findPersonalValues(UUID profileId, AnalyticsFilters filters) {
+        List<Object> parameters = new ArrayList<>();
+        parameters.add(profileId);
+        StringBuilder scope = new StringBuilder();
+        if (filters.teamId() != null) {
+            scope.append(" and m.id is not null and mp.team_id = ?\n");
+            parameters.add(filters.teamId());
+        }
+        if (filters.tournamentId() != null) {
+            scope.append(" and m.tournament_id = ?\n");
+            parameters.add(filters.tournamentId());
+        }
+        if (filters.from() != null) {
+            scope.append(" and coalesce(mg.started_at, m.started_at) >= ?\n");
+            parameters.add(filters.from());
+        }
+        if (filters.to() != null) {
+            scope.append(" and coalesce(mg.started_at, m.started_at) < ?\n");
+            parameters.add(filters.to());
+        }
+
         return jdbcTemplate.query(
                 """
                 with own as (
                   select distinct on (coalesce(mg.id, m.id))
                     coalesce(mg.id, m.id) as game_key,
                     coalesce(mg.started_at, m.started_at) as played_at,
+                    %s as won,
                     case when jsonb_typeof(mp.benchmarks) = 'object' then mp.benchmarks else '{}'::jsonb end
                       as benchmarks
                   from public.match_players mp
@@ -61,6 +83,7 @@ public class BenchmarkRepository {
                     and (mg.id is null or mg.status <> 'cancelled')
                     and (m.id is null or m.status <> 'cancelled')
                     and coalesce(mg.started_at, m.started_at) is not null
+                """.formatted(PersonalAnalyticsRepository.OWN_GAME_OUTCOME) + scope + """
                   order by coalesce(mg.id, m.id), mp.id
                 )
                 select
@@ -71,9 +94,10 @@ public class BenchmarkRepository {
                   case when jsonb_typeof(b.value -> 'raw') = 'number' then (b.value ->> 'raw')::numeric end as raw
                 from own
                 left join lateral jsonb_each(own.benchmarks) b on true
+                where own.won is not null
                 """,
                 this::mapPersonalValue,
-                profileId);
+                parameters.toArray());
     }
 
     /**
