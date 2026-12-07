@@ -170,7 +170,9 @@ Done on 7 December: the approve, reject and waitlist bodies take an optional `ex
 
 **Proof:** the concurrent tests pass on repeated runs, and approved teams never exceed `max_teams`.
 
-### #151 (12) Serialize match status changes · M
+### #151 (12) Serialize match status changes · M · done
+
+Done on 7 December: `MatchAction` holds the table of actions each match status allows (also in `docs/match-lifecycle.md`). Every match action body takes an optional `expectedUpdatedAt`; when the match has changed since, the action answers 409 `STALE_STATE` and changes nothing. The organizer page sends the `updatedAt` it shows and reloads on that answer. The same result sent again is still answered unchanged. `MatchActionConcurrencyIntegrationTest` runs start against cancel, two different results, a reschedule against a result and the same result twice, each several times.
 
 **Already there**
 
