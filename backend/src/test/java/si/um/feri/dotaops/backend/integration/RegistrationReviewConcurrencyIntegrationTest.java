@@ -1,0 +1,275 @@
+package si.um.feri.dotaops.backend.integration;
+
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+import java.util.concurrent.Callable;
+import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.RepeatedTest;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockHttpServletResponse;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.TestPropertySource;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.RequestBuilder;
+
+import si.um.feri.dotaops.backend.BackendApplication;
+import si.um.feri.dotaops.backend.auth.service.SupabaseJwtTestSupport;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+/**
+ * #150: registration reviews for one tournament run one at a time, never approve more teams than {@code max_teams},
+ * and a review made from a status that has since changed answers 409 without changing anything.
+ */
+@SpringBootTest(classes = BackendApplication.class)
+@AutoConfigureMockMvc
+@ActiveProfiles("integration")
+@EnabledIfEnvironmentVariable(named = "SUPABASE_DB_URL", matches = ".+")
+@TestPropertySource(properties = {
+        "dotaops.supabase.auth.jwt-secret=" + SupabaseJwtTestSupport.SECRET,
+        "dotaops.supabase.auth.issuer=" + SupabaseJwtTestSupport.ISSUER,
+        "dotaops.supabase.auth.audience=" + SupabaseJwtTestSupport.AUDIENCE
+})
+class RegistrationReviewConcurrencyIntegrationTest extends PostgresIntegrationTestSupport {
+
+    private static final int MAX_TEAMS = 2;
+
+    @Autowired
+    private MockMvc mockMvc;
+
+    private final ObjectMapper objectMapper = new ObjectMapper();
+
+    private UUID organizerAuthUserId;
+    private UUID secondOrganizerAuthUserId;
+    private UUID tournamentId;
+
+    @BeforeEach
+    void seedTournamentWithOneFreePlace() {
+        organizerAuthUserId = UUID.randomUUID();
+        secondOrganizerAuthUserId = UUID.randomUUID();
+        UUID organizerProfileId = upsertProfile(organizerAuthUserId, "organizer");
+        UUID secondOrganizerProfileId = upsertProfile(secondOrganizerAuthUserId, "organizer");
+
+        String suffix = uniqueSuffix();
+        tournamentId = jdbcTemplate.queryForObject(
+                """
+                insert into public.tournaments (
+                  slug, title, status, format, organizer_profile_id, starts_at, registration_closes_at, is_public,
+                  max_teams
+                )
+                values (
+                  ?, ?, 'published'::public.dotaops_tournament_status,
+                  'single_elimination'::public.dotaops_tournament_format, ?, now() + interval '14 days',
+                  now() + interval '7 days', true, ?
+                )
+                returning id
+                """,
+                UUID.class,
+                "review-race-" + suffix,
+                "Review Race " + suffix,
+                organizerProfileId,
+                MAX_TEAMS);
+        jdbcTemplate.update(
+                """
+                insert into public.tournament_staff (tournament_id, profile_id, staff_role)
+                values (?, ?, 'organizer'::public.dotaops_tournament_staff_role)
+                """,
+                tournamentId,
+                secondOrganizerProfileId);
+
+        // One place is taken already, so exactly one more approval fits.
+        insertRegistration("approved");
+    }
+
+    /** Several pending teams are approved at the same moment for the last free place. Exactly one gets it. */
+    @RepeatedTest(5)
+    void concurrentApprovalsForTheLastPlaceLetExactlyOneThrough() throws Exception {
+        List<UUID> pending = List.of(
+                insertRegistration("pending"),
+                insertRegistration("pending"),
+                insertRegistration("pending"),
+                insertRegistration("pending"));
+
+        List<RequestBuilder> requests = new ArrayList<>();
+        for (int index = 0; index < pending.size(); index++) {
+            UUID reviewer = index % 2 == 0 ? organizerAuthUserId : secondOrganizerAuthUserId;
+            requests.add(review(pending.get(index), "approve", "pending", reviewer));
+        }
+
+        List<MockHttpServletResponse> responses = runAtOnce(requests);
+
+        assertThat(responses).extracting(MockHttpServletResponse::getStatus)
+                .containsExactlyInAnyOrder(200, 409, 409, 409);
+        for (MockHttpServletResponse response : responses) {
+            if (response.getStatus() == 409) {
+                assertThat(objectMapper.readTree(response.getContentAsString()).path("message").asText())
+                        .isEqualTo("Tournament already has the maximum number of approved teams.");
+            }
+        }
+        assertThat(approvedCount()).isEqualTo(MAX_TEAMS);
+        assertThat(approvalNotifications(pending)).isOne();
+    }
+
+    /** Two organizers approve the same team at once: both see it approved, and the captain is told once. */
+    @RepeatedTest(3)
+    void theSameApprovalTwiceAtOnceApprovesOnceAndNotifiesOnce() throws Exception {
+        UUID registration = insertRegistration("pending");
+
+        List<MockHttpServletResponse> responses = runAtOnce(List.of(
+                review(registration, "approve", "pending", organizerAuthUserId),
+                review(registration, "approve", "pending", secondOrganizerAuthUserId)));
+
+        assertThat(responses).extracting(MockHttpServletResponse::getStatus).containsExactly(200, 200);
+        assertThat(statusOf(registration)).isEqualTo("approved");
+        assertThat(approvalNotifications(List.of(registration))).isOne();
+    }
+
+    /** One organizer approves while another rejects, both from the pending list. The first wins; the second is stale. */
+    @RepeatedTest(5)
+    void anApproveAndARejectAtOnceKeepTheFirstDecision() throws Exception {
+        UUID registration = insertRegistration("pending");
+
+        List<MockHttpServletResponse> responses = runAtOnce(List.of(
+                review(registration, "approve", "pending", organizerAuthUserId),
+                review(registration, "reject", "pending", secondOrganizerAuthUserId)));
+
+        assertThat(responses).extracting(MockHttpServletResponse::getStatus).containsExactlyInAnyOrder(200, 409);
+        MockHttpServletResponse winner = responses.get(0).getStatus() == 200 ? responses.get(0) : responses.get(1);
+        MockHttpServletResponse loser = winner == responses.get(0) ? responses.get(1) : responses.get(0);
+        String decided = objectMapper.readTree(winner.getContentAsString()).path("data").path("status").asText();
+
+        assertThat(objectMapper.readTree(loser.getContentAsString()).path("code").asText()).isEqualTo("STALE_STATE");
+        assertThat(statusOf(registration)).isEqualTo(decided);
+    }
+
+    @Test
+    void aReviewFromAStaleListChangesNothing() throws Exception {
+        UUID registration = insertRegistration("pending");
+        mockMvc.perform(review(registration, "approve", "pending", organizerAuthUserId)).andExpect(status().isOk());
+
+        mockMvc.perform(review(registration, "waitlist", "pending", secondOrganizerAuthUserId))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("STALE_STATE"));
+
+        assertThat(statusOf(registration)).isEqualTo("approved");
+    }
+
+    @Test
+    void aReviewWithoutAnExpectedStatusStillWorks() throws Exception {
+        UUID registration = insertRegistration("pending");
+
+        mockMvc.perform(post(reviewPath(registration, "reject")).header("Authorization", bearer(organizerAuthUserId)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.status").value("rejected"));
+    }
+
+    private List<MockHttpServletResponse> runAtOnce(List<RequestBuilder> requests) throws Exception {
+        CyclicBarrier start = new CyclicBarrier(requests.size());
+        ExecutorService executor = Executors.newFixedThreadPool(requests.size());
+        try {
+            List<Future<MockHttpServletResponse>> futures = new ArrayList<>();
+            for (RequestBuilder request : requests) {
+                Callable<MockHttpServletResponse> call = () -> {
+                    start.await(10, TimeUnit.SECONDS);
+                    return mockMvc.perform(request).andReturn().getResponse();
+                };
+                futures.add(executor.submit(call));
+            }
+            List<MockHttpServletResponse> responses = new ArrayList<>();
+            for (Future<MockHttpServletResponse> future : futures) {
+                responses.add(future.get(30, TimeUnit.SECONDS));
+            }
+            return responses;
+        } finally {
+            executor.shutdownNow();
+        }
+    }
+
+    private RequestBuilder review(UUID registrationId, String action, String expectedStatus, UUID reviewer)
+            throws Exception {
+        return post(reviewPath(registrationId, action))
+                .header("Authorization", bearer(reviewer))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                        {"expectedStatus": "%s"}
+                        """.formatted(expectedStatus));
+    }
+
+    private String reviewPath(UUID registrationId, String action) {
+        return "/api/organizer/tournaments/%s/registrations/%s/%s".formatted(tournamentId, registrationId, action);
+    }
+
+    private UUID insertRegistration(String status) {
+        String suffix = uniqueSuffix();
+        UUID captainProfileId = upsertProfile(UUID.randomUUID(), "player");
+        UUID teamId = jdbcTemplate.queryForObject(
+                "insert into public.teams (name, slug) values (?, ?) returning id",
+                UUID.class,
+                "Review Team " + suffix,
+                "review-team-" + suffix);
+        return jdbcTemplate.queryForObject(
+                """
+                insert into public.tournament_registrations (tournament_id, team_id, captain_profile_id, status)
+                values (?, ?, ?, ?::public.dotaops_registration_status)
+                returning id
+                """,
+                UUID.class,
+                tournamentId,
+                teamId,
+                captainProfileId,
+                status);
+    }
+
+    private int approvedCount() {
+        return jdbcTemplate.queryForObject(
+                """
+                select count(*) from public.tournament_registrations
+                where tournament_id = ? and status = 'approved'::public.dotaops_registration_status
+                """,
+                Integer.class,
+                tournamentId);
+    }
+
+    private String statusOf(UUID registrationId) {
+        return jdbcTemplate.queryForObject(
+                "select status::text from public.tournament_registrations where id = ?",
+                String.class,
+                registrationId);
+    }
+
+    private int approvalNotifications(List<UUID> registrationIds) {
+        int count = 0;
+        for (UUID registrationId : registrationIds) {
+            count += jdbcTemplate.queryForObject(
+                    """
+                    select count(*) from public.notification_outbox
+                    where type = 'team_application_approved' and payload ->> 'registrationId' = ?
+                    """,
+                    Integer.class,
+                    registrationId.toString());
+        }
+        return count;
+    }
+
+    private static String bearer(UUID authUserId) throws Exception {
+        return "Bearer " + SupabaseJwtTestSupport.token(authUserId, Instant.now());
+    }
+}
