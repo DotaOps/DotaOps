@@ -1,6 +1,5 @@
 "use client";
 
-import { Info, KeyRound, LogIn, Mail } from "lucide-react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
@@ -72,7 +71,7 @@ export function LoginForm({
     try {
       void loadPortalOverlay();
       const result = await loginWithEmailPassword({ email, password, remember });
-      setNotice(result.message ?? "Dashboard uplink prepared.");
+      setNotice(result.message ?? "Logged in.");
       const destination = getRedirectTarget(result.dashboardPath);
       setPortalRole(result.role ?? null);
       setPortalDestination(destination);
@@ -85,93 +84,66 @@ export function LoginForm({
   }
 
   return (
-    <main className="auth-login-main">
-      <section className="auth-card auth-login-card">
-        <div className="auth-card-line" />
-        <div className="auth-card-heading">
-          <h1>Login to DotaOps</h1>
-          <p>Enter the operations hub and continue your tournament workflow.</p>
-        </div>
+    <main className="au-main">
+      {/* auth-login-card: the sign-in animation finds the form by this class to pull it into the portal. */}
+      <section className="au-panel auth-login-card">
+        <h1 className="au-title">Login to DotaOps</h1>
+        <span aria-hidden="true" className="pb-rule" />
 
-        <form className="auth-form" onSubmit={onSubmit}>
-          <label>
-            <span>Operator Email</span>
-            <div className="auth-input-wrap">
-              <Mail size={20} />
-              <input
-                autoComplete="email"
-                onChange={(event) => setEmail(event.target.value)}
-                placeholder="operator@dotaops.com"
-                required
-                type="email"
-                value={email}
-              />
-            </div>
+        <form className="au-form" onSubmit={onSubmit}>
+          <label className="au-field">
+            <span>Email</span>
+            <input
+              autoComplete="email"
+              onChange={(event) => setEmail(event.target.value)}
+              required
+              type="email"
+              value={email}
+            />
           </label>
 
-          <label>
-            <span className="auth-label-row">
-              Access Key
-              <small>Forgot password?</small>
-            </span>
-            <div className="auth-input-wrap">
-              <KeyRound size={20} />
-              <input
-                autoComplete="current-password"
-                onChange={(event) => setPassword(event.target.value)}
-                placeholder="............"
-                required
-                type="password"
-                value={password}
-              />
-            </div>
+          <label className="au-field">
+            <span>Password</span>
+            <input
+              autoComplete="current-password"
+              onChange={(event) => setPassword(event.target.value)}
+              required
+              type="password"
+              value={password}
+            />
           </label>
 
-          <label className="auth-checkbox">
+          <label className="au-check">
             <input
               checked={remember}
               onChange={(event) => setRemember(event.target.checked)}
               type="checkbox"
             />
-            <span>Remember this terminal session</span>
+            <span>Keep me signed in</span>
           </label>
 
           {error || (!isLoading && callbackError) ? (
-            <p className="auth-message auth-error" role="alert">{error ?? callbackError}</p>
+            <p className="au-message au-message-error" role="alert">{error ?? callbackError}</p>
           ) : null}
-          {notice ? <p className="auth-message auth-success">{notice}</p> : null}
+          {notice ? <p className="au-message au-message-ok">{notice}</p> : null}
 
-          <button className="auth-submit" disabled={isLoading} type="submit">
-            <LogIn size={20} />
-            {isLoading ? "Connecting..." : "Login"}
+          <button className="pb-button pb-button-solid au-submit" disabled={isLoading} type="submit">
+            {isLoading ? "Logging in..." : "Login"}
           </button>
         </form>
 
-        <div className="auth-card-secondary">
-          <p>
-            New operator? <Link href="/register">Create account</Link>
+        <div className="au-or">
+          <a className="pb-button" href={`${STEAM_API_PATH}/login`}>
+            Sign in with Steam
+          </a>
+          <p className="au-aside">
+            No account yet? <Link href="/register">Create account</Link>
           </p>
-          <p>
-            <a href={`${STEAM_API_PATH}/login`}>Sign in with Steam</a>
+          <p className="au-aside">
+            Tournaments and stats are open without an account: <Link href="/turnirji">view tournaments</Link>.
           </p>
-          <div>
-            <Info size={18} />
-            <span>
-              Public visitors can still <Link href="/turnirji">view tournaments</Link> without
-              logging in.
-            </span>
-          </div>
         </div>
       </section>
-
-      <div className="auth-uplink-row">
-        <span>
-          <i />
-          <i />
-          <i />
-          Dashboard uplink prepared
-        </span>
-      </div>
 
       {portalDestination ? (
         <LoginPortalOverlay

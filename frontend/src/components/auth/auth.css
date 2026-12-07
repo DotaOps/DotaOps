@@ -1,0 +1,234 @@
+/*
+ * The login and register pages: one column of form on the black ground of the public pages. Header, footer, button,
+ * rule and colours are in components/public/public.css.
+ */
+
+.au-main {
+  display: grid;
+  justify-items: center;
+  padding: clamp(40px, 7vw, 96px) var(--pb-gutter) clamp(64px, 9vw, 128px);
+}
+
+.au-panel {
+  display: grid;
+  gap: 22px;
+  width: min(100%, 440px);
+}
+
+.au-panel-wide {
+  width: min(100%, 680px);
+}
+
+.au-title {
+  font-family: var(--pb-display);
+  font-size: clamp(2rem, 4.2vw, 3.25rem);
+  font-weight: 700;
+  line-height: 1.05;
+  text-transform: uppercase;
+  text-wrap: balance;
+}
+
+.au-intro {
+  max-width: 58ch;
+  color: var(--pb-ash);
+}
+
+.au-form {
+  display: grid;
+  gap: 22px;
+  margin-top: 6px;
+}
+
+.au-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px 16px;
+}
+
+.au-wide {
+  grid-column: 1 / -1;
+}
+
+.au-field {
+  display: grid;
+  align-content: start;
+  gap: 7px;
+}
+
+.au-field > span {
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+
+.au-field input,
+.au-field textarea {
+  min-height: 50px;
+  padding: 12px 14px;
+  border: 1px solid rgba(236, 230, 217, 0.34);
+  border-radius: 3px;
+  background: var(--pb-coal);
+  color: var(--pb-bone);
+}
+
+.au-field textarea {
+  min-height: 112px;
+}
+
+.au-field ::placeholder {
+  color: var(--pb-smoke);
+}
+
+.au-field input:focus,
+.au-field textarea:focus {
+  border-color: var(--pb-bone);
+  box-shadow: 0 0 0 1px var(--pb-bone);
+}
+
+.au-field [aria-invalid="true"] {
+  border-color: var(--pb-ember);
+}
+
+.au-field-error {
+  color: #ff9b85;
+  font-size: 0.875rem;
+}
+
+.au-check {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--pb-ash);
+  cursor: pointer;
+}
+
+.au-check input {
+  width: 18px;
+  min-height: 0;
+  height: 18px;
+  padding: 0;
+  accent-color: var(--pb-bone);
+}
+
+/* A group of fields with its own name: the optional details, the account type. */
+
+.au-group {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+  margin: 0;
+  padding: 22px 0 0;
+  border: 0;
+  border-top: 1px solid var(--pb-line);
+}
+
+.au-group legend {
+  float: left;
+  width: 100%;
+  padding: 0;
+  color: var(--pb-ash);
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+
+.au-roles {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  clear: both;
+}
+
+/* An account type: a radio mark, the name, and what the type can do. */
+.au-role {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-content: start;
+  gap: 6px 12px;
+  padding: 16px;
+  border: 1px solid rgba(236, 230, 217, 0.34);
+  border-radius: 3px;
+  background: var(--pb-coal);
+  color: var(--pb-bone);
+  text-align: left;
+  transition: border-color 120ms ease;
+}
+
+.au-role::before {
+  width: 16px;
+  height: 16px;
+  margin-top: 4px;
+  border: 2px solid var(--pb-smoke);
+  border-radius: 50%;
+  content: "";
+}
+
+.au-role small {
+  grid-column: 2;
+  color: var(--pb-ash);
+  font-size: 0.875rem;
+  line-height: 1.45;
+}
+
+.au-role:hover {
+  border-color: var(--pb-bone);
+}
+
+.au-role.is-selected {
+  border-color: var(--pb-bone);
+  box-shadow: 0 0 0 1px var(--pb-bone);
+}
+
+.au-role.is-selected::before {
+  border-color: var(--pb-bone);
+  background: radial-gradient(circle, var(--pb-bone) 0 4px, transparent 5px);
+}
+
+.au-note,
+.au-aside {
+  color: var(--pb-ash);
+  font-size: 0.9375rem;
+}
+
+.au-aside a {
+  color: var(--pb-bone);
+  text-decoration: underline;
+  text-decoration-color: var(--pb-smoke);
+  text-underline-offset: 3px;
+}
+
+.au-aside a:hover {
+  text-decoration-color: var(--pb-bone);
+}
+
+.au-message {
+  padding: 12px 14px;
+  border-left: 3px solid var(--pb-ash);
+  background: var(--pb-coal);
+  font-size: 0.9375rem;
+}
+
+.au-message-error {
+  border-color: var(--pb-ember);
+}
+
+.au-message-ok {
+  border-color: #7fbf8e;
+}
+
+.au-submit {
+  width: 100%;
+}
+
+/* The other way in, under the form's own button. */
+.au-or {
+  display: grid;
+  gap: 14px;
+  padding-top: 22px;
+  border-top: 1px solid var(--pb-line);
+}
+
+@media (max-width: 600px) {
+  .au-grid,
+  .au-roles {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
