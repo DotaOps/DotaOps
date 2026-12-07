@@ -13,6 +13,7 @@ import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
 
+import si.um.feri.dotaops.backend.common.audit.AuditContext;
 import si.um.feri.dotaops.backend.opendota.repository.HeroRepository;
 import si.um.feri.dotaops.backend.opendota.web.HeroSyncResponse;
 
@@ -64,7 +65,8 @@ public class HeroCatalogBootstrap {
         }
 
         try {
-            HeroSyncResponse response = heroSyncService.syncHeroes();
+            HeroSyncResponse response = AuditContext.runAsSystem(
+                    "hero-catalog-bootstrap", () -> heroSyncService.syncHeroes());
             log.info("Hero catalog synced from OpenDota: {} heroes, {} inserted, {} updated, {} deactivated {}, "
                             + "duplicates in the source {}.",
                     response.syncedCount(), response.insertedCount(), response.updatedCount(),

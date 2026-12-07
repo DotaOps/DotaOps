@@ -15,6 +15,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
+import org.springframework.transaction.annotation.Transactional;
 
 import si.um.feri.dotaops.backend.common.error.BadRequestException;
 import si.um.feri.dotaops.backend.notification.domain.NotificationChannel;
@@ -39,6 +40,7 @@ public class NotificationOutboxRepository {
      * Inserts the row unless one with the same event key already exists for the recipient and channel; then returns
      * empty and writes nothing.
      */
+    @Transactional
     public Optional<NotificationOutbox> create(CreateNotificationCommand command) {
         OffsetDateTime nextAttemptAt = command.nextAttemptAt();
         return jdbcTemplate.query(
@@ -118,6 +120,7 @@ public class NotificationOutboxRepository {
                 .findFirst();
     }
 
+    @Transactional
     public Optional<NotificationOutbox> markRead(UUID notificationId, UUID recipientProfileId) {
         return jdbcTemplate.query(
                         """
@@ -136,6 +139,7 @@ public class NotificationOutboxRepository {
                 .findFirst();
     }
 
+    @Transactional
     public int markAllRead(UUID recipientProfileId) {
         return jdbcTemplate.update(
                 """
@@ -155,6 +159,7 @@ public class NotificationOutboxRepository {
      * ran out (a worker died mid-delivery). {@code FOR UPDATE SKIP LOCKED} lets several workers claim at once without
      * taking the same row; each claim gets a fresh token that finishing the row requires.
      */
+    @Transactional
     public List<ClaimedNotification> claimDue(int limit, Duration lease) {
         return jdbcTemplate.query(
                 """
@@ -201,6 +206,7 @@ public class NotificationOutboxRepository {
     }
 
     /** Marks a claimed row delivered. Returns false when the claim is no longer the current one. */
+    @Transactional
     public boolean completeClaim(UUID notificationId, UUID claimToken) {
         return jdbcTemplate.update(
                 """
@@ -226,6 +232,7 @@ public class NotificationOutboxRepository {
      * {@code nextAttemptAt} until {@code maxAttempts}; a permanent failure, or the last attempt, ends in 'failed'.
      * Returns false when the claim is no longer the current one.
      */
+    @Transactional
     public boolean failClaim(
             UUID notificationId,
             UUID claimToken,

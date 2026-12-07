@@ -123,7 +123,7 @@ All three were measured on the throwaway clean load (132 MB):
 | Option | Result | Cost |
 | --- | --- | --- |
 | `vacuum full` on `audit_log`, `match_players`, `match_games`, `match_imports`, `match_game_objectives`, `match_game_draft` | 132 → 122 MB | Locks each table while it runs; run before the demo opens. |
-| Delete the audit rows of the replay's game imports, then `vacuum full public.audit_log` | 132 → **45 MB** | Removes the per-row audit of a machine load. The audit of structure writes (tournaments, series, profiles, teams) stays. Rows: `table_name in ('public.match_players', 'public.match_games', 'public.match_imports')`, 32,580 rows, 66 MB. |
+| Delete the audit rows of the replay's game imports, then `vacuum full public.audit_log` | 132 → **45 MB** | Removes the per-row audit of a machine load. The audit of structure writes (tournaments, series, profiles, teams) stays. Rows: `table_name in ('public.match_players', 'public.match_games', 'public.match_imports')`, 32,580 rows, 66 MB. Since V53 the log is append-only: run the delete in a transaction that first calls `select set_config('dotaops.audit_maintenance', 'on', true);`. New rows are smaller too, because V53 redacts the raw payloads. |
 | Drop indexes | Not worth it: about 16 MB in total | Slower analytics. |
 
 Raw payload columns can't be dropped for more space: with `stub` they hold under 2 MB. The audit trim is the only lever that matters, and it is not needed at the projected size.
