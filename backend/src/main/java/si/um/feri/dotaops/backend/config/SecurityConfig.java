@@ -103,9 +103,7 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST, "/api/me/match-imports/recent").hasRole("PLAYER")
                         .requestMatchers(HttpMethod.GET, "/api/teams/*/analytics", "/api/teams/*/benchmarks")
                                 .hasAnyRole("PLAYER", "ADMIN")
-                        .requestMatchers(HttpMethod.GET,
-                                "/api/organizer/analytics",
-                                "/api/organizer/tournaments/*/analytics").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.GET, "/api/organizer/analytics").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.POST, "/api/match-imports").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.POST, "/api/match-imports/*/retry").hasAnyRole("ORGANIZER", "ADMIN")
                         .requestMatchers(HttpMethod.GET, "/api/match-imports/**").authenticated()

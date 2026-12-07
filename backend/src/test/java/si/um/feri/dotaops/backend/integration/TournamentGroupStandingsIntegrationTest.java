@@ -12,6 +12,7 @@ import org.springframework.dao.DataAccessException;
 import org.springframework.test.context.ActiveProfiles;
 
 import si.um.feri.dotaops.backend.tournament.repository.TournamentGroupRepository;
+import si.um.feri.dotaops.backend.tournament.domain.GroupMatchPairing;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -23,6 +24,44 @@ class TournamentGroupStandingsIntegrationTest extends PostgresIntegrationTestSup
 
     @Autowired
     private TournamentGroupRepository groupRepository;
+
+    @Test
+    void generatedGroupFixturesFeedPublicAndOrganizerStandingsAfterAMatchFinishes() {
+        String suffix = uniqueSuffix();
+        asServiceRole(() -> {
+            UUID tournamentId = insertTournament(suffix);
+            UUID groupId = insertGroup(tournamentId, "Group A " + suffix, 1);
+            UUID first = insertTeam("First " + suffix, "first-" + suffix);
+            UUID second = insertTeam("Second " + suffix, "second-" + suffix);
+            UUID third = insertTeam("Third " + suffix, "third-" + suffix);
+            insertGroupTeam(groupId, first, insertRegistration(tournamentId, first), 1);
+            insertGroupTeam(groupId, second, insertRegistration(tournamentId, second), 2);
+            insertGroupTeam(groupId, third, insertRegistration(tournamentId, third), 3);
+
+            var group = groupRepository.findById(groupId).orElseThrow();
+            var teams = groupRepository.findEligibleGroupTeamIds(groupId, false);
+            assertThat(teams).containsExactly(first, second, third);
+            groupRepository.createRoundRobinMatches(group, 3, GroupMatchPairing.roundRobin(teams));
+            assertThat(groupRepository.findById(groupId).orElseThrow().hasMatches()).isTrue();
+            assertThat(jdbcTemplate.queryForObject("select count(*) from public.matches where group_id = ?", Integer.class, groupId))
+                    .isEqualTo(3);
+
+            assertThat(jdbcTemplate.update(
+                    """
+                    update public.matches
+                    set status = 'finished', score_a = 2, score_b = 1, winner_team_id = ?
+                    where group_id = ? and team_a_id = ? and team_b_id = ?
+                    """, first, groupId, first, third)).isOne();
+            var organizer = groupRepository.findOrganizerStandingsByTournamentId(tournamentId);
+            assertThat(organizer.getFirst().teamId()).isEqualTo(first);
+            assertThat(organizer.getFirst().gameDiff()).isOne();
+            assertThat(organizer.getFirst().points()).isEqualTo(3);
+            assertThat(jdbcTemplate.queryForObject(
+                    "select points from public.v_group_standings where group_id = ? and team_id = ?",
+                    Integer.class, groupId, first)).isEqualTo(3);
+            return null;
+        });
+    }
 
     @Test
     void groupStandingsUseFinishedMatchScoresAsDotaGames() {

@@ -194,6 +194,7 @@ class TournamentGroupControllerTest {
                 TOURNAMENT_ID,
                 "Group A",
                 1,
+                false,
                 NOW.minusHours(1),
                 NOW);
     }

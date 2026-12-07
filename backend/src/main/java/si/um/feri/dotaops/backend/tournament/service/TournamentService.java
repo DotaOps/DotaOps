@@ -4,6 +4,7 @@ import java.text.Normalizer;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.UUID;
 
 import org.springframework.dao.DataIntegrityViolationException;
@@ -27,6 +28,7 @@ import si.um.feri.dotaops.backend.storage.service.SupabaseImageStorageService;
 import si.um.feri.dotaops.backend.tournament.domain.Tournament;
 import si.um.feri.dotaops.backend.tournament.domain.TournamentFormat;
 import si.um.feri.dotaops.backend.tournament.domain.TournamentSettings;
+import si.um.feri.dotaops.backend.tournament.domain.TournamentStaffRole;
 import si.um.feri.dotaops.backend.tournament.domain.TournamentStatus;
 import si.um.feri.dotaops.backend.tournament.dto.CreateTournamentRequest;
 import si.um.feri.dotaops.backend.tournament.dto.TournamentDetailResponse;
@@ -107,12 +109,16 @@ public class TournamentService {
         int safeSize = Math.min(Math.max(size, 1), 100);
         long offset = (long) safePage * safeSize;
 
-        List<TournamentResponse> tournaments = tournamentRepository
-                .findManageable(profileId, actor.isAdmin(), search, safeSize, offset)
-                .stream()
-                .map(TournamentResponse::from)
+        List<Tournament> accessible = tournamentRepository.findAccessible(profileId, actor.isAdmin(), search, safeSize, offset);
+        Map<UUID, TournamentStaffRole> roles = actor.isAdmin() ? Map.of() : tournamentRepository.findStaffRoles(
+                profileId, accessible.stream().map(Tournament::id).toList());
+        List<TournamentResponse> tournaments = accessible.stream()
+                .filter(tournament -> actor.isAdmin() || profileId.equals(tournament.organizerProfileId())
+                        || roles.containsKey(tournament.id()))
+                .map(tournament -> TournamentResponse.from(tournament, profileId.equals(tournament.organizerProfileId())
+                        ? TournamentStaffRole.OWNER : roles.getOrDefault(tournament.id(), TournamentStaffRole.ORGANIZER)))
                 .toList();
-        long total = tournamentRepository.countManageable(profileId, actor.isAdmin(), search);
+        long total = tournamentRepository.countAccessible(profileId, actor.isAdmin(), search);
 
         return PageResponse.from(new PageImpl<>(
                 tournaments,
@@ -124,9 +130,17 @@ public class TournamentService {
     public TournamentResponse getOrganizerTournament(UUID tournamentId) {
         AuthenticatedActor actor = currentUserProvider.requireActor();
         Tournament tournament = findTournament(tournamentId);
-        ensureCanManage(actor, tournament.id());
-
-        return TournamentResponse.from(tournament);
+        ensureOrganizerOrAdmin(actor);
+        UUID profileId = actor.requireProfileId();
+        if (actor.isAdmin() || tournamentRepository.canManage(tournamentId, profileId, false)) {
+            return TournamentResponse.from(tournament, profileId.equals(tournament.organizerProfileId())
+                    ? TournamentStaffRole.OWNER : TournamentStaffRole.ORGANIZER);
+        }
+        TournamentStaffRole role = tournamentRepository.findStaffRoles(profileId, List.of(tournamentId)).get(tournamentId);
+        if (role != TournamentStaffRole.REFEREE && role != TournamentStaffRole.ANALYST) {
+            throw new AccessDeniedException("Only staff assigned to this tournament can access it.");
+        }
+        return TournamentResponse.from(tournament, role);
     }
 
     @Transactional

@@ -42,7 +42,7 @@ Vloge niso implicitna hierarhija. **ORGANIZER** ne podeduje Player ali Captain p
 
 PLAYER in ORGANIZER sta dovoljeni uporabniški izbiri, vendar se ORGANIZER sme persistirati šele prek izrecnega, validiranega Spring Boot profile-provisioning requesta v avtenticirani seji. Signup metadata lahko prenese samo onboarding željo; samodejni DB/backend provisioning in frontend fallback ustvarita oziroma prikažeta PLAYER ter iz metadata ne dodelita globalne vloge. Trenutni email-confirmation signup brez takojšnje seje zato varno ostane PLAYER, dokler ločen post-confirm onboarding tok ponovno ne zbere izrecne izbire; ta UX follow-up ni authorization izjema. ADMIN se ne sme samodejno dodeliti iz browser inputa, JWT user metadata ali signup payload-a; dodeli se samo prek zaupanja vrednega, auditiranega administrativnega toka. Po provisioningu je avtoritativen vir vloge application profil v PostgreSQL, ne Supabase user metadata in ne frontend stanje.
 
-**REFEREE** in **ANALYST** nista vlogi niti aktivni capability DotaOps 1.0. Morebitne legacy enum vrednosti v tournament_staff ne podelijo 1.0 dovoljenj. GitHub nalogi #13 in #46 ostaneta zaprti oziroma deferred.
+**REFEREE** in **ANALYST** sta dodelitvi v `tournament_staff` za posamezen turnir. Dodelitev velja za profil z aplikacijsko vlogo ORGANIZER. Spring Boot preveri dodelitev pri vsaki zaščiteni operaciji.
 
 ## 3. Captain in object capabilities
 
@@ -287,10 +287,10 @@ Matrika je normativna. Kjer endpoint še ne obstaja, zamrzne njegov prihodnji au
 | Operacija | Unauthenticated | PLAYER | PLAYER + Captain | ORGANIZER | ADMIN |
 |---|---|---|---|---|---|
 | Public tournament view | DA — is_public in registration/published/live/finished | DA | DA | DA | DA |
-| Private/draft tournament view | NE | Samo dovoljen team/registration projection | Enako za lastno registrirano ekipo | DA — samo managed tournament | DA — globalni admin scope |
+| Private/draft tournament view | NE | Samo dovoljen team/registration projection | Enako za lastno registrirano ekipo | DA — upravljavec ali izrecno dodeljeni sodnik oziroma analitik | DA — globalni admin scope |
 | Create tournament | NE | NE | NE | DA — postane manager ustvarjenega turnirja | DA — eksplicitni admin tok |
 | Edit/publish/archive tournament | NE | NE | NE | DA — samo organizer ownership ali owner/organizer staff capability | DA — globalni override |
-| Tournament staff read/manage | NE | NE | NE | DA — samo managed tournament; 1.0 lahko podeli/odvzame le owner/organizer relationship po varnem backend workflowu | DA — globalni, auditirani override |
+| Tournament staff read/manage | NE | NE | NE | DA — za upravljani turnir lahko dodeli ali odvzame organizer, referee ali analyst; lastništvo je zaščiteno | DA — globalni, auditirani override |
 | Register team | NE | NE | DA — samo lastna ekipa, odprt registration lifecycle in veljaven roster | NE, ne sme impersonirati captain-a | DA — izjemni backend tok |
 | Cancel/withdraw registration | NE | NE | DA — samo lastna ekipa in dovoljen pred-lock lifecycle | NE; manager uporablja review/reject workflow | DA — izjemni backend tok |
 | Read own-team registration | NE | DA — kot aktiven član, sanitiziran team scope | DA — lastna ekipa, tudi captain-private kontaktni podatki | Samo če upravlja povezani turnir | DA |
@@ -299,9 +299,9 @@ Matrika je normativna. Kjer endpoint še ne obstaja, zamrzne njegov prihodnji au
 | Public groups/standings/bracket | DA — samo public lifecycle | DA | DA | DA | DA |
 | Manage groups/standings/bracket | NE | NE | NE | DA — samo managed tournament | DA |
 | Public match schedule/result | DA — samo public tournament lifecycle in minimalni DTO | DA | DA | DA | DA |
-| Schedule/start/cancel/result/finish match | NE | NE | NE | DA — samo match povezan z managed tournamentom | DA |
+| Schedule/start/cancel/result/finish match | NE | NE | NE | DA — samo pri upravljanem turnirju ali izrecni dodelitvi referee | DA |
 
-Tournament_staff **owner** in **organizer** sta object capabilities. Za ne-admin upravljanje mora biti actor hkrati globalni ORGANIZER. Referee/analyst vrednosti ne podelijo DotaOps 1.0 dovoljenj.
+Tournament_staff **owner** in **organizer** podelita upravljanje turnirja profilu z aplikacijsko vlogo ORGANIZER. Vloga referee dovoljuje delo s tekmami in pripadajočimi uvozi. Vloga analyst dovoljuje branje analitike dodeljenega turnirja. Dodelitve se beležijo v revizijski dnevnik. Omejitve neposrednih zapisov prek Supabase Data API iz V35 ostajajo v veljavi.
 
 ### 9.4 OpenDota in analytics
 
@@ -309,16 +309,16 @@ Tournament_staff **owner** in **organizer** sta object capabilities. Za ne-admin
 |---|---|---|---|---|---|
 | Hero catalog read | DA — public reference fields | DA | DA | DA | DA |
 | Personal/profile-anchored import create | NE | DA — samo za svoj profile context, kadar endpoint to podpira | Enako | NE | DA |
-| Tournament/match import create | NE | NE | NE samo zaradi Captain capabilityja | DA — samo povezan managed tournament/match | DA |
-| Import status/events | NE, razen posebej sanitiziran public match status | DA — samo self-requested/profile-anchored import | Enako; team scope sam ne razširi zgodovine | DA — samo managed tournament/match import | DA |
-| Import retry | NE | DA — samo svoj import in enak ali strožji scope kot create/read | Enako | DA — samo managed tournament/match import | DA |
+| Tournament/match import create | NE | NE | NE samo zaradi Captain capabilityja | DA — samo tekma upravljanega turnirja ali turnirja z dodelitvijo referee | DA |
+| Import status/events | NE, razen posebej sanitiziran public match status | DA — samo self-requested/profile-anchored import | Enako; team scope sam ne razširi zgodovine | DA — uvozi tekem upravljanega turnirja ali turnirja z dodelitvijo referee | DA |
+| Import retry | NE | DA — samo svoj import in enak ali strožji scope kot create/read | Enako | DA — uvozi tekem upravljanega turnirja ali turnirja z dodelitvijo referee | DA |
 | Raw import diagnostics/payload | NE | NE; dobi le sanitiziran status/error code | NE | NE; dobi le potrebni managed status | DA — operativni, auditiran scope |
 | Personal Analytics | NE | DA — self | DA — self | NE | Samo namenski, auditiran admin/support scope |
 | Hero Mastery | NE | DA — self/private | DA — self/private | NE | Samo namenski, auditiran admin/support scope |
 | Player Compare | Samo izrecno public podatki | DA — katerakoli dva igralca nad public turnirskimi igrami; soigralca dodatno nad igrami skupne ekipe | Enako; teammate relation ne odpre all-history | NE (od 6. 12. 2026) | DA — namenski auditiran scope |
 | Protected Team Analytics | NE | DA — active member svoje ekipe | DA — lastna ekipa | NE (od 6. 12. 2026) | DA |
 | Public Team Analytics | DA — agregati iz public-eligible tekem | DA | DA | DA | DA |
-| Tournament Analytics | DA — public endpoint/public lifecycle | DA — public | DA — public oziroma dovoljen registered-team projection | DA — samo public (private od 6. 12. 2026 ne) | DA |
+| Tournament Analytics | DA — public endpoint/public lifecycle | DA — public | DA — public oziroma dovoljen registered-team projection | DA — public ali z izrecno dodelitvijo analyst za izbrani turnir | DA |
 | Organizer Analytics | NE | NE | NE | NE (od 6. 12. 2026) | DA — globalni admin scope |
 | Public Analytics | DA — samo public lifecycle in privacy-approved source | DA | DA | DA | DA |
 | Analytics refresh/maintenance | NE | NE | NE | NE | DA — namenski backend/admin endpoint |

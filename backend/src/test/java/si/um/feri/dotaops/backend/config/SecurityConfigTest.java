@@ -367,12 +367,10 @@ class SecurityConfigTest {
     }
 
     @Test
-    void organizerCannotUseAnyAnalyticsEndpoint() throws Exception {
-        // Organizers run tournaments and get no analytics (6 December 2026); players and admins keep their routes.
+    void organizerCannotUseGeneralOrPlayerAnalyticsEndpoints() throws Exception {
         String id = "77777777-7777-4777-8777-777777777777";
         for (String path : List.of(
                 "/api/organizer/analytics",
-                "/api/organizer/tournaments/" + id + "/analytics",
                 "/api/teams/" + id + "/analytics",
                 "/api/teams/" + id + "/benchmarks",
                 "/api/analytics/compare/teams",

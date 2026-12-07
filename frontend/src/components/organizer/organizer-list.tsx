@@ -79,7 +79,8 @@ export function OrganizerList({
           {ordered.map((tournament) => {
             const pending = pendingById[tournament.id] ?? 0;
             const when = formatWhen(tournament.startsAt, timeZone);
-            const href = organizerHref(tournament, pending > 0 ? "registrations" : tournament.status === "live" ? "matches" : "registrations");
+            const href = organizerHref(tournament, tournament.viewerRole === "analyst" ? "analytics"
+              : tournament.viewerRole === "referee" || (tournament.status === "live" && pending === 0) ? "matches" : "registrations");
 
             return (
               <li key={tournament.id}>
@@ -95,7 +96,9 @@ export function OrganizerList({
                   <span className="org-list-main">
                     <span className="org-list-title">{tournament.title}</span>
                     <span className="ui-muted org-sub">
-                      {[formatLabel(tournament.format), when ? `Starts ${when}` : "No start date"].join(" · ")}
+                      {[formatLabel(tournament.format), when ? `Starts ${when}` : "No start date",
+                        tournament.viewerRole === "analyst" ? "Analyst" : tournament.viewerRole === "referee" ? "Referee" : null]
+                        .filter(Boolean).join(" · ")}
                     </span>
                   </span>
                   <span className="org-list-teams ui-num ui-muted">

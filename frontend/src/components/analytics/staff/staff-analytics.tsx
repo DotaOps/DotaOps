@@ -532,12 +532,34 @@ function OrganizerTournamentDrilldown({
   );
 }
 
+export function AssignedTournamentAnalytics({ tournamentId }: { tournamentId: string }) {
+  const data = useAnalyticsResource({
+    enabled: true,
+    errorMessage: analyticsErrorMessage,
+    key: tournamentId,
+    load: () => getOrganizerTournamentAnalytics(tournamentId)
+  });
+  if (data.status === "error") {
+    return <PanelError message={data.error ?? "Tournament analytics unavailable."} onRetry={data.reload} />;
+  }
+  if (!data.data) {
+    return <PanelLoading label="Loading tournament analytics" />;
+  }
+  return (
+    <div className="analytics-terminal real-analytics-dashboard an-staff">
+      <OrganizerTournamentAnalyticsView analytics={data.data} appliedFilters={{}} scoped />
+    </div>
+  );
+}
+
 function OrganizerTournamentAnalyticsView({
   analytics,
-  appliedFilters
+  appliedFilters,
+  scoped = false
 }: Readonly<{
   analytics: OrganizerTournamentAnalyticsResponse;
   appliedFilters: AnalyticsFilters;
+  scoped?: boolean;
 }>) {
   return (
     <div className="analytics-drilldown-results">
@@ -600,18 +622,20 @@ function OrganizerTournamentAnalyticsView({
         </div>
       </section>
 
-      <OrganizerTeamAnalytics analytics={analytics} appliedFilters={appliedFilters} />
-
-      <TeamComparisonPanel analytics={analytics} appliedFilters={appliedFilters} />
-
-      <section className="analytics-terminal-panel analytics-data-panel ops-panel">
-        <SectionHeader
-          eyebrow="Recent imports"
-          title="Import Job Signal"
-          description="Recent match import jobs linked to this tournament."
-        />
-        <RecentImportsList imports={analytics.recentImports} />
-      </section>
+      {!scoped ? (
+        <>
+          <OrganizerTeamAnalytics analytics={analytics} appliedFilters={appliedFilters} />
+          <TeamComparisonPanel analytics={analytics} appliedFilters={appliedFilters} />
+          <section className="analytics-terminal-panel analytics-data-panel ops-panel">
+            <SectionHeader
+              eyebrow="Recent imports"
+              title="Import Job Signal"
+              description="Recent match import jobs linked to this tournament."
+            />
+            <RecentImportsList imports={analytics.recentImports} />
+          </section>
+        </>
+      ) : null}
     </div>
   );
 }

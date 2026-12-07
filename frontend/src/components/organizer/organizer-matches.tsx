@@ -60,7 +60,11 @@ function groupMatches(matches: TournamentMatch[]): Group[] {
 }
 
 /** Every match as a row; expanding a row gives exactly the actions its state allows. */
-export function OrganizerMatches({ onChanged, tournament }: { onChanged: () => void; tournament: OrganizerTournament }) {
+export function OrganizerMatches({ canImportStandalone, onChanged, tournament }: {
+  canImportStandalone: boolean;
+  onChanged: () => void;
+  tournament: OrganizerTournament;
+}) {
   const [matches, setMatches] = useState<TournamentMatch[] | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [openId, setOpenId] = useState<string | null>(null);
@@ -121,7 +125,7 @@ export function OrganizerMatches({ onChanged, tournament }: { onChanged: () => v
         </section>
       ))}
 
-      <OrganizerImport />
+      {canImportStandalone ? <OrganizerImport /> : null}
     </div>
   );
 }

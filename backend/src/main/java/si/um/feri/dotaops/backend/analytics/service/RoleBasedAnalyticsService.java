@@ -52,6 +52,7 @@ import si.um.feri.dotaops.backend.team.repository.TeamMemberRepository;
 import si.um.feri.dotaops.backend.team.repository.TeamRepository;
 import si.um.feri.dotaops.backend.team.web.TeamResponse;
 import si.um.feri.dotaops.backend.tournament.repository.TournamentRepository;
+import si.um.feri.dotaops.backend.tournament.domain.TournamentStaffRole;
 
 @Service
 public class RoleBasedAnalyticsService {
@@ -252,15 +253,18 @@ public class RoleBasedAnalyticsService {
             UUID tournamentId,
             AnalyticsFilters requestedFilters
     ) {
-        AuthenticatedActor actor = requireAdmin();
+        AuthenticatedActor actor = currentUserProvider.requireActor();
         if (requestedFilters.tournamentId() != null && !requestedFilters.tournamentId().equals(tournamentId)) {
             throw new BadRequestException("Tournament filter does not match the route tournament.");
         }
+        UUID profileId = actor.requireProfileId();
+        boolean admin = actor.isAdmin();
+        if (!admin && (actor.role() != ProfileRole.ORGANIZER
+                || !tournamentRepository.hasStaffRole(tournamentId, profileId, TournamentStaffRole.ANALYST))) {
+            throw new AccessDeniedException("Only admins or analysts assigned to this tournament can view its private analytics.");
+        }
         tournamentRepository.findById(tournamentId)
                 .orElseThrow(() -> new ResourceNotFoundException("Tournament", "id", tournamentId));
-        if (!tournamentRepository.canManage(tournamentId, actor.requireProfileId(), actor.isAdmin())) {
-            throw new AccessDeniedException("Only tournament organizers can view private tournament analytics.");
-        }
 
         AnalyticsFilters filters = requestedFilters.withTournamentId(tournamentId);
         var operations = roleBasedAnalyticsRepository.findTournamentOperationalMetrics(tournamentId, filters);
@@ -276,10 +280,10 @@ public class RoleBasedAnalyticsService {
                 teamMetrics,
                 analyticsQueryService.protectedHeroMetrics(filters),
                 teamMetrics,
-                roleBasedAnalyticsRepository.findRecentImports(tournamentId, filters.withLimit(RECENT_IMPORTS))
+                admin ? roleBasedAnalyticsRepository.findRecentImports(tournamentId, filters.withLimit(RECENT_IMPORTS))
                         .stream()
                         .map(RecentImportResponse::from)
-                        .toList());
+                        .toList() : List.of());
     }
 
     private void ensureRequestedTeamIsCurrent(UUID requestedTeamId, Team currentTeam) {

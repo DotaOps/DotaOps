@@ -33,6 +33,7 @@ export interface PublicTournamentGroup {
 
 export interface TournamentGroup {
   createdAt: string | null;
+  hasMatches: boolean;
   id: string;
   name: string;
   sortOrder: number;
@@ -183,6 +184,7 @@ function mapOrganizerGroup(value: unknown, teams: TournamentGroupTeam[] = []): T
 
   return {
     createdAt: nullableText(value.createdAt),
+    hasMatches: value.hasMatches === true,
     id: value.id,
     name: text(value.name, "Unnamed group"),
     sortOrder: numberValue(value.sortOrder, 0),
@@ -342,4 +344,8 @@ export async function addTeamToOrganizerGroup(
 
 export async function removeTeamFromOrganizerGroup(groupId: string, teamId: string) {
   await deleteApiAuthenticated<unknown>(`/organizer/tournament-groups/${groupId}/teams/${teamId}`);
+}
+
+export async function generateOrganizerGroupMatches(groupId: string) {
+  return postApiAuthenticated<number>(`/organizer/tournament-groups/${groupId}/matches`, {});
 }

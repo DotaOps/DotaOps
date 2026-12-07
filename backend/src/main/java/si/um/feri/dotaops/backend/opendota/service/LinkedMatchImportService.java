@@ -28,6 +28,7 @@ import si.um.feri.dotaops.backend.opendota.repository.MatchGameLinkRepository.Ga
 import si.um.feri.dotaops.backend.opendota.repository.MatchImportRepository;
 import si.um.feri.dotaops.backend.tournament.domain.MatchStatus;
 import si.um.feri.dotaops.backend.tournament.domain.TournamentMatch;
+import si.um.feri.dotaops.backend.tournament.domain.TournamentStaffRole;
 import si.um.feri.dotaops.backend.tournament.repository.MatchRepository;
 import si.um.feri.dotaops.backend.tournament.repository.TournamentRepository;
 
@@ -268,11 +269,12 @@ public class LinkedMatchImportService {
         }
 
         if (actor.role() == ProfileRole.ORGANIZER
-                && tournamentRepository.canManage(match.tournamentId(), profileId, false)) {
+                && (tournamentRepository.canManage(match.tournamentId(), profileId, false)
+                || tournamentRepository.hasStaffRole(match.tournamentId(), profileId, TournamentStaffRole.REFEREE))) {
             return;
         }
 
-        throw new AccessDeniedException("Only the tournament owner, tournament organizers, or admins can link games.");
+        throw new AccessDeniedException("Only tournament managers, assigned referees, or admins can link games.");
     }
 
     private static void ensureLinkable(TournamentMatch match) {

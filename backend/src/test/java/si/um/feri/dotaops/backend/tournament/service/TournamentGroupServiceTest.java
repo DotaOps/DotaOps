@@ -3,6 +3,7 @@ package si.um.feri.dotaops.backend.tournament.service;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 import org.junit.jupiter.api.Test;
@@ -16,6 +17,7 @@ import si.um.feri.dotaops.backend.common.security.DatabaseActorContext;
 import si.um.feri.dotaops.backend.team.domain.Team;
 import si.um.feri.dotaops.backend.team.repository.TeamRepository;
 import si.um.feri.dotaops.backend.tournament.domain.GroupStanding;
+import si.um.feri.dotaops.backend.tournament.domain.GroupMatchPairing;
 import si.um.feri.dotaops.backend.tournament.domain.Tournament;
 import si.um.feri.dotaops.backend.tournament.domain.TournamentFormat;
 import si.um.feri.dotaops.backend.tournament.domain.TournamentGroup;
@@ -98,6 +100,7 @@ class TournamentGroupServiceTest {
         AuthenticatedActor actor = actor(ORGANIZER_PROFILE_ID, ProfileRole.ORGANIZER);
         when(currentUserProvider.requireActor()).thenReturn(actor);
         when(groupRepository.findById(GROUP_ID)).thenReturn(Optional.of(group(GROUP_ID, 1)));
+        when(tournamentRepository.findById(TOURNAMENT_ID)).thenReturn(Optional.of(tournament()));
         when(tournamentRepository.canManage(TOURNAMENT_ID, ORGANIZER_PROFILE_ID, false)).thenReturn(true);
         when(teamRepository.findById(TEAM_ID)).thenReturn(Optional.of(team()));
         when(groupRepository.findApprovedRegistrationId(TOURNAMENT_ID, TEAM_ID)).thenReturn(Optional.of(REGISTRATION_ID));
@@ -117,6 +120,7 @@ class TournamentGroupServiceTest {
     void invalidTeamThatIsNotApprovedParticipantCannotBeAdded() {
         when(currentUserProvider.requireActor()).thenReturn(actor(ORGANIZER_PROFILE_ID, ProfileRole.ORGANIZER));
         when(groupRepository.findById(GROUP_ID)).thenReturn(Optional.of(group(GROUP_ID, 1)));
+        when(tournamentRepository.findById(TOURNAMENT_ID)).thenReturn(Optional.of(tournament()));
         when(tournamentRepository.canManage(TOURNAMENT_ID, ORGANIZER_PROFILE_ID, false)).thenReturn(true);
         when(teamRepository.findById(TEAM_ID)).thenReturn(Optional.of(team()));
         when(groupRepository.findApprovedRegistrationId(TOURNAMENT_ID, TEAM_ID)).thenReturn(Optional.empty());
@@ -193,9 +197,39 @@ class TournamentGroupServiceTest {
         verify(groupRepository, never()).findOrganizerStandingsByTournamentId(any());
     }
 
+    @Test
+    void createsExactlyOneMatchPerPairAndOneMatchPerTeamPerRoundWithAnOddRoster() {
+        mockGroupAddPreconditions();
+        UUID teamB = UUID.randomUUID();
+        UUID teamC = UUID.randomUUID();
+        when(groupRepository.findEligibleGroupTeamIds(GROUP_ID, false)).thenReturn(List.of(TEAM_ID, teamB, teamC));
+        when(groupRepository.findTeamsByGroupId(GROUP_ID)).thenReturn(List.of(
+                groupTeam(GROUP_ID), groupTeam(GROUP_ID), groupTeam(GROUP_ID)));
+
+        assertThat(service.generateMatches(GROUP_ID)).isEqualTo(3);
+
+        var matches = GroupMatchPairing.roundRobin(List.of(TEAM_ID, teamB, teamC));
+        verify(groupRepository).createRoundRobinMatches(group(GROUP_ID, 1), 1, matches);
+        assertThat(matches).extracting(GroupMatchPairing::roundNumber).containsExactly(1, 2, 3);
+        assertThat(matches.stream().map(match -> Set.of(match.teamAId(), match.teamBId())).toList())
+                .containsExactlyInAnyOrder(Set.of(TEAM_ID, teamB), Set.of(TEAM_ID, teamC), Set.of(teamB, teamC));
+    }
+
+    @Test
+    void existingFixturesPreventRegenerationAndRosterChanges() {
+        mockGroupAddPreconditions();
+        when(groupRepository.hasMatches(GROUP_ID)).thenReturn(true);
+
+        assertThatThrownBy(() -> service.generateMatches(GROUP_ID)).isInstanceOf(ConflictException.class);
+        assertThatThrownBy(() -> service.removeTeam(GROUP_ID, TEAM_ID)).isInstanceOf(ConflictException.class);
+        verify(groupRepository, never()).createRoundRobinMatches(any(), org.mockito.ArgumentMatchers.anyInt(), any());
+        verify(groupRepository, never()).removeTeam(any(), any());
+    }
+
     private void mockGroupAddPreconditions() {
         when(currentUserProvider.requireActor()).thenReturn(actor(ORGANIZER_PROFILE_ID, ProfileRole.ORGANIZER));
         when(groupRepository.findById(GROUP_ID)).thenReturn(Optional.of(group(GROUP_ID, 1)));
+        when(tournamentRepository.findById(TOURNAMENT_ID)).thenReturn(Optional.of(tournament()));
         when(tournamentRepository.canManage(TOURNAMENT_ID, ORGANIZER_PROFILE_ID, false)).thenReturn(true);
         when(teamRepository.findById(TEAM_ID)).thenReturn(Optional.of(team()));
         when(groupRepository.findApprovedRegistrationId(TOURNAMENT_ID, TEAM_ID)).thenReturn(Optional.of(REGISTRATION_ID));
@@ -246,6 +280,7 @@ class TournamentGroupServiceTest {
                 TOURNAMENT_ID,
                 "Group A",
                 sortOrder,
+                false,
                 NOW.minusHours(1),
                 NOW);
     }
