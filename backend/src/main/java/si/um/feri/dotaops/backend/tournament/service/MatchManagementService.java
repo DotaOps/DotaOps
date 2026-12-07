@@ -22,6 +22,7 @@ import si.um.feri.dotaops.backend.notification.service.NotificationOutboxService
 import si.um.feri.dotaops.backend.tournament.domain.MatchStatus;
 import si.um.feri.dotaops.backend.tournament.domain.Tournament;
 import si.um.feri.dotaops.backend.tournament.domain.TournamentMatch;
+import si.um.feri.dotaops.backend.tournament.domain.TournamentStaffRole;
 import si.um.feri.dotaops.backend.tournament.dto.CancelMatchRequest;
 import si.um.feri.dotaops.backend.tournament.dto.MatchResponse;
 import si.um.feri.dotaops.backend.tournament.dto.ScheduleMatchRequest;
@@ -181,11 +182,12 @@ public class MatchManagementService {
         }
 
         if (actor.role() == ProfileRole.ORGANIZER
-                && tournamentRepository.canManage(tournamentId, profileId, false)) {
+                && (tournamentRepository.canManage(tournamentId, profileId, false)
+                || tournamentRepository.hasStaffRole(tournamentId, profileId, TournamentStaffRole.REFEREE))) {
             return;
         }
 
-        throw new AccessDeniedException("Only the tournament owner, tournament organizers, or admins can manage matches.");
+        throw new AccessDeniedException("Only tournament managers, assigned referees, or admins can manage matches.");
     }
 
     private void ensureCanSchedule(TournamentMatch match) {

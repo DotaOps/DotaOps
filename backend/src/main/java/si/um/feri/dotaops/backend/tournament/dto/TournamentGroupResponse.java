@@ -10,6 +10,7 @@ public record TournamentGroupResponse(
         UUID tournamentId,
         String name,
         int sortOrder,
+        boolean hasMatches,
         OffsetDateTime createdAt,
         OffsetDateTime updatedAt
 ) {
@@ -20,6 +21,7 @@ public record TournamentGroupResponse(
                 group.tournamentId(),
                 group.name(),
                 group.sortOrder(),
+                group.hasMatches(),
                 group.createdAt(),
                 group.updatedAt());
     }

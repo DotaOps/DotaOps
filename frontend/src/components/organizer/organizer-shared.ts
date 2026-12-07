@@ -8,7 +8,7 @@ import type {
   OrganizerTournamentStatus
 } from "@/lib/organizer-tournament-data";
 
-export type DetailTab = "registrations" | "bracket" | "matches" | "settings";
+export type DetailTab = "registrations" | "bracket" | "matches" | "analytics" | "settings";
 
 export interface TournamentFormState {
   allowSubstitutes: boolean;
@@ -86,7 +86,6 @@ export function tabFromParam(value?: string | null): DetailTab | null {
   switch (value) {
     case "registrations":
     case "overview":
-    case "staff":
     case "match-controls":
       return "registrations";
     case "bracket":
@@ -96,7 +95,10 @@ export function tabFromParam(value?: string | null): DetailTab | null {
     case "import":
       return "matches";
     case "settings":
+    case "staff":
       return "settings";
+    case "analytics":
+      return "analytics";
     default:
       return null;
   }

@@ -21,6 +21,7 @@ import si.um.feri.dotaops.backend.notification.service.NotificationOutboxService
 import si.um.feri.dotaops.backend.tournament.domain.MatchStatus;
 import si.um.feri.dotaops.backend.tournament.domain.MatchTeamCaptain;
 import si.um.feri.dotaops.backend.tournament.domain.TournamentMatch;
+import si.um.feri.dotaops.backend.tournament.domain.TournamentStaffRole;
 import si.um.feri.dotaops.backend.tournament.dto.CancelMatchRequest;
 import si.um.feri.dotaops.backend.tournament.dto.ScheduleMatchRequest;
 import si.um.feri.dotaops.backend.tournament.dto.SubmitMatchResultRequest;
@@ -285,13 +286,27 @@ class MatchManagementServiceTest {
 
         assertThatThrownBy(() -> service.submitResult(MATCH_ID, new SubmitMatchResultRequest(1, 0, TEAM_A_ID)))
                 .isInstanceOf(AccessDeniedException.class)
-                .hasMessage("Only the tournament owner, tournament organizers, or admins can manage matches.");
+                .hasMessage("Only tournament managers, assigned referees, or admins can manage matches.");
         verify(matchRepository, never()).submitResult(
                 eq(MATCH_ID),
                 anyInt(),
                 anyInt(),
                 any(UUID.class),
                 any(OffsetDateTime.class));
+    }
+
+    @Test
+    void delegatedRefereeCanSubmitResultAndLosesItWhenAssignmentIsRemoved() {
+        when(currentUserProvider.requireActor()).thenReturn(actor(PLAYER_PROFILE_ID, ProfileRole.ORGANIZER));
+        when(tournamentRepository.hasStaffRole(TOURNAMENT_ID, PLAYER_PROFILE_ID, TournamentStaffRole.REFEREE))
+                .thenReturn(true, false);
+        when(matchRepository.findById(MATCH_ID)).thenReturn(Optional.of(match(MatchStatus.LIVE, 1, 0, 0, null)));
+        when(matchRepository.submitResult(eq(MATCH_ID), eq(1), eq(0), eq(TEAM_A_ID), any(OffsetDateTime.class)))
+                .thenReturn(Optional.of(match(MatchStatus.FINISHED, 1, 1, 0, TEAM_A_ID)));
+        var result = new SubmitMatchResultRequest(1, 0, TEAM_A_ID);
+
+        assertThat(service.submitResult(MATCH_ID, result).scoreA()).isOne();
+        assertThatThrownBy(() -> service.submitResult(MATCH_ID, result)).isInstanceOf(AccessDeniedException.class);
     }
 
     private static TournamentMatch match(

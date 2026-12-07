@@ -18,9 +18,12 @@ import si.um.feri.dotaops.backend.common.error.ResourceNotFoundException;
 import si.um.feri.dotaops.backend.common.security.DatabaseActorContext;
 import si.um.feri.dotaops.backend.team.domain.Team;
 import si.um.feri.dotaops.backend.team.repository.TeamRepository;
+import si.um.feri.dotaops.backend.tournament.domain.GroupMatchPairing;
 import si.um.feri.dotaops.backend.tournament.domain.Tournament;
+import si.um.feri.dotaops.backend.tournament.domain.TournamentFormat;
 import si.um.feri.dotaops.backend.tournament.domain.TournamentGroup;
 import si.um.feri.dotaops.backend.tournament.domain.TournamentGroupTeam;
+import si.um.feri.dotaops.backend.tournament.domain.TournamentStatus;
 import si.um.feri.dotaops.backend.tournament.dto.AddTeamToGroupRequest;
 import si.um.feri.dotaops.backend.tournament.dto.CreateTournamentGroupRequest;
 import si.um.feri.dotaops.backend.tournament.dto.GroupStandingResponse;
@@ -91,8 +94,11 @@ public class TournamentGroupService {
     @Transactional
     public TournamentGroupResponse createGroup(UUID tournamentId, CreateTournamentGroupRequest request) {
         AuthenticatedActor actor = currentUserProvider.requireActor();
-        ensureTournamentExists(tournamentId);
-        ensureCanManage(actor, tournamentId);
+        Tournament tournament = lockManagedTournament(actor, tournamentId);
+        if (tournament.format() == TournamentFormat.ROUND_ROBIN
+                && !groupRepository.findByTournamentId(tournamentId).isEmpty()) {
+            throw new ConflictException("Round robin uses one group so every team plays every opponent.");
+        }
         databaseActorContext.apply(actor);
 
         int sortOrder = request.sortOrder() == null
@@ -137,7 +143,8 @@ public class TournamentGroupService {
     public TournamentGroupTeamResponse addTeam(UUID groupId, AddTeamToGroupRequest request) {
         AuthenticatedActor actor = currentUserProvider.requireActor();
         TournamentGroup group = findGroup(groupId);
-        ensureCanManage(actor, group.tournamentId());
+        lockManagedTournament(actor, group.tournamentId());
+        ensureNoMatches(group.id());
         Team team = teamRepository.findById(request.teamId())
                 .orElseThrow(() -> new ResourceNotFoundException("Team", "id", request.teamId()));
         Integer seedNumber = normalizeSeedNumber(request.seedNumber());
@@ -165,11 +172,43 @@ public class TournamentGroupService {
     public void removeTeam(UUID groupId, UUID teamId) {
         AuthenticatedActor actor = currentUserProvider.requireActor();
         TournamentGroup group = findGroup(groupId);
-        ensureCanManage(actor, group.tournamentId());
+        lockManagedTournament(actor, group.tournamentId());
+        ensureNoMatches(group.id());
         databaseActorContext.apply(actor);
 
         groupRepository.removeTeam(groupId, teamId)
                 .orElseThrow(() -> new ResourceNotFoundException("Tournament group team", "teamId", teamId));
+    }
+
+    @Transactional
+    public int generateMatches(UUID groupId) {
+        AuthenticatedActor actor = currentUserProvider.requireActor();
+        TournamentGroup group = findGroup(groupId);
+        Tournament tournament = lockManagedTournament(actor, group.tournamentId());
+        if (tournament.format() != TournamentFormat.ROUND_ROBIN && tournament.format() != TournamentFormat.GROUPS_PLAYOFF) {
+            throw new ConflictException("This tournament format does not use group matches.");
+        }
+        ensureNoMatches(groupId);
+        if (tournament.format() == TournamentFormat.ROUND_ROBIN
+                && groupRepository.hasUnassignedApprovedTeams(tournament.id(), groupId)) {
+            throw new ConflictException("Assign all approved teams before generating round-robin matches.");
+        }
+
+        boolean checkInRequired = tournament.settings().checkInEnabled();
+        List<UUID> teams = groupRepository.findEligibleGroupTeamIds(groupId, checkInRequired);
+        if (teams.size() != groupRepository.findTeamsByGroupId(groupId).size()) {
+            throw new ConflictException(checkInRequired
+                    ? "Every group team must be active, approved and checked in."
+                    : "Every group team must be active and approved.");
+        }
+        if (teams.size() < 2) {
+            throw new ConflictException("Add at least two eligible teams before generating group matches.");
+        }
+
+        List<GroupMatchPairing> pairings = GroupMatchPairing.roundRobin(teams);
+        databaseActorContext.apply(actor);
+        groupRepository.createRoundRobinMatches(group, tournament.settings().bestOf(), pairings);
+        return pairings.size();
     }
 
     @Transactional(readOnly = true)
@@ -185,6 +224,23 @@ public class TournamentGroupService {
     private Tournament ensureTournamentExists(UUID tournamentId) {
         return tournamentRepository.findById(tournamentId)
                 .orElseThrow(() -> new ResourceNotFoundException("Tournament", "id", tournamentId));
+    }
+
+    private Tournament lockManagedTournament(AuthenticatedActor actor, UUID tournamentId) {
+        ensureCanManage(actor, tournamentId);
+        tournamentRepository.lockForUpdate(tournamentId);
+        Tournament tournament = ensureTournamentExists(tournamentId);
+        ensureCanManage(actor, tournamentId);
+        if (tournament.status() == TournamentStatus.FINISHED || tournament.status() == TournamentStatus.ARCHIVED) {
+            throw new ConflictException("Groups cannot be changed after the tournament closes.");
+        }
+        return tournament;
+    }
+
+    private void ensureNoMatches(UUID groupId) {
+        if (groupRepository.hasMatches(groupId)) {
+            throw new ConflictException("Group fixtures already exist. Manage them in Matches.");
+        }
     }
 
     private TournamentGroup findGroup(UUID groupId) {

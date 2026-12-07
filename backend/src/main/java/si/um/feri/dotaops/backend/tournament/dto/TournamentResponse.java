@@ -4,6 +4,7 @@ import java.time.OffsetDateTime;
 import java.util.UUID;
 
 import si.um.feri.dotaops.backend.tournament.domain.Tournament;
+import si.um.feri.dotaops.backend.tournament.domain.TournamentStaffRole;
 
 public record TournamentResponse(
         UUID id,
@@ -32,7 +33,8 @@ public record TournamentResponse(
         TournamentSettingsDto settings,
         OffsetDateTime createdAt,
         OffsetDateTime updatedAt,
-        String imageUrl
+        String imageUrl,
+        TournamentStaffRole viewerRole
 ) {
 
     public TournamentResponse(
@@ -89,10 +91,15 @@ public record TournamentResponse(
                 settings,
                 createdAt,
                 updatedAt,
-                null);
+                null,
+                TournamentStaffRole.ORGANIZER);
     }
 
     public static TournamentResponse from(Tournament tournament) {
+        return from(tournament, TournamentStaffRole.ORGANIZER);
+    }
+
+    public static TournamentResponse from(Tournament tournament, TournamentStaffRole viewerRole) {
         return new TournamentResponse(
                 tournament.id(),
                 tournament.slug(),
@@ -120,6 +127,7 @@ public record TournamentResponse(
                 TournamentSettingsDto.from(tournament.settings()),
                 tournament.createdAt(),
                 tournament.updatedAt(),
-                tournament.imageUrl());
+                tournament.imageUrl(),
+                viewerRole);
     }
 }

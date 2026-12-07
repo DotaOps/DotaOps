@@ -73,7 +73,7 @@ public class MatchImportRepository {
                   left join public.matches m on m.id = coalesce(mi.match_id, mg.match_id)
                   where mi.id = ?
                     and (
-                      mi.requested_by = ?
+                      (mi.requested_by = ? and (not ? or m.tournament_id is null))
                       or exists (
                         select 1
                         from public.match_players mp
@@ -94,7 +94,7 @@ public class MatchImportRepository {
                                 from public.tournament_staff ts
                                 where ts.tournament_id = t.id
                                   and ts.profile_id = ?
-                                  and ts.staff_role in ('owner', 'organizer')
+                                  and ts.staff_role in ('owner', 'organizer', 'referee')
                               )
                             )
                         )
@@ -105,6 +105,7 @@ public class MatchImportRepository {
                 Boolean.class,
                 importId,
                 profileId,
+                organizer,
                 profileId,
                 organizer,
                 profileId,
@@ -114,8 +115,8 @@ public class MatchImportRepository {
     }
 
     /**
-     * Whether the profile manages the tournament the import is linked to: its organizer, or an owner/organizer on
-     * its staff. Callers must also require the global ORGANIZER role (security model, manage capability).
+     * Whether the profile manages or officiates the tournament the import is linked to.
+     * Callers must also require the global ORGANIZER role.
      */
     public boolean isManagedBy(UUID importId, UUID profileId) {
         Boolean managed = jdbcTemplate.queryForObject(
@@ -134,7 +135,7 @@ public class MatchImportRepository {
                         from public.tournament_staff ts
                         where ts.tournament_id = t.id
                           and ts.profile_id = ?
-                          and ts.staff_role in ('owner', 'organizer')
+                          and ts.staff_role in ('owner', 'organizer', 'referee')
                       )
                     )
                 )

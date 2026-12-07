@@ -73,6 +73,11 @@ public class TournamentGroupController {
         return ApiResponse.of(groupService.listOrganizerGroupTeams(groupId));
     }
 
+    @PostMapping("/organizer/tournament-groups/{groupId}/matches")
+    ApiResponse<Integer> generateGroupMatches(@PathVariable UUID groupId) {
+        return ApiResponse.of(groupService.generateMatches(groupId));
+    }
+
     @PostMapping({
             "/tournament-groups/{groupId}/teams",
             "/organizer/tournament-groups/{groupId}/teams"

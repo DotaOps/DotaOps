@@ -32,6 +32,7 @@ import si.um.feri.dotaops.backend.team.domain.Team;
 import si.um.feri.dotaops.backend.team.repository.TeamMemberRepository;
 import si.um.feri.dotaops.backend.team.repository.TeamRepository;
 import si.um.feri.dotaops.backend.tournament.repository.TournamentRepository;
+import si.um.feri.dotaops.backend.tournament.domain.TournamentStaffRole;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -781,7 +782,7 @@ class RoleBasedAnalyticsServiceTest {
                 .hasMessage("Admin profile role is required.");
         assertThatThrownBy(() -> service.organizerTournamentAnalytics(TOURNAMENT_ID))
                 .isInstanceOf(AccessDeniedException.class)
-                .hasMessage("Admin profile role is required.");
+                .hasMessage("Only admins or analysts assigned to this tournament can view its private analytics.");
 
         verify(roleBasedAnalyticsRepository, never()).findOrganizerCounts(any(), anyBoolean(), any());
         verify(roleBasedAnalyticsRepository, never()).findTournamentOperationalMetrics(any());
@@ -812,6 +813,20 @@ class RoleBasedAnalyticsServiceTest {
         assertThat(response.heroMetrics()).isEmpty();
         assertThat(response.teamComparison()).isEmpty();
         assertThat(response.recentImports()).isEmpty();
+    }
+
+    @Test
+    void analystGetsOnlyAssignedTournamentAnalyticsWithoutPrivateImportJobs() {
+        UUID otherTournament = UUID.randomUUID();
+        when(currentUserProvider.requireActor()).thenReturn(actor(ProfileRole.ORGANIZER));
+        when(tournamentRepository.hasStaffRole(TOURNAMENT_ID, PROFILE_ID, TournamentStaffRole.ANALYST)).thenReturn(true);
+        when(tournamentRepository.findById(TOURNAMENT_ID)).thenReturn(Optional.of(tournament()));
+        when(roleBasedAnalyticsRepository.findTournamentOperationalMetrics(eq(TOURNAMENT_ID), any(AnalyticsFilters.class)))
+                .thenReturn(new RoleBasedAnalyticsRepository.TournamentOperationalMetrics(4, 1, new BigDecimal("80.00"), 2400));
+
+        assertThat(service.organizerTournamentAnalytics(TOURNAMENT_ID).gamesProcessed()).isEqualTo(4);
+        assertThatThrownBy(() -> service.organizerTournamentAnalytics(otherTournament)).isInstanceOf(AccessDeniedException.class);
+        verify(roleBasedAnalyticsRepository, never()).findRecentImports(any(), any(AnalyticsFilters.class));
     }
 
     private AuthenticatedActor actor(ProfileRole role) {

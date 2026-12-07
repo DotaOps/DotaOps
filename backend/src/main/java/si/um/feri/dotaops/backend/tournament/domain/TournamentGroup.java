@@ -8,6 +8,7 @@ public record TournamentGroup(
         UUID tournamentId,
         String name,
         int sortOrder,
+        boolean hasMatches,
         OffsetDateTime createdAt,
         OffsetDateTime updatedAt
 ) {

@@ -1,6 +1,8 @@
 package si.um.feri.dotaops.backend.tournament.service;
 
 import java.time.OffsetDateTime;
+import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -21,6 +23,7 @@ import si.um.feri.dotaops.backend.storage.service.SupabaseImageStorageService;
 import si.um.feri.dotaops.backend.tournament.domain.Tournament;
 import si.um.feri.dotaops.backend.tournament.domain.TournamentFormat;
 import si.um.feri.dotaops.backend.tournament.domain.TournamentSettings;
+import si.um.feri.dotaops.backend.tournament.domain.TournamentStaffRole;
 import si.um.feri.dotaops.backend.tournament.domain.TournamentStatus;
 import si.um.feri.dotaops.backend.tournament.dto.CreateTournamentRequest;
 import si.um.feri.dotaops.backend.tournament.dto.TournamentSettingsDto;
@@ -134,7 +137,24 @@ class TournamentServiceTest {
                 .isInstanceOf(AccessDeniedException.class)
                 .hasMessage("Only organizers or admins can access organizer tournaments.");
 
-        verify(tournamentRepository, never()).findManageable(any(), anyBoolean(), any(), anyInt(), anyLong());
+        verify(tournamentRepository, never()).findAccessible(any(), anyBoolean(), any(), anyInt(), anyLong());
+    }
+
+    @Test
+    void assignedRefereeCanOpenTournamentButCannotPublishOrStartIt() {
+        when(currentUserProvider.requireActor()).thenReturn(actor(OTHER_PROFILE_ID, ProfileRole.ORGANIZER));
+        Tournament assigned = tournament(TournamentStatus.PUBLISHED, settings(), STARTS_AT);
+        when(tournamentRepository.findAccessible(OTHER_PROFILE_ID, false, null, 20, 0))
+                .thenReturn(List.of(assigned));
+        when(tournamentRepository.findById(TOURNAMENT_ID)).thenReturn(Optional.of(assigned));
+        when(tournamentRepository.findStaffRoles(OTHER_PROFILE_ID, List.of(TOURNAMENT_ID)))
+                .thenReturn(Map.of(TOURNAMENT_ID, TournamentStaffRole.REFEREE));
+
+        assertThat(tournamentService.listOrganizerTournaments(null, 0, 20).items())
+                .extracting(response -> response.viewerRole()).containsExactly(TournamentStaffRole.REFEREE);
+        assertThat(tournamentService.getOrganizerTournament(TOURNAMENT_ID).viewerRole()).isEqualTo(TournamentStaffRole.REFEREE);
+        assertThatThrownBy(() -> tournamentService.publishTournament(TOURNAMENT_ID)).isInstanceOf(AccessDeniedException.class);
+        assertThatThrownBy(() -> tournamentService.startTournament(TOURNAMENT_ID)).isInstanceOf(AccessDeniedException.class);
     }
 
     @Test
