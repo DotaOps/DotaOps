@@ -10,6 +10,11 @@
   gap: 20px;
 }
 
+/* The name beside the avatar: a long one wraps instead of widening the page. */
+.profile-identity > div:last-child {
+  min-width: 0;
+}
+
 .profile-identity-meta {
   display: flex;
   align-items: center;
@@ -48,7 +53,7 @@
 .profile-avatar-button:hover:not(:disabled),
 .profile-avatar-button:focus-visible {
   background: var(--ops-primary);
-  color: #160807;
+  color: #12110f;
 }
 
 .profile-avatar-button:focus-visible {

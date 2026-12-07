@@ -439,8 +439,9 @@ export function statsColorScale<Row extends { games: number | null }>(
   });
 }
 
-const GREEN = "110, 231, 168";
-const RED = "255, 84, 78";
+// The good and bad of globals.css (--ops-green and --pb-ember), as the channels an rgba() takes.
+const GREEN = "132, 189, 144";
+const RED = "226, 72, 45";
 const MAX_TINT_ALPHA = 0.4;
 
 /**

@@ -128,7 +128,9 @@
   animation: lp-wall-slide 280s linear infinite;
 }
 
+/* Every second row sits half a tile to the side, so the portraits do not line up in columns. */
 .lp-wall-row:nth-child(even) {
+  margin-left: calc(var(--lp-wall-tile) * -1);
   animation-direction: reverse;
 }
 
@@ -156,11 +158,6 @@
   .lp-wall-row {
     animation: none;
   }
-}
-
-/* Every second row sits half a tile to the side, so the portraits do not line up in columns. */
-.lp-wall-row:nth-child(even) {
-  margin-left: calc(var(--lp-wall-tile) * -1);
 }
 
 .lp-wall-tile {
