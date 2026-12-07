@@ -284,13 +284,41 @@ describe("player personal analytics", () => {
 
     cy.get('[data-testid="personal-snapshot"]').within(() => {
       cy.get('[data-testid="personal-empty"]')
-        .should("contain", "No analytics data for the selected filters.")
+        .should("contain", "No analytics data yet.")
         .and("contain", "Import my recent matches");
     });
     cy.get('[data-testid="personal-summary"]').should("not.exist");
     cy.get('[data-testid="personal-form"]').should("contain", "No games to show recent form for.");
     cy.contains("button", "Import my recent matches").should("be.visible");
     cy.contains("h2", "Your imports").should("be.visible");
+  });
+
+  it("uses the same filters for benchmarks and recovers from an empty selection", () => {
+    cy.intercept("GET", SNAPSHOT_URL, (request) => {
+      const filtered = Boolean(request.query.from);
+      request.reply({ data: snapshot(filtered ? "EMPTY" : "OK", filtered ? 0 : 42) });
+    });
+    cy.intercept("GET", FORM_URL, (request) => {
+      const filtered = Boolean(request.query.from);
+      request.reply({ data: form(filtered ? "EMPTY" : "OK", filtered ? 0 : 42) });
+    });
+    cy.intercept("GET", /\/api\/me\/analytics\/benchmarks\?/, (request) => {
+      request.reply({
+        data: { gamesInWindow: request.query.from ? 0 : 10, state: request.query.from ? "EMPTY" : "OK" }
+      });
+    }).as("benchmarks");
+
+    openMeInBrowser();
+    cy.wait("@benchmarks");
+    cy.get('[data-testid="personal-benchmarks-sample"]').should("contain", "10 games used");
+    cy.get('[data-testid="analytics-filter-bar"]').contains("label", "Time").find("select").select("30d");
+    cy.wait("@benchmarks").its("request.query").should("have.property", "from");
+    cy.get('[data-testid="personal-empty"]').should("contain", "No analytics data for the selected filters.");
+    cy.get('[data-testid="personal-form"]').should("contain", "No games to show recent form for.");
+    cy.get('[data-testid="personal-benchmarks-empty"]').should("contain", "No benchmark data for the selected filters.");
+    cy.get('[data-testid="analytics-filter-bar"]').contains("button", "Reset").click();
+    cy.wait("@benchmarks").its("request.query").should("not.have.property", "from");
+    cy.get('[data-testid="personal-benchmarks-sample"]').should("contain", "10 games used");
   });
 
   it("shows raw numbers without trends for a small sample", () => {

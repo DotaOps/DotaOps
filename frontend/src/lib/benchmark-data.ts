@@ -1,5 +1,10 @@
 import { getApiAuthenticated } from "@/lib/api";
-import { personalAnalyticsState, type PersonalAnalyticsState } from "@/lib/personal-analytics-data";
+import {
+  personalAnalyticsQuery,
+  personalAnalyticsState,
+  type PersonalAnalyticsFilters,
+  type PersonalAnalyticsState
+} from "@/lib/personal-analytics-data";
 import { teamAnalyticsQuery, type TeamAnalyticsFilters } from "@/lib/team-analytics-data";
 
 /**
@@ -181,9 +186,11 @@ export function mapTeamBenchmarks(value: unknown): TeamBenchmarks {
   };
 }
 
-export async function getPersonalBenchmarks(window: BenchmarkWindow, signal?: AbortSignal) {
+export async function getPersonalBenchmarks(window: BenchmarkWindow, filters: PersonalAnalyticsFilters, signal?: AbortSignal) {
+  const params = new URLSearchParams(personalAnalyticsQuery(filters));
+  params.set("window", String(window));
   return mapPersonalBenchmarks(
-    await getApiAuthenticated<unknown>(`/me/analytics/benchmarks?window=${window}`, undefined, { signal })
+    await getApiAuthenticated<unknown>(`/me/analytics/benchmarks?${params}`, undefined, { signal })
   );
 }
 

@@ -1,7 +1,5 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-
 import { HeroIcon } from "@/components/analytics/hero-icon";
 import { analyticsErrorMessage } from "@/components/analytics/analytics-errors";
 import { HeroMasteryBaselineComparison } from "@/components/analytics/personal/hero-mastery-baseline-comparison";
@@ -12,7 +10,9 @@ import { HeroMasterySummary } from "@/components/analytics/personal/hero-mastery
 import { HeroMasteryTrends } from "@/components/analytics/personal/hero-mastery-trends";
 import { PanelError, PanelLoading } from "@/components/analytics/personal/personal-panel-states";
 import { EmptyState, Section } from "@/components/ui/ui";
-import { getMyHeroMastery, type AnalyticsFilters, type HeroMasteryResponse } from "@/lib/analytics-data";
+import { useAnalyticsResource } from "@/hooks/use-analytics-resource";
+import { getMyHeroMastery, type AnalyticsFilters } from "@/lib/analytics-data";
+import { personalAnalyticsFilterKey } from "@/lib/personal-analytics-data";
 
 /** How the player plays one hero: results, recent form, the comparison with their own average, and recent games. */
 export function HeroMasteryPanel({
@@ -20,61 +20,24 @@ export function HeroMasteryPanel({
   heroId,
   heroName,
   iconUrl = null,
-  onClose
+  onClose,
+  refreshVersion
 }: Readonly<{
   filters: AnalyticsFilters;
   heroId: string;
   heroName: string | null;
   iconUrl?: string | null;
   onClose: () => void;
+  refreshVersion: number;
 }>) {
-  const [error, setError] = useState<string | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
-  const [mastery, setMastery] = useState<HeroMasteryResponse | null>(null);
-  const [retryNonce, setRetryNonce] = useState(0);
-  const requestSerial = useRef(0);
-
-  useEffect(() => {
-    let cancelled = false;
-    const requestId = requestSerial.current + 1;
-    requestSerial.current = requestId;
-    const isCurrent = () => !cancelled && requestSerial.current === requestId;
-
-    async function loadMastery() {
-      await Promise.resolve();
-
-      if (!isCurrent()) {
-        return;
-      }
-
-      setError(null);
-      setIsLoading(true);
-      setMastery(null);
-
-      try {
-        const nextMastery = await getMyHeroMastery(heroId, filters);
-
-        if (isCurrent()) {
-          setMastery(nextMastery);
-        }
-      } catch (loadError) {
-        if (isCurrent()) {
-          setError(analyticsErrorMessage(loadError));
-        }
-      } finally {
-        if (isCurrent()) {
-          setIsLoading(false);
-        }
-      }
-    }
-
-    void loadMastery();
-
-    return () => {
-      cancelled = true;
-      requestSerial.current += 1;
-    };
-  }, [filters, heroId, retryNonce]);
+  const resource = useAnalyticsResource({
+    enabled: true,
+    errorMessage: analyticsErrorMessage,
+    key: `${heroId}|${personalAnalyticsFilterKey(filters)}|${refreshVersion}`,
+    load: (signal) => getMyHeroMastery(heroId, filters, signal)
+  });
+  const { data: mastery, error, status } = resource;
+  const isLoading = status === "loading";
 
   const name = mastery?.heroName ?? heroName ?? "Selected hero";
   const isEmptyHero = Boolean(mastery && mastery.games === 0 && mastery.recentMatches.length === 0);
@@ -86,7 +49,7 @@ export function HeroMasteryPanel({
     }
 
     if (error) {
-      return <PanelError message={error} onRetry={() => setRetryNonce((current) => current + 1)} />;
+      return <PanelError message={error} onRetry={resource.reload} />;
     }
 
     if (!mastery) {

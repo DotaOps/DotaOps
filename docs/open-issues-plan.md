@@ -144,7 +144,9 @@ Done on 7 December: the writer is `MANDATORY` and errors propagate, V47 adds the
 
 **Proof:** a domain change that rolls back leaves no outbox row, and two workers never deliver the same row.
 
-### #150 (11) Serialize registration approval · S–M
+### #150 (11) Serialize registration approval · S–M · done
+
+Done on 7 December: the approve, reject and waitlist bodies take an optional `expectedStatus`. When the registration has moved since, the review answers 409 `STALE_STATE` and changes nothing; the organizer page sends the status it shows and reloads the list on that answer. `TournamentRegistrationStatus.canBeReviewedTo` holds the allowed moves: any decided status from any status, never back to pending. The same decision twice still returns the registration unchanged. With #156 the notification commits with the review. `RegistrationReviewConcurrencyIntegrationTest` covers four approvals racing for the last place, the same approval twice, an approve and a reject at once, and a stale review. Writing it found that every review without a seed number failed on Postgres (`seed_number` got a text parameter, since 7295a36); the parameter is now cast to integer.
 
 **Already there**
 
@@ -168,7 +170,9 @@ Done on 7 December: the writer is `MANDATORY` and errors propagate, V47 adds the
 
 **Proof:** the concurrent tests pass on repeated runs, and approved teams never exceed `max_teams`.
 
-### #151 (12) Serialize match status changes · M
+### #151 (12) Serialize match status changes · M · done
+
+Done on 7 December: `MatchAction` holds the table of actions each match status allows (also in `docs/match-lifecycle.md`). Every match action body takes an optional `expectedUpdatedAt`; when the match has changed since, the action answers 409 `STALE_STATE` and changes nothing. The organizer page sends the `updatedAt` it shows and reloads on that answer. The same result sent again is still answered unchanged. `MatchActionConcurrencyIntegrationTest` runs start against cancel, two different results, a reschedule against a result and the same result twice, each several times.
 
 **Already there**
 
@@ -191,7 +195,9 @@ Done on 7 December: the writer is `MANDATORY` and errors propagate, V47 adds the
 
 **Proof:** of two conflicting requests, exactly one succeeds, and the other gets 409 and changes nothing.
 
-### #152 (13) Serialize bracket generation and advancement · M
+### #152 (13) Serialize bracket generation and advancement · M · done in V48
+
+Done on 7 December: V48 adds `matches_bracket_position_idx`, unique on tournament, stage, round and position where a position is set; it stops with the duplicates named instead of deleting any (the local database had none). Generation answers 409 if the index catches a second bracket. Advancement writes a slot and the next match only if they still hold the team it read, the slot is unlocked and the match has not started; otherwise 409 `STALE_STATE` rolls the result back. `BracketConcurrencyIntegrationTest` covers two generate requests at once, a regenerate after a match went live, two feeder results at once, the same result twice and the guarded writes.
 
 **Already there**
 
@@ -214,7 +220,9 @@ Done on 7 December: the writer is `MANDATORY` and errors propagate, V47 adds the
 
 **Proof:** two generate requests at once leave one bracket, and every advancement appears once in the advancement audit log.
 
-### #147 (08) Steam session, logout, CSRF and rate limiting · M
+### #147 (08) Steam session, logout, CSRF and rate limiting · M · done in V49
+
+Done on 7 December: the Steam secret has no fallback, and with an `https` return URL the backend refuses to start without its own secret or with an insecure cookie (`SteamSessionSettingsCheck`). Logout revokes the cookie's `jti` in `private.steam_session_revocations`, and the Next.js logout route now calls the backend. Cookie writes need an `Origin` (or `Referer`) on the CORS allow-list. Rate-limit counters are in `private.rate_limit_counters`, shared by all instances (`DOTAOPS_RATE_LIMIT_STORE=memory` for one instance). `SteamSessionSecurityIntegrationTest` covers the four proofs below; the SameSite choice is in the security model §18.
 
 **Already there**
 
