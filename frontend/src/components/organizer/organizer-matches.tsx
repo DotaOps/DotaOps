@@ -117,6 +117,7 @@ export function OrganizerMatches({ canImportStandalone, onChanged, tournament }:
                 isOpen={openId === match.id}
                 key={match.id}
                 match={match}
+                canEdit={tournament.status !== "finished" && tournament.status !== "archived"}
                 onChanged={afterChange}
                 onToggle={() => setOpenId((current) => (current === match.id ? null : match.id))}
               />
@@ -131,11 +132,13 @@ export function OrganizerMatches({ canImportStandalone, onChanged, tournament }:
 }
 
 function MatchRow({
+  canEdit,
   isOpen,
   match,
   onChanged,
   onToggle
 }: {
+  canEdit: boolean;
   isOpen: boolean;
   match: TournamentMatch;
   onChanged: () => Promise<void>;
@@ -171,12 +174,16 @@ function MatchRow({
         <ChevronDown aria-hidden="true" className="org-match-chevron" size={16} />
       </button>
 
-      {isOpen ? <MatchActions match={match} onChanged={onChanged} /> : null}
+      {isOpen ? <MatchActions canEdit={canEdit} key={match.updatedAt ?? match.id} match={match} onChanged={onChanged} /> : null}
     </li>
   );
 }
 
-function MatchActions({ match, onChanged }: { match: TournamentMatch; onChanged: () => Promise<void> }) {
+function MatchActions({ canEdit, match, onChanged }: {
+  canEdit: boolean;
+  match: TournamentMatch;
+  onChanged: () => Promise<void>;
+}) {
   const status = statusOf(match);
   const ready = hasBothTeams(match);
   const closed = isClosed(match);
@@ -187,6 +194,7 @@ function MatchActions({ match, onChanged }: { match: TournamentMatch; onChanged:
   const [cancelReason, setCancelReason] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [isMutating, setIsMutating] = useState(false);
+  const [isCorrecting, setIsCorrecting] = useState(false);
 
   const a = Number(scoreA);
   const b = Number(scoreB);
@@ -195,10 +203,12 @@ function MatchActions({ match, onChanged }: { match: TournamentMatch; onChanged:
   const winsNeeded = Math.floor(match.bestOf / 2) + 1;
   const isComplete = scoresValid && Math.max(a, b) === winsNeeded && Math.min(a, b) < winsNeeded;
   const winner = isComplete ? (a > b ? match.teamA : match.teamB) : null;
+  const resultChanged = a !== match.scoreA || b !== match.scoreB;
   const canStart = ready && status !== "live" && !closed;
   const canFinish = Boolean(match.winnerTeamId) && !closed;
 
   async function run(action: () => Promise<unknown>, fallback: string) {
+    if (!canEdit || isMutating) return false;
     setIsMutating(true);
     setError(null);
 
@@ -218,11 +228,11 @@ function MatchActions({ match, onChanged }: { match: TournamentMatch; onChanged:
   function saveResult(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
-    if (winner?.id) {
+    if (winner?.id && (!isCorrecting || resultChanged)) {
       void run(
         () => submitOrganizerMatchResult(match.id, { scoreA: a, scoreB: b, winnerTeamId: winner.id as string }),
         "The result couldn't be saved."
-      );
+      ).then((saved) => { if (saved) setIsCorrecting(false); });
     }
   }
 
@@ -235,7 +245,7 @@ function MatchActions({ match, onChanged }: { match: TournamentMatch; onChanged:
     }
   }
 
-  if (closed) {
+  if (!canEdit || (closed && !isCorrecting)) {
     return (
       <div className="org-match-panel">
         <p className="ui-muted">
@@ -243,8 +253,16 @@ function MatchActions({ match, onChanged }: { match: TournamentMatch; onChanged:
             ? match.cancellationReason
               ? `Cancelled: ${match.cancellationReason}`
               : "This match was cancelled."
-            : `${match.winnerTeamName ?? "The winner"} won ${Math.max(match.scoreA, match.scoreB)}–${Math.min(match.scoreA, match.scoreB)}.`}
+            : status === "finished" ? (ready
+              ? `${match.winnerTeamName ?? "The winner"} won ${Math.max(match.scoreA, match.scoreB)}–${Math.min(match.scoreA, match.scoreB)}.`
+              : `${match.winnerTeamName ?? "The seeded team"} advanced by bye.`)
+            : "This match is closed for editing."}
         </p>
+        {canEdit && status === "finished" && ready ? (
+          <button className="ui-button ui-button-ghost ui-button-sm" onClick={() => setIsCorrecting(true)} type="button">
+            Correct result
+          </button>
+        ) : null}
         {status === "finished" && ready ? <OrganizerMatchGames match={match} /> : null}
       </div>
     );
@@ -285,9 +303,24 @@ function MatchActions({ match, onChanged }: { match: TournamentMatch; onChanged:
               />
               <span>{match.teamB.name}</span>
             </label>
-            <button className="ui-button ui-button-primary ui-button-sm" disabled={isMutating || !winner} type="submit">
-              Save result
+            <button className="ui-button ui-button-primary ui-button-sm" disabled={isMutating || !winner || (isCorrecting && !resultChanged)} type="submit">
+              {isCorrecting ? "Save correction" : "Save result"}
             </button>
+            {isCorrecting ? (
+              <button
+                className="ui-button ui-button-quiet ui-button-sm"
+                disabled={isMutating}
+                onClick={() => {
+                  setScoreA(String(match.scoreA));
+                  setScoreB(String(match.scoreB));
+                  setError(null);
+                  setIsCorrecting(false);
+                }}
+                type="button"
+              >
+                Cancel
+              </button>
+            ) : null}
           </div>
           <span className="ui-field-hint">
             {winner
@@ -301,7 +334,7 @@ function MatchActions({ match, onChanged }: { match: TournamentMatch; onChanged:
 
       {ready ? <OrganizerMatchGames match={match} /> : null}
 
-      <div className="org-match-tools">
+      {!closed ? <div className="org-match-tools">
         <form className="org-schedule" onSubmit={saveSchedule}>
           <input
             aria-label="Match time"
@@ -347,7 +380,7 @@ function MatchActions({ match, onChanged }: { match: TournamentMatch; onChanged:
             </button>
           ) : null}
         </div>
-      </div>
+      </div> : null}
 
       {isCancelling ? (
         <form

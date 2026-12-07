@@ -33,6 +33,7 @@ import { useTournamentLiveRefresh } from "@/hooks/use-tournament-live-refresh";
 import {
   archiveOrganizerTournament,
   canManageOrganizerTournament,
+  finishOrganizerTournament,
   getOrganizerTournament,
   publishOrganizerTournament,
   removeOrganizerTournamentImage,
@@ -63,6 +64,12 @@ const lifecycleActions = {
     description: "It's hidden from active lists and can no longer be edited or published.",
     label: "Archive",
     success: "Archived."
+  },
+  finish: {
+    action: finishOrganizerTournament,
+    description: "The tournament is marked finished and match results are closed for editing.",
+    label: "Finish tournament",
+    success: "The tournament is finished."
   },
   publish: {
     action: publishOrganizerTournament,
@@ -172,12 +179,13 @@ export function OrganizerDetail({
   }
 
   const when = formatWhen(tournament.startsAt, timeZone);
+  const isPublic = tournament.publicVisible && tournament.status !== "draft" && tournament.status !== "archived";
   const facts = [
     formatLabel(tournament.format),
     `Best of ${tournament.settings.bestOf}`,
     when ? `Starts ${when}` : "No start date",
     `${tournament.registrationsCount}/${tournament.maxTeams} teams`,
-    tournament.publicVisible ? "Public" : "Not public"
+    isPublic ? "Public" : "Not public"
   ];
   const allTabs: Array<{ badge?: number; id: DetailTab; label: string }> = [
     { badge: pending, id: "registrations", label: "Registrations" },
@@ -204,7 +212,7 @@ export function OrganizerDetail({
           <p className="ui-page-subtitle">{facts.join(" · ")}</p>
         </div>
         <div className="ui-row">
-          {tournament.publicVisible && tournament.slug ? (
+          {isPublic && tournament.slug ? (
             <Link className="ui-button ui-button-quiet" href={`/turnirji/${tournament.slug}`}>
               Public page
             </Link>
@@ -217,6 +225,11 @@ export function OrganizerDetail({
           {canManage && acceptsRegistrationChanges(tournament.status) ? (
             <button className="ui-button ui-button-primary" disabled={isMutating} onClick={() => setConfirm("start")} type="button">
               Start tournament
+            </button>
+          ) : null}
+          {canManage && tournament.status === "live" ? (
+            <button className="ui-button ui-button-primary" disabled={isMutating} onClick={() => setConfirm("finish")} type="button">
+              Finish tournament
             </button>
           ) : null}
         </div>
@@ -292,7 +305,7 @@ export function OrganizerDetail({
               "That tournament action didn't go through."
             ).then(() => setConfirm(null))
           }
-          title={`${confirm === "start" ? "Start" : confirmedAction.label} ${tournament.title}?`}
+          title={`${confirm === "start" ? "Start" : confirm === "finish" ? "Finish" : confirmedAction.label} ${tournament.title}?`}
         >
           <p className="ui-muted">{confirmedAction.description}</p>
         </ConfirmDialog>

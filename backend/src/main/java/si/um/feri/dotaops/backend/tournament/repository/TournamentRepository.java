@@ -445,6 +445,20 @@ public class TournamentRepository {
                 .findFirst();
     }
 
+    public Optional<Tournament> finish(UUID tournamentId, OffsetDateTime finishedAt) {
+        return jdbcTemplate.query(
+                        """
+                        update public.tournaments
+                        set status = 'finished', ends_at = greatest(starts_at, ?), updated_at = now()
+                        where id = ?
+                        """ + returningTournamentSql(),
+                        this::mapTournament,
+                        finishedAt,
+                        tournamentId)
+                .stream()
+                .findFirst();
+    }
+
     public Optional<Tournament> archive(UUID tournamentId) {
         return jdbcTemplate.query(
                         """

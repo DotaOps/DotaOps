@@ -190,6 +190,22 @@ public class MatchRepository {
                 .findFirst();
     }
 
+    public RecordedGameWins countImportedGameWins(UUID matchId) {
+        return jdbcTemplate.queryForObject(
+                """
+                select count(*) filter (where mg.winner_team_id = m.team_a_id) as wins_a,
+                       count(*) filter (where mg.winner_team_id = m.team_b_id) as wins_b
+                from public.matches m
+                join public.match_games mg on mg.match_id = m.id
+                where m.id = ? and mg.status = 'finished' and mg.import_status = 'ready'
+                """,
+                (result, row) -> new RecordedGameWins(result.getInt("wins_a"), result.getInt("wins_b")),
+                matchId);
+    }
+
+    public record RecordedGameWins(int teamA, int teamB) {
+    }
+
     public Optional<TournamentMatch> finish(UUID matchId, OffsetDateTime finishedAt) {
         return jdbcTemplate.query(
                         """

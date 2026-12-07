@@ -234,6 +234,9 @@ public class TournamentGroupService {
         if (tournament.status() == TournamentStatus.FINISHED || tournament.status() == TournamentStatus.ARCHIVED) {
             throw new ConflictException("Groups cannot be changed after the tournament closes.");
         }
+        if (tournament.format() == TournamentFormat.GROUPS_PLAYOFF && groupRepository.hasPlayoffMatches(tournamentId)) {
+            throw new ConflictException("Groups cannot be changed after the playoffs have been generated.");
+        }
         return tournament;
     }
 

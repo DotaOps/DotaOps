@@ -21,6 +21,8 @@ import si.um.feri.dotaops.backend.common.security.DatabaseActorContext;
 import si.um.feri.dotaops.backend.storage.service.StoredImage;
 import si.um.feri.dotaops.backend.storage.service.SupabaseImageStorageService;
 import si.um.feri.dotaops.backend.tournament.domain.Tournament;
+import si.um.feri.dotaops.backend.tournament.domain.MatchStatus;
+import si.um.feri.dotaops.backend.tournament.domain.TournamentMatch;
 import si.um.feri.dotaops.backend.tournament.domain.TournamentFormat;
 import si.um.feri.dotaops.backend.tournament.domain.TournamentSettings;
 import si.um.feri.dotaops.backend.tournament.domain.TournamentStaffRole;
@@ -30,6 +32,7 @@ import si.um.feri.dotaops.backend.tournament.dto.TournamentSettingsDto;
 import si.um.feri.dotaops.backend.tournament.dto.UpdateTournamentRequest;
 import si.um.feri.dotaops.backend.tournament.mapper.TournamentSettingsMapper;
 import si.um.feri.dotaops.backend.tournament.repository.CreateTournamentCommand;
+import si.um.feri.dotaops.backend.tournament.repository.MatchRepository;
 import si.um.feri.dotaops.backend.tournament.repository.TournamentRegistrationRepository;
 import si.um.feri.dotaops.backend.tournament.repository.TournamentRegistrationRepository.ApprovedTeamCounts;
 import si.um.feri.dotaops.backend.tournament.repository.TournamentRepository;
@@ -57,6 +60,7 @@ class TournamentServiceTest {
 
     private final TournamentRepository tournamentRepository = mock(TournamentRepository.class);
     private final TournamentRegistrationRepository registrationRepository = mock(TournamentRegistrationRepository.class);
+    private final MatchRepository matchRepository = mock(MatchRepository.class);
     private final CurrentUserProvider currentUserProvider = mock(CurrentUserProvider.class);
     private final DatabaseActorContext databaseActorContext = mock(DatabaseActorContext.class);
     private final TournamentSettingsMapper settingsMapper = new TournamentSettingsMapper();
@@ -64,6 +68,7 @@ class TournamentServiceTest {
     private final TournamentService tournamentService = new TournamentService(
             tournamentRepository,
             registrationRepository,
+            matchRepository,
             currentUserProvider,
             databaseActorContext,
             settingsMapper,
@@ -444,6 +449,30 @@ class TournamentServiceTest {
         when(tournamentRepository.findById(TOURNAMENT_ID))
                 .thenReturn(Optional.of(tournament(status, settings, scheduledStart)));
         when(tournamentRepository.canManage(TOURNAMENT_ID, profileId, false)).thenReturn(canManage);
+    }
+
+    @Test
+    void organizerCanFinishOnlyAfterTheKnockoutFinalIsDecided() {
+        mockStartActor(ORGANIZER_PROFILE_ID, TournamentStatus.LIVE, settings(), STARTS_AT, true);
+        TournamentMatch finalMatch = mock(TournamentMatch.class);
+        when(finalMatch.stageName()).thenReturn("Playoffs");
+        when(finalMatch.roundNumber()).thenReturn(2);
+        when(finalMatch.status()).thenReturn(MatchStatus.READY);
+        when(matchRepository.findOrganizerByTournamentId(TOURNAMENT_ID)).thenReturn(List.of(finalMatch));
+
+        assertThatThrownBy(() -> tournamentService.finishTournament(TOURNAMENT_ID))
+                .isInstanceOf(ConflictException.class).hasMessage("Finish or cancel the remaining matches before closing the tournament.");
+
+        when(finalMatch.status()).thenReturn(MatchStatus.FINISHED);
+        UUID winningTeam = UUID.randomUUID();
+        when(finalMatch.teamAId()).thenReturn(winningTeam);
+        when(finalMatch.teamBId()).thenReturn(UUID.randomUUID());
+        when(finalMatch.winnerTeamId()).thenReturn(winningTeam);
+        when(tournamentRepository.finish(eq(TOURNAMENT_ID), any(OffsetDateTime.class)))
+                .thenReturn(Optional.of(tournament(TournamentStatus.FINISHED, settings(), STARTS_AT)));
+
+        assertThat(tournamentService.finishTournament(TOURNAMENT_ID).status()).isEqualTo("finished");
+        verify(tournamentRepository).finish(eq(TOURNAMENT_ID), any(OffsetDateTime.class));
     }
 
     @Test

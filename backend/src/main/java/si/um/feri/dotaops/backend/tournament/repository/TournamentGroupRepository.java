@@ -200,6 +200,18 @@ public class TournamentGroupRepository {
                 groupId));
     }
 
+    public boolean hasPlayoffMatches(UUID tournamentId) {
+        return Boolean.TRUE.equals(jdbcTemplate.queryForObject(
+                """
+                select exists (
+                  select 1 from public.matches
+                  where tournament_id = ? and stage_name = 'Playoffs' and group_id is null
+                )
+                """,
+                Boolean.class,
+                tournamentId));
+    }
+
     public boolean hasUnassignedApprovedTeams(UUID tournamentId, UUID groupId) {
         return Boolean.TRUE.equals(jdbcTemplate.queryForObject(
                 """
