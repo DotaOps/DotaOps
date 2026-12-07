@@ -23,13 +23,16 @@ describe("organizer auth smoke", () => {
 
     cy.visit("/dashboard");
     cy.get("body").should("contain.text", "DotaOps");
+    cy.contains("h1", "Dashboard").should("be.visible");
+    // Organizers run tournaments and get no analytics (6 December 2026): no link to it anywhere on the page.
+    cy.get('a[href="/analitika"]').should("not.exist");
 
     cy.visit("/organizator");
     cy.location("pathname").should("eq", "/organizator");
     cy.get("body").should("be.visible");
 
     cy.visit("/analitika");
-    cy.location("pathname").should("eq", "/analitika");
-    cy.get("body").should("be.visible");
+    cy.contains("Analytics are for player accounts.", { timeout: 20_000 }).should("be.visible");
+    cy.contains("a", "Open organizer").should("have.attr", "href", "/organizator");
   });
 });

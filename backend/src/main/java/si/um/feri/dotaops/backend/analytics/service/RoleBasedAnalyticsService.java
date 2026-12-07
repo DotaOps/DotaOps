@@ -228,7 +228,7 @@ public class RoleBasedAnalyticsService {
 
     @Transactional(readOnly = true)
     public OrganizerAnalyticsResponse organizerAnalytics(AnalyticsFilters filters) {
-        AuthenticatedActor actor = requireOrganizerOrAdmin();
+        AuthenticatedActor actor = requireAdmin();
         var counts = roleBasedAnalyticsRepository.findOrganizerCounts(actor.requireProfileId(), actor.isAdmin(), filters);
 
         return new OrganizerAnalyticsResponse(
@@ -252,7 +252,7 @@ public class RoleBasedAnalyticsService {
             UUID tournamentId,
             AnalyticsFilters requestedFilters
     ) {
-        AuthenticatedActor actor = requireOrganizerOrAdmin();
+        AuthenticatedActor actor = requireAdmin();
         if (requestedFilters.tournamentId() != null && !requestedFilters.tournamentId().equals(tournamentId)) {
             throw new BadRequestException("Tournament filter does not match the route tournament.");
         }
@@ -1271,10 +1271,11 @@ public class RoleBasedAnalyticsService {
         return actor;
     }
 
-    private AuthenticatedActor requireOrganizerOrAdmin() {
+    /** Tournament operations analytics are admin-only; organizers get no analytics (6 December 2026). */
+    private AuthenticatedActor requireAdmin() {
         AuthenticatedActor actor = currentUserProvider.requireActor();
-        if (actor.role() != ProfileRole.ORGANIZER && actor.role() != ProfileRole.ADMIN) {
-            throw new AccessDeniedException("Organizer or admin profile role is required.");
+        if (actor.role() != ProfileRole.ADMIN) {
+            throw new AccessDeniedException("Admin profile role is required.");
         }
 
         return actor;

@@ -17,6 +17,10 @@ export function routeAccessForPath(pathname: string): RouteAccess {
     return "public-content";
   }
 
+  if (pathname === "/stats" || pathname.startsWith("/stats/")) {
+    return "public-content";
+  }
+
   if (pathname === "/organizator" || pathname.startsWith("/organizator/")) {
     return "organizer";
   }

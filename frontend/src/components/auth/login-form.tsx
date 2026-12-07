@@ -1,14 +1,20 @@
 "use client";
 
 import { Info, KeyRound, LogIn, Mail, RadioTower } from "lucide-react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import type { FormEvent } from "react";
 
-import { LoginPortalOverlay } from "@/components/auth/login-portal-overlay";
 import { dashboardPathForRole, getCurrentUserProfile, loginWithEmailPassword } from "@/lib/auth";
 import { safeLocalRedirectPath } from "@/lib/route-access";
+
+// The sign-in animation (and GSAP with it) only loads once someone submits the form.
+const loadPortalOverlay = () => import("@/components/auth/login-portal-overlay");
+const LoginPortalOverlay = dynamic(() => loadPortalOverlay().then((module) => module.LoginPortalOverlay), {
+  ssr: false
+});
 
 export function LoginForm() {
   const router = useRouter();
@@ -53,6 +59,7 @@ export function LoginForm() {
     setIsLoading(true);
 
     try {
+      void loadPortalOverlay();
       const result = await loginWithEmailPassword({ email, password, remember });
       try {
         localStorage.setItem("dotaops:just_signed_in", String(Date.now()));

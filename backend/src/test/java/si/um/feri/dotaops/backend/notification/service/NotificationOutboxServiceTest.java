@@ -85,7 +85,8 @@ class NotificationOutboxServiceTest {
                 settings,
                 0,
                 NOW.minusDays(10),
-                NOW.minusDays(1));
+                NOW.minusDays(1),
+                null);
     }
 
     private static TournamentRegistration registration() {

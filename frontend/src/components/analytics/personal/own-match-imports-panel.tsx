@@ -1,0 +1,154 @@
+"use client";
+
+import { useState } from "react";
+
+import { Section } from "@/components/ui/ui";
+import type { OwnMatchImports } from "@/hooks/use-own-match-imports";
+import type { MatchImportErrorCode } from "@/lib/linked-match-game-data";
+import type { MatchImportStatus } from "@/lib/match-import-data";
+import type { OwnImportDetail, OwnMatchImport, RecentMatchImportResult } from "@/lib/own-match-import-data";
+
+const COLLAPSED_ROWS = 5;
+
+const statusText: Record<MatchImportStatus, string> = {
+  error: "Failed",
+  processing: "Importing…",
+  queued: "Queued",
+  ready: "Imported"
+};
+
+const statusPill: Record<MatchImportStatus, string> = {
+  error: "ui-pill ui-pill-accent",
+  processing: "ui-pill ui-pill-warn",
+  queued: "ui-pill ui-pill-warn",
+  ready: "ui-pill ui-pill-ok"
+};
+
+const detailText: Record<OwnImportDetail, string> = {
+  basic: "Basic stats only. OpenDota has no parsed replay for this game.",
+  full: "Full stats, including laning, vision and fights.",
+  waiting_for_parse: "Waiting for OpenDota to parse the replay."
+};
+
+const errorText: Partial<Record<MatchImportErrorCode, string>> = {
+  INVALID_PROVIDER_RESPONSE: "OpenDota sent data DotaOps couldn't read.",
+  MATCH_NOT_FOUND: "OpenDota doesn't have this game.",
+  PROCESSING_ABANDONED: "The import kept stalling and was stopped.",
+  PROVIDER_TIMEOUT: "OpenDota was too slow to answer.",
+  PROVIDER_UNAVAILABLE: "OpenDota was unavailable.",
+  RATE_LIMITED: "OpenDota was limiting requests."
+};
+
+function formatWhen(value: string | null) {
+  if (!value) {
+    return null;
+  }
+
+  return new Intl.DateTimeFormat("en", {
+    day: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    month: "short"
+  }).format(new Date(value));
+}
+
+function resultText(result: RecentMatchImportResult) {
+  if (result.found === 0) {
+    return null;
+  }
+
+  const parts = [`Found ${result.found} recent ${result.found === 1 ? "game" : "games"}.`];
+  const started = result.queued + result.requeued;
+  parts.push(started > 0 ? `${started} queued for import.` : "Nothing new to import.");
+  if (result.alreadyImported > 0) {
+    parts.push(`${result.alreadyImported} already imported.`);
+  }
+
+  return parts.join(" ");
+}
+
+function rowNote(row: OwnMatchImport) {
+  if (row.status === "error") {
+    return (row.errorCode && errorText[row.errorCode]) ?? "The import failed.";
+  }
+
+  return row.detail ? detailText[row.detail] : null;
+}
+
+/** Outcome of the header's "Import my recent matches" button, shown under the page header on every tab. */
+export function OwnImportNotices({ imports }: Readonly<{ imports: OwnMatchImports }>) {
+  const summary = imports.result ? resultText(imports.result) : null;
+
+  return (
+    <>
+      {imports.startError ? <p className="ui-alert ui-alert-error" role="alert">{imports.startError}</p> : null}
+      {summary ? <p className="ui-alert ui-alert-success" role="status">{summary}</p> : null}
+      {imports.result && imports.result.found === 0 ? (
+        <div className="ui-alert" role="status">
+          <strong>OpenDota shows no public games for your account.</strong>
+          <p>
+            In Dota 2, open Settings, then Options, then Social, and turn on <em>Expose Public Match Data</em>. Play a
+            game, wait a few minutes, and try again.
+          </p>
+        </div>
+      ) : null}
+    </>
+  );
+}
+
+/** The player's own imports at the bottom of Me: the newest few, with "Show all". */
+export function OwnImportsSection({ imports }: Readonly<{ imports: OwnMatchImports }>) {
+  const [showAll, setShowAll] = useState(false);
+  const { loadError, pending, rows } = imports;
+  const imported = rows?.filter((row) => row.status === "ready").length ?? 0;
+  const visible = rows && !showAll ? rows.slice(0, COLLAPSED_ROWS) : rows;
+
+  return (
+    <Section
+      action={
+        rows !== null && rows.length > 0 ? (
+          <span className="ui-muted">
+            {imported} of {rows.length} imported{pending ? " · updating" : ""}
+          </span>
+        ) : null
+      }
+      className="an-imports"
+      description="Your last 50 public games from OpenDota. Recent games get full stats when OpenDota can parse their replay."
+      title="Your imports"
+    >
+      {loadError ? (
+        <p className="ui-alert ui-alert-error" role="alert">
+          {loadError}{" "}
+          <button className="ui-button ui-button-quiet ui-button-sm" onClick={() => void imports.reload()} type="button">
+            Try again
+          </button>
+        </p>
+      ) : null}
+
+      {rows === null && !loadError ? <span aria-hidden="true" className="ui-bone an-bone-sm" /> : null}
+
+      {rows !== null && rows.length === 0 && !imports.result ? (
+        <p className="ui-muted">No imported matches yet. Import your recent games to fill your personal analytics.</p>
+      ) : null}
+
+      {visible && visible.length > 0 ? (
+        <ul className="ui-card ui-card-flush an-imports-list">
+          {visible.map((row) => (
+            <li className="an-imports-row" key={row.id}>
+              <span className="an-imports-id">Match {row.dotaMatchId}</span>
+              <span className="ui-muted">{formatWhen(row.gameStartedAt ?? row.createdAt)}</span>
+              <span className={statusPill[row.status]}>{statusText[row.status]}</span>
+              <span className="an-imports-note ui-muted">{rowNote(row)}</span>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+
+      {rows && rows.length > COLLAPSED_ROWS ? (
+        <button className="ui-button ui-button-quiet ui-button-sm an-imports-more" onClick={() => setShowAll((value) => !value)} type="button">
+          {showAll ? "Show fewer" : `Show all ${rows.length}`}
+        </button>
+      ) : null}
+    </Section>
+  );
+}

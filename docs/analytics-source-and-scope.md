@@ -63,6 +63,15 @@ Raw provider podatki, na primer `match_games.raw_response`, `match_imports.raw_r
 
 Frontend analytics nikoli ne bere ali razlaga raw OpenDota JSON neposredno. Raw oziroma diagnostični payload ni public analytics.
 
+**Raw retention za replayane igre (dopolnitev 4. 12. 2026, plan odločitev 7).** Importer ima dve nastavitvi: vir payloada `dotaops.imports.payload.source` (`live` = OpenDota API, `cache` = replay cache) in raw retention `dotaops.imports.payload.raw-retention` (`full` ali `stub`). Produkcija in lastni importi uporabljajo `live` + `full`: raw payload ostane v bazi kot zgoraj. Replay pro sezone (profil `replay`) uporablja `cache` + `stub`:
+
+- raw JSON vsake igre ostane samo v gzipanem, verzioniranem replay cache-u (`replay-cache/matches/<id>.json.gz` z `index.jsonl`, pogodba v `tools/replay/README.md`); importer ga ob branju preveri s SHA-256;
+- baza hrani provenance: `rawRetention`, `payloadSource`, `cacheKey`, `sha256`, `payloadVersion` (OpenDota parse verzija, ko obstaja) in `fetchedAt` v `match_imports.metadata`; isti stub nadomesti `match_imports.raw_response` in `match_games.raw_response`, vsak `match_players.raw_player` pa je stub z `rawRetention`, `playerSlot` in `cacheKey`;
+- normalizirani stolpci (`normalized_payload`, `raw_summary` in vsi analytics stolpci) so enaki kot pri `full`, zato stub ne spremeni nobene analytics vrednosti;
+- ponovna normalizacija replayane igre bere payload iz cache-a (`DOTAOPS_REPLAY_REIMPORT=true`), ne iz baze.
+
+Ker noben analytics, dashboard, team ali tournament kod raw stolpcev ne bere, je to dovoljena izjema od pravila »raw za ponovljivo ponovno normalizacijo«: ponovljivost zagotavlja cache s checksumom, ne baza.
+
 Trenutni Spring Boot analytics endpointi uporabljajo `AnalyticsRepository` in live `JdbcTemplate` SQL nad normaliziranimi tabelami. `AnalyticsRefreshService` tudi izrecno obravnava materialized-view refresh kot nepotreben za live SQL endpointe. Obstoj `mv_*`, `v_*` ali refresh funkcije zato ne spremeni source-of-truth odločitve.
 
 ## 3. Normalized analytics model
@@ -105,6 +114,44 @@ Primarni čas igre je `match_games.started_at`. Za preverjen legacy application 
 
 Če canonical played-at čas manjka, je zapis lahko v overall self diagnostiki označen kot partial, ne sme pa vstopiti v time-filtered trend, recent-form ali benchmark cohort.
 
+### 3.5 Inferirane pozicije, confidence in `null` pravila
+
+Dopolnitev 4. 12. 2026 (plan poglavje 5, odločitvi 14 in 17; #170, migracija V39). Pozicija 1–5 ni provider podatek, ampak jo importer izpelje za vsako ekipo v vsaki igri (`PositionInference`) in jo zapiše v `match_players.position` in `match_players.position_confidence`. Definicije, enote in razponi vseh naprednih stolpcev so v [analytics-metric-dictionary.md](analytics-metric-dictionary.md).
+
+**Pravila inferenca** (vhod: OpenDota `lane_role`, `is_roaming`, `net_worth`, `last_hits` petih igralcev ekipe):
+
+| Pogoj | Pozicija |
+| --- | --- |
+| `lane_role = 2` (mid) | 2 |
+| `lane_role = 1` (safe lane), najvišji net worth | 1 |
+| `lane_role = 1`, ostali | 5 |
+| `lane_role = 3` (off lane), najvišji net worth | 3 |
+| `lane_role = 3`, ostali | 4 |
+| roaming ali `lane_role = 4` (jungle) | 4, ali 5, če je 4 že zasedena (po vrstnem redu farme) |
+
+Izenačen net worth razreši `last_hits`, nato `player_slot`. Če ekipa po teh pravilih nima natanko enega igralca na vsaki poziciji, vsaka pozicija obdrži igralca z največ farme, ostali pa dobijo proste pozicije po vrstnem redu farme.
+
+**Confidence:**
+
+- `high`: standardna razporeditev dva-ena-dva (dva safe, en mid, dva off, brez roamerja) brez izenačenega net wortha;
+- `medium`: čista razporeditev v drugih primerih, npr. z roamerjem ali z razrešenim izenačenjem;
+- `low`: uporabljen je bil farm-order fallback.
+
+**`null` pravila:**
+
+- Igra je neparsana, ko je `match_games.opendota_parse_version` `null`. Za neparsano igro so `position`, `position_confidence` in vse ostale napredne metrike (laning, vision, boji, objektivi, draft) `null`; edina izjema so `benchmarks`, ki jih OpenDota vrne tudi brez parsa.
+- Če katerikoli od petih igralcev ekipe nima veljavnega `lane_role` (1–4) ali ekipa nima petih igralcev, cela ekipa v tej igri nima pozicij (`null`), tudi v parsani igri.
+- `position_confidence` je `null` natanko takrat, ko je `position` `null`.
+- Vrednost izven veljavnega razpona ali napačnega tipa postane `null`. Manjkajoča vrednost se NE SME pretvoriti v `0`, `low` ali privzeto pozicijo.
+
+**Uporaba v analitiki:**
+
+- Agregat ali cohort, ki grupira po poziciji, MORA uporabiti samo `high` in `medium`; `low` je dovoljen samo kot diagnostika ali z izrecno oznako.
+- Igra brez pozicije je za takšen agregat izključena in se poroča kot coverage/exclusion razlog, ne kot posebna pozicija.
+- Pozicija je izpeljana vrednost za eno igro, ne uradna vloga igralca; `team_members.role` ostane nespremenjen.
+
+Stanje 4. 12. 2026: pozicije so zapisane za vse igre replayane sezone 2026 (9.050 vrstic: 57 % `high`, 40 % `medium`, 3 % `low`), `tools/replay/recompute_advanced.py` jih neodvisno izračuna iz raw cache-a z lastno implementacijo pravil in se ujema v vseh vrednostih. Noben analytics endpoint jih še ne vrača; prvi uporabnik bodo benchmark cohorti (#165).
+
 ## 4. Standalone vs application-linked games
 
 ### 4.1 Application-linked game
@@ -139,14 +186,16 @@ Standalone igra je dovoljena samo v dokumentiranem self Personal Analytics konte
 | Personal Analytics | normalizirani `match_games` + lastni `match_players` | DA, samo self in brez application-only filtra | natančen `profile_id`; team/tournament linkage le, ko je tak filter zahtevan | self | analytics-ready igra, znan izid za outcome metrike |
 | Hero Mastery | Personal source + internal `heroes` | DA, samo self | `profile_id` + `hero_id`; application linkage za team/tournament filter | self | analytics-ready igra; najmanjši sample za interpretacijo |
 | Player Compare | isti simetrični application/public dataset za A in B | NE za DotaOps 1.0 comparison dataset | oba `profile_id` + eksplicitno dovoljen shared/application/public scope | authenticated po security object scope-u | samo primerljive, outcome-eligible igre |
-| Team Compare | application-linked normalizirane igre | NE | obe ekipi + game/match linkage; tournament linkage, ko je scope turnirski | public-safe, član dovoljenega scope-a, manager ali admin | obe strani uporabljata isti lifecycle in časovni scope |
-| Team Analytics | application-linked normalizirane igre | NE | `team_id` + `match_game → match`; tournament za tournament team scope | active member/captain, manager v managed tournamentu ali public aggregate | outcome-eligible game; series metrika zahteva veljaven match rezultat |
-| Tournament Analytics | application-linked normalizirane igre | NE | `match_game → match → tournament` | public za public-eligible turnir ali manager/admin | public lifecycle + eligible completed game/result |
-| Organizer Analytics | application-linked performance in ločen operational coverage vir | NE | managed `tournament_id`; import mora biti povezan z njegovim match/game objektom | organizer manage capability ali admin | performance in operational lifecycle se ne mešata |
+| Team Compare | application-linked normalizirane igre | NE | obe ekipi + game/match linkage; tournament linkage, ko je scope turnirski | public-safe, član dovoljenega scope-a ali admin | obe strani uporabljata isti lifecycle in časovni scope |
+| Team Analytics | application-linked normalizirane igre | NE | `team_id` + `match_game → match`; tournament za tournament team scope | active member/captain, admin v izbranem turnirju ali public aggregate | outcome-eligible game; series metrika zahteva veljaven match rezultat |
+| Tournament Analytics | application-linked normalizirane igre | NE | `match_game → match → tournament` | public za public-eligible turnir ali admin | public lifecycle + eligible completed game/result |
+| Organizer Analytics | application-linked performance in ločen operational coverage vir | NE | managed `tournament_id`; import mora biti povezan z njegovim match/game objektom | samo admin (od 6. 12. 2026; organizer nima analitike) | performance in operational lifecycle se ne mešata |
 | Public Player Analytics | public-eligible application agregat | NE | `profile_id` + application tournament linkage | public, minimal disclosure | public tournament lifecycle + outcome-eligible igra |
 | Public Team Analytics | public-eligible application agregat | NE | internal `team_id` + application linkage | public, minimal disclosure | public tournament lifecycle + outcome-eligible igra |
 | Public Hero Analytics | public-eligible application agregat | NE | internal `hero_id` + application linkage | public, agregat | public tournament lifecycle + outcome-eligible igra |
 | Public Tournament Analytics | public-eligible application agregat | NE | `match_game → match → tournament` | public, minimal disclosure | `is_public` + dovoljen tournament status + eligible result facts |
+| Public Game Page | ena public-eligible application igra | NE | `match_game → match → tournament` | public, minimal disclosure; nejavna igra vrne `404` | public tournament lifecycle + odločena, ne preklicana igra |
+| Public detail strani (hero, igralec, ekipa) | public-eligible application agregat + seznam iger | NE | `hero_id`, `profile_id` ali `team_id` + application tournament linkage | public, minimal disclosure | public tournament lifecycle + outcome-eligible igra |
 
 ## 5. Personal Analytics scope
 
@@ -197,27 +246,27 @@ Player Compare mora eksplicitno določiti:
 Pravila:
 
 1. Samo trenutno skupno aktivno članstvo ne dovoljuje celotne zasebne zgodovine Player B.
-2. Protected primerjava uporablja eksplicitno dovoljen shared application scope, na primer konkretno ekipo ali managed tournament, oziroma privacy-approved public scope.
+2. Protected primerjava uporablja eksplicitno dovoljen shared application scope, na primer konkretno ekipo, oziroma privacy-approved public scope.
 3. Standalone podatki drugega igralca niso dovoljeni brez ločenega opt-in/consent produkta. DotaOps 1.0 takega modela ne predpostavlja.
 4. Ker morata imeti A in B isto dataset pravilo, self standalone igre prav tako ne vstopijo v primerjavo z drugim igralcem.
 5. Public-safe primerjava uporablja samo application-linked public-eligible agregate in ne razkrije protected match historyja.
-6. Organizer primerjava zahteva konkreten managed `tournamentId`; admin uporabi namenski auditiran scope.
+6. Organizer od 6. 12. 2026 ne primerja (`403`); admin uporabi namenski auditiran scope.
 7. Vsaka metrika vrne sample size. Trenutna opozorilna minimuma petih iger na igralca in treh iger na igralca za shared hero sta začetna interpretacijska praga, ne dovoljenje za primerjavo neprimerljivih cohortov.
 
-Trenutna možnost protected all-history primerjave zaradi teammate relacije je **KNOWN GAP → task 07 / #146 in task 28 / #167**.
+Protected all-history primerjava zaradi teammate relacije je odpravljena v tasku 07 / #146: teammate primerjava je omejena na igre, odigrane za skupno aktivno ekipo. Ločene A/B metrike, `summary` s sample/coverage stanjem in eksplicitno stanje brez skupnega scope-a so implementirani v task 28 / #167 (Compare V2).
 
 ## 8. Team Compare scope
 
 Team Compare je application-scoped in zahteva dva različna internal team ID-ja. Za obe ekipi veljajo isti tournament, time, hero, lifecycle in visibility filtri.
 
-- Zasebna primerjava je dovoljena samo z object scope-om, ki dovoljuje podatke obeh ekip, na primer organizerju znotraj managed tournamenta ali adminu.
+- Zasebna primerjava je dovoljena samo z object scope-om, ki dovoljuje podatke obeh ekip, na primer adminu. Organizer od 6. 12. 2026 ne primerja.
 - Aktivni član ene ekipe ne dobi avtomatsko private zgodovine druge ekipe; brez širšega dovoljenja je primerjava public-safe.
 - Standalone igre in provider team identiteta niso dovoljene.
 - Team A in Team B morata ostati dve ločeni seriji v vseh metrikah, tudi pri hero podatkih.
 - Sample size, eligible game count in izključitve se poročajo ločeno za A in B.
 - Skupen A+B hero agregat ni Team Compare rezultat.
 
-Trenutni hero query združi obe ekipi v isti hero aggregate, ker filtrira `team_id IN (A,B)`, ne grupira pa po teamu. To je **KNOWN GAP → task 28 / #167**.
+~~Hero query je združil obe ekipi v isti hero aggregate.~~ Odpravljeno v task 28 / #167: hero agregati so grupirani po `team_id`, vsaka ekipa ima svoj imenovalec (`teamGames`), skupni heroji pa se primerjajo kot A − B.
 
 ## 9. Team Analytics scope
 
@@ -232,7 +281,7 @@ match_player → match_game → match
 OpenDota provider team ID ali stran Radiant/Dire brez DotaOps `team_id` ne zadostujeta.
 
 - Protected Team Analytics je dovoljen aktivnemu članu konkretne ekipe; Captain je capability te ekipe, ne globalna pravica do drugih ekip.
-- Organizer vidi team podatke samo znotraj konkretnega managed tournamenta.
+- Admin vidi team podatke samo znotraj konkretnega turnirja. Organizer od 6. 12. 2026 nima team analitike (`403`).
 - Public Team Analytics vsebuje samo minimalne agregate public-eligible tekem.
 - `profileId` je lahko roster drilldown samo, če je profil član oziroma registriran participant znotraj dovoljenega team/tournament scope-a.
 - `tournamentId` zoži Team Analytics na application tekme te ekipe v tem turnirju.
@@ -260,6 +309,11 @@ Standalone Dota match ne dobi tournament scope-a samo zato, ker ga je uvozil org
 - Scheduled/live/cancelled matchi so lahko del operativnega tournament schedule-a, vendar niso avtomatsko performance facts.
 
 ## 11. Organizer Analytics scope
+
+**Dopolnitev 6. 12. 2026:** organizer vodi turnirje in nima analitike, ker ni igralec. Organizer Analytics endpointa
+(`/api/organizer/analytics` in `/api/organizer/tournaments/{id}/analytics`) sta samo za admina; organizer dobi `403`
+tudi na Team Analytics, team benchmarkih in Compare (pravilo v Springu in v servisih). Javne statistike ostanejo
+odprte vsem. Spodnja pravila zdaj opisujejo admin pogled; manage capability ostane pravilo za upravljanje turnirja.
 
 Organizer Analytics ne pomeni globalnega organizer dostopa. Actor vidi samo turnirje, za katere ima dokazano manage capability.
 
@@ -306,7 +360,11 @@ Public Analytics nikoli ne razkrije:
 
 Public Player Analytics je public-eligible aggregate/leaderboard, ne javni osebni history. Public Team, Hero in Tournament Analytics uporabljajo samo application-linked podatke istega eligible tournament parenta. Child fact ne more biti bolj javen od tournament parenta.
 
-Trenutni Java SQL in V24 `v_*` viewi preverjajo predvsem `t.is_public`, ne pa canonical statusa. To je **KNOWN GAP → task 06 / #145, task 07 / #146 in task 32 / #171**.
+Dopolnitev 6. 12. 2026 ([public-analytics-plan.md](public-analytics-plan.md)): odločena, ne preklicana igra javnega turnirja je javno dejstvo. Javna stran igre in seznam takih iger igralca, ekipe ali heroja sta zato javna. To ni javni osebni history: standalone igre ter igre draft, archived ali zasebnih turnirjev se ne pokažejo nikoli, nejavna igra pa vrne `404`, ne `403`.
+
+Stanje 6. 12. 2026 (#171): vse javne analytics poizvedbe v backendu (javne metrike, javni scope primerjav, iskanje kandidatov za primerjavo in benchmarki) uporabljajo skupni predikat `PublicTournamentVisibility` iz §16.3. Tournament metrike in most-picked heroji štejejo samo odločene igre. Od V40 (task 06 / #145) enako pravilo velja tudi v bazi: `private.can_read_tournament` in javni `v_*` viewi poleg `is_public` preverijo še status, zato draft ali archived turnir ter njegove tekme, igre in vrstice igralcev niso berljivi niti neposredno prek Supabase Data API-ja.
+
+Stanje 6. 12. 2026 (faze 2–5 javne analitike): javne tabele `/stats`, seznam iger, stran igre ter strani heroja, igralca in ekipe so izvedeni, pogodba je v [public-analytics-api.md](public-analytics-api.md). Vsi štejejo iste vrstice: vrstice igralcev odločenih, ne preklicanih iger javnih turnirjev. Stran heroja, igralca ali ekipe obstaja samo za entiteto z javno sledjo; profil ali ekipa brez nje (na primer samo s standalone igrami) in neznan ključ vrneta `404`, tako kot nejavna igra. Odgovori nikoli ne vsebujejo Steam/OpenDota account ID-jev, payloadov, import podatkov ali trenutnega članstva (`team_members`).
 
 ## 13. Canonical AnalyticsScope
 
@@ -436,7 +494,7 @@ AND tournaments.status IN (registration, published, live, finished)
 
 To je ista lifecycle pogodba, ki jo uporablja public tournament repository. `draft` in `archived` turnirja nista public analytics parenta. Znotraj sicer javnega turnirja se v performance analytics vključijo samo analytics-ready rezultati; scheduled/live/cancelled zapisi so lahko javni schedule, niso pa zaradi tega performance facts.
 
-Trenutni analytics SQL preverja predvsem `t.is_public = true` in nima enotnega import/game/match/outcome predikata. To je **KNOWN GAP → task 06 / #145, task 07 / #146 ter task 32 / #171**.
+Backend analytics SQL od 6. 12. 2026 (#171) gradi ta pogoj na enem mestu, `PublicTournamentVisibility.sqlCondition`, seznam statusov pa vzame iz `TournamentStatus.isPublicVisible`, tako da se ne more razlikovati od public tournament repositoryja. Javne poizvedbe k temu dodajo pogoje igre: povezava z matchem, znan izid in ne preklicana igra ali serija. Baza od V40 (task 06 / #145) uporablja isti pogoj v `private.can_read_tournament` in v javnih viewih `v_player_metrics`, `v_team_metrics`, `v_hero_metrics`, `v_tournament_metrics` in `public_match_import_status` (`v_group_standings` ga ima že od V16). Seznam statusov je v SQL zapisan ročno, zato ga `PublicTournamentLifecycleDatabaseIntegrationTest` za vsak `TournamentStatus` primerja z `isPublicVisible`. Enoten import/game/match/outcome predikat za vse scope-e ostaja **task 07 / #146**.
 
 ## 17. Data-quality rules
 
@@ -472,6 +530,8 @@ Vsak agregat, ki izloča source vrstice, mora biti sposoben poročati najmanj el
 
 Trenutni normalizer ne uveljavlja pričakovanih desetih participantov, trenutni SQL pa `count(*)` lahko šteje tudi `is_winner = NULL`. To je **KNOWN GAP → task 24–35 po lastniku metrike, posebej task 31 / #170 za normalizacijo**.
 
+Stanje 6. 12. 2026 (#170): ekipne metrike (team analytics, javne ekipne metrike in primerjava ekip) štejejo igro samo z vsemi desetimi player vrsticami; odločeno igro z manj vrsticami team analytics izpusti in jo poroča v `coverage.incompleteGames` (stanje `PARTIAL`). Osebni snapshot jo še šteje, ker je igralčeva lastna vrstica popolna. Importer nepopolne igre še vedno sprejme; pravilo velja ob branju.
+
 ## 18. Empty, partial and insufficient-data semantics
 
 API in frontend uporabljata različna stanja, ne zamenljivih praznih tabel ali ničel:
@@ -500,7 +560,7 @@ Za vsak Compare veljajo skupna pravila:
 7. Match history in hero metrike morajo razkriti uporabljeni cohort, ne širše protected zgodovine.
 8. Team A in Team B ostaneta ločena v vsaki seriji; A+B agregat ni nadomestilo za dve strani.
 
-Specifična Player in Team pravila iz poglavij 7 in 8 imajo prednost pred generičnimi pravili. Trenutna teammate all-history pot in združeni Team Compare hero agregat sta **KNOWN GAP → task 07 / #146 in task 28 / #167**.
+Specifična Player in Team pravila iz poglavij 7 in 8 imajo prednost pred generičnimi pravili. Teammate all-history pot (task 07 / #146) in združeni Team Compare hero agregat (task 28 / #167) sta odpravljena.
 
 ## 20. Insight and benchmark principles
 
@@ -530,9 +590,11 @@ isti turnir ali eksplicitno tekmovanje
 
 Trditev, kot je »Top 10 %«, brez imenovanega cohorta, denominatorja, obdobja in sample minimuma ni dovoljena. Self standalone podatki se ne primerjajo z application cohortom, razen če sta oba vira namensko definirana kot isti primerljivi benchmark dataset. Implementacija pripada **tasku 26 / #165**.
 
+Implementirana kohorta (6. 12. 2026) in metoda sta v [analytics-benchmarks.md](analytics-benchmarks.md): osebni pogled uporablja OpenDota per-hero percentile (mediana zadnjih 10/20/50 lastnih iger), ekipni pogled pa DotaOps kohorto iste pozicije v istem turnirju oziroma vseh vidnih turnirjih, z mid-rank percentili, vsaj 5 igrami na igralca in vsaj 8 igralci v kohorti. Kohorti se ne mesata.
+
 ## 21. Performance/read-model policy
 
-Privzeta izvedbena pot za DotaOps 1.0 ostaja live SQL nad normaliziranimi tabelami. Obstoječi `mv_player_metrics`, `mv_team_metrics`, `mv_hero_metrics`, `mv_tournament_metrics`, `v_*` viewi in `private.refresh_dotaops_analytics()` so legacy/compatibility objekti; njihov obstoj jih ne naredi canonical source-a.
+Privzeta izvedbena pot za DotaOps 1.0 ostaja live SQL nad normaliziranimi tabelami. Obstoječi `mv_player_metrics`, `mv_team_metrics`, `mv_hero_metrics`, `mv_tournament_metrics`, `v_*` viewi in `private.refresh_dotaops_analytics()` so legacy/compatibility objekti; njihov obstoj jih ne naredi canonical source-a. Od V41 (#145) jih vlogi `anon` in `authenticated` ne moreta brati, zato niso dosegljivi niti prek Supabase Data API-ja. Prek RLS je branje metričnih `v_*` viewov trajalo več sekund, ker so RLS funkcije tekle na vsaki vrstici `match_players`.
 
 Materialized view, cache, preaggregation ali specializiran read model se uvede samo po meritvah, ki najmanj vključujejo:
 
@@ -556,10 +618,11 @@ Trenutni Java API uporablja live SQL. Konkretni tournament hero N+1 in širši q
 | Trenutni Personal in Hero SQL zaradi inner joinov izločita vse standalone igre | canonical self dataset ni implementiran; snapshot/recent/mastery ostanejo ožji | tasks 24, 25, 27 / [#163](https://github.com/DotaOps/DotaOps/issues/163), [#164](https://github.com/DotaOps/DotaOps/issues/164), [#166](https://github.com/DotaOps/DotaOps/issues/166) |
 | `profileId`, team/tournament filter, `heroId`, URL state, equal time bounds in generični `limit` imajo neenotno semantiko | napačen ali neponovljiv scope, 403 in neveljavni tihi empty rezultati | task 22 / [#161](https://github.com/DotaOps/DotaOps/issues/161) |
 | Main dashboard eager nalaga sibling endpointe in nima splošne stale-response zaščite | starejši request lahko prepiše novega; ena napaka skrije veljavne podatke | task 23 / [#162](https://github.com/DotaOps/DotaOps/issues/162) |
-| Public analytics uporablja predvsem `is_public`, ne celotnega public tournament lifecycle-a | draft/archived ali neeligible podatki lahko preidejo v public aggregate | tasks 06, 07, 32 / [#145](https://github.com/DotaOps/DotaOps/issues/145), [#146](https://github.com/DotaOps/DotaOps/issues/146), [#171](https://github.com/DotaOps/DotaOps/issues/171) |
+| ~~Backend public analytics uporablja samo `is_public`, ne celotnega public tournament lifecycle-a~~ — odpravljeno 6. 12. 2026: skupni predikat `PublicTournamentVisibility` v vseh javnih poizvedbah | — | task 32 / [#171](https://github.com/DotaOps/DotaOps/issues/171) |
+| ~~`private.can_read_tournament` in V24 `v_*` viewi (dostopni vlogi `anon`) preverjajo samo `is_public`, ne statusa~~ — odpravljeno 6. 12. 2026 z V40: RLS helper in javni viewi zahtevajo tudi dovoljen status | — | task 06 / [#145](https://github.com/DotaOps/DotaOps/issues/145) |
 | Outcome-null, unfinished/cancelled in incomplete normalizacija niso enotno izključeni | `gamesPlayed != wins + losses`, lažni denominatorji in zavajajoči zero/empty rezultati | tasks 07, 24–35 / [#146](https://github.com/DotaOps/DotaOps/issues/146), [#163](https://github.com/DotaOps/DotaOps/issues/163)–[#174](https://github.com/DotaOps/DotaOps/issues/174) |
-| Teammate relacija lahko odpre protected all-history Player Compare | preširok privacy/object scope | tasks 07, 28 / [#146](https://github.com/DotaOps/DotaOps/issues/146), [#167](https://github.com/DotaOps/DotaOps/issues/167) |
-| Team Compare združi hero metrike ekip A in B | rezultat ni dejanska primerjava | task 28 / [#167](https://github.com/DotaOps/DotaOps/issues/167) |
+| ~~Teammate relacija lahko odpre protected all-history Player Compare~~ — odpravljeno: teammate scope je omejen na skupno ekipo | — | task 07 / [#146](https://github.com/DotaOps/DotaOps/issues/146) |
+| ~~Team Compare združi hero metrike ekip A in B~~ — odpravljeno: hero agregati so ločeni po ekipi | — | task 28 / [#167](https://github.com/DotaOps/DotaOps/issues/167) |
 | En `limit` pomeni recent window, hero rows, leaderboard size in druge stvari | API client ne more nedvoumno izraziti namena; pagination ni stabilna | tasks 22, 24–34 / [#161](https://github.com/DotaOps/DotaOps/issues/161), [#163](https://github.com/DotaOps/DotaOps/issues/163)–[#173](https://github.com/DotaOps/DotaOps/issues/173) |
 | Tournament analytics izvaja N+1 za hero metrike; legacy MV refresh še obstaja brez API potrebe | connection-pool/latency tveganje brez meritvene odločitve | task 29 / [#168](https://github.com/DotaOps/DotaOps/issues/168) |
 | Team, Tournament, Organizer in Match analytics še nimajo celotne ciljne metric/status pogodbe v API-ju in UI-ju | področni scope, partial state in drilldown ostajajo neenotni | tasks 30–34 / [#169](https://github.com/DotaOps/DotaOps/issues/169)–[#173](https://github.com/DotaOps/DotaOps/issues/173) |

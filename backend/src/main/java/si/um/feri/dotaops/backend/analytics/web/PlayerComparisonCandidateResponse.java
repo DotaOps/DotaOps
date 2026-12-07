@@ -11,7 +11,6 @@ public record PlayerComparisonCandidateResponse(
         UUID teamId,
         String teamName,
         String avatarUrl,
-        Long opendotaAccountId,
         int analyticsGamesCount,
         boolean hasAnalyticsData,
         String label
@@ -19,7 +18,8 @@ public record PlayerComparisonCandidateResponse(
 
     /*
      * Autocomplete candidates intentionally expose only non-sensitive profile fields
-     * already used in profile/roster views; auth ids, emails and account secrets stay out.
+     * already used in profile/roster views; auth ids, emails, account secrets and the
+     * Steam/OpenDota account ids stay out.
      */
     public static PlayerComparisonCandidateResponse from(
             AnalyticsLookupRepository.PlayerComparisonCandidate candidate
@@ -31,7 +31,6 @@ public record PlayerComparisonCandidateResponse(
                 candidate.teamId(),
                 candidate.teamName(),
                 candidate.avatarUrl(),
-                candidate.opendotaAccountId(),
                 candidate.analyticsGamesCount(),
                 candidate.hasAnalyticsData(),
                 candidate.label());

@@ -101,8 +101,14 @@ public class OpenDotaClient {
                     "OpenDota match id must be positive.");
         }
 
-        String body = fetchMatchBodyWithRetry(matchId);
+        return parseMatch(matchId, fetchMatchBodyWithRetry(matchId));
+    }
 
+    /**
+     * Parses an OpenDota {@code /matches/{id}} body. Shared by live fetches and the replay cache, so a
+     * cached payload goes through exactly the same validation as a fresh one.
+     */
+    public OpenDotaRawMatchResponse parseMatch(long matchId, String body) {
         try {
             JsonNode match = objectMapper.readTree(body);
             if (!match.isObject()) {
@@ -133,8 +139,11 @@ public class OpenDotaClient {
     }
 
     public List<OpenDotaHeroResponse> fetchHeroes() {
-        String body = fetchBodyWithRetry(uri("/heroes"));
+        return parseHeroes(fetchBodyWithRetry(uri("/heroes")));
+    }
 
+    /** Parses an OpenDota {@code /heroes} body, fetched live or read from the replay cache. */
+    public List<OpenDotaHeroResponse> parseHeroes(String body) {
         try {
             JsonNode heroes = objectMapper.readTree(body);
             if (!heroes.isArray()) {
@@ -199,6 +208,75 @@ public class OpenDotaClient {
         } catch (Exception exception) {
             LOGGER.warn("OpenDota recent matches payload could not be parsed for account {}.", accountId);
             return List.of();
+        }
+    }
+
+    /**
+     * The account's most recent match ids, newest first (plan section 3.2). Unlike {@link #fetchRecentMatches}, a
+     * provider failure is reported as an {@link OpenDotaClientException} instead of an empty list, so "no public
+     * matches" and "OpenDota is down" stay distinguishable.
+     */
+    public List<Long> fetchRecentMatchIds(long accountId, int limit) {
+        if (accountId <= 0 || limit < 1) {
+            return List.of();
+        }
+
+        String body = fetchBodyWithRetry(uriBuilder("/players/{accountId}/matches")
+                .queryParam("limit", limit)
+                .build(accountId));
+        try {
+            JsonNode matches = objectMapper.readTree(body);
+            if (!matches.isArray()) {
+                throw new OpenDotaClientException(
+                        OpenDotaErrorCode.INVALID_PROVIDER_RESPONSE,
+                        "OpenDota recent matches response must be a JSON array.");
+            }
+
+            List<Long> ids = new ArrayList<>();
+            matches.forEach(match -> {
+                JsonNode id = match.path("match_id");
+                if (id.isIntegralNumber() && id.asLong() > 0 && !ids.contains(id.asLong())) {
+                    ids.add(id.asLong());
+                }
+            });
+            return ids.size() > limit ? ids.subList(0, limit) : ids;
+        } catch (OpenDotaClientException exception) {
+            throw exception;
+        } catch (Exception exception) {
+            throw new OpenDotaClientException(
+                    OpenDotaErrorCode.INVALID_PROVIDER_RESPONSE,
+                    "OpenDota recent matches response could not be parsed.",
+                    exception);
+        }
+    }
+
+    /**
+     * Asks OpenDota to parse a game's replay ({@code POST /request/{matchId}}). Parsing runs on OpenDota's side and
+     * takes minutes; the caller fetches the game again later. Valve keeps replays only for a limited time, so a
+     * request for an old game may never produce a parsed payload.
+     */
+    public void requestParse(long matchId) {
+        if (matchId <= 0) {
+            throw new OpenDotaClientException(OpenDotaErrorCode.MATCH_NOT_FOUND, "OpenDota match id must be positive.");
+        }
+
+        try {
+            restClient.post()
+                    .uri(uri("/request/{matchId}", matchId))
+                    .retrieve()
+                    .toBodilessEntity();
+        } catch (RestClientResponseException exception) {
+            throw mapResponseException(exception);
+        } catch (ResourceAccessException exception) {
+            OpenDotaErrorCode errorCode = timeout(exception)
+                    ? OpenDotaErrorCode.PROVIDER_TIMEOUT
+                    : OpenDotaErrorCode.PROVIDER_UNAVAILABLE;
+            throw new OpenDotaClientException(errorCode, messageFor(errorCode), exception);
+        } catch (RestClientException exception) {
+            throw new OpenDotaClientException(
+                    OpenDotaErrorCode.PROVIDER_UNAVAILABLE,
+                    messageFor(OpenDotaErrorCode.PROVIDER_UNAVAILABLE),
+                    exception);
         }
     }
 
@@ -357,6 +435,8 @@ public class OpenDotaClient {
                 nullableInt(match, "lobby_type"),
                 nullableInt(match, "radiant_score"),
                 nullableInt(match, "dire_score"),
+                nullableLong(match, "radiant_team_id"),
+                nullableLong(match, "dire_team_id"),
                 players,
                 match);
     }
@@ -391,6 +471,9 @@ public class OpenDotaClient {
             case RATE_LIMITED -> "OpenDota rate limit exceeded.";
             case MATCH_NOT_FOUND -> "OpenDota match was not found.";
             case INVALID_PROVIDER_RESPONSE -> "OpenDota response was invalid.";
+            case SIDE_RESOLUTION_FAILED -> "Could not tell which team played Radiant.";
+            case SIDE_CONFLICT -> "The game's teams do not match the linked match.";
+            case PROCESSING_ABANDONED -> "Processing stopped responding too many times.";
         };
     }
 

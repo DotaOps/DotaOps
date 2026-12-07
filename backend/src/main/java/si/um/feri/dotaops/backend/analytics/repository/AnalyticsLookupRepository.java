@@ -10,6 +10,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 
 import si.um.feri.dotaops.backend.analytics.domain.AnalyticsFilters;
+import si.um.feri.dotaops.backend.tournament.domain.PublicTournamentVisibility;
 
 @Repository
 public class AnalyticsLookupRepository {
@@ -123,11 +124,17 @@ public class AnalyticsLookupRepository {
         parameters.add(excludedProfileId != null);
         parameters.add(excludedProfileId);
         addNameParameters(parameters, normalizedQuery, queryPattern, exact);
+        // A free-text search also finds the players of a team by the team's name ("falcons").
+        String nameCondition = exact
+                ? playerNameCondition(true)
+                : "(" + playerNameCondition(false) + " or lower(coalesce(tm.name, '')) like ? escape '\\')";
+        if (!exact) {
+            parameters.add(queryPattern);
+        }
         parameters.addAll(queryParts.parameters());
         parameters.add(normalizedQuery);
         parameters.add(normalizedQuery);
         parameters.add(normalizedQuery);
-        parameters.add(startsWithPattern);
         parameters.add(startsWithPattern);
         parameters.add(startsWithPattern);
         parameters.add(limit);
@@ -156,7 +163,7 @@ public class AnalyticsLookupRepository {
                   and mp.profile_id is not null
                   and p.role = 'player'::public.dotaops_user_role
                   and (? = false or p.id <> ?)
-                  """ + "and " + playerNameCondition(exact) + "\n"
+                  """ + "and " + nameCondition + "\n"
                   + queryParts.sql() + """
                 group by p.id, p.display_name, p.nickname, p.avatar_url, p.opendota_account_id
                 order by
@@ -165,8 +172,7 @@ public class AnalyticsLookupRepository {
                       or lower(coalesce(p.nickname, '')) = ?
                       or coalesce(p.opendota_account_id::text, '') = ? then 0
                     when lower(coalesce(p.display_name, '')) like ? escape '\\'
-                      or lower(coalesce(p.nickname, '')) like ? escape '\\'
-                      or coalesce(p.opendota_account_id::text, '') like ? escape '\\' then 1
+                      or lower(coalesce(p.nickname, '')) like ? escape '\\' then 1
                     else 2
                   end,
                   analytics_games_count desc,
@@ -196,7 +202,6 @@ public class AnalyticsLookupRepository {
         parameters.add(normalizedQuery);
         parameters.add(normalizedQuery);
         parameters.add(normalizedQuery);
-        parameters.add(startsWithPattern);
         parameters.add(startsWithPattern);
         parameters.add(startsWithPattern);
         parameters.add(limit);
@@ -232,8 +237,7 @@ public class AnalyticsLookupRepository {
                       or lower(coalesce(p.nickname, '')) = ?
                       or coalesce(p.opendota_account_id::text, '') = ? then 0
                     when lower(coalesce(p.display_name, '')) like ? escape '\\'
-                      or lower(coalesce(p.nickname, '')) like ? escape '\\'
-                      or coalesce(p.opendota_account_id::text, '') like ? escape '\\' then 1
+                      or lower(coalesce(p.nickname, '')) like ? escape '\\' then 1
                     else 2
                   end,
                   analytics_games_count desc,
@@ -298,10 +302,17 @@ public class AnalyticsLookupRepository {
     }
 
     public boolean teamsShareActiveMembership(UUID currentProfileId, UUID firstProfileId, UUID secondProfileId) {
-        Boolean exists = jdbcTemplate.queryForObject(
+        return !findSharedActiveTeamIds(currentProfileId, firstProfileId, secondProfileId).isEmpty();
+    }
+
+    /**
+     * Teams in which the current profile and both compared profiles are all active PLAYER members.
+     * A teammate comparison may only use data from games played for one of these teams.
+     */
+    public List<UUID> findSharedActiveTeamIds(UUID currentProfileId, UUID firstProfileId, UUID secondProfileId) {
+        return jdbcTemplate.query(
                 """
-                select exists (
-                  select 1
+                  select t.id
                   from public.teams t
                   where t.disbanded_at is null
                     and exists (
@@ -334,14 +345,12 @@ public class AnalyticsLookupRepository {
                         and second_member.left_at is null
                         and second_profile.role = 'player'::public.dotaops_user_role
                     )
-                )
+                  order by t.id
                 """,
-                Boolean.class,
+                (resultSet, rowNumber) -> resultSet.getObject("id", UUID.class),
                 currentProfileId,
                 firstProfileId,
                 secondProfileId);
-
-        return Boolean.TRUE.equals(exists);
     }
 
     public boolean teamAppearsInManageableTournament(UUID teamId, UUID profileId, boolean admin) {
@@ -531,7 +540,7 @@ public class AnalyticsLookupRepository {
     }
 
     private String tournamentVisibilityCondition(boolean publicOnly) {
-        return publicOnly ? "t.is_public = true" : "true";
+        return publicOnly ? PublicTournamentVisibility.sqlCondition("t") : "true";
     }
 
     private String playerNameCondition(boolean exact) {
@@ -543,7 +552,7 @@ public class AnalyticsLookupRepository {
 
         return "(lower(coalesce(p.display_name, '')) like ? escape '\\' "
                 + "or lower(coalesce(p.nickname, '')) like ? escape '\\' "
-                + "or coalesce(p.opendota_account_id::text, '') like ? escape '\\')";
+                + "or coalesce(p.opendota_account_id::text, '') = ?)";
     }
 
     private void addNameParameters(
@@ -561,7 +570,8 @@ public class AnalyticsLookupRepository {
 
         parameters.add(queryPattern);
         parameters.add(queryPattern);
-        parameters.add(queryPattern);
+        // An account id matches only in full: a partial match would let anyone find a player's id digit by digit.
+        parameters.add(normalizedQuery);
     }
 
     private String escapedLikePattern(String value) {

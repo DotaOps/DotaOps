@@ -10,6 +10,8 @@ type ApiRequestInit = RequestInit & {
 };
 
 interface AuthenticatedGetOptions {
+  /** Cancels the request (for example when the filters change before it answers). */
+  signal?: AbortSignal;
   unwrap?: boolean;
 }
 
@@ -102,9 +104,26 @@ function debugAuthFailure(path: string, response: Response, accessToken: string)
   });
 }
 
+type ServerAccessTokenReader = () => Promise<string | null>;
+
+let serverAccessTokenReader: ServerAccessTokenReader | null = null;
+
+/** Called once by lib/server-session on the server; the reader resolves the token per request via cookies(). */
+export function registerServerAccessTokenReader(reader: ServerAccessTokenReader) {
+  serverAccessTokenReader = reader;
+}
+
 async function freshAccessToken() {
   if (typeof window === "undefined") {
-    throw new ApiRequestError("Login session expired. Please log in again.", 401);
+    // Server components: lib/server-session registers a reader for this request's auth cookies.
+    // api.ts can't import it directly because this module is also bundled for the browser.
+    const token = await serverAccessTokenReader?.();
+
+    if (!token) {
+      throw new ApiRequestError("Login session expired. Please log in again.", 401);
+    }
+
+    return token;
   }
 
   const { getSupabaseBrowserClient } = await import("@/lib/supabase");
@@ -125,6 +144,32 @@ async function freshAccessToken() {
   }
 
   return data.session.access_token;
+}
+
+type ServerVisitorHeadersReader = () => Promise<Record<string, string>>;
+
+let serverVisitorHeadersReader: ServerVisitorHeadersReader | null = null;
+
+/** Called once by lib/server-session on the server; the reader returns the visitor-address headers for this request. */
+export function registerServerVisitorHeadersReader(reader: ServerVisitorHeadersReader) {
+  serverVisitorHeadersReader = reader;
+}
+
+/**
+ * During server rendering, names the visitor for the backend, so its per-address limits on the public API count the
+ * visitor and not this server (see lib/server-session). In the browser the backend sees the visitor directly.
+ */
+async function visitorHeaders(): Promise<Record<string, string>> {
+  if (typeof window !== "undefined" || !serverVisitorHeadersReader) {
+    return {};
+  }
+
+  return serverVisitorHeadersReader();
+}
+
+/** The signed-in user's access token: the browser session, or the request's cookies on the server. */
+export function getAccessToken() {
+  return freshAccessToken();
 }
 
 async function resolveAccessToken(accessToken?: string) {
@@ -179,6 +224,7 @@ async function requestApi(path: string, init?: ApiRequestInit) {
     cache: init?.cache ?? "no-store",
     headers: {
       "Content-Type": "application/json",
+      ...(await visitorHeaders()),
       ...init?.headers
     },
     method: "GET"
@@ -267,6 +313,42 @@ export async function patchApiAuthenticated<T>(
   return unwrapBackendPayload(rawPayload) as T;
 }
 
+export async function putApiAuthenticated<T>(
+  path: string,
+  body: unknown,
+  accessToken?: string
+): Promise<T> {
+  const apiUrl = resolveApiUrl();
+
+  if (!apiUrl) {
+    throw new Error("Backend API URL is not configured.");
+  }
+
+  const resolvedToken = await resolveAccessToken(accessToken);
+  const response = await fetch(`${apiUrl}${path}`, {
+    body: JSON.stringify(body),
+    cache: "no-store",
+    credentials: "include",
+    headers: {
+      Authorization: `Bearer ${resolvedToken}`,
+      "Content-Type": "application/json"
+    },
+    method: "PUT"
+  });
+  const rawPayload = await readJson(response);
+
+  if (!response.ok) {
+    debugAuthFailure(path, response, resolvedToken);
+    throw new ApiRequestError(
+      apiErrorMessage(rawPayload) ?? "Authenticated backend request failed.",
+      response.status,
+      rawPayload
+    );
+  }
+
+  return unwrapBackendPayload(rawPayload) as T;
+}
+
 export async function getApiAuthenticated<T>(
   path: string,
   accessToken?: string,
@@ -286,7 +368,8 @@ export async function getApiAuthenticated<T>(
       Authorization: `Bearer ${resolvedToken}`,
       "Content-Type": "application/json"
     },
-    method: "GET"
+    method: "GET",
+    signal: options?.signal
   });
   const rawPayload = await readJson(response);
 

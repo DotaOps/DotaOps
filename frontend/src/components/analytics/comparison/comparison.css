@@ -1,0 +1,453 @@
+/*
+ * Compare V2: A and B keep one mark each everywhere (cards, table headers): A in the accent red, B in neutral white.
+ * A − B differences say who is ahead: green for A, red for B, as in the shared heroes table.
+ */
+
+.cmp-stack {
+  display: grid;
+  gap: 24px;
+  min-width: 0;
+}
+
+.cmp-stack > * {
+  min-width: 0;
+}
+
+.cmp-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+}
+
+.cmp-controls .ui-field {
+  flex: 1 1 200px;
+  min-width: 0;
+}
+
+.cmp-series {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 4px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.cmp-a .cmp-series,
+.cmp-series.cmp-a {
+  background: var(--ops-primary-soft);
+  color: var(--ops-primary);
+}
+
+.cmp-b .cmp-series,
+.cmp-series.cmp-b {
+  background: rgba(255, 255, 255, 0.1);
+  color: var(--ops-text);
+}
+
+.cmp-scope {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+}
+
+.cmp-sides {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.cmp-side {
+  display: grid;
+  gap: 8px;
+  border-top: 3px solid transparent;
+}
+
+.cmp-side.cmp-a {
+  border-top-color: var(--ops-primary);
+}
+
+.cmp-side.cmp-b {
+  border-top-color: rgba(240, 238, 238, 0.55);
+}
+
+.cmp-side-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.cmp-side-head strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cmp-side-sample {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.cmp-side p {
+  margin: 0;
+  font-size: 0.8125rem;
+}
+
+/* A | B | difference tables */
+.cmp-table th,
+.cmp-table td {
+  padding: 10px 14px;
+  white-space: nowrap;
+}
+
+.cmp-table thead .cmp-a {
+  box-shadow: inset 0 3px 0 var(--ops-primary);
+}
+
+.cmp-table thead .cmp-b {
+  box-shadow: inset 0 3px 0 rgba(240, 238, 238, 0.55);
+}
+
+.cmp-th {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.cmp-lead-a {
+  color: var(--ops-green);
+}
+
+.cmp-lead-b {
+  color: var(--ops-primary);
+}
+
+.cmp-stack > .cmp-delta-legend {
+  margin-top: -16px;
+}
+
+.cmp-cell-sub {
+  display: block;
+  color: var(--ops-muted);
+  font-size: 0.75rem;
+}
+
+.cmp-pools {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr));
+  gap: 16px;
+}
+
+.cmp-pools > * {
+  min-width: 0;
+}
+
+.cmp-pool-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 8px;
+  font-size: 0.9375rem;
+}
+
+.cmp-pool-title .ui-muted {
+  font-weight: 400;
+}
+
+.cmp-h2h {
+  display: grid;
+  gap: 4px;
+}
+
+@media (max-width: 860px) {
+  .cmp-sides {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Player pickers: one search per side, quick picks for you and your teammates, a swap button between them. */
+.cmp-slots {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: start;
+  gap: 16px;
+}
+
+.cmp-slot {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+
+.cmp-quick-picks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.cmp-chip {
+  border: 1px solid var(--ops-line-soft);
+  border-radius: 999px;
+  padding: 4px 12px;
+  background: transparent;
+  color: var(--ops-muted-strong);
+  font-size: 0.8rem;
+  cursor: pointer;
+}
+
+.cmp-chip:hover,
+.cmp-chip:focus-visible {
+  border-color: rgba(255, 255, 255, 0.3);
+  color: var(--ops-text);
+}
+
+.cmp-chip.is-active {
+  border-color: rgba(255, 84, 78, 0.5);
+  background: var(--ops-primary-soft);
+  color: var(--ops-text);
+}
+
+.cmp-swap {
+  display: inline-grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  margin-top: 26px;
+  border: 1px solid var(--ops-line-soft);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ops-muted-strong);
+  cursor: pointer;
+}
+
+.cmp-swap:hover:not(:disabled) {
+  border-color: rgba(255, 255, 255, 0.3);
+  color: var(--ops-text);
+}
+
+.cmp-swap:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.cmp-hint {
+  margin: 12px 0 0;
+}
+
+@media (max-width: 860px) {
+  .cmp-slots {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .cmp-swap {
+    margin-top: 0;
+    justify-self: center;
+    transform: rotate(90deg);
+  }
+}
+
+/* Comparison tables fit their panel: no fixed minimum width, so no sideways scrolling on a normal screen.
+   Long cells wrap instead; in a narrow panel the rows become cards (.an-stack in analytics.css). */
+.analytics-real-table.cmp-fit {
+  min-width: 0;
+}
+
+.analytics-real-table.cmp-fit th,
+.analytics-real-table.cmp-fit td {
+  padding: 11px 12px;
+}
+
+/* Shared heroes A − B: colored text only (deltaStyle: green = A better, red = B better), laid out like the A/B cells. */
+.cmp-equal-cols {
+  table-layout: fixed;
+}
+
+.cmp-delta-main {
+  color: var(--ops-text);
+  font-family: var(--font-geist-sans), Arial, sans-serif;
+  font-size: 0.92rem;
+  font-weight: 700;
+}
+
+.cmp-delta-line {
+  margin-top: 3px;
+  color: var(--ops-muted);
+  font-size: 0.72rem;
+}
+
+.analytics-real-table td .cmp-delta {
+  display: inline;
+  margin: 0;
+  color: var(--ops-muted);
+  font-size: inherit;
+  font-family: inherit;
+}
+
+.cmp-delta-legend {
+  margin: 8px 0 0;
+  color: var(--ops-muted);
+  font-size: 0.75rem;
+}
+
+.cmp-delta-key.is-a {
+  color: var(--ops-green);
+}
+
+.cmp-delta-key.is-b {
+  color: var(--ops-primary);
+}
+
+/* A shared match with a public game page: its Dota id is the link. */
+.cmp-game-link {
+  display: inline-block;
+  border-radius: 2px;
+  color: inherit;
+  text-decoration: none;
+}
+
+.cmp-game-link strong {
+  text-decoration: underline;
+  text-decoration-color: var(--ops-muted);
+  text-underline-offset: 3px;
+}
+
+.cmp-game-link:hover strong {
+  color: var(--ops-primary);
+  text-decoration-color: currentColor;
+}
+
+.cmp-game-link:focus-visible {
+  outline: 2px solid var(--ops-primary);
+  outline-offset: 2px;
+}
+
+/*
+ * Player vs player on the ui kit. The player search and the older tables inside it come from the global
+ * analytics-* styles (mono, uppercase, teal and yellow); here they take the flat look of the rest of the page.
+ */
+.cmp-panel {
+  gap: 16px;
+}
+
+.cmp-panel .cmp-hint {
+  margin: 0;
+}
+
+.cmp-warnings {
+  display: grid;
+  gap: 8px;
+}
+
+.cmp-panel .analytics-player-search label > span {
+  color: var(--ops-muted);
+  font-family: inherit;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  text-transform: none;
+}
+
+.cmp-panel .analytics-player-search-input {
+  border-radius: 6px;
+  background: var(--ops-surface-low);
+}
+
+.cmp-panel .analytics-player-search-input:focus-within {
+  border-color: rgba(255, 255, 255, 0.3);
+  box-shadow: none;
+}
+
+.cmp-panel .analytics-player-search-input input {
+  font-family: inherit;
+  font-size: 0.875rem;
+}
+
+.cmp-panel .analytics-player-selected,
+.cmp-panel .analytics-player-search-result {
+  border-radius: 6px;
+  background: var(--ops-surface-low);
+}
+
+.cmp-panel .analytics-player-search-result:hover,
+.cmp-panel .analytics-player-selected button:hover {
+  border-color: rgba(255, 255, 255, 0.24);
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.cmp-panel .analytics-player-search-result-ready,
+.cmp-panel .analytics-player-search-result-muted {
+  border-color: var(--ops-line-soft);
+}
+
+.cmp-panel .analytics-player-search-status {
+  font-family: inherit;
+  font-size: 0.75rem;
+  font-weight: 500;
+  text-transform: none;
+}
+
+.cmp-panel .analytics-player-search-result-ready .analytics-player-search-status {
+  border-color: rgba(110, 231, 168, 0.35);
+  color: var(--ops-green);
+}
+
+.cmp-panel .analytics-player-search-result-muted .analytics-player-search-status {
+  border-color: var(--ops-line-soft);
+  color: var(--ops-muted);
+}
+
+.cmp-panel .analytics-player-search-error {
+  color: #ffb4b0;
+}
+
+/* Older tables (hero pools, shared heroes, shared games): the ui-table look, without mono or uppercase. */
+.cmp-panel .analytics-real-table-wrap {
+  border-radius: 8px;
+  background: var(--ops-surface);
+}
+
+.cmp-panel .analytics-real-table th {
+  background: transparent;
+  color: var(--ops-muted);
+  font-family: inherit;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  text-transform: none;
+}
+
+.cmp-panel .analytics-real-table td {
+  font-family: inherit;
+  font-size: 0.875rem;
+}
+
+.cmp-panel .analytics-real-table td span {
+  font-family: inherit;
+}
+
+.cmp-panel .analytics-empty-block {
+  min-height: 0;
+  border: 1px solid var(--ops-line-soft);
+  border-radius: 8px;
+  background: var(--ops-surface);
+}
+
+.cmp-panel .analytics-empty-block .ops-label {
+  display: none;
+}
+
+.cmp-panel .analytics-empty-block strong {
+  font-size: 1rem;
+  text-transform: none;
+}
+
+.cmp-stack .an-note {
+  border-color: var(--ops-line-soft);
+}

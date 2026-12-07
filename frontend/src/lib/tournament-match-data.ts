@@ -4,6 +4,7 @@ import {
   patchApiAuthenticated,
   postApiAuthenticated
 } from "@/lib/api";
+import { tournamentTeamVisual } from "@/lib/tournament-team-ref";
 
 export type TournamentMatchStatus = "ready" | "scheduled" | "live" | "finished" | "cancelled" | string;
 
@@ -11,8 +12,12 @@ export interface MatchTeam {
   id: string | null;
   isBye: boolean;
   isTbd: boolean;
+  /** The team's logo; `null` when it has none (the view shows its initials). */
+  logoUrl: string | null;
   name: string;
   seedNumber: number | null;
+  /** The team's stats page slug; `null` for TBD and BYE and for a team without one. */
+  slug: string | null;
   sourceLabel: string | null;
 }
 
@@ -134,8 +139,10 @@ function emptyTeam(label = "TBD"): MatchTeam {
     id: null,
     isBye: label === "BYE",
     isTbd: label !== "BYE",
+    logoUrl: null,
     name: label,
     seedNumber: null,
+    slug: null,
     sourceLabel: null
   };
 }
@@ -151,6 +158,7 @@ function teamFromValue(value: unknown, fallbackName = "TBD"): MatchTeam {
     id: nullableText(value.id),
     isBye: false,
     isTbd: !nullableText(value.id),
+    ...tournamentTeamVisual(value),
     name,
     seedNumber: nullableNumber(value.seedNumber),
     sourceLabel: null
@@ -167,6 +175,7 @@ function teamFromFlat(value: Record<string, unknown>, side: "A" | "B"): MatchTea
     id,
     isBye: false,
     isTbd: !id,
+    ...tournamentTeamVisual(id ? teamRecord : null),
     name: name ?? "TBD",
     seedNumber: nullableNumber(teamRecord?.seedNumber),
     sourceLabel: null
@@ -229,8 +238,10 @@ function teamFromSlotOrFlat(value: Record<string, unknown>, side: "A" | "B", slo
     id: null,
     isBye: slot.isBye,
     isTbd: !slot.isBye,
+    logoUrl: null,
     name: slot.label,
     seedNumber: slot.seedNumber,
+    slug: null,
     sourceLabel: slot.sourceType === "winner" || slot.sourceType === "loser" ? slot.label : null
   };
 }

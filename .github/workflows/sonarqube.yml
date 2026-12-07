@@ -77,11 +77,12 @@ jobs:
       - name: Install frontend dependencies
         if: steps.sonar-config.outputs.configured == 'true'
         working-directory: frontend
-        run: npm ci
+        # The scan needs only the packages' sources and types, so no install scripts run.
+        run: npm ci --ignore-scripts
 
       - name: SonarQube scan
         if: steps.sonar-config.outputs.configured == 'true'
-        uses: SonarSource/sonarqube-scan-action@v7
+        uses: SonarSource/sonarqube-scan-action@c7ee0f9df90b7aa20e8dcf9695dcfe2e7da5b4f2 # v7.2.1
         env:
           SONAR_TOKEN: ${{ env.SONAR_TOKEN }}
           SONAR_HOST_URL: ${{ env.SONAR_HOST_URL }}

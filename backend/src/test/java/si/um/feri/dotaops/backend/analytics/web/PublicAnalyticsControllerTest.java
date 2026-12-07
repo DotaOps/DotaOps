@@ -72,6 +72,26 @@ class PublicAnalyticsControllerTest {
     }
 
     @Test
+    void conflictingCamelAndSnakeCaseFiltersAreRejected() throws Exception {
+        mockMvc.perform(get("/api/public/analytics/players")
+                        .queryParam("tournamentId", TOURNAMENT_ID.toString())
+                        .queryParam("tournament_id", HERO_ID.toString()))
+                .andExpect(status().isBadRequest());
+
+        Mockito.verifyNoInteractions(analyticsQueryService);
+    }
+
+    @Test
+    void emptyTimeWindowIsRejected() throws Exception {
+        mockMvc.perform(get("/api/public/analytics/players")
+                        .queryParam("from", "2026-11-01T00:00:00Z")
+                        .queryParam("to", "2026-11-01T00:00:00Z"))
+                .andExpect(status().isBadRequest());
+
+        Mockito.verifyNoInteractions(analyticsQueryService);
+    }
+
+    @Test
     void playerMetricsWorkWithoutJwtAndSupportSnakeCaseFilters() throws Exception {
         when(analyticsQueryService.playerMetrics(any())).thenReturn(List.of(playerMetrics()));
 

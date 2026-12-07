@@ -18,9 +18,13 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import si.um.feri.dotaops.backend.analytics.domain.AnalyticsFilters;
+import si.um.feri.dotaops.backend.analytics.domain.ComparisonSideCoverage;
+import si.um.feri.dotaops.backend.analytics.repository.AnalyticsComparisonRepository;
 import si.um.feri.dotaops.backend.analytics.repository.AnalyticsLookupRepository;
 import si.um.feri.dotaops.backend.analytics.web.AnalyticsComparisonFiltersResponse;
-import si.um.feri.dotaops.backend.analytics.web.HeroMetricsResponse;
+import si.um.feri.dotaops.backend.analytics.web.ComparisonScopeResponse;
+import si.um.feri.dotaops.backend.analytics.web.ComparisonSideResponse;
+import si.um.feri.dotaops.backend.analytics.web.ComparisonSummaryResponse;
 import si.um.feri.dotaops.backend.analytics.web.PlayerComparisonCandidateResponse;
 import si.um.feri.dotaops.backend.analytics.web.PlayerComparisonHeadlineResponse;
 import si.um.feri.dotaops.backend.analytics.web.PlayerComparisonHeroDeltaResponse;
@@ -35,12 +39,16 @@ import si.um.feri.dotaops.backend.analytics.web.PlayerComparisonWarningResponse;
 import si.um.feri.dotaops.backend.analytics.web.PlayerHeroPerformanceResponse;
 import si.um.feri.dotaops.backend.analytics.web.PlayerMetricsResponse;
 import si.um.feri.dotaops.backend.analytics.web.TeamComparisonResponse;
+import si.um.feri.dotaops.backend.analytics.web.TeamHeroComparisonResponse;
+import si.um.feri.dotaops.backend.analytics.web.TeamHeroDeltaResponse;
+import si.um.feri.dotaops.backend.analytics.web.TeamHeroMetricsResponse;
+import si.um.feri.dotaops.backend.analytics.web.TeamMetricsDeltaResponse;
 import si.um.feri.dotaops.backend.analytics.web.TeamMetricsResponse;
 import si.um.feri.dotaops.backend.auth.domain.AuthenticatedActor;
 import si.um.feri.dotaops.backend.auth.domain.ProfileRole;
 import si.um.feri.dotaops.backend.auth.service.CurrentUserProvider;
 import si.um.feri.dotaops.backend.common.error.BadRequestException;
-import si.um.feri.dotaops.backend.tournament.repository.TournamentRepository;
+import si.um.feri.dotaops.backend.common.error.ResourceNotFoundException;
 
 @Service
 public class AnalyticsComparisonService {
@@ -51,23 +59,30 @@ public class AnalyticsComparisonService {
     private static final int MAX_PLAYER_SEARCH_LIMIT = 20;
     private static final int MIN_PLAYER_COMPARISON_SAMPLE_SIZE = 5;
     private static final int MIN_SHARED_HERO_SAMPLE_SIZE = 3;
+    private static final int MIN_TEAM_COMPARISON_SAMPLE_SIZE = 5;
+    private static final int MAX_HERO_POOL_SIZE = 100;
+    private static final String SERIES_A = "A";
+    private static final String SERIES_B = "B";
+    private static final String SCOPE_ADMIN = "ADMIN";
+    private static final String SCOPE_SHARED_TEAM = "SHARED_TEAM";
+    private static final String SCOPE_PUBLIC = "PUBLIC";
     private static final Pattern OPENDOTA_PLAYER_URL_PATTERN =
             Pattern.compile("(?i)opendota\\.com/players/(\\d+)");
 
     private final AnalyticsQueryService analyticsQueryService;
+    private final AnalyticsComparisonRepository comparisonRepository;
     private final AnalyticsLookupRepository lookupRepository;
-    private final TournamentRepository tournamentRepository;
     private final CurrentUserProvider currentUserProvider;
 
     public AnalyticsComparisonService(
             AnalyticsQueryService analyticsQueryService,
+            AnalyticsComparisonRepository comparisonRepository,
             AnalyticsLookupRepository lookupRepository,
-            TournamentRepository tournamentRepository,
             CurrentUserProvider currentUserProvider
     ) {
         this.analyticsQueryService = analyticsQueryService;
+        this.comparisonRepository = comparisonRepository;
         this.lookupRepository = lookupRepository;
-        this.tournamentRepository = tournamentRepository;
         this.currentUserProvider = currentUserProvider;
     }
 
@@ -76,32 +91,57 @@ public class AnalyticsComparisonService {
         if (teamAId.equals(teamBId)) {
             throw new BadRequestException("Team comparison requires two different teams.");
         }
+        if (requestedFilters.profileId() != null || requestedFilters.teamId() != null) {
+            // Analytics contract 8 and 13: both teams share the tournament, time and hero filters only.
+            throw new BadRequestException("Team comparison accepts only tournamentId, heroId, from and to filters.");
+        }
 
         AuthenticatedActor actor = currentUserProvider.requireActor();
-        ComparisonAccess access = teamComparisonAccess(actor, teamAId, teamBId, requestedFilters);
+        ComparisonAccess access = teamComparisonAccess(actor, teamAId, teamBId);
         AnalyticsFilters filters = new AnalyticsFilters(
                 requestedFilters.tournamentId(),
                 null,
-                requestedFilters.profileId(),
+                null,
                 requestedFilters.heroId(),
                 requestedFilters.from(),
                 requestedFilters.to(),
                 requestedFilters.limit());
+
+        ComparisonSideCoverage coverageA = comparisonRepository.findTeamCoverage(teamAId, filters, access.publicOnly())
+                .orElseThrow(() -> new ResourceNotFoundException("Team", "teamId", teamAId));
+        ComparisonSideCoverage coverageB = comparisonRepository.findTeamCoverage(teamBId, filters, access.publicOnly())
+                .orElseThrow(() -> new ResourceNotFoundException("Team", "teamId", teamBId));
+        ComparisonSummaryResponse summary = ComparisonSummaryResponse.of(
+                access.scopeResponse(filters),
+                ComparisonSideResponse.from(SERIES_A, coverageA, MIN_TEAM_COMPARISON_SAMPLE_SIZE),
+                ComparisonSideResponse.from(SERIES_B, coverageB, MIN_TEAM_COMPARISON_SAMPLE_SIZE));
 
         TeamMetricsResponse teamA = analyticsQueryService.teamAggregateMetrics(teamAId, filters, access.publicOnly())
                 .orElse(null);
         TeamMetricsResponse teamB = analyticsQueryService.teamAggregateMetrics(teamBId, filters, access.publicOnly())
                 .orElse(null);
 
+        List<TeamHeroMetricsResponse> heroes = safeList(comparisonRepository
+                .findTeamHeroMetrics(teamAId, teamBId, filters, access.publicOnly()))
+                .stream()
+                .map(TeamHeroMetricsResponse::from)
+                .toList();
+        List<TeamHeroMetricsResponse> teamAHeroes = heroesOf(heroes, teamAId);
+        List<TeamHeroMetricsResponse> teamBHeroes = heroesOf(heroes, teamBId);
+
         return new TeamComparisonResponse(
                 teamAId,
                 teamBId,
                 AnalyticsComparisonFiltersResponse.from(filters, access.scope()),
+                summary,
                 teamA,
                 teamB,
                 Stream.of(teamA, teamB).filter(Objects::nonNull).toList(),
-                analyticsQueryService.heroMetricsForTeams(teamAId, teamBId, filters, access.publicOnly()),
-                analyticsQueryService.recentMatchesForTeams(teamAId, teamBId, filters, access.publicOnly()));
+                teamDelta(teamA, teamB),
+                teamAHeroes.stream().limit(filters.limit()).toList(),
+                teamBHeroes.stream().limit(filters.limit()).toList(),
+                teamHeroComparisons(teamAHeroes, teamBHeroes, filters.limit()),
+                safeList(analyticsQueryService.recentMatchesForTeams(teamAId, teamBId, filters, access.publicOnly())));
     }
 
     @Transactional(readOnly = true)
@@ -118,12 +158,23 @@ public class AnalyticsComparisonService {
         ComparisonAccess access = playerComparisonAccess(actor, profileAId, profileBId, requestedFilters);
         AnalyticsFilters filters = new AnalyticsFilters(
                 requestedFilters.tournamentId(),
-                requestedFilters.teamId(),
+                access.scopedTeamId() != null ? access.scopedTeamId() : requestedFilters.teamId(),
                 null,
                 requestedFilters.heroId(),
                 requestedFilters.from(),
                 requestedFilters.to(),
                 requestedFilters.limit());
+
+        ComparisonSideCoverage coverageA = comparisonRepository
+                .findPlayerCoverage(profileAId, filters, access.publicOnly())
+                .orElseThrow(() -> new ResourceNotFoundException("Profile", "profileId", profileAId));
+        ComparisonSideCoverage coverageB = comparisonRepository
+                .findPlayerCoverage(profileBId, filters, access.publicOnly())
+                .orElseThrow(() -> new ResourceNotFoundException("Profile", "profileId", profileBId));
+        ComparisonSummaryResponse summary = ComparisonSummaryResponse.of(
+                access.scopeResponse(filters),
+                ComparisonSideResponse.from(SERIES_A, coverageA, MIN_PLAYER_COMPARISON_SAMPLE_SIZE),
+                ComparisonSideResponse.from(SERIES_B, coverageB, MIN_PLAYER_COMPARISON_SAMPLE_SIZE));
 
         PlayerMetricsResponse playerA = analyticsQueryService
                 .playerAggregateMetrics(profileAId, filters, access.publicOnly())
@@ -133,38 +184,31 @@ public class AnalyticsComparisonService {
                 .orElse(null);
         PlayerComparisonMetricResponse headlineA = headlineMetrics(profileAId, filters, access.publicOnly());
         PlayerComparisonMetricResponse headlineB = headlineMetrics(profileBId, filters, access.publicOnly());
-        List<HeroMetricsResponse> heroA = heroPerformance(profileAId, filters, access.publicOnly());
-        List<HeroMetricsResponse> heroB = heroPerformance(profileBId, filters, access.publicOnly());
-        List<PlayerHeroPerformanceResponse> heroDetailsA = playerHeroDetails(profileAId, filters, access.publicOnly());
-        List<PlayerHeroPerformanceResponse> heroDetailsB = playerHeroDetails(profileBId, filters, access.publicOnly());
+        // The shared-hero table needs each player's whole hero pool, not just the top rows.
+        AnalyticsFilters heroPoolFilters = filters.withLimit(MAX_HERO_POOL_SIZE);
+        List<PlayerHeroPerformanceResponse> heroDetailsA = playerHeroDetails(
+                profileAId, heroPoolFilters, access.publicOnly());
+        List<PlayerHeroPerformanceResponse> heroDetailsB = playerHeroDetails(
+                profileBId, heroPoolFilters, access.publicOnly());
         List<PlayerComparisonSharedHeroResponse> sharedHeroComparisons = sharedHeroComparisons(
                 profileAId,
                 profileBId,
                 heroDetailsA,
-                heroDetailsB);
+                heroDetailsB).stream().limit(filters.limit()).toList();
         List<PlayerComparisonMatchResponse> enrichedMatchHistory = safeList(analyticsQueryService
                 .playerComparisonMatches(profileAId, profileBId, filters, access.publicOnly()));
         List<PlayerComparisonWarningResponse> warnings = comparisonWarnings(
-                profileAId,
-                profileBId,
-                headlineA,
-                headlineB,
+                summary,
                 sharedHeroComparisons);
 
         return new PlayerComparisonResponse(
                 profileAId,
                 profileBId,
                 AnalyticsComparisonFiltersResponse.from(filters, access.scope()),
+                summary,
                 playerA,
                 playerB,
                 Stream.of(playerA, playerB).filter(Objects::nonNull).toList(),
-                heroA,
-                heroB,
-                safeList(analyticsQueryService.sharedHeroesForPlayers(
-                        profileAId,
-                        profileBId,
-                        filters,
-                        access.publicOnly())),
                 safeList(analyticsQueryService.recentMatchesForPlayers(
                         profileAId,
                         profileBId,
@@ -174,8 +218,8 @@ public class AnalyticsComparisonService {
                         headlineA,
                         headlineB,
                         headlineDelta(headlineA, headlineB)),
-                heroDetailsA,
-                heroDetailsB,
+                heroDetailsA.stream().limit(filters.limit()).toList(),
+                heroDetailsB.stream().limit(filters.limit()).toList(),
                 sharedHeroComparisons,
                 enrichedMatchHistory,
                 warnings);
@@ -209,13 +253,6 @@ public class AnalyticsComparisonService {
                 responses);
     }
 
-    private List<HeroMetricsResponse> heroPerformance(UUID profileId, AnalyticsFilters filters, boolean publicOnly) {
-        AnalyticsFilters scopedFilters = filters.withProfileId(profileId);
-        return safeList(publicOnly
-                ? analyticsQueryService.heroMetrics(scopedFilters)
-                : analyticsQueryService.protectedHeroMetrics(scopedFilters));
-    }
-
     private PlayerComparisonMetricResponse headlineMetrics(
             UUID profileId,
             AnalyticsFilters filters,
@@ -232,6 +269,70 @@ public class AnalyticsComparisonService {
             boolean publicOnly
     ) {
         return safeList(analyticsQueryService.playerHeroPerformance(profileId, filters, publicOnly));
+    }
+
+    private List<TeamHeroMetricsResponse> heroesOf(List<TeamHeroMetricsResponse> heroes, UUID teamId) {
+        return heroes.stream().filter(hero -> teamId.equals(hero.teamId())).toList();
+    }
+
+    private List<TeamHeroComparisonResponse> teamHeroComparisons(
+            List<TeamHeroMetricsResponse> teamAHeroes,
+            List<TeamHeroMetricsResponse> teamBHeroes,
+            int limit
+    ) {
+        Map<UUID, TeamHeroMetricsResponse> teamBByHero = teamBHeroes.stream()
+                .collect(LinkedHashMap::new, (map, hero) -> map.putIfAbsent(hero.heroId(), hero), Map::putAll);
+
+        return teamAHeroes.stream()
+                .filter(heroA -> teamBByHero.containsKey(heroA.heroId()))
+                .map(heroA -> teamHeroComparison(heroA, teamBByHero.get(heroA.heroId())))
+                .sorted(Comparator
+                        .comparingInt((TeamHeroComparisonResponse hero) -> Math.min(
+                                hero.teamA().gamesPlayed(), hero.teamB().gamesPlayed()))
+                        .thenComparingInt(hero -> hero.teamA().gamesPlayed() + hero.teamB().gamesPlayed())
+                        .reversed())
+                .limit(limit)
+                .toList();
+    }
+
+    private TeamHeroComparisonResponse teamHeroComparison(TeamHeroMetricsResponse heroA, TeamHeroMetricsResponse heroB) {
+        return new TeamHeroComparisonResponse(
+                heroA.heroId(),
+                heroA.dotaHeroId() != null ? heroA.dotaHeroId() : heroB.dotaHeroId(),
+                firstNonBlank(heroA.localizedName(), heroA.name()),
+                heroA.iconUrl() != null ? heroA.iconUrl() : heroB.iconUrl(),
+                heroA,
+                heroB,
+                new TeamHeroDeltaResponse(
+                        heroA.gamesPlayed() - heroB.gamesPlayed(),
+                        delta(heroA.winRate(), heroB.winRate()),
+                        delta(heroA.pickRate(), heroB.pickRate()),
+                        delta(heroA.kda(), heroB.kda()),
+                        delta(heroA.avgDeaths(), heroB.avgDeaths()),
+                        delta(heroA.avgGpm(), heroB.avgGpm()),
+                        delta(heroA.avgXpm(), heroB.avgXpm()),
+                        delta(heroA.avgHeroDamage(), heroB.avgHeroDamage())),
+                Math.min(heroA.gamesPlayed(), heroB.gamesPlayed()) >= MIN_SHARED_HERO_SAMPLE_SIZE,
+                MIN_SHARED_HERO_SAMPLE_SIZE);
+    }
+
+    private TeamMetricsDeltaResponse teamDelta(TeamMetricsResponse teamA, TeamMetricsResponse teamB) {
+        if (teamA == null || teamB == null) {
+            return null;
+        }
+
+        return new TeamMetricsDeltaResponse(
+                teamA.gamesPlayed() - teamB.gamesPlayed(),
+                teamA.wins() - teamB.wins(),
+                teamA.losses() - teamB.losses(),
+                delta(teamA.winRate(), teamB.winRate()),
+                delta(teamA.avgKda(), teamB.avgKda()),
+                delta(teamA.avgKills(), teamB.avgKills()),
+                delta(teamA.avgDeaths(), teamB.avgDeaths()),
+                delta(teamA.avgAssists(), teamB.avgAssists()),
+                delta(teamA.avgGpm(), teamB.avgGpm()),
+                delta(teamA.avgXpm(), teamB.avgXpm()),
+                delta(teamA.avgHeroDamage(), teamB.avgHeroDamage()));
     }
 
     private List<PlayerComparisonSharedHeroResponse> sharedHeroComparisons(
@@ -270,7 +371,8 @@ public class AnalyticsComparisonService {
                 firstNonBlank(heroA.heroName(), heroB.heroName()),
                 profileAStats,
                 profileBStats,
-                heroDelta(profileAStats, profileBStats));
+                heroDelta(profileAStats, profileBStats),
+                firstNonBlank(heroA.iconUrl(), heroB.iconUrl()));
     }
 
     private int sharedHeroSampleSize(PlayerComparisonSharedHeroResponse hero) {
@@ -338,15 +440,12 @@ public class AnalyticsComparisonService {
     }
 
     private List<PlayerComparisonWarningResponse> comparisonWarnings(
-            UUID profileAId,
-            UUID profileBId,
-            PlayerComparisonMetricResponse headlineA,
-            PlayerComparisonMetricResponse headlineB,
+            ComparisonSummaryResponse summary,
             List<PlayerComparisonSharedHeroResponse> sharedHeroComparisons
     ) {
         List<PlayerComparisonWarningResponse> warnings = new ArrayList<>();
-        addPlayerSampleWarning(warnings, profileAId, headlineA);
-        addPlayerSampleWarning(warnings, profileBId, headlineB);
+        addPlayerSampleWarning(warnings, summary.sideA());
+        addPlayerSampleWarning(warnings, summary.sideB());
 
         if (sharedHeroComparisons.isEmpty()) {
             warnings.add(new PlayerComparisonWarningResponse(
@@ -381,31 +480,29 @@ public class AnalyticsComparisonService {
 
     private void addPlayerSampleWarning(
             List<PlayerComparisonWarningResponse> warnings,
-            UUID profileId,
-            PlayerComparisonMetricResponse headline
+            ComparisonSideResponse side
     ) {
-        int sampleSize = headline == null ? 0 : headline.gamesPlayed();
-        if (sampleSize >= MIN_PLAYER_COMPARISON_SAMPLE_SIZE) {
+        if (side.eligibleGames() >= side.minimumGames()) {
             return;
         }
 
         warnings.add(new PlayerComparisonWarningResponse(
                 "LOW_PLAYER_SAMPLE",
                 "WARNING",
-                "Headline comparison for this player has a small sample.",
-                profileId,
+                side.name() + " has a small sample in this scope.",
+                side.id(),
                 null,
                 "headline",
-                sampleSize,
-                MIN_PLAYER_COMPARISON_SAMPLE_SIZE));
+                side.eligibleGames(),
+                side.minimumGames()));
     }
 
+    /** A minus B, or null when either side has no value: a missing value is never treated as zero. */
     private BigDecimal delta(BigDecimal profileAValue, BigDecimal profileBValue) {
-        return zero(profileAValue).subtract(zero(profileBValue));
-    }
-
-    private BigDecimal zero(BigDecimal value) {
-        return value == null ? BigDecimal.ZERO : value;
+        if (profileAValue == null || profileBValue == null) {
+            return null;
+        }
+        return profileAValue.subtract(profileBValue);
     }
 
     private String firstNonBlank(String first, String second) {
@@ -419,19 +516,10 @@ public class AnalyticsComparisonService {
         return values == null ? List.of() : values;
     }
 
-    private ComparisonAccess teamComparisonAccess(
-            AuthenticatedActor actor,
-            UUID teamAId,
-            UUID teamBId,
-            AnalyticsFilters filters
-    ) {
+    private ComparisonAccess teamComparisonAccess(AuthenticatedActor actor, UUID teamAId, UUID teamBId) {
         UUID profileId = actor.requireProfileId();
         if (actor.isAdmin()) {
-            return ComparisonAccess.protectedScope();
-        }
-        if (actor.role() == ProfileRole.ORGANIZER) {
-            requireOrganizerTournamentScope(actor, filters.tournamentId());
-            return ComparisonAccess.protectedScope();
+            return ComparisonAccess.adminScope();
         }
         if (actor.role() == ProfileRole.PLAYER
                 && (lookupRepository.isActiveTeamMember(teamAId, profileId)
@@ -450,22 +538,37 @@ public class AnalyticsComparisonService {
     ) {
         UUID profileId = actor.requireProfileId();
         if (actor.isAdmin()) {
-            return ComparisonAccess.protectedScope();
+            return ComparisonAccess.adminScope();
         }
-        if (actor.role() == ProfileRole.ORGANIZER) {
-            requireOrganizerTournamentScope(actor, filters.tournamentId());
-            return ComparisonAccess.protectedScope();
+        if (actor.role() == ProfileRole.PLAYER) {
+            Optional<UUID> sharedTeam = sharedTeamScope(
+                    lookupRepository.findSharedActiveTeamIds(profileId, profileAId, profileBId),
+                    filters.teamId());
+            if (sharedTeam.isPresent()) {
+                // Teammates may see protected data only from games played for the shared team,
+                // never their wider private history (security model 9.4, analytics contract 7).
+                return ComparisonAccess.teamScope(sharedTeam.get());
+            }
         }
-        if (actor.role() == ProfileRole.PLAYER
-                && lookupRepository.teamsShareActiveMembership(profileId, profileAId, profileBId)) {
-            return ComparisonAccess.protectedScope();
-        }
-        if (actor.role() == ProfileRole.PLAYER
-                && (profileId.equals(profileAId) || profileId.equals(profileBId))) {
+        if (actor.role() == ProfileRole.PLAYER) {
+            // Any two players over public tournament games only: the same figures the public analytics pages show
+            // (security model 9.4, amended 6 December 2026).
             return ComparisonAccess.publicScope();
         }
 
         throw new AccessDeniedException("You cannot compare these players.");
+    }
+
+    private Optional<UUID> sharedTeamScope(List<UUID> sharedTeamIds, UUID requestedTeamId) {
+        List<UUID> teams = safeList(sharedTeamIds);
+        if (requestedTeamId != null) {
+            return teams.contains(requestedTeamId) ? Optional.of(requestedTeamId) : Optional.empty();
+        }
+        if (teams.size() > 1) {
+            throw new BadRequestException("These players share more than one team; choose a teamId.");
+        }
+
+        return teams.stream().findFirst();
     }
 
     private CandidateSearch playerCandidateSearch(AuthenticatedActor actor, AnalyticsFilters requestedFilters) {
@@ -480,17 +583,6 @@ public class AnalyticsComparisonService {
                 requestedFilters.limit());
 
         if (actor.isAdmin()) {
-            return (query, exact, limit) -> lookupRepository.findAnalyzedPlayerComparisonCandidates(
-                    null,
-                    query,
-                    filters,
-                    false,
-                    exact,
-                    limit);
-        }
-
-        if (actor.role() == ProfileRole.ORGANIZER) {
-            requireOrganizerTournamentScope(actor, filters.tournamentId());
             return (query, exact, limit) -> lookupRepository.findAnalyzedPlayerComparisonCandidates(
                     null,
                     query,
@@ -537,28 +629,36 @@ public class AnalyticsComparisonService {
         return normalized;
     }
 
-    private void requireOrganizerTournamentScope(AuthenticatedActor actor, UUID tournamentId) {
-        if (tournamentId == null) {
-            throw new BadRequestException("Organizer comparisons require tournamentId.");
-        }
-        if (!tournamentRepository.canManage(tournamentId, actor.requireProfileId(), actor.isAdmin())) {
-            throw new AccessDeniedException("Only tournament organizers can compare private tournament analytics.");
-        }
-    }
-
     @FunctionalInterface
     private interface CandidateSearch {
         List<AnalyticsLookupRepository.PlayerComparisonCandidate> find(String query, boolean exact, int limit);
     }
 
-    private record ComparisonAccess(String scope, boolean publicOnly) {
+    /**
+     * The server-derived scope both sides are read from. {@code scope} keeps the V1 access label
+     * ("protected"/"public"); {@code kind} names the dataset.
+     */
+    private record ComparisonAccess(String kind, String scope, boolean publicOnly, UUID scopedTeamId) {
 
-        static ComparisonAccess protectedScope() {
-            return new ComparisonAccess(ACCESS_SCOPE_PROTECTED, false);
+        static ComparisonAccess adminScope() {
+            return new ComparisonAccess(SCOPE_ADMIN, ACCESS_SCOPE_PROTECTED, false, null);
+        }
+
+        static ComparisonAccess teamScope(UUID teamId) {
+            return new ComparisonAccess(SCOPE_SHARED_TEAM, ACCESS_SCOPE_PROTECTED, false, teamId);
         }
 
         static ComparisonAccess publicScope() {
-            return new ComparisonAccess(ACCESS_SCOPE_PUBLIC, true);
+            return new ComparisonAccess(SCOPE_PUBLIC, ACCESS_SCOPE_PUBLIC, true, null);
+        }
+
+        ComparisonScopeResponse scopeResponse(AnalyticsFilters filters) {
+            String description = switch (kind) {
+                case SCOPE_ADMIN -> "All tournament games (admin).";
+                case SCOPE_SHARED_TEAM -> "Only games played for your shared team.";
+                default -> "Public tournament games only.";
+            };
+            return new ComparisonScopeResponse(kind, scope, filters.teamId(), filters.tournamentId(), description);
         }
     }
 }

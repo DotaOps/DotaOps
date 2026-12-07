@@ -4,6 +4,7 @@ import java.time.Instant;
 import java.nio.charset.StandardCharsets;
 import java.net.URI;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -125,6 +126,21 @@ class SecurityConfigTest {
         mockMvc.perform(get("/api/public/analytics/security-test"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.result").value("public analytics"));
+    }
+
+    @Test
+    void publicStatsEndpointWorksWithoutJwt() throws Exception {
+        mockMvc.perform(get("/api/public/stats/security-test"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.result").value("public stats"));
+    }
+
+    @Test
+    void publicGameEndpointWorksWithoutJwt() throws Exception {
+        // The list path itself is covered by PublicGamesIntegrationTest, which calls it without a JWT.
+        mockMvc.perform(get("/api/public/games/security-test"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.result").value("public game"));
     }
 
     @Test
@@ -287,6 +303,30 @@ class SecurityConfigTest {
     }
 
     @Test
+    void ownMatchImportsArePlayerOnly() throws Exception {
+        mockMvc.perform(post("/api/me/match-imports/recent")
+                        .header("Authorization", bearerToken(ORGANIZER_AUTH_USER_ID)))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("FORBIDDEN"));
+        mockMvc.perform(get("/api/me/match-imports")
+                        .header("Authorization", bearerToken(ADMIN_AUTH_USER_ID)))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("FORBIDDEN"));
+    }
+
+    @Test
+    void personalSnapshotAndFormArePlayerOnly() throws Exception {
+        mockMvc.perform(get("/api/me/analytics/snapshot")
+                        .header("Authorization", bearerToken(ORGANIZER_AUTH_USER_ID)))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("FORBIDDEN"));
+        mockMvc.perform(get("/api/me/analytics/form")
+                        .header("Authorization", bearerToken(ADMIN_AUTH_USER_ID)))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("FORBIDDEN"));
+    }
+
+    @Test
     void organizerCannotUsePlayerProgressAnalyticsEndpoint() throws Exception {
         mockMvc.perform(get("/api/me/analytics/progress")
                         .header("Authorization", bearerToken(ORGANIZER_AUTH_USER_ID)))
@@ -324,6 +364,24 @@ class SecurityConfigTest {
                         .header("Authorization", bearerToken(PLAYER_AUTH_USER_ID)))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.code").value("FORBIDDEN"));
+    }
+
+    @Test
+    void organizerCannotUseAnyAnalyticsEndpoint() throws Exception {
+        // Organizers run tournaments and get no analytics (6 December 2026); players and admins keep their routes.
+        String id = "77777777-7777-4777-8777-777777777777";
+        for (String path : List.of(
+                "/api/organizer/analytics",
+                "/api/organizer/tournaments/" + id + "/analytics",
+                "/api/teams/" + id + "/analytics",
+                "/api/teams/" + id + "/benchmarks",
+                "/api/analytics/compare/teams",
+                "/api/analytics/compare/players",
+                "/api/analytics/compare/players/candidates")) {
+            mockMvc.perform(get(path).header("Authorization", bearerToken(ORGANIZER_AUTH_USER_ID)))
+                    .andExpect(status().isForbidden())
+                    .andExpect(jsonPath("$.code").value("FORBIDDEN"));
+        }
     }
 
     @Test
@@ -487,6 +545,16 @@ class SecurityConfigTest {
         @GetMapping("/api/public/analytics/security-test")
         Map<String, String> publicAnalytics() {
             return Map.of("result", "public analytics");
+        }
+
+        @GetMapping("/api/public/stats/security-test")
+        Map<String, String> publicStats() {
+            return Map.of("result", "public stats");
+        }
+
+        @GetMapping("/api/public/games/security-test")
+        Map<String, String> publicGame() {
+            return Map.of("result", "public game");
         }
     }
 
