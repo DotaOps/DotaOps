@@ -1,5 +1,6 @@
 package si.um.feri.dotaops.backend.opendota.service;
 
+import java.time.Duration;
 import java.util.HashSet;
 import java.util.Optional;
 import java.util.Set;
@@ -112,7 +113,7 @@ public class MatchImportProcessor {
 
         int processed = 0;
         while (processed < maxImports) {
-            Optional<ClaimedMatchImport> claimed = matchImportRepository.claimNext(properties.lease());
+            Optional<ClaimedMatchImport> claimed = matchImportRepository.claimNext(properties.lease(), properties.maxAttempts());
             if (claimed.isEmpty()) {
                 break;
             }
@@ -138,7 +139,7 @@ public class MatchImportProcessor {
         try {
             fetched = payloadSource.fetch(dotaMatchId);
         } catch (OpenDotaClientException exception) {
-            return failOrRetry(claimed, exception.errorCode(), exception.getMessage());
+            return failOrRetry(claimed, exception);
         }
 
         ParseStep parseStep = parseStep(claimed, dotaMatchId, fetched);
@@ -294,17 +295,20 @@ public class MatchImportProcessor {
         }
     }
 
-    private Optional<MatchImport> failOrRetry(ClaimedMatchImport claimed, OpenDotaErrorCode errorCode, String message) {
+    private Optional<MatchImport> failOrRetry(ClaimedMatchImport claimed, OpenDotaClientException failure) {
+        OpenDotaErrorCode errorCode = failure.errorCode();
         if (errorCode != null && errorCode.retryable() && claimed.attemptCount() < properties.maxAttempts()) {
+            Duration backoff = properties.retryDelay(claimed.attemptCount());
+            Duration delay = failure.retryAfter().compareTo(backoff) > 0 ? failure.retryAfter() : backoff;
             return matchImportRepository.retryClaimLater(
                     claimed.id(),
                     claimed.claimToken(),
                     errorCode,
-                    message,
-                    properties.retryDelay(claimed.attemptCount()));
+                    failure.getMessage(),
+                    delay);
         }
 
-        return matchImportRepository.failClaim(claimed.id(), claimed.claimToken(), errorCode, message);
+        return matchImportRepository.failClaim(claimed.id(), claimed.claimToken(), errorCode, failure.getMessage());
     }
 
     private static GameSideResolver.Evidence evidence(

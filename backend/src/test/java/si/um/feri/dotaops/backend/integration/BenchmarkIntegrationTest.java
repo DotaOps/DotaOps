@@ -225,6 +225,16 @@ class BenchmarkIntegrationTest extends PostgresIntegrationTestSupport {
                 .andExpect(jsonPath("$.data.metrics[0].percentile").value(35))
                 .andExpect(jsonPath("$.data.metrics[0].medianValue").value(502.5))
                 .andExpect(jsonPath("$.data.metrics[1].state").value("INSUFFICIENT_DATA"));
+        mockMvc.perform(get("/api/me/analytics/benchmarks").param("tournamentId", tournament.toString())
+                        .header("Authorization", bearer(soloAuth)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.state").value("EMPTY"))
+                .andExpect(jsonPath("$.data.gamesInWindow").value(0))
+                .andExpect(jsonPath("$.data.gamesWithoutBenchmarks").value(0));
+        mockMvc.perform(get("/api/me/analytics/benchmarks").param("from", "2020-01-01T00:00:00Z")
+                        .param("to", "2020-01-02T00:00:00Z").header("Authorization", bearer(soloAuth)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.state").value("EMPTY"));
         mockMvc.perform(get("/api/me/analytics/benchmarks").param("window", "7").header("Authorization", bearer(soloAuth)))
                 .andExpect(status().isBadRequest());
         mockMvc.perform(get("/api/me/analytics/benchmarks").header("Authorization", bearer(organizerAuth)))

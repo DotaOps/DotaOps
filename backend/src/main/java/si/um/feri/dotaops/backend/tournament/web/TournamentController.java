@@ -111,6 +111,11 @@ public class TournamentController {
         return ApiResponse.of(tournamentService.startTournament(tournamentId));
     }
 
+    @PostMapping("/organizer/tournaments/{tournamentId}/finish")
+    ApiResponse<TournamentResponse> finishTournament(@PathVariable UUID tournamentId) {
+        return ApiResponse.of(tournamentService.finishTournament(tournamentId));
+    }
+
     @PostMapping("/organizer/tournaments/{tournamentId}/archive")
     ApiResponse<TournamentResponse> archiveTournament(@PathVariable UUID tournamentId) {
         return ApiResponse.of(tournamentService.archiveTournament(tournamentId));

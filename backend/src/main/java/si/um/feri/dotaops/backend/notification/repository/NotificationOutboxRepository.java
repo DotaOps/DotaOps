@@ -2,6 +2,7 @@ package si.um.feri.dotaops.backend.notification.repository;
 
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.time.Duration;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Map;
@@ -34,52 +35,62 @@ public class NotificationOutboxRepository {
         this.jdbcTemplate = jdbcTemplate;
     }
 
-    public NotificationOutbox create(CreateNotificationCommand command) {
+    /**
+     * Inserts the row unless one with the same event key already exists for the recipient and channel; then returns
+     * empty and writes nothing.
+     */
+    public Optional<NotificationOutbox> create(CreateNotificationCommand command) {
         OffsetDateTime nextAttemptAt = command.nextAttemptAt();
-        return jdbcTemplate.queryForObject(
-                """
-                insert into public.notification_outbox (
-                  recipient_profile_id,
-                  type,
-                  channel,
-                  title,
-                  message,
-                  subject,
-                  body,
-                  payload,
-                  status,
-                  attempt_count,
-                  attempts,
-                  next_attempt_at,
-                  available_at
-                )
-                values (
-                  ?,
-                  cast(? as public.dotaops_notification_type),
-                  cast(? as public.dotaops_notification_channel),
-                  ?,
-                  ?,
-                  ?,
-                  ?,
-                  cast(? as jsonb),
-                  'queued',
-                  0,
-                  0,
-                  coalesce(cast(? as timestamptz), now()),
-                  coalesce(cast(? as timestamptz), now())
-                )
-                """ + returningSql(),
-                this::mapNotification,
-                command.recipientProfileId(),
-                command.type().databaseValue(),
-                command.channel().databaseValue(),
-                command.title(),
-                command.message(),
-                command.title(),
-                command.message(),
-                toJson(command.payload()),
-                nextAttemptAt,
-                nextAttemptAt);
+        return jdbcTemplate.query(
+                        """
+                        insert into public.notification_outbox (
+                          recipient_profile_id,
+                          type,
+                          channel,
+                          title,
+                          message,
+                          subject,
+                          body,
+                          payload,
+                          status,
+                          attempt_count,
+                          attempts,
+                          next_attempt_at,
+                          available_at,
+                          event_key
+                        )
+                        values (
+                          ?,
+                          cast(? as public.dotaops_notification_type),
+                          cast(? as public.dotaops_notification_channel),
+                          ?,
+                          ?,
+                          ?,
+                          ?,
+                          cast(? as jsonb),
+                          'queued',
+                          0,
+                          0,
+                          coalesce(cast(? as timestamptz), now()),
+                          coalesce(cast(? as timestamptz), now()),
+                          ?
+                        )
+                        on conflict (recipient_profile_id, channel, event_key) where event_key is not null do nothing
+                        """ + returningSql(),
+                        this::mapNotification,
+                        command.recipientProfileId(),
+                        command.type().databaseValue(),
+                        command.channel().databaseValue(),
+                        command.title(),
+                        command.message(),
+                        command.title(),
+                        command.message(),
+                        toJson(command.payload()),
+                        nextAttemptAt,
+                        nextAttemptAt,
+                        command.eventKey())
+                .stream()
+                .findFirst();
     }
 
     public List<NotificationOutbox> findInAppByRecipientProfileId(UUID recipientProfileId, int limit) {
@@ -139,99 +150,117 @@ public class NotificationOutboxRepository {
                 recipientProfileId);
     }
 
-    public List<NotificationOutbox> findDueQueued(OffsetDateTime now, int limit) {
+    /**
+     * Claims up to {@code limit} due rows: queued rows whose next attempt has come, and processing rows whose lease
+     * ran out (a worker died mid-delivery). {@code FOR UPDATE SKIP LOCKED} lets several workers claim at once without
+     * taking the same row; each claim gets a fresh token that finishing the row requires.
+     */
+    public List<ClaimedNotification> claimDue(int limit, Duration lease) {
         return jdbcTemplate.query(
-                selectSql() + """
-                where status = 'queued'
-                  and coalesce(next_attempt_at, available_at, created_at) <= ?
-                order by created_at asc, id asc
-                limit ?
+                """
+                with candidate as (
+                  select id
+                  from public.notification_outbox
+                  where (status = 'queued' and next_attempt_at <= now())
+                     or (status = 'processing' and (lease_expires_at is null or lease_expires_at <= now()))
+                  order by next_attempt_at asc, created_at asc, id asc
+                  limit ?
+                  for update skip locked
+                )
+                update public.notification_outbox n
+                set
+                  status = 'processing',
+                  claim_token = gen_random_uuid(),
+                  lease_expires_at = now() + make_interval(secs => ?),
+                  updated_at = now()
+                from candidate
+                where n.id = candidate.id
+                returning
+                  n.claim_token,
+                  n.id,
+                  n.recipient_profile_id,
+                  n.type::text as type,
+                  n.channel::text as channel,
+                  coalesce(n.title, n.subject) as title,
+                  coalesce(n.message, n.body) as message,
+                  n.payload::text as payload,
+                  n.status::text as status,
+                  coalesce(n.attempt_count, n.attempts, 0)::integer as attempt_count,
+                  n.last_error,
+                  coalesce(n.next_attempt_at, n.available_at, n.created_at) as next_attempt_at,
+                  coalesce(n.processed_at, n.sent_at) as processed_at,
+                  n.read_at,
+                  n.created_at,
+                  n.updated_at
                 """,
-                this::mapNotification,
-                now,
-                limit);
+                (resultSet, rowNumber) -> new ClaimedNotification(
+                        mapNotification(resultSet, rowNumber),
+                        resultSet.getObject("claim_token", UUID.class)),
+                limit,
+                lease.toMillis() / 1000.0);
     }
 
-    public Optional<NotificationOutbox> markProcessing(UUID notificationId) {
-        return jdbcTemplate.query(
-                        """
-                        update public.notification_outbox
-                        set
-                          status = 'processing',
-                          updated_at = now()
-                        where id = ?
-                          and status = 'queued'
-                        """ + returningSql(),
-                        this::mapNotification,
-                        notificationId)
-                .stream()
-                .findFirst();
+    /** Marks a claimed row delivered. Returns false when the claim is no longer the current one. */
+    public boolean completeClaim(UUID notificationId, UUID claimToken) {
+        return jdbcTemplate.update(
+                """
+                update public.notification_outbox
+                set
+                  status = 'delivered',
+                  last_error = null,
+                  processed_at = now(),
+                  sent_at = now(),
+                  claim_token = null,
+                  lease_expires_at = null,
+                  updated_at = now()
+                where id = ?
+                  and claim_token = ?
+                  and status = 'processing'
+                """,
+                notificationId,
+                claimToken) == 1;
     }
 
-    public Optional<NotificationOutbox> markDelivered(UUID notificationId) {
-        return jdbcTemplate.query(
-                        """
-                        update public.notification_outbox
-                        set
-                          status = 'delivered',
-                          last_error = null,
-                          processed_at = now(),
-                          sent_at = now(),
-                          updated_at = now()
-                        where id = ?
-                        """ + returningSql(),
-                        this::mapNotification,
-                        notificationId)
-                .stream()
-                .findFirst();
-    }
-
-    public Optional<NotificationOutbox> markDeliveryFailure(
+    /**
+     * Records a failed attempt of a claimed row. A transient failure goes back to the queue at
+     * {@code nextAttemptAt} until {@code maxAttempts}; a permanent failure, or the last attempt, ends in 'failed'.
+     * Returns false when the claim is no longer the current one.
+     */
+    public boolean failClaim(
             UUID notificationId,
+            UUID claimToken,
             String lastError,
+            boolean permanent,
             OffsetDateTime nextAttemptAt,
             int maxAttempts
     ) {
-        return jdbcTemplate.query(
-                        """
-                        update public.notification_outbox
-                        set
-                          attempt_count = coalesce(attempt_count, attempts, 0) + 1,
-                          attempts = coalesce(attempts, attempt_count, 0) + 1,
-                          last_error = ?,
-                          status = cast(
-                            case
-                              when coalesce(attempt_count, attempts, 0) + 1 >= ? then 'failed'
-                              else 'queued'
-                            end
-                            as public.dotaops_delivery_status
-                          ),
-                          next_attempt_at = case
-                            when coalesce(attempt_count, attempts, 0) + 1 >= ? then coalesce(next_attempt_at, now())
-                            else ?
-                          end,
-                          available_at = case
-                            when coalesce(attempt_count, attempts, 0) + 1 >= ? then coalesce(available_at, now())
-                            else ?
-                          end,
-                          processed_at = case
-                            when coalesce(attempt_count, attempts, 0) + 1 >= ? then now()
-                            else null
-                          end,
-                          updated_at = now()
-                        where id = ?
-                        """ + returningSql(),
-                        this::mapNotification,
-                        truncate(lastError, 4000),
-                        maxAttempts,
-                        maxAttempts,
-                        nextAttemptAt,
-                        maxAttempts,
-                        nextAttemptAt,
-                        maxAttempts,
-                        notificationId)
-                .stream()
-                .findFirst();
+        return jdbcTemplate.update(
+                """
+                update public.notification_outbox
+                set
+                  attempt_count = attempt_count + 1,
+                  attempts = attempt_count + 1,
+                  last_error = ?,
+                  status = cast(
+                    case when ? or attempt_count + 1 >= ? then 'failed' else 'queued' end
+                    as public.dotaops_delivery_status),
+                  next_attempt_at = case when ? or attempt_count + 1 >= ? then next_attempt_at else ? end,
+                  available_at = case when ? or attempt_count + 1 >= ? then available_at else ? end,
+                  processed_at = case when ? or attempt_count + 1 >= ? then now() else null end,
+                  claim_token = null,
+                  lease_expires_at = null,
+                  updated_at = now()
+                where id = ?
+                  and claim_token = ?
+                  and status = 'processing'
+                """,
+                truncate(lastError, 4000),
+                permanent, maxAttempts,
+                permanent, maxAttempts, nextAttemptAt,
+                permanent, maxAttempts, nextAttemptAt,
+                permanent, maxAttempts,
+                notificationId,
+                claimToken) == 1;
     }
 
     private String selectSql() {

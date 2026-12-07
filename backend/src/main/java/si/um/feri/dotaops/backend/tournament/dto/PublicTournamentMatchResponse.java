@@ -55,7 +55,7 @@ public record PublicTournamentMatchResponse(
                 match.startedAt(),
                 match.finishedAt(),
                 match.cancelledAt(),
-                match.cancellationReason(),
+                null,
                 match.slots().stream()
                         .map(PublicTournamentMatchSlotResponse::from)
                         .toList());

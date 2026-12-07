@@ -5,8 +5,6 @@ import java.time.ZoneOffset;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
 import si.um.feri.dotaops.backend.notification.domain.NotificationChannel;
@@ -19,8 +17,6 @@ import si.um.feri.dotaops.backend.tournament.domain.TournamentRegistration;
 
 @Service
 public class NotificationOutboxService {
-
-    private static final Logger LOGGER = LoggerFactory.getLogger(NotificationOutboxService.class);
 
     private final NotificationOutboxWriter notificationOutboxWriter;
 
@@ -36,7 +32,7 @@ public class NotificationOutboxService {
             return;
         }
 
-        enqueueSafely(new CreateNotificationCommand(
+        enqueue(new CreateNotificationCommand(
                 tournament.organizerProfileId(),
                 NotificationType.TEAM_APPLICATION_SUBMITTED,
                 NotificationChannel.IN_APP,
@@ -52,7 +48,8 @@ public class NotificationOutboxService {
                         "teamSlug", registration.teamSlug(),
                         "teamName", registration.teamName(),
                         "registrationId", registration.id().toString()),
-                now()));
+                now(),
+                "team_application_submitted:registration:" + registration.id()));
     }
 
     public void createTeamApplicationApprovedNotification(TournamentRegistration registration) {
@@ -84,7 +81,7 @@ public class NotificationOutboxService {
             return;
         }
 
-        enqueueSafely(new CreateNotificationCommand(
+        enqueue(new CreateNotificationCommand(
                 recipient.captainProfileId(),
                 NotificationType.MATCH_SCHEDULED,
                 NotificationChannel.IN_APP,
@@ -101,7 +98,9 @@ public class NotificationOutboxService {
                         "scheduledAt", match.scheduledAt() == null ? null : match.scheduledAt().toString(),
                         "stageName", match.stageName(),
                         "roundName", match.roundName()),
-                now()));
+                now(),
+                "match_scheduled:match:%s:team:%s:at:%s".formatted(
+                        match.id(), recipient.teamId(), match.scheduledAt())));
     }
 
     private void enqueueTeamApplicationReviewNotification(
@@ -114,7 +113,7 @@ public class NotificationOutboxService {
             return;
         }
 
-        enqueueSafely(new CreateNotificationCommand(
+        enqueue(new CreateNotificationCommand(
                 registration.captainProfileId(),
                 type,
                 NotificationChannel.IN_APP,
@@ -128,19 +127,18 @@ public class NotificationOutboxService {
                         "teamSlug", registration.teamSlug(),
                         "teamName", registration.teamName(),
                         "registrationId", registration.id().toString()),
-                now()));
+                now(),
+                // One notification per review: the same review retried writes nothing new, a later review does.
+                "%s:registration:%s:reviewed:%s".formatted(
+                        type.databaseValue(), registration.id(), registration.reviewedAt())));
     }
 
-    private void enqueueSafely(CreateNotificationCommand command) {
-        try {
-            notificationOutboxWriter.enqueue(command);
-        } catch (RuntimeException exception) {
-            LOGGER.warn(
-                    "Notification outbox enqueue failed for recipient {} and type {}.",
-                    command.recipientProfileId(),
-                    command.type(),
-                    exception);
-        }
+    /**
+     * Writes the row in the caller's transaction (#156). A failure is not swallowed: the change it reports rolls back
+     * with it, so no change commits without its notification.
+     */
+    private void enqueue(CreateNotificationCommand command) {
+        notificationOutboxWriter.enqueue(command);
     }
 
     private Map<String, Object> payload(Object... keyValues) {

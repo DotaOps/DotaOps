@@ -27,6 +27,12 @@ import si.um.feri.dotaops.backend.opendota.domain.ResolvedSides;
 @Repository
 public class MatchImportRepository {
 
+    private static final String VALID_MATCH_ID = """
+            case when dota_match_id ~ '^[0-9]+$' and length(ltrim(dota_match_id, '0')) between 1 and 19
+                 then cast(ltrim(dota_match_id, '0') as numeric) <= 9223372036854775807
+                 else false end
+            """;
+
     private final JdbcTemplate jdbcTemplate;
     private final AdvancedMetricsRepository advancedMetricsRepository;
 
@@ -36,15 +42,41 @@ public class MatchImportRepository {
     }
 
     public Optional<MatchImport> findByDotaMatchId(String dotaMatchId) {
+        return findByDotaMatchId(dotaMatchId, false);
+    }
+
+    public Optional<MatchImport> findByDotaMatchIdForUpdate(String dotaMatchId) {
+        return findByDotaMatchId(dotaMatchId, true);
+    }
+
+    private Optional<MatchImport> findByDotaMatchId(String dotaMatchId, boolean lock) {
+        String forUpdate = lock ? " for update" : "";
         return jdbcTemplate.query(
                         selectSql() + """
                         where dota_match_id = ?
                         limit 1
-                        """,
+                        """ + forUpdate,
                         this::mapMatchImport,
                         dotaMatchId)
                 .stream()
-                .findFirst();
+                .findFirst()
+                .or(() -> jdbcTemplate.query(
+                                selectSql() + """
+                                where dota_match_id like '0%' and ltrim(dota_match_id, '0') = ?
+                                order by created_at asc, id asc
+                                limit 1
+                                """ + forUpdate,
+                                this::mapMatchImport,
+                                dotaMatchId)
+                        .stream()
+                        .findFirst());
+    }
+
+    /** Keeps queue creation and game linkage for one provider id in the same lock order. */
+    public void lockDotaMatchId(String dotaMatchId) {
+        jdbcTemplate.queryForList(
+                "select pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(?, 0))",
+                "dotaops.match-import:" + dotaMatchId);
     }
 
     public Optional<MatchImport> findById(UUID importId) {
@@ -73,7 +105,7 @@ public class MatchImportRepository {
                   left join public.matches m on m.id = coalesce(mi.match_id, mg.match_id)
                   where mi.id = ?
                     and (
-                      mi.requested_by = ?
+                      (mi.requested_by = ? and (not ? or m.tournament_id is null))
                       or exists (
                         select 1
                         from public.match_players mp
@@ -94,7 +126,7 @@ public class MatchImportRepository {
                                 from public.tournament_staff ts
                                 where ts.tournament_id = t.id
                                   and ts.profile_id = ?
-                                  and ts.staff_role in ('owner', 'organizer')
+                                  and ts.staff_role in ('owner', 'organizer', 'referee')
                               )
                             )
                         )
@@ -105,6 +137,7 @@ public class MatchImportRepository {
                 Boolean.class,
                 importId,
                 profileId,
+                organizer,
                 profileId,
                 organizer,
                 profileId,
@@ -114,8 +147,8 @@ public class MatchImportRepository {
     }
 
     /**
-     * Whether the profile manages the tournament the import is linked to: its organizer, or an owner/organizer on
-     * its staff. Callers must also require the global ORGANIZER role (security model, manage capability).
+     * Whether the profile manages or officiates the tournament the import is linked to.
+     * Callers must also require the global ORGANIZER role.
      */
     public boolean isManagedBy(UUID importId, UUID profileId) {
         Boolean managed = jdbcTemplate.queryForObject(
@@ -134,7 +167,7 @@ public class MatchImportRepository {
                         from public.tournament_staff ts
                         where ts.tournament_id = t.id
                           and ts.profile_id = ?
-                          and ts.staff_role in ('owner', 'organizer')
+                          and ts.staff_role in ('owner', 'organizer', 'referee')
                       )
                     )
                 )
@@ -168,6 +201,7 @@ public class MatchImportRepository {
 
     @Transactional
     public MatchImport createQueued(String dotaMatchId, UUID requestedBy) {
+        lockDotaMatchId(dotaMatchId);
         MatchImport matchImport = jdbcTemplate.queryForObject(
                 """
                 insert into public.match_imports (
@@ -334,7 +368,7 @@ public class MatchImportRepository {
      * at once without taking the same row, and the new claim token fences off the previous holder.
      */
     @Transactional
-    public Optional<ClaimedMatchImport> claimNext(Duration lease) {
+    public Optional<ClaimedMatchImport> claimNext(Duration lease, int maxAttempts) {
         return jdbcTemplate.query(
                         """
                         with candidate as (
@@ -342,7 +376,8 @@ public class MatchImportRepository {
                           from public.match_imports
                           where ((status = 'queued' and next_attempt_at <= now())
                              or (status = 'processing' and (lease_expires_at is null or lease_expires_at <= now())))
-                            and dota_match_id ~ '^[0-9]+$'
+                            and attempt_count < ?
+                            and (%s)
                           order by next_attempt_at asc, requested_at asc, id asc
                           limit 1
                           for update skip locked
@@ -374,11 +409,12 @@ public class MatchImportRepository {
                           mi.updated_at,
                           mi.claim_token,
                           mi.attempt_count
-                        """,
+                        """.formatted(VALID_MATCH_ID),
                         (resultSet, rowNumber) -> new ClaimedMatchImport(
                                 mapMatchImport(resultSet, rowNumber),
                                 resultSet.getObject("claim_token", UUID.class),
                                 resultSet.getInt("attempt_count")),
+                        maxAttempts,
                         lease.toMillis() / 1000.0)
                 .stream()
                 .findFirst()
@@ -412,8 +448,8 @@ public class MatchImportRepository {
                   lease_expires_at = null,
                   claim_token = null,
                   updated_at = now()
-                where status = 'processing'
-                  and (lease_expires_at is null or lease_expires_at <= now())
+                where ((status = 'processing' and (lease_expires_at is null or lease_expires_at <= now()))
+                    or (status = 'queued' and next_attempt_at <= now()))
                   and attempt_count >= ?
                 returning id
                 """,
@@ -447,9 +483,9 @@ public class MatchImportRepository {
                   claim_token = null,
                   updated_at = now()
                 where status in ('queued', 'processing')
-                  and dota_match_id !~ '^[0-9]+$'
+                  and not (%s)
                 returning id
-                """,
+                """.formatted(VALID_MATCH_ID),
                 UUID.class);
         malformed.forEach(importId -> appendEvent(
                 importId,
@@ -718,6 +754,7 @@ public class MatchImportRepository {
                         where id = ?
                           and claim_token = ?
                           and status = 'processing'
+                          and lease_expires_at > now()
                         for update
                         """,
                         UUID.class,

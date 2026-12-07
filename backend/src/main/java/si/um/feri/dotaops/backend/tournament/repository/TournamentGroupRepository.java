@@ -10,6 +10,7 @@ import java.util.UUID;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 
+import si.um.feri.dotaops.backend.tournament.domain.GroupMatchPairing;
 import si.um.feri.dotaops.backend.tournament.domain.GroupStanding;
 import si.um.feri.dotaops.backend.tournament.domain.TournamentGroup;
 import si.um.feri.dotaops.backend.tournament.domain.TournamentGroupTeam;
@@ -120,6 +121,7 @@ public class TournamentGroupRepository {
                   tournament_id,
                   name,
                   sort_order,
+                  false as has_matches,
                   created_at,
                   updated_at
                 """,
@@ -169,6 +171,87 @@ public class TournamentGroupRepository {
                         teamId)
                 .stream()
                 .findFirst();
+    }
+
+    public List<UUID> findEligibleGroupTeamIds(UUID groupId, boolean checkInRequired) {
+        return jdbcTemplate.query(
+                """
+                select tgt.team_id
+                from public.tournament_group_teams tgt
+                join public.tournament_groups tg on tg.id = tgt.group_id
+                join public.teams t on t.id = tgt.team_id
+                join public.tournament_registrations tr
+                  on tr.tournament_id = tg.tournament_id and tr.team_id = tgt.team_id
+                where tgt.group_id = ?
+                  and t.disbanded_at is null
+                  and tr.status = 'approved'
+                  and (not ? or tr.checked_in_at is not null)
+                order by coalesce(tgt.seed_number, tr.seed_number) nulls last, tgt.created_at, tgt.team_id
+                """,
+                (result, row) -> result.getObject("team_id", UUID.class),
+                groupId,
+                checkInRequired);
+    }
+
+    public boolean hasMatches(UUID groupId) {
+        return Boolean.TRUE.equals(jdbcTemplate.queryForObject(
+                "select exists (select 1 from public.matches where group_id = ?)",
+                Boolean.class,
+                groupId));
+    }
+
+    public boolean hasPlayoffMatches(UUID tournamentId) {
+        return Boolean.TRUE.equals(jdbcTemplate.queryForObject(
+                """
+                select exists (
+                  select 1 from public.matches
+                  where tournament_id = ? and stage_name = 'Playoffs' and group_id is null
+                )
+                """,
+                Boolean.class,
+                tournamentId));
+    }
+
+    public boolean hasUnassignedApprovedTeams(UUID tournamentId, UUID groupId) {
+        return Boolean.TRUE.equals(jdbcTemplate.queryForObject(
+                """
+                select exists (
+                  select 1
+                  from public.tournament_registrations tr
+                  join public.teams t on t.id = tr.team_id
+                  where tr.tournament_id = ?
+                    and tr.status = 'approved'
+                    and t.disbanded_at is null
+                    and not exists (
+                      select 1 from public.tournament_group_teams tgt
+                      where tgt.group_id = ? and tgt.team_id = tr.team_id
+                    )
+                )
+                """,
+                Boolean.class,
+                tournamentId, groupId));
+    }
+
+    public void createRoundRobinMatches(TournamentGroup group, int bestOf, List<GroupMatchPairing> pairings) {
+        jdbcTemplate.batchUpdate(
+                """
+                insert into public.matches (
+                  tournament_id, group_id, stage_name, round_name, round_number,
+                  status, team_a_id, team_b_id, best_of
+                )
+                values (?, ?, 'Group stage', ?, ?, 'ready', ?, ?, ?)
+                """,
+                pairings,
+                100,
+                (statement, pairing) -> {
+                    statement.setObject(1, group.tournamentId());
+                    statement.setObject(2, group.id());
+                    statement.setString(3, group.name() + " · Round " + pairing.roundNumber());
+                    statement.setInt(4, pairing.roundNumber());
+                    statement.setObject(5, pairing.teamAId());
+                    statement.setObject(6, pairing.teamBId());
+                    statement.setInt(7, bestOf);
+                });
     }
 
     public TournamentGroupTeam addTeam(AddTournamentGroupTeamCommand command) {
@@ -257,6 +340,7 @@ public class TournamentGroupRepository {
                   tg.tournament_id,
                   tg.name,
                   tg.sort_order,
+                  exists (select 1 from public.matches m where m.group_id = tg.id) as has_matches,
                   tg.created_at,
                   tg.updated_at
                 from public.tournament_groups tg
@@ -391,6 +475,7 @@ public class TournamentGroupRepository {
                 resultSet.getObject("tournament_id", UUID.class),
                 resultSet.getString("name"),
                 resultSet.getInt("sort_order"),
+                resultSet.getBoolean("has_matches"),
                 resultSet.getObject("created_at", OffsetDateTime.class),
                 resultSet.getObject("updated_at", OffsetDateTime.class));
     }

@@ -218,7 +218,7 @@ export function dotaMatchIdProblem(value: string) {
 
 /** Splits pasted ids (lines, commas or spaces) in playing order and checks them against the games left. */
 export function parseSeriesMatchIds(value: string, freeGames: number): { error: string | null; ids: string[] } {
-  const ids = value.split(/[\s,;]+/).map((item) => item.trim()).filter(Boolean);
+  const ids = value.split(/[\s,;]+/).map((item) => item.replace(/^0+(?=[0-9])/, "")).filter(Boolean);
 
   if (ids.length === 0) {
     return { error: null, ids };
@@ -252,15 +252,6 @@ export function parseSeriesMatchIds(value: string, freeGames: number): { error: 
 export function freeGameNumbers(games: LinkedMatchGame[], bestOf: number) {
   const taken = new Set(games.filter((game) => game.dotaMatchId).map((game) => game.gameNumber));
   return Array.from({ length: Math.max(bestOf, 0) }, (_, index) => index + 1).filter((number) => !taken.has(number));
-}
-
-/**
- * Game numbers a series link would get. The backend numbers them after the highest existing game and doesn't fill
- * gaps, so a gap left by an unlinked game is only reachable through a single link with an explicit number.
- */
-export function seriesGameNumbers(games: LinkedMatchGame[], bestOf: number) {
-  const highest = games.reduce((max, game) => Math.max(max, game.gameNumber), 0);
-  return Array.from({ length: Math.max(bestOf - highest, 0) }, (_, index) => highest + index + 1);
 }
 
 export function isImportActive(game: LinkedMatchGame) {

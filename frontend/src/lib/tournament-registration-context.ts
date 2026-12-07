@@ -1,5 +1,5 @@
 import type { CurrentUserProfile } from "@/lib/auth";
-import { listOrganizerTournaments } from "@/lib/organizer-tournament-data";
+import { canManageOrganizerTournament, listOrganizerTournaments } from "@/lib/organizer-tournament-data";
 import { isOrganizerRole } from "@/lib/route-access";
 import { loadTeamManagementData, type TeamManagementViewModel } from "@/lib/team-data";
 import { listTeamTournamentRegistrations, type TournamentRegistration } from "@/lib/tournament-registration-data";
@@ -38,7 +38,8 @@ export async function loadTournamentRegistrationContext(
     isOrganizerRole(data.currentProfile.role) ? listOrganizerTournaments().catch(() => []) : Promise.resolve([]),
     tournamentInput
   ]);
-  const managed = managedList.find((item) => item.id === tournament.id || item.slug === tournament.slug) ?? null;
+  const managed = managedList.find((item) => canManageOrganizerTournament(item)
+    && (item.id === tournament.id || item.slug === tournament.slug)) ?? null;
 
   return {
     data,

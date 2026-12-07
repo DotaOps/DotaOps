@@ -4,7 +4,9 @@ import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -24,6 +26,7 @@ public class OpenDotaMatchNormalizationService {
 
     /** Version 2 adds the advanced metrics (#170); stored in match_games.analytics_normalizer_version. */
     public static final int NORMALIZATION_VERSION = AdvancedMatchData.NORMALIZER_VERSION;
+    private static final long ANONYMOUS_ACCOUNT_ID = 4_294_967_295L;
 
     private final ObjectMapper objectMapper;
     private final AdvancedMetricsExtractor advancedMetricsExtractor;
@@ -76,6 +79,7 @@ public class OpenDotaMatchNormalizationService {
         Integer durationSeconds = rawMatch.duration();
         Boolean radiantWin = rawMatch.radiantWin();
         List<MatchPlayerImport> players = new ArrayList<>();
+        Set<Integer> slots = new HashSet<>();
 
         for (OpenDotaRawPlayerResponse player : rawMatch.players()) {
             if (player.playerSlot() == null) {
@@ -83,12 +87,19 @@ public class OpenDotaMatchNormalizationService {
             }
 
             int playerSlot = player.playerSlot();
+            if (playerSlot < 0 || playerSlot > 255 || !slots.add(playerSlot)) {
+                throw new IllegalArgumentException("OpenDota player slots must be distinct values between 0 and 255.");
+            }
             String teamSide = teamSide(playerSlot);
             Boolean radiant = "RADIANT".equals(teamSide);
             Boolean winner = radiantWin == null ? null : radiantWin.equals(radiant);
+            Long accountId = player.accountId();
+            if (accountId != null && (accountId <= 0 || accountId == ANONYMOUS_ACCOUNT_ID)) {
+                accountId = null;
+            }
 
             players.add(new MatchPlayerImport(
-                    player.accountId(),
+                    accountId,
                     null,
                     player.heroId(),
                     playerSlot,

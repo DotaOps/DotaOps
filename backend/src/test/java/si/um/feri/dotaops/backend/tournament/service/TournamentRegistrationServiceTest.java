@@ -14,7 +14,10 @@ import si.um.feri.dotaops.backend.auth.domain.AuthenticatedActor;
 import si.um.feri.dotaops.backend.auth.domain.ProfileRole;
 import si.um.feri.dotaops.backend.auth.service.CurrentUserProvider;
 import si.um.feri.dotaops.backend.common.error.BadRequestException;
+import si.um.feri.dotaops.backend.common.error.ApiErrorCode;
+import si.um.feri.dotaops.backend.common.error.ApiException;
 import si.um.feri.dotaops.backend.common.error.ConflictException;
+import si.um.feri.dotaops.backend.common.error.StaleStateException;
 import si.um.feri.dotaops.backend.common.security.DatabaseActorContext;
 import si.um.feri.dotaops.backend.notification.service.NotificationOutboxService;
 import si.um.feri.dotaops.backend.team.domain.Team;
@@ -300,7 +303,7 @@ class TournamentRegistrationServiceTest {
         var response = service.approveRegistration(
                 TOURNAMENT_ID,
                 REGISTRATION_ID,
-                new ReviewTournamentRegistrationRequest(1));
+                new ReviewTournamentRegistrationRequest(1, null));
 
         assertThat(response.status()).isEqualTo("approved");
         verify(databaseActorContext).apply(actor(ORGANIZER_PROFILE_ID, ProfileRole.ORGANIZER));
@@ -319,7 +322,7 @@ class TournamentRegistrationServiceTest {
                 .thenReturn(Optional.of(registration(TournamentRegistrationStatus.REJECTED)));
         when(registrationRepository.findMembers(REGISTRATION_ID)).thenReturn(List.of());
 
-        var response = service.rejectRegistration(TOURNAMENT_ID, REGISTRATION_ID);
+        var response = service.rejectRegistration(TOURNAMENT_ID, REGISTRATION_ID, null);
 
         assertThat(response.status()).isEqualTo("rejected");
         verify(notificationOutboxService).createTeamApplicationRejectedNotification(any(TournamentRegistration.class));
@@ -337,7 +340,7 @@ class TournamentRegistrationServiceTest {
                 .thenReturn(Optional.of(registration(TournamentRegistrationStatus.WAITLISTED)));
         when(registrationRepository.findMembers(REGISTRATION_ID)).thenReturn(List.of());
 
-        var response = service.waitlistRegistration(TOURNAMENT_ID, REGISTRATION_ID);
+        var response = service.waitlistRegistration(TOURNAMENT_ID, REGISTRATION_ID, null);
 
         assertThat(response.status()).isEqualTo("waitlisted");
     }
@@ -350,7 +353,7 @@ class TournamentRegistrationServiceTest {
                 .thenReturn(Optional.of(registration(TournamentRegistrationStatus.PENDING)));
         when(tournamentRepository.canManage(TOURNAMENT_ID, OTHER_PROFILE_ID, false)).thenReturn(false);
 
-        assertThatThrownBy(() -> service.rejectRegistration(TOURNAMENT_ID, REGISTRATION_ID))
+        assertThatThrownBy(() -> service.rejectRegistration(TOURNAMENT_ID, REGISTRATION_ID, null))
                 .isInstanceOf(AccessDeniedException.class)
                 .hasMessage("Only the tournament owner, tournament organizers, or admins can manage registrations.");
     }
@@ -363,11 +366,75 @@ class TournamentRegistrationServiceTest {
                 .thenReturn(Optional.of(registration(TournamentRegistrationStatus.PENDING)));
         when(tournamentRepository.canManage(TOURNAMENT_ID, OTHER_PROFILE_ID, false)).thenReturn(true);
 
-        assertThatThrownBy(() -> service.rejectRegistration(TOURNAMENT_ID, REGISTRATION_ID))
+        assertThatThrownBy(() -> service.rejectRegistration(TOURNAMENT_ID, REGISTRATION_ID, null))
                 .isInstanceOf(AccessDeniedException.class)
                 .hasMessage("Only the tournament owner, tournament organizers, or admins can manage registrations.");
 
         verify(registrationRepository, never()).updateStatus(any(), any(), any(), any(), any());
+    }
+
+    /** #150: a reviewer working from a stale list cannot overturn another organizer's decision. */
+    @Test
+    void reviewFromAStaleStatusIsRefusedAndChangesNothing() {
+        mockOrganizerReview(TournamentRegistrationStatus.APPROVED);
+
+        assertThatThrownBy(() -> service.rejectRegistration(
+                TOURNAMENT_ID,
+                REGISTRATION_ID,
+                new ReviewTournamentRegistrationRequest(null, TournamentRegistrationStatus.PENDING)))
+                .isInstanceOf(StaleStateException.class)
+                .satisfies(error -> assertThat(((ApiException) error).getCode()).isEqualTo(ApiErrorCode.STALE_STATE));
+
+        verify(registrationRepository, never()).updateStatus(any(), any(), any(), any(), any());
+        verify(notificationOutboxService, never()).createTeamApplicationRejectedNotification(any());
+    }
+
+    @Test
+    void reviewWithTheCurrentExpectedStatusGoesThrough() {
+        mockOrganizerReview(TournamentRegistrationStatus.APPROVED);
+        when(registrationRepository.updateStatus(
+                REGISTRATION_ID,
+                TOURNAMENT_ID,
+                TournamentRegistrationStatus.REJECTED,
+                ORGANIZER_PROFILE_ID,
+                null))
+                .thenReturn(Optional.of(registration(TournamentRegistrationStatus.REJECTED)));
+        when(registrationRepository.findMembers(REGISTRATION_ID)).thenReturn(List.of());
+
+        var response = service.rejectRegistration(
+                TOURNAMENT_ID,
+                REGISTRATION_ID,
+                new ReviewTournamentRegistrationRequest(null, TournamentRegistrationStatus.APPROVED));
+
+        assertThat(response.status()).isEqualTo("rejected");
+    }
+
+    @Test
+    void theSameDecisionTwiceIsAnsweredUnchangedEvenFromAStaleList() {
+        mockOrganizerReview(TournamentRegistrationStatus.APPROVED);
+        when(registrationRepository.findMembers(REGISTRATION_ID)).thenReturn(List.of());
+
+        var response = service.approveRegistration(
+                TOURNAMENT_ID,
+                REGISTRATION_ID,
+                new ReviewTournamentRegistrationRequest(null, TournamentRegistrationStatus.PENDING));
+
+        assertThat(response.status()).isEqualTo("approved");
+        verify(registrationRepository, never()).updateStatus(any(), any(), any(), any(), any());
+        verify(notificationOutboxService, never()).createTeamApplicationApprovedNotification(any());
+    }
+
+    @Test
+    void reviewsNeverMoveARegistrationBackToPending() {
+        for (TournamentRegistrationStatus from : TournamentRegistrationStatus.values()) {
+            assertThat(from.canBeReviewedTo(TournamentRegistrationStatus.PENDING)).isFalse();
+            assertThat(from.canBeReviewedTo(from)).isFalse();
+            for (TournamentRegistrationStatus to : TournamentRegistrationStatus.values()) {
+                if (to != from && to != TournamentRegistrationStatus.PENDING) {
+                    assertThat(from.canBeReviewedTo(to)).as("%s -> %s", from, to).isTrue();
+                }
+            }
+        }
     }
 
     @Test
@@ -378,7 +445,7 @@ class TournamentRegistrationServiceTest {
         assertThatThrownBy(() -> service.approveRegistration(
                 TOURNAMENT_ID,
                 REGISTRATION_ID,
-                new ReviewTournamentRegistrationRequest(1)))
+                new ReviewTournamentRegistrationRequest(1, null)))
                 .isInstanceOf(ConflictException.class)
                 .hasMessage("Tournament already has the maximum number of approved teams.");
     }
@@ -518,7 +585,7 @@ class TournamentRegistrationServiceTest {
                 .thenReturn(Optional.of(registration(TournamentRegistrationStatus.APPROVED, NOW.minusMinutes(5))));
         when(tournamentRepository.canManage(TOURNAMENT_ID, ORGANIZER_PROFILE_ID, false)).thenReturn(true);
 
-        assertThatThrownBy(() -> service.rejectRegistration(TOURNAMENT_ID, REGISTRATION_ID))
+        assertThatThrownBy(() -> service.rejectRegistration(TOURNAMENT_ID, REGISTRATION_ID, null))
                 .isInstanceOf(ConflictException.class)
                 .hasMessage("Checked-in registrations can no longer be reviewed.");
     }

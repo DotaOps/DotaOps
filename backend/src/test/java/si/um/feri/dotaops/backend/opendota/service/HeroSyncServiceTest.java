@@ -15,6 +15,7 @@ import si.um.feri.dotaops.backend.opendota.repository.HeroUpsertCommand;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 class HeroSyncServiceTest {
@@ -34,6 +35,7 @@ class HeroSyncServiceTest {
         assertThat(response.syncedCount()).isOne();
         assertThat(response.insertedCount()).isOne();
         assertThat(response.updatedCount()).isZero();
+        verify(heroRepository).linkPreviouslyImportedHeroes();
         assertThat(response.startedAt()).isNotNull();
         assertThat(response.finishedAt()).isNotNull();
     }

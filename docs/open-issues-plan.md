@@ -1,0 +1,712 @@
+# Plan for the open issues: player, public and platform
+
+Made on 7 December 2026 from the 37 open issues in [DotaOps/DotaOps](https://github.com/DotaOps/DotaOps/issues) and a pass over the code on `development` (11517f5). It was updated the same day for Filip's commits up to 130b18f: registration, team and Steam sign-in work (c983d44, 88de05a, merged to `main` in PR #189), and groups, staff, brackets, private tournaments and import fixes (b3d2353, 251b9e1, 130b18f, so far on `development` only). They close part of #150–#152, #145 and #155. It plans **34 issues**: the 31 that are not about organizer or admin features, and three organizer bugs that can corrupt tournament data (#150–#152). The other 3 organizer or admin issues, and the admin half of #175, are in [Set aside](#set-aside-organizer-and-admin) at the end.
+
+- Each issue's own checklist ("Merila sprejema") stays the acceptance test. This plan adds what is already built, the steps, and how to prove the work is done.
+- Sizes are rough, for one person full-time: **S** is 1–2 days, **M** 3–5 days, **L** 1–2 weeks.
+- All 34 together come to roughly **31 weeks**. What needs your decision is collected in [Decisions for you](#decisions-for-you).
+
+## Order
+
+| Wave | # | Issue | What | Size | Needs first |
+| --- | --- | --- | --- | --- | --- |
+| **0 Demo** (~½ week) | 1 | [#185](https://github.com/DotaOps/DotaOps/issues/185) | Finish the clean demo release | S | – |
+| **1 Safety** (~6 weeks) | 2 | [#148](https://github.com/DotaOps/DotaOps/issues/148) | Dependency vulnerabilities | S | – |
+| | 3 | [#153](https://github.com/DotaOps/DotaOps/issues/153) | One active team per player, enforced by the database | S | – |
+| | 4 | [#156](https://github.com/DotaOps/DotaOps/issues/156) | Atomic notification outbox with a worker | M | – |
+| | 5 | [#150](https://github.com/DotaOps/DotaOps/issues/150) | Serialize registration approval | S | #156 |
+| | 6 | [#151](https://github.com/DotaOps/DotaOps/issues/151) | Serialize match status changes | S–M | – |
+| | 7 | [#152](https://github.com/DotaOps/DotaOps/issues/152) | Serialize bracket generation and advancement | S–M | #150, #151 |
+| | 8 | [#147](https://github.com/DotaOps/DotaOps/issues/147) | Steam session, logout, CSRF, rate limit | M | – |
+| | 9 | [#145](https://github.com/DotaOps/DotaOps/issues/145) | Public privacy and function grants | M | – |
+| | 10 | [#149](https://github.com/DotaOps/DotaOps/issues/149) | Security regression tests | M | #145, #147, #153 |
+| **2 Foundations** (~5 weeks) | 11 | [#158](https://github.com/DotaOps/DotaOps/issues/158) | Full hero catalog on every database | S–M | – |
+| | 12 | [#155](https://github.com/DotaOps/DotaOps/issues/155) | Audit actor and coverage | M | #156 |
+| | 13 | [#154](https://github.com/DotaOps/DotaOps/issues/154) | One canonical tournament and match API, public side | M | – |
+| | 14 | [#182](https://github.com/DotaOps/DotaOps/issues/182) | OpenAPI | M | #154 |
+| | 15 | [#161](https://github.com/DotaOps/DotaOps/issues/161) | Analytics filters, URL and scope | M | – |
+| | 16 | [#168](https://github.com/DotaOps/DotaOps/issues/168) | Query budget and N+1 | M | – |
+| **3 Features** (~9½ weeks) | 17 | [#180](https://github.com/DotaOps/DotaOps/issues/180) | One safe upload pipeline | M | – |
+| | 18 | [#178](https://github.com/DotaOps/DotaOps/issues/178) | Team management UI | M–L | #180, #153 |
+| | 19 | [#173](https://github.com/DotaOps/DotaOps/issues/173) | Match (series) analytics | M | #154 |
+| | 20 | [#177](https://github.com/DotaOps/DotaOps/issues/177) | Public team, player and match pages | M | #154, #173 |
+| | 21 | [#171](https://github.com/DotaOps/DotaOps/issues/171) | Tournament analytics | M | #168 |
+| | 22 | [#166](https://github.com/DotaOps/DotaOps/issues/166) | Hero analytics V2 | M | #158, #161 |
+| | 23 | [#176](https://github.com/DotaOps/DotaOps/issues/176) | Email and Discord delivery | M | #156 |
+| | 24 | [#175](https://github.com/DotaOps/DotaOps/issues/175) | Notification inbox, player half | S–M | #156 |
+| | 25 | [#174](https://github.com/DotaOps/DotaOps/issues/174) | Insight feed with confidence | M–L | #166, #171, #173 |
+| | 26 | [#181](https://github.com/DotaOps/DotaOps/issues/181) | UX, accessibility, no fake values | M–L | – |
+| **4 Quality and ops** (~6½ weeks) | 27 | [#28](https://github.com/DotaOps/DotaOps/issues/28) | Frontend tests in CI | M–L | – |
+| | 28 | [#183](https://github.com/DotaOps/DotaOps/issues/183) | Backend concurrency and recovery tests | M–L | #149, #150–#153, #155, #156, #180 |
+| | 29 | [#184](https://github.com/DotaOps/DotaOps/issues/184) | Observability | M | – |
+| | 30 | [#30](https://github.com/DotaOps/DotaOps/issues/30) | Staging, CD, backup and restore | L | #184 |
+| | 31 | [#32](https://github.com/DotaOps/DotaOps/issues/32) | Docs and diagrams | M | #182, #30 |
+| **5 Releases** (~3½ weeks) | 32 | [#186](https://github.com/DotaOps/DotaOps/issues/186) | Beta release | L | Waves 1–4 and the set-aside issues |
+| | 33 | [#187](https://github.com/DotaOps/DotaOps/issues/187) | Production 1.0 | M | #186 |
+| | 34 | [#34](https://github.com/DotaOps/DotaOps/issues/34) | Draft simulation and prediction | L | #158; last by its own text |
+
+Why this order:
+
+- Wave 0 is what the defense shows.
+- Wave 1 fixes what can leak data, corrupt tournament data or lose a notification. #153 and #150–#152 share one pattern: a lock or a database rule, then a concurrency test.
+- Wave 2 settles the contracts the features build on.
+- Wave 3 is the visible product.
+- Wave 4 makes it safe to run.
+- Wave 5 releases it.
+
+If the defense comes first: do wave 0. Then do only two pieces of wave 3 early: the fake values on demo pages (#181), and the links from tournaments to team and player pages (#177).
+
+## Wave 0: finish the demo
+
+### #185 (49) Clean demo release · S
+
+**Already there**
+
+- The hosted demo runs from `main`: Supabase project DotaOps-demo, the Render backend and the Vercel frontend ([hosted-demo.md](hosted-demo.md)).
+- The first load passed its fingerprint check (21 parts), so the data is the clean replay with no integration test rows.
+- 163 pro player logins exist. The keep-alive ping keeps the backend awake (hosted-demo §4.5).
+- [demo-script.md](demo-script.md) exists.
+
+**Steps**
+
+1. Connect auto-deploy: Render to `DotaOps/DotaOps` on `main` with the build filters cleared, and Vercel through its Git link. Push a small commit to `main` and check that both redeploy.
+2. Finish the organizer login and the second load (hosted-demo §4.3, steps 3–4). This is the one organizer step, already underway from the hosting work.
+3. Run the hosted checks in §4.3 step 5 and record them in [analytics-validation-results.md](analytics-validation-results.md): the API recompute, the public stats recomputes, guest Cypress and latency.
+4. Remove the fake or stale bits on demo routes:
+   - "Latency: 24ms" on the login form (`components/auth/login-form.tsx:175`).
+
+   c983d44 already removed the old avatar message "Backend upload endpoint is not available yet".
+
+   Leave Draft Simulation out of the demo script; the issue allows that.
+5. Write the reset procedure: a fresh project, then §4.3, the logins and §4.5. Most of the time goes to the load's 35–90 minutes.
+6. Tag the demo commit and make a GitHub release that links the demo script and lists known limits.
+
+**Proof:** the guest Cypress specs pass against the hosted URLs, and the demo script runs once end to end on the hosted site.
+
+**Left out:** the ADMIN demo identity.
+
+## Wave 1: safety
+
+### #148 (09) Dependency vulnerabilities · S
+
+**Already there**
+
+- Nothing automated. `npm audit --omit=dev` on 7 December found 1 critical and 5 high vulnerabilities in `next` (16.2.6), `postcss`, `sharp`, `nanoid`, `ws` and `source-map-js`, plus 1 moderate.
+- `frontend-ci.yml` runs lint, typecheck and build. The backend has no CVE scan, and neither app has an SBOM.
+
+**Steps**
+
+1. Upgrade `next` to the newest 16.x patch first, since it pulls in most of the others. Fix what's left with targeted upgrades, not blanket `overrides`.
+2. Run lint, typecheck, build, `npm test` and the public Cypress specs.
+3. Add `npm audit --omit=dev --audit-level=high` to `frontend-ci.yml`.
+4. Add a backend dependency scan and CycloneDX SBOMs for both apps. Pin every action by commit SHA, as in 8f07da7.
+5. Write the exception rule (CVE, impact, mitigation, owner, expiry date) into [security-and-role-model.md](security-and-role-model.md).
+
+**Proof:** the audit shows no high or critical vulnerability, and a branch with a known vulnerable version fails CI.
+
+### #153 (14) One active team per player, enforced by the database · S · done in V46
+
+Done on 7 December: V46 resolves duplicates (left-but-active rows, rows in disbanded teams, then one team kept per profile, captaincy first) and adds `team_members_one_active_team_per_profile_idx`. Every path answers 409 `ACTIVE_TEAM_CONFLICT`. `OneActiveTeamIntegrationTest` covers the flows, the database rule and two invitations accepted at once. The local database had no duplicates when V46 ran there.
+
+**Already there**
+
+- Only service checks: "Profile already belongs to another active team" in `TeamJoinRequestService.java:200` and `TeamRosterService.java:597`. 88de05a locks the team row during tournament registration (`findByIdForUpdate`), but nothing serializes joining a team. The database allows two active memberships.
+- No profile has two active teams on the hosted demo or the clean reference, but 41 do in the local development database.
+
+**Steps**
+
+1. Migration: first resolve duplicates. Keep the newest active membership, set `is_active = false` and `left_at` on the older ones, and report how many changed. Then add a partial unique index on `team_members(profile_id) where is_active`.
+2. Check that creating a team gives the captain an active membership, so the captain falls under the same rule.
+3. In invitation accept, join approval, manual add, ownership transfer, leave, remove and disband: deactivate before activating, inside one transaction.
+4. Turn the unique violation into a 409 with a stable error code.
+5. Integration tests: each flow in sequence, and two invitations accepted at the same moment, where one must get 409. Use latches, not sleeps.
+
+**Proof:** the concurrent test passes on repeated runs, and the migration clears the 41 on a copy of the local database.
+
+### #156 (17) Atomic notification outbox · M · done in V47
+
+Done on 7 December: the writer is `MANDATORY` and errors propagate, V47 adds the event key (unique per recipient and channel) and the claim columns, `NotificationOutboxWorker` claims with `skip locked` and a lease (settings `dotaops.notifications.worker.*`, env `DOTAOPS_NOTIFICATION_WORKER_*`), and email and Discord rows fail for good until #176 adds the providers. `NotificationOutboxIntegrationTest` covers rollback, duplicates, two workers, an expired lease and the retry limit.
+
+**Already there**
+
+- `NotificationOutboxWriter.java:20` writes in its own transaction (`REQUIRES_NEW`). A notification can therefore outlive a rolled-back change, or be lost while the change commits.
+- Nothing processes the outbox on its own. Only `AdminNotificationOutboxController` calls the processor.
+- The statuses are `queued`, `sent`, `failed` and `cancelled` (V2), plus `processing` and `delivered` (V27). There is no claim with `skip locked` and no lease.
+
+**Steps**
+
+1. Write the outbox row in the caller's transaction (`MANDATORY`), and stop swallowing errors.
+2. Migration: a unique event key, lease columns (claim token and lease expiry), the attempt count, the next-attempt time, and a final status for rows given up on.
+3. Claim batches with `for update skip locked` and a lease, and finish by claim token: the same pattern as `MatchImportRepository.claimNext`.
+4. A `@Scheduled` worker behind an enable flag like `DOTAOPS_IMPORT_WORKER_ENABLED`, with backoff and a retry limit.
+5. A dispatch contract per channel. A channel with no working provider must never mark a row delivered (see #176).
+6. Tests: commit and rollback together, a duplicate event, two workers, an expired lease, the retry limit.
+
+**Proof:** a domain change that rolls back leaves no outbox row, and two workers never deliver the same row.
+
+### #150 (11) Serialize registration approval · S–M · done
+
+Done on 7 December: the approve, reject and waitlist bodies take an optional `expectedStatus`. When the registration has moved since, the review answers 409 `STALE_STATE` and changes nothing; the organizer page sends the status it shows and reloads the list on that answer. `TournamentRegistrationStatus.canBeReviewedTo` holds the allowed moves: any decided status from any status, never back to pending. The same decision twice still returns the registration unchanged. With #156 the notification commits with the review. `RegistrationReviewConcurrencyIntegrationTest` covers four approvals racing for the last place, the same approval twice, an approve and a reject at once, and a stale review. Writing it found that every review without a seed number failed on Postgres (`seed_number` got a text parameter, since 7295a36); the parameter is now cast to integer.
+
+**Already there**
+
+- Done in 88de05a:
+  - Register, check-in and review take the tournament row lock first (`TournamentRepository.lockForUpdate`). Reviews for one tournament run one at a time, so the `max_teams` count is current.
+  - Registering also locks the team row (`findByIdForUpdate`).
+  - Reviewing to the status a registration already has returns it unchanged and sends no second notification. A repeated check-in does the same.
+  - Registering, reviewing and check-in are refused once the tournament status no longer accepts registration changes (`TournamentStatus.acceptsRegistrationChanges`).
+- Still open:
+  - The request doesn't say which status it expects. A reviewer working from a stale list can still turn an approved registration into a rejected one: it runs after the other review, not alongside it.
+  - The notification is still written in its own transaction (#156) and can outlive a rolled-back approval.
+  - The tests are unit tests with mocks. No Postgres test runs two reviews at once.
+- No tournament on the hosted demo has more approved teams than `max_teams`.
+
+**Steps**
+
+1. Write down which moves a review may make between `pending`, `approved`, `rejected` and `waitlisted`, next to `acceptsRegistrationChanges`.
+2. Add the expected status to the review request. A move the table doesn't allow, or one from a status that has since changed, gets 409 and changes nothing.
+3. With #156 in place, the notification commits or rolls back with the approval.
+4. Postgres tests with latches: several approvals at once for the last free place (exactly one succeeds), the same approval twice, and an approve and a reject at once.
+
+**Proof:** the concurrent tests pass on repeated runs, and approved teams never exceed `max_teams`.
+
+### #151 (12) Serialize match status changes · M · done
+
+Done on 7 December: `MatchAction` holds the table of actions each match status allows (also in `docs/match-lifecycle.md`). Every match action body takes an optional `expectedUpdatedAt`; when the match has changed since, the action answers 409 `STALE_STATE` and changes nothing. The organizer page sends the `updatedAt` it shows and reloads on that answer. The same result sent again is still answered unchanged. `MatchActionConcurrencyIntegrationTest` runs start against cancel, two different results, a reschedule against a result and the same result twice, each several times.
+
+**Already there**
+
+- Done in b3d2353 and 251b9e1:
+  - Every match action goes through `MatchManagementService.lockEditableMatch` (`:181`). It takes the tournament row lock, then reads the match again. Changes to matches of one tournament therefore run one at a time, and the check sees the current row.
+  - Matches can't change once the tournament is `finished` or `archived`.
+  - The same result sent again to a finished match returns it unchanged (`:160`).
+  - The linked-game import (`LinkedMatchImportService`) takes the same lock, and a result that contradicts imported game wins is refused.
+- Still open:
+  - The allowed moves between `scheduled`, `ready`, `live`, `finished` and `cancelled` are spread over `if` checks (`:218-258`), not written down in one table.
+  - A correction to a finished match doesn't say which version it saw. Two different corrections sent at once both apply, one after the other, and the second wins.
+  - No Postgres test runs two actions at once.
+- Advancement runs in the same transaction as the result and writes its own audit log. Matches also have an audit trigger (V2).
+
+**Steps**
+
+1. A transition table in the code and the docs: for each match status, the actions allowed from it.
+2. A correction to a finished match sends back the version it saw (for example `updated_at`), and gets 409 when that version is stale.
+3. Tests with latches, each run many times: start against cancel, two different results, a reschedule against a result, and the same result twice.
+
+**Proof:** of two conflicting requests, exactly one succeeds, and the other gets 409 and changes nothing.
+
+### #152 (13) Serialize bracket generation and advancement · M · done in V48
+
+Done on 7 December: V48 adds `matches_bracket_position_idx`, unique on tournament, stage, round and position where a position is set; it stops with the duplicates named instead of deleting any (the local database had none). Generation answers 409 if the index catches a second bracket. Advancement writes a slot and the next match only if they still hold the team it read, the slot is unlocked and the match has not started; otherwise 409 `STALE_STATE` rolls the result back. `BracketConcurrencyIntegrationTest` covers two generate requests at once, a regenerate after a match went live, two feeder results at once, the same result twice and the guarded writes.
+
+**Already there**
+
+- Done in b3d2353 and 251b9e1:
+  - `TournamentBracketService.generateBracket` (`:80`) takes the tournament lock first. Two generate requests run one at a time, and the second sees the first one's bracket.
+  - Generating is refused once the tournament has closed. Regenerating is refused once competition or linked imports have been recorded. Playoffs wait for a finished group stage.
+  - Advancement is called only from match actions and bracket generation, which hold the same lock. Advancement into a match that has started or closed is refused.
+- Still open:
+  - `matches` has no unique rule for tournament, stage, round and position. The lock is the only guard, so a path that forgets it can still create duplicates. `match_slots` is unique per match and slot (V2).
+  - Advancement still updates `match_slots` and `matches` by id only (`MatchAdvancementRepository.java:55-77`), whatever the slot holds by then.
+  - No Postgres test runs two requests at once.
+- A repeated advancement already writes nothing, and locked and manual slots are refused.
+- None of the 427 matches on the hosted demo share a position, so a unique index applies cleanly there.
+
+**Steps**
+
+1. Migration: a unique index on `matches(tournament_id, stage_name, round_number, bracket_position)`. Check the local databases for duplicates first, as in #153.
+2. Advancement updates a slot only if it still holds the team it read (`team_id is not distinct from ?`). No row means something changed it outside the lock: 409 and a rollback.
+3. Tests with latches: two generate requests at once, a regenerate after a match went live (refused, nothing deleted), results of two feeder matches into the same next match, and the same result twice.
+
+**Proof:** two generate requests at once leave one bracket, and every advancement appears once in the advancement audit log.
+
+### #147 (08) Steam session, logout, CSRF and rate limiting · M · done in V49
+
+Done on 7 December: the Steam secret has no fallback, and with an `https` return URL the backend refuses to start without its own secret or with an insecure cookie (`SteamSessionSettingsCheck`). Logout revokes the cookie's `jti` in `private.steam_session_revocations`, and the Next.js logout route now calls the backend. Cookie writes need an `Origin` (or `Referer`) on the CORS allow-list. Rate-limit counters are in `private.rate_limit_counters`, shared by all instances (`DOTAOPS_RATE_LIMIT_STORE=memory` for one instance). `SteamSessionSecurityIntegrationTest` covers the four proofs below; the SameSite choice is in the security model §18.
+
+**Already there**
+
+- The Steam session secret falls back to `SUPABASE_JWT_SECRET` (`application.properties:64`).
+- CSRF protection is off (`SecurityConfig.java:47`).
+- `POST /api/auth/steam/logout` exists. Since c983d44 the frontend's `signOutCurrentUser` (`lib/auth.ts:245`) signs out of Supabase and calls it through the new Steam proxy route (`app/api/steam/[...parts]/route.ts`). The cookie itself stays valid until it expires.
+- Client addresses are taken from proxy headers only for trusted proxies (`ClientIpAddressResolver`, `DOTAOPS_TRUSTED_PROXIES`).
+- The rate limiter keeps its counters in memory (`RequestRateLimiter`), so each backend instance counts on its own.
+
+**Steps**
+
+1. Remove the fallback. In production, refuse to start without `STEAM_SESSION_JWT_SECRET`, or with cookies that are not Secure and HttpOnly. Document the SameSite choice.
+2. Make logout revoke the session: a session version per profile, or a small table of revoked sessions, that the cookie check compares. Clear the cookie with the same attributes it was set with.
+3. For cookie-authenticated mutations, require an `Origin` or `Referer` from the CORS allow-list. Calls with a bearer token are unaffected. The Steam proxy route forwards cookies, so check it too.
+4. Move the rate-limit counters to Postgres (one upsert per key and window), keyed by user and IP, with the same 429 body everywhere.
+
+**Proof:** tests show that:
+
+- an old cookie gets 401 after logout;
+- a cross-origin POST is refused;
+- a spoofed `X-Forwarded-For` is still rate-limited;
+- two limiter instances on one database share the count.
+
+### #145 (06) Public privacy and function grants · M
+
+**Already there**
+
+- Done:
+  - V40 makes public tournament visibility follow the lifecycle.
+  - V41 revokes the analytics views from browser roles.
+  - V45 (251b9e1, on `development`) gives browser roles only the published columns of `tournaments`, `tournament_registrations` and `matches`, and new tournaments start private (`is_public` defaults to false).
+- Still open:
+  - `V1__initial_dotaops_schema.sql:684-687` grant four helper functions to `anon`.
+  - V23 grants `anon` columns of `match_games` and `match_players`.
+  - `v_group_standings` (V16) and `public_match_import_status` (V1, V20) are granted to `anon`.
+  - Security-definer functions appear in 17 migrations, and each needs its `search_path` checked.
+  - Postgres grants EXECUTE on every new function to PUBLIC by default.
+
+**Steps**
+
+1. Write the inventory as queries, and keep them in a test so they run on every build. The queries list:
+   - security-definer functions without a fixed `search_path`;
+   - functions that PUBLIC, `anon` or `authenticated` can execute;
+   - tables, views and columns granted to `anon`.
+2. Decide each object. Keep it if an RLS policy or the browser needs it, and write down why. Revoke it if nothing needs it. Functions that RLS policies call must stay executable by the roles those policies run for.
+3. Migration:
+   - revoke EXECUTE on the private and privileged functions;
+   - change the default privileges so new functions aren't public;
+   - set `search_path` on every security-definer function;
+   - limit USAGE on the private schema.
+4. Give `anon` minimal projections only: no contact email, metadata, external accounts, notification payloads or manual-player notes. Soft-deleted teams and inactive memberships stay hidden unless the public contract says otherwise. Former players on team pages are public since the 6 December amendment.
+5. Extend `DatabasePolicyIntegrationTest` with the refused cases, run as the real roles.
+
+**Proof:** the inventory queries return only documented exceptions.
+
+### #149 (10) Security regression tests · M
+
+**Already there**
+
+- `DatabasePolicyIntegrationTest` and `RoleCapabilityPolicyIntegrationTest` exist, and `backend-ci.yml` runs the Postgres integration tests.
+- There are no tests for sessions, CSRF, proxies or rate limits.
+
+**Steps**
+
+1. A matrix in [security-and-role-model.md](security-and-role-model.md): unauthenticated, player and captain against tables, views, functions and endpoints, each allowed or refused.
+2. Database tests as the real roles (`set local role` with JWT claims): select, insert, update, delete and execute, and a check that RLS is on for every public table.
+3. API tests:
+   - direct business writes are refused while the backend equivalents work;
+   - captain ownership and status;
+   - profile fields;
+   - public privacy;
+   - import and analytics scope.
+4. The session tests from #147.
+5. Make the suite a required check on `development` and `main`. That's a GitHub setting.
+
+**Proof:** removing one revoke on a test branch fails CI.
+
+**Left out:** organizer cross-tenant cases and admin cases.
+
+## Wave 2: foundations
+
+### #158 (19) Full hero catalog on every database · S–M
+
+**Already there**
+
+- A manual sync (`HeroSyncService`, `HeroSyncController`), and the replay's catalog sync from the raw cache (`CatalogSyncService`).
+- `heroes` has the Dota id, the names, the slug and the images, but no active flag, source or last-sync time.
+- Nothing fills an empty catalog when the backend starts.
+- Since 130b18f a hero sync also links earlier imported players whose hero was missing (`HeroRepository.linkPreviouslyImportedHeroes`), so a late sync repairs old imports.
+
+**Steps**
+
+1. Migration: add `is_active`, `source` and `last_synced_at`.
+2. Bootstrap: when the catalog is empty or out of date, sync from the OpenDota constants. Run it at backend start (behind a flag) or as a deploy step, idempotent by `dota_hero_id`.
+3. Compare the id sets with the source, and report missing, unknown, duplicate and stale heroes.
+4. In the importer, an unknown hero id writes a diagnostic import event and keeps the id, as the catalog rule in AGENTS.md says.
+5. Find and remove the capped hero lookup the issue mentions. This pass didn't locate it.
+6. Keep the manual resync and add it to the release checklist.
+
+**Proof:** an empty database gets the full catalog without hand-written SQL, and a second run changes nothing.
+
+### #155 (16) Audit actor and coverage · M
+
+**Already there**
+
+- `DatabaseActorContext` sets the actor with `set_config(…, true)`. That lasts only for the transaction, so it can't leak to the next request on a pooled connection.
+- The V11 trigger falls back to `auth.uid()`. Audit triggers come from V2, V31, V32 and V44 (`tournament_staff`, b3d2353), and the replay has its own bot actor.
+
+**Steps**
+
+1. List every mutation endpoint, background job and trigger, and which tables are audited.
+2. Add the role, the origin and the correlation id (from #184) to the actor context. Give the import worker, the outbox worker and the hero sync a named system actor.
+3. Add audit triggers for:
+   - invitations and join requests;
+   - registrations;
+   - groups and slots;
+   - matches and games;
+   - imports and heroes;
+   - the notification lifecycle.
+4. An allowlist for what goes into the JSON snapshots, and no update or delete on `audit_log` for any app role.
+5. Tests:
+   - each request records the right actor;
+   - a rollback leaves no audit row;
+   - background work records the system actor;
+   - redaction works;
+   - two requests on one pooled connection keep their own actors.
+
+**Left out:** the `/admin/audit` page.
+
+### #154 (15) One canonical tournament and match API, public side · M
+
+**Already there**
+
+- 32 controllers with about 170 route mappings, including three tournament route families: `/api/public/tournaments`, `/api/tournaments/…` and `/api/organizer/tournaments/…`.
+- Dead frontend calls with no callers: `getMatches` (`/matches`, `lib/data.ts:100`) and `getRoadmap` (`/roadmap`, `lib/data.ts:133`).
+- Four frontend tournament data modules: `tournament-data`, `tournament-match-data`, `tournament-bracket-data` and `tournament-group-data`.
+
+**Steps**
+
+1. Generate an inventory into `docs/api/`. For each route: the method, the DTO, the consumer, and whether it is active, legacy, duplicated or missing.
+2. Choose the canonical public and player routes for tournaments, groups, brackets, schedules, matches and games. Each gets its DTO, status meaning, pagination and error shape.
+3. Delete `getMatches`, `getRoadmap`, and `components/priority-roadmap.tsx` if nothing else uses it. Merge the frontend tournament and match modules into one.
+4. Decide the public path for a match (series). #173 and #177 build on it.
+5. Mark duplicates deprecated with a removal date, and add controller contract tests.
+
+**Left out:** merging the organizer routes.
+
+### #182 (43) OpenAPI · M
+
+**Already there:** no generator in `backend/pom.xml`. The folder `docs/api/` exists.
+
+**Steps**
+
+1. Add springdoc-openapi. It's a new dependency, so it needs your OK. Group the routes as public, me, organizer and admin.
+2. Generate the document in CI, commit it as `docs/api/openapi.json`, and lint it.
+3. Contract tests for the key endpoints, and a CI failure when the committed document and the running backend differ.
+4. Document the error format and the auth examples.
+
+### #161 (22) Analytics filters, URL and scope · M
+
+**Already there**
+
+- Personal analytics refuse another profile's id (`AnalyticsScope.java:49`, `PersonalAnalyticsService.java:188`).
+- `selectedHeroId` and `heroFilterId` exist in the player analytics components.
+
+**Steps**
+
+1. One typed filter contract, shared by the frontend type and `AnalyticsScopeRequest`. Write its names, types, allowed combinations and defaults into [backend-analytics-api.md](backend-analytics-api.md).
+2. One module that writes and reads the URL, with round-trip unit tests.
+3. Changing a parent filter (season or tournament) resets or rechecks the team, player and hero picks below it.
+4. Invalid parameters get the same 400 everywhere. A scope you may not see gets 403 with no partial data, for team, tournament, public and compare.
+5. Tests: backend 400 and 403, the frontend round trip, and a Cypress reload that keeps the filters.
+
+**Left out:** the organizer scope, since organizers get no analytics (35f5ac9).
+
+### #168 (29) Query budget and N+1 · M
+
+**Already there:** no query counting. `tools/replay/latency.py` measures response times.
+
+**Steps**
+
+1. Count SQL statements per request in tests, with datasource-proxy as a test-only dependency or a small JDBC wrapper.
+2. A versioned budget file per endpoint, and a test that fails when an endpoint goes over.
+3. Rewrite the public tournament list and the other list aggregates as set-based SQL. Cut duplicate frontend requests where a page fetches the same snapshot twice.
+4. Run `EXPLAIN (ANALYZE, BUFFERS)` before and after every index change.
+5. Add a cache or materialized view only where a measurement shows the need, with freshness and invalidation written down.
+
+**Proof:** the tournament list runs the same number of statements for 8 tournaments as for 80.
+
+## Wave 3: player and public features
+
+### #180 (41) One safe upload pipeline · M
+
+**Already there**
+
+- Signed upload (an upload URL, then a confirm) for avatar, team logo and banner.
+- The frontend still uses the old multipart uploads for the avatar (`lib/auth.ts:212`) and the team logo (`lib/team-data.ts:740`). It never uploads a banner.
+- The backend still has the multipart endpoints: `/me/avatar` (`ProfileController`), and team logo and banner (`TeamController.java:77` and `:85`).
+
+**Steps**
+
+1. One place for the buckets, paths, size limits, MIME types and extensions of each image kind.
+2. Confirm checks that the object exists, that the path belongs to the caller or their team, and that size, content type and magic bytes are right. The alternative is to re-encode the image.
+3. Refuse outside URLs and other owners' paths.
+4. Move the avatar and logo uploads in the frontend to the signed flow, and add the banner.
+5. A cleanup job for unconfirmed uploads that never deletes an object still in use.
+6. Remove the multipart endpoints once nothing calls them.
+7. Tests for allowed and refused confirms, and for the storage policies (V32, V34).
+
+**Left out:** the tournament photo, which is an organizer feature. It can move to the same pipeline later.
+
+### #178 (39) Team management UI · M–L
+
+**Already there:** the backend has every team operation: edit, members, manual players, invitations, join requests, transfer, disband, leave, logo and banner. In the frontend, manual players are only read, the banner is never used, and the logo goes through the old upload.
+
+**Steps**
+
+1. An edit form for the fields a captain may change.
+2. Create, edit and delete for manual players.
+3. Logo and banner through #180.
+4. One roster panel for invitations, join requests, roles, remove, leave, transfer and disband, with confirm dialogs and protection against double submits.
+5. Show the backend's validation and permission errors as they come.
+6. Replace the made-up statistics the issue mentions, such as the win rate, with real data or "unavailable".
+7. Cypress: the captain flow, and a member who is refused.
+
+### #173 (34) Match (series) analytics · M
+
+**Already there:** a page for each game, with draft, objectives, gold and XP curves and the win probability line (public analytics phases 1–5), and the null rules for unparsed games (V39, V42). Nothing shows a best-of series as a whole.
+
+**Steps**
+
+1. A series contract: summary, games, score, durations, teams, picks, and team and player totals.
+2. Tie every metric to the match and its games, and leave standalone games out.
+3. A partial or failed import shows how many games are in, for example "2 of 3 games imported". A missing metric is "unavailable", never 0.
+4. A reusable series panel for the page in #177.
+5. Tests: one game, best of 3 and best of 5, a partial import, an empty series, and a tournament that isn't public (404).
+
+**Left out:** the organizer and admin view.
+
+### #177 (38) Public team, player and match pages · M
+
+**Already there**
+
+- Public pages for teams, players and single games (`/stats/teams/[slug]`, `/stats/players/[profileId]`, `/stats/matches/[dotaMatchId]`), each with a not-found page.
+- The tournament page (`components/tournaments/tournament-detail.tsx`) links only to `/stats?tournamentId=…` and `/ekipe`.
+- There is no series page.
+
+**Steps**
+
+1. A public series page on the path from #154, built on the panel from #173, listing its games.
+2. Links to the team, player, series and game pages from the tournament page, standings, bracket, schedule and rosters.
+3. Check every public DTO for contact data, external accounts, notes and import diagnostics. A soft-deleted team answers not-found.
+4. Loading, error, metadata and mobile states on the new page.
+5. Tests: extend the public Cypress specs, and add API tests that private fields never appear.
+
+### #171 (32) Tournament analytics · M
+
+**Already there:** `GET /api/public/analytics/tournaments/{id}`, which the tournament page uses, and a `tournamentId` filter on `/stats`.
+
+**Steps**
+
+1. Extend the contract with match completion, side balance, hero meta, durations, and splits by stage or group.
+2. Filters for stage or group, team, time and hero.
+3. Show the sample, the import coverage, and a warning when data is partial.
+4. The same visibility rules as the public tournament list (V40).
+5. Stay inside the query budget from #168, and test the filters in the backend and the frontend.
+
+**Left out:** the organizer and admin scope.
+
+### #166 (27) Hero analytics V2 · M
+
+**Already there:** public hero pages (`/stats/heroes/[slug]`) and personal hero mastery (`/api/me/analytics/heroes/{heroId}/mastery`). Both hero ids exist in the UI.
+
+**Steps**
+
+1. One V2 response for summary, usage, win rate, KDA, GPM, XPM, damage, recent form and mastery.
+2. Every metric carries its game count, time window, coverage, and whether the sample is enough. Reuse the benchmark rules from #165 if they fit.
+3. Compare the hero with the player's own baseline without changing the global filter.
+4. `selectedHeroId` picks the detail and `heroFilterId` filters the data, as settled in #161.
+5. Use the full catalog (#158), and handle unknown, inactive and never-played heroes.
+6. Update the hero table, detail and trend. Test both parameters, recent form, the baseline and the empty states.
+
+### #176 (37) Email and Discord delivery · M
+
+**Already there:** the email and Discord providers are empty placeholders, so a row on those channels can be marked delivered with nothing sent.
+
+**Steps**
+
+1. Right away, before the real providers exist: a channel without a working provider never marks a row delivered.
+2. Email over SMTP (Spring's mail starter, a new dependency) or a mail provider's API.
+3. Discord through a webhook, with the built-in HTTP client.
+4. Templates for registration, approval or rejection, and the match schedule.
+5. Transient errors retry; permanent ones end in the final status from #156. The outbox event key is the idempotency key for the provider.
+6. A switch and settings per channel from the environment, never in code. No secrets or full payloads in logs.
+7. Tests against a fake SMTP server and a fake webhook.
+
+**Needs from you:** an email sender and a Discord destination.
+
+### #175 (36) Notification inbox, player half · S–M
+
+**Already there:** `GET /api/me/notifications`, `POST /api/me/notifications/{id}/read` and `POST /api/me/notifications/read-all`. The UI has no inbox; notifications appear only in `lib/mock-data.ts`.
+
+**Steps**
+
+1. An unread count in the header, and an inbox with paging and loading, empty and error states.
+2. Read and read-all that stay correct after a reload.
+3. Tests that users only ever see their own notifications, and a Cypress flow.
+
+**Left out:** the admin half: outbox diagnostics and requeue.
+
+### #174 (35) Insight feed with confidence · M–L
+
+**Already there:** `GET /api/me/analytics/insights` returns rule-based player insights (`PlayerInsightResponse`). Each has a title, metric, current and comparison value, sample size and evidence. They have no confidence, coverage, time window or rule version, and exist only for players.
+
+**Steps**
+
+1. Versioned rules: personal first, then team, tournament and match.
+2. Add the scope, time window, baseline, coverage, confidence and rule version to every insight.
+3. Write the confidence method (sample size, completeness, stability) into [analytics-metric-dictionary.md](analytics-metric-dictionary.md). Drop insights below the threshold, or mark them as not enough data.
+4. Wording that never claims a cause, checked in tests.
+5. The same access rules as the analytics each insight comes from.
+6. A feed in the frontend that shows confidence and evidence and links to the analytics view.
+
+### #181 (42) UX, accessibility, no fake values · M–L
+
+**Already there**
+
+- Fake or stale content: "Latency: 24ms" on the login form and `lib/mock-data.ts`. Also check `components/telemetry-card.tsx` and `components/priority-roadmap.tsx`.
+- No app-wide `error.tsx`, `not-found.tsx` or `global-error.tsx`. Only some stats and tournament routes have their own.
+
+**Steps**
+
+1. Find every made-up value with a code search and one click-through. Replace each with real data or an "unavailable" state.
+2. Features outside 1.0 disappear or lose their fake controls.
+3. App-wide error and not-found pages, plus route-level ones for the main routes.
+4. Shared loading, empty, retry, success and validation pieces.
+5. Dialogs trap focus, close on Escape and give focus back.
+6. Keyboard, ARIA and contrast checks with axe in Cypress (a new dev dependency), one manual pass, and the agreed mobile widths.
+7. One language per page. Remove dead components without breaking the build.
+
+## Wave 4: quality and operations
+
+### #28 (45) Frontend tests in CI · M–L
+
+**Already there:** unit tests run with `node --test` (`src/**/*.test.ts`) but not in CI. There are 13 Cypress specs (public, player, team, organizer). `frontend-ci.yml` runs only lint, typecheck and build.
+
+**Steps**
+
+1. Run `npm test` in CI now.
+2. Choose a component-test tool: Cypress component testing (already installed), or Vitest with Testing Library (new dependencies).
+3. Mock the API with `cy.intercept` fixtures for success, empty, validation, permission and server-error cases.
+4. On every pull request, run the public and player Cypress flows on fixtures. Run the full flows against the local Supabase stack with the replay data nightly or by hand. Keep screenshots and videos as artifacts.
+5. Coverage thresholds for the critical modules: the API clients and the analytics filters.
+
+**Left out:** new organizer and admin specs. The existing organizer specs keep running.
+
+### #183 (44) Backend concurrency and recovery tests · M–L
+
+**Already there:** 121 backend test classes, 28 of them Postgres integration tests that run in CI. None of them runs requests in parallel; the backend tests use no latches, barriers or thread pools.
+
+**Steps**
+
+1. Gather the parallel tests from #150–#153 and #156 into one suite, and run each many times in CI to catch flaky ones.
+2. Import tests: lease expiry, a crashed worker, retry, scope and match linkage.
+3. Outbox tests: commit and rollback, idempotency, retry, giving up, the lease.
+4. Audit actor tests (#155), and storage ownership, content and policy tests (#180).
+5. The final RLS denial tests, together with #149.
+6. One clean Flyway run for the whole suite (`MigrationIntegrationTest`), and no waiting with sleeps.
+
+### #184 (46) Observability · M
+
+**Already there:** Actuator with liveness and readiness groups, and a static `/api/health` (`HealthController`). There is no metrics registry, no correlation id, and logs are plain text. Spring Boot 4.0.6 has structured logging built in.
+
+**Steps**
+
+1. A correlation id filter that puts `X-Request-Id` into the log context and carries it into the import and notification workers.
+2. JSON logs through Spring's built-in structured logging, with tokens, cookies and secrets redacted.
+3. Readiness includes the database, and liveness stays light. Point Render's health check at readiness, and make `/api/health` an alias or remove it.
+4. Metrics through Micrometer's Prometheus registry (a new dependency):
+   - HTTP and the Hikari pool;
+   - import queue size and age;
+   - the outbox, its retries and the rows given up on;
+   - OpenDota calls.
+5. Basic frontend error reporting.
+6. SLOs in the docs for availability, the latency of the key APIs and job age, each with its source and threshold.
+7. Dashboards and alerts, which need a hosted tool.
+
+**Needs from you:** where dashboards and alerts live (for example a free Grafana Cloud account), and where frontend errors go.
+
+### #30 (47) Staging, CD, backup and restore · L
+
+**Already there**
+
+- The demo is one free Supabase project, one Render service and one Vercel project, deployed from `main` once the Git links are connected.
+- The backend runs Flyway when it starts.
+- Both Docker images run as root with no `HEALTHCHECK`.
+- There are no backups, no restore drill and no GitHub Environments.
+
+**Steps**
+
+1. Staging: a second Supabase project (the free plan allows two active ones), a second Render service deployed from `development`, and Vercel previews. The staging backend may sleep (no keep-alive), so the free hours still cover the demo.
+2. CD: GitHub Actions builds one image, pushes it to GHCR, and deploys it by digest to staging. After an approval in a GitHub Environment, the same image goes to production, with deployment records.
+3. Migrations as their own CD step before the app deploys, with `flyway info` and `validate` first. Flyway is off at app start in production.
+4. Runtime: a non-root user, a `HEALTHCHECK`, pinned base images and Secure cookies.
+5. Backups: a nightly `pg_dump` from GitHub Actions to private storage, encrypted and kept for a set number of days. Restore it into a scratch project once and keep the evidence.
+6. No test or demo seed in production, and a rollback tried on staging.
+
+**Needs from you:** the staging project and service, GHCR, and where backups are stored.
+
+### #32 (48) Docs and diagrams · M
+
+**Already there:** the README (in Slovenian) still describes things that changed, such as the Docker volumes (`README.md:601`). `docs/diagrami/` has four PNGs with no source files. Many topic docs exist.
+
+**Steps**
+
+1. Bring the README up to date: setup, CI, Docker and the real deployment.
+2. Diagrams in Mermaid inside Markdown, so the source lives in the repo and GitHub renders it:
+   - ER, with the key invariants;
+   - the trust boundary for each role and for the backend's database identity;
+   - auth sequences for the Supabase session and for Steam login and logout;
+   - data lineage from tournament and match through import to analytics;
+   - the outbox sequence;
+   - the deployment: Vercel, Render, Supabase and the keep-alive.
+3. Link the OpenAPI document (#182).
+4. Runbooks: setup, migrations, deploy, rollback, backup and restore, incidents, secret rotation, hero sync, and import and notification recovery.
+5. Decision records for the role model and for live SQL versus materialized views in analytics.
+6. A link check in CI.
+
+## Wave 5: releases
+
+### #186 (50) Beta release · L
+
+**Already there:** nothing. Its checklist also needs the organizer and admin flows, so it waits for the set-aside issues as well as waves 1–4.
+
+**Steps**
+
+1. Write the beta scope: who takes part, the support channel, bug reporting and the exit criteria.
+2. Make a release candidate from one image (#30). Run the security, migration, restore, end-to-end and performance checklists on staging with monitoring on (#184).
+3. Let a small group of real players use it, triage what they find, and write the go/no-go record.
+
+### #187 (51) Production 1.0 · M
+
+**Steps**
+
+1. Confirm the beta exit criteria, then tag the approved image.
+2. Take a backup and check it, then deploy in order: migrations, backend, frontend.
+3. Check the secrets, redirect URLs, Secure cookies, CORS and the Supabase auth settings.
+4. Smoke-test each role, then watch health, SLOs, errors, the pool, imports and notifications.
+5. Publish the release notes, known limits, a support contact and the rollback steps. #34 stays open.
+
+### #34 (52) Draft simulation and prediction · L
+
+**Already there:** the model runs in the browser (`frontend/public/models`, `frontend/src/lib/draft-prediction.ts`), with no backend endpoint. Where its training data came from and how it was trained isn't documented.
+
+**Steps**
+
+1. Pick the training data, and record its source, licence and time window.
+2. A training script in `tools/` that turns the cache into a versioned model file, never edited by hand, like `tools/replay/win_probability.py`.
+3. Split by match and by time, so the same game never lands in both training and validation.
+4. Compare it with simple baselines (hero win rates, logistic regression) on accuracy, ROC-AUC, calibration and stability across patches.
+5. Map the model to the full hero catalog (#158) and refuse unknown ids.
+6. Show the confidence, the model version and the limits in the UI. Inference runs in the browser, so either document why it needs no rate limit, or move it to the backend and rate-limit it there.
+7. A model card with drift and retraining rules, and a written decision: production, experimental, or off.
+
+## Set aside: organizer and admin
+
+| Issue | What | Why it's out |
+| --- | --- | --- |
+| [#160](https://github.com/DotaOps/DotaOps/issues/160) (21) | OpenDota data-quality diagnostics | Diagnostics for organizers and admins. |
+| [#172](https://github.com/DotaOps/DotaOps/issues/172) (33) | Organizer Analytics V1 | Organizer, and it conflicts with the decision that organizers get no analytics (35f5ac9). |
+| [#179](https://github.com/DotaOps/DotaOps/issues/179) (40) | Operational Admin Console | Admin. |
+| [#175](https://github.com/DotaOps/DotaOps/issues/175) (36), admin half | Outbox diagnostics and requeue | Admin. |
+
+#150–#152 are organizer actions too, but they're in wave 1: they can corrupt tournament data, and the issue review of 6 December put them first.
+
+## Decisions for you
+
+- **New dependencies** (AGENTS.md rule 3): springdoc-openapi (#182), Micrometer's Prometheus registry (#184) and Spring's mail starter (#176). Test-only: datasource-proxy (#168), a fake SMTP server (#176), axe for Cypress (#181), and maybe Vitest with Testing Library (#28).
+- **Outside accounts and services:** an email sender and a Discord webhook (#176); monitoring and alerts (#184); the staging project and service, GHCR and backup storage (#30).
+- **CI tools:** a backend CVE scanner (#148), an OpenAPI linter (#182) and a link checker (#32).
+- **GitHub settings only you can change:** required checks (#149, #28), and Environments with approvals (#30).
+
+## Notes
+
+- **Migration numbers.** The next free one is V46: Filip's V44 (staff audit) and V45 (private tournament columns) are on `development`. #145, #147, #152, #153, #155, #156 and #158 need migrations. Take numbers in the order the work lands. Flyway runs without `outOfOrder`, so a number is never reused or skipped.
+- **The hosted demo.** The backend runs Flyway when it starts; the Render log shows "Successfully validated 43 migrations". So a migration merged to `main` reaches DotaOps-demo on the next deploy. V44 and V45 arrive with the next merge of `development` to `main`. V45 changes what the browser can read, so after that deploy run `-Action Check` and the guest Cypress specs against the hosted site. #153's migration changes nothing there, because no profile on the demo has two active teams, and #152's index fits the demo's 427 matches as they are.
+- **Render free hours.** Only one always-on free service fits in the 750 hours a month (hosted-demo §4.5). Anything else on Render's free plan must be allowed to sleep.

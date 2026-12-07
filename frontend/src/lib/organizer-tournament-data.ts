@@ -14,6 +14,15 @@ export type OrganizerTournamentStatus =
   | "finished"
   | "archived";
 
+export type TournamentStaffRole = "owner" | "organizer" | "referee" | "analyst";
+
+export interface TournamentStaffMember {
+  nickname: string;
+  profileId: string;
+  removable: boolean;
+  role: TournamentStaffRole;
+}
+
 export type OrganizerTournamentFormat =
   | "single_elimination"
   | "groups_playoff"
@@ -66,6 +75,7 @@ export interface OrganizerTournament {
   timezone: string;
   title: string;
   updatedAt: string | null;
+  viewerRole: TournamentStaffRole;
 }
 
 export interface OrganizerTournamentRegistration {
@@ -265,7 +275,9 @@ function asTournament(value: unknown): OrganizerTournament {
     teamsCount: dto.teamsCount ?? maxTeams,
     timezone: dto.timezone ?? "UTC",
     title: dto.title ?? "Untitled Tournament",
-    updatedAt: dto.updatedAt ?? null
+    updatedAt: dto.updatedAt ?? null,
+    viewerRole: value.viewerRole === "referee" || value.viewerRole === "analyst" || value.viewerRole === "owner"
+      ? value.viewerRole : "organizer"
   };
 }
 
@@ -313,7 +325,34 @@ function asRegistrationList(value: unknown): OrganizerTournamentRegistration[] {
 }
 
 export async function listOrganizerTournaments() {
-  return asTournamentList(await getApiAuthenticated<unknown>("/organizer/tournaments"));
+  const tournaments: OrganizerTournament[] = [];
+  for (let page = 0; ; page++) {
+    const raw = await getApiAuthenticated<unknown>(
+      `/organizer/tournaments?page=${page}&size=100`, undefined, { unwrap: false }
+    );
+    const data = isRecord(raw) && "data" in raw ? raw.data : raw;
+    const items = asTournamentList(isRecord(data) ? data.items : data);
+    tournaments.push(...items);
+    if (!isRecord(data) || !isRecord(data.page) || data.page.hasNext !== true || items.length === 0) {
+      return tournaments;
+    }
+  }
+}
+
+export function canManageOrganizerTournament(tournament: Pick<OrganizerTournament, "viewerRole">) {
+  return tournament.viewerRole === "organizer" || tournament.viewerRole === "owner";
+}
+
+export function listTournamentStaff(tournamentId: string) {
+  return getApiAuthenticated<TournamentStaffMember[]>(`/organizer/tournaments/${tournamentId}/staff`);
+}
+
+export function addTournamentStaff(tournamentId: string, nickname: string, role: Exclude<TournamentStaffRole, "owner">) {
+  return postApiAuthenticated<TournamentStaffMember>(`/organizer/tournaments/${tournamentId}/staff`, { nickname, role });
+}
+
+export function removeTournamentStaff(tournamentId: string, profileId: string) {
+  return deleteApiAuthenticated<void>(`/organizer/tournaments/${tournamentId}/staff/${profileId}`);
 }
 
 export async function getOrganizerTournament(tournamentId: string) {
@@ -361,6 +400,12 @@ export async function publishOrganizerTournament(tournamentId: string) {
 export async function startOrganizerTournament(tournamentId: string) {
   return asTournament(
     await postApiAuthenticated<unknown>(`/organizer/tournaments/${tournamentId}/start`, {})
+  );
+}
+
+export async function finishOrganizerTournament(tournamentId: string) {
+  return asTournament(
+    await postApiAuthenticated<unknown>(`/organizer/tournaments/${tournamentId}/finish`, {})
   );
 }
 

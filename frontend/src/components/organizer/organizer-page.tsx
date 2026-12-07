@@ -24,6 +24,7 @@ import { EmptyState, PageHeader } from "@/components/ui/ui";
 import { ApiRequestError } from "@/lib/api";
 import {
   createOrganizerTournament,
+  canManageOrganizerTournament,
   listOrganizerTournaments,
   type OrganizerTournament
 } from "@/lib/organizer-tournament-data";
@@ -56,7 +57,7 @@ export function OrganizerPage({ initialTournaments }: { initialTournaments?: Org
 
   // Pending counts aren't on the list endpoint; fetch them per active tournament in the background.
   const loadPendingCounts = useCallback(async (list: OrganizerTournament[]) => {
-    const active = list.filter((tournament) => isActiveStatus(tournament.status));
+    const active = list.filter((tournament) => canManageOrganizerTournament(tournament) && isActiveStatus(tournament.status));
     const results = await Promise.allSettled(active.map((tournament) => listOrganizerTournamentRegistrations(tournament.id)));
     const counts: Record<string, number> = {};
     results.forEach((result, index) => {
@@ -135,6 +136,7 @@ export function OrganizerPage({ initialTournaments }: { initialTournaments?: Org
     return (
       <OrganizerDetail
         key={tournament.id}
+        isAdmin={profile?.role === "admin"}
         onBack={back}
         onListChanged={() => void loadList()}
         onTabChange={(next: DetailTab) => window.history.replaceState(null, "", organizerHref(tournament, next))}

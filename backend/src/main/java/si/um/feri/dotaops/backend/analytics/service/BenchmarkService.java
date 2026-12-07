@@ -13,6 +13,7 @@ import java.util.Set;
 import java.util.UUID;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
@@ -26,6 +27,8 @@ import si.um.feri.dotaops.backend.analytics.repository.TeamAnalyticsRepository;
 import si.um.feri.dotaops.backend.analytics.web.PersonalAnalyticsState;
 import si.um.feri.dotaops.backend.analytics.web.PersonalBenchmarksResponse;
 import si.um.feri.dotaops.backend.analytics.web.TeamBenchmarksResponse;
+import si.um.feri.dotaops.backend.auth.domain.AuthenticatedActor;
+import si.um.feri.dotaops.backend.auth.domain.ProfileRole;
 import si.um.feri.dotaops.backend.auth.service.CurrentUserProvider;
 import si.um.feri.dotaops.backend.common.error.BadRequestException;
 import si.um.feri.dotaops.backend.common.error.ResourceNotFoundException;
@@ -100,15 +103,21 @@ public class BenchmarkService {
     }
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
-    public PersonalBenchmarksResponse personal(Integer requestedWindow) {
+    public PersonalBenchmarksResponse personal(Integer requestedWindow, AnalyticsFilters filters) {
+        AuthenticatedActor actor = currentUserProvider.requireActor();
+        if (actor.role() != ProfileRole.PLAYER) {
+            throw new AccessDeniedException("Player profile role is required.");
+        }
         int window = requestedWindow == null ? DEFAULT_WINDOW : requestedWindow;
         if (!WINDOWS.contains(window)) {
             throw new BadRequestException("Benchmark window must be 10, 20 or 50 games.");
         }
-        UUID profileId = currentUserProvider.requireActor().requireProfileId();
+        if (filters.from() != null && filters.to() != null && !filters.from().isBefore(filters.to())) {
+            throw new BadRequestException("Analytics time range is invalid.");
+        }
 
         Map<UUID, Game> games = new LinkedHashMap<>();
-        for (PersonalBenchmarkValue value : repository.findPersonalValues(profileId)) {
+        for (PersonalBenchmarkValue value : repository.findPersonalValues(actor.requireProfileId(), filters)) {
             Game game = games.computeIfAbsent(value.gameKey(), key -> new Game(key, value.playedAt()));
             if (value.key() != null && PERSONAL_KEYS.contains(value.key()) && value.pct() != null) {
                 game.values.put(value.key(), value);

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 
 import { analyticsErrorMessage } from "@/components/analytics/analytics-errors";
 import {
@@ -21,6 +21,7 @@ import {
 import { HeroIcon } from "@/components/analytics/hero-icon";
 import { PanelError, PanelLoading } from "@/components/analytics/personal/personal-panel-states";
 import { Section } from "@/components/ui/ui";
+import { useAnalyticsResource } from "@/hooks/use-analytics-resource";
 import {
   compareAnalyticsTeams,
   type AnalyticsFilters,
@@ -250,17 +251,15 @@ function TeamComparisonResult({ comparison }: Readonly<{ comparison: TeamCompari
 /** Team A vs team B inside one tournament (organizer and admin). */
 export function TeamComparisonPanel({
   analytics,
-  appliedFilters
+  appliedFilters,
+  refreshVersion = 0
 }: Readonly<{
   analytics: OrganizerTournamentAnalyticsResponse;
   appliedFilters: AnalyticsFilters;
+  refreshVersion?: number;
 }>) {
-  const [comparison, setComparison] = useState<TeamComparisonResponse | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [isComparing, setIsComparing] = useState(false);
   const [leftId, setLeftId] = useState("");
   const [rightId, setRightId] = useState("");
-  const [reloadKey, setReloadKey] = useState(0);
   const teams = useMemo(() => {
     const unique = new Map<string, TeamAnalyticsMetric>();
 
@@ -271,58 +270,22 @@ export function TeamComparisonPanel({
     return [...unique.values()];
   }, [analytics.teamComparison, analytics.topTeams]);
 
-  const effectiveLeftId = leftId || teams[0]?.teamId || "";
-  const effectiveRightId =
-    (rightId && rightId !== effectiveLeftId ? rightId : "") ||
-    teams.find((team) => team.teamId !== effectiveLeftId)?.teamId ||
-    "";
-
-  useEffect(() => {
-    let cancelled = false;
-
-    async function runComparison() {
-      if (!effectiveLeftId || !effectiveRightId || effectiveLeftId === effectiveRightId) {
-        setComparison(null);
-        return;
-      }
-
-      setIsComparing(true);
-      setError(null);
-
-      try {
-        const response = await compareAnalyticsTeams({
-          filters: {
-            from: appliedFilters.from,
-            heroId: appliedFilters.heroId,
-            limit: 20,
-            to: appliedFilters.to,
-            tournamentId: analytics.tournamentId
-          },
-          teamAId: effectiveLeftId,
-          teamBId: effectiveRightId
-        });
-
-        if (!cancelled) {
-          setComparison(response);
-        }
-      } catch (error) {
-        if (!cancelled) {
-          setComparison(null);
-          setError(analyticsErrorMessage(error));
-        }
-      } finally {
-        if (!cancelled) {
-          setIsComparing(false);
-        }
-      }
-    }
-
-    void runComparison();
-
-    return () => {
-      cancelled = true;
-    };
-  }, [analytics.tournamentId, appliedFilters.from, appliedFilters.heroId, appliedFilters.to, effectiveLeftId, effectiveRightId, reloadKey]);
+  const effectiveLeftId = teams.find((team) => team.teamId === leftId)?.teamId ?? teams[0]?.teamId ?? "";
+  const remainingTeams = teams.filter((team) => team.teamId !== effectiveLeftId);
+  const effectiveRightId = remainingTeams.find((team) => team.teamId === rightId)?.teamId ?? remainingTeams[0]?.teamId ?? "";
+  const filters = {
+    from: appliedFilters.from,
+    heroId: appliedFilters.heroId,
+    limit: 20,
+    to: appliedFilters.to,
+    tournamentId: analytics.tournamentId
+  };
+  const { data: comparison, error, reload, status } = useAnalyticsResource({
+    enabled: Boolean(effectiveLeftId && effectiveRightId),
+    errorMessage: analyticsErrorMessage,
+    key: JSON.stringify([effectiveLeftId, effectiveRightId, filters, refreshVersion]),
+    load: (signal) => compareAnalyticsTeams({ filters, teamAId: effectiveLeftId, teamBId: effectiveRightId }, signal)
+  });
 
   return (
     <Section
@@ -362,18 +325,16 @@ export function TeamComparisonPanel({
                   onChange={(event) => setRightId(event.target.value)}
                   value={effectiveRightId}
                 >
-                  {teams
-                    .filter((team) => team.teamId !== effectiveLeftId)
-                    .map((team) => (
-                      <option key={`right-${team.teamId}`} value={team.teamId}>
-                        {team.teamName}
-                      </option>
-                    ))}
+                  {remainingTeams.map((team) => (
+                    <option key={`right-${team.teamId}`} value={team.teamId}>
+                      {team.teamName}
+                    </option>
+                  ))}
                 </select>
               </label>
             </div>
-            {error ? <PanelError message={error} onRetry={() => setReloadKey((key) => key + 1)} /> : null}
-            {isComparing && !comparison ? <PanelLoading label="Comparing teams" /> : null}
+            {error ? <PanelError message={error} onRetry={reload} /> : null}
+            {status === "loading" && !comparison ? <PanelLoading label="Comparing teams" /> : null}
             {comparison && !error ? <TeamComparisonResult comparison={comparison} /> : null}
           </>
         )}

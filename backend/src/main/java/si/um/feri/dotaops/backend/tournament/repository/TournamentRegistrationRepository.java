@@ -195,7 +195,7 @@ public class TournamentRegistrationRepository {
                           reviewed_by = ?,
                           reviewed_at = now(),
                           seed_number = case
-                            when cast(? as public.dotaops_registration_status) = 'approved' then ?
+                            when cast(? as public.dotaops_registration_status) = 'approved' then cast(? as integer)
                             else null
                           end,
                           updated_at = now()

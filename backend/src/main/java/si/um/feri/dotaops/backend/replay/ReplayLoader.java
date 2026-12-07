@@ -316,7 +316,12 @@ public class ReplayLoader {
 
         List<UUID> stale = repository.findStaleMemberships(ownedProfiles, rows.keySet());
         repository.deactivateMemberships(stale);
-        for (Map.Entry<UUID, Membership> entry : rows.entrySet()) {
+        // Closed memberships first: a player who moved teams leaves the old roster before joining the new one, so the
+        // one-active-team index (V46) holds after every statement of a reload.
+        List<Map.Entry<UUID, Membership>> ordered = rows.entrySet().stream()
+                .sorted(Comparator.comparing(entry -> entry.getValue().leftAt() == null))
+                .toList();
+        for (Map.Entry<UUID, Membership> entry : ordered) {
             Membership membership = entry.getValue();
             repository.upsertMembership(
                     entry.getKey(),

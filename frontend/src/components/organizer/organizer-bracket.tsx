@@ -16,6 +16,7 @@ import {
 import {
   addTeamToOrganizerGroup,
   createOrganizerTournamentGroup,
+  generateOrganizerGroupMatches,
   getOrganizerGroupsData,
   removeTeamFromOrganizerGroup,
   type OrganizerGroupsData,
@@ -38,13 +39,14 @@ export function OrganizerBracket({
   tournament: OrganizerTournament;
 }) {
   const approved = registrations.filter((registration) => registration.status === "approved");
+  const roundRobin = tournament.format === "round_robin";
 
   return (
     <div className="ui-stack org-stack-lg">
-      {tournament.format === "groups_playoff" ? (
-        <OrganizerGroups approved={approved} tournamentId={tournament.id} />
+      {tournament.format === "groups_playoff" || roundRobin ? (
+        <OrganizerGroups approved={approved} onChanged={onChanged} tournament={tournament} />
       ) : null}
-      <BracketSection approvedCount={approved.length} onChanged={onChanged} tournamentId={tournament.id} />
+      {!roundRobin ? <BracketSection approvedCount={approved.length} onChanged={onChanged} tournament={tournament} /> : null}
     </div>
   );
 }
@@ -52,12 +54,14 @@ export function OrganizerBracket({
 function BracketSection({
   approvedCount,
   onChanged,
-  tournamentId
+  tournament
 }: {
   approvedCount: number;
   onChanged: () => void;
-  tournamentId: string;
+  tournament: OrganizerTournament;
 }) {
+  const tournamentId = tournament.id;
+  const canGenerate = tournament.status !== "finished" && tournament.status !== "archived";
   const [state, setState] = useState<Load<TournamentBracket | null>>({ status: "loading" });
   const [error, setError] = useState<string | null>(null);
   const [isGenerating, setIsGenerating] = useState(false);
@@ -81,6 +85,7 @@ function BracketSection({
   }, [load]);
 
   async function generate() {
+    if (!canGenerate || isGenerating) return;
     setIsGenerating(true);
     setError(null);
 
@@ -114,19 +119,21 @@ function BracketSection({
       {state.status === "ready" && !hasBracket ? (
         <EmptyState
           action={
-            <button
+            canGenerate ? <button
               className="ui-button ui-button-primary"
               disabled={isGenerating || approvedCount < 2}
               onClick={() => void generate()}
               type="button"
             >
               {isGenerating ? "Generating…" : "Generate bracket"}
-            </button>
+            </button> : undefined
           }
           detail={
-            approvedCount < 2
+            !canGenerate ? undefined : approvedCount < 2
               ? "Approve at least two teams first."
-              : `${approvedCount} approved teams will be seeded into the bracket.`
+              : tournament.format === "groups_playoff"
+                ? "The top two teams from each completed group qualify for the playoffs."
+                : `${approvedCount} approved teams will be seeded into the bracket.`
           }
           title="No bracket yet."
         />
@@ -135,7 +142,17 @@ function BracketSection({
   );
 }
 
-function OrganizerGroups({ approved, tournamentId }: { approved: TournamentRegistration[]; tournamentId: string }) {
+function OrganizerGroups({
+  approved,
+  onChanged,
+  tournament
+}: {
+  approved: TournamentRegistration[];
+  onChanged: () => void;
+  tournament: OrganizerTournament;
+}) {
+  const tournamentId = tournament.id;
+  const canEdit = tournament.status !== "finished" && tournament.status !== "archived";
   const [state, setState] = useState<Load<OrganizerGroupsData>>({ status: "loading" });
   const [error, setError] = useState<string | null>(null);
   const [isMutating, setIsMutating] = useState(false);
@@ -163,6 +180,7 @@ function OrganizerGroups({ approved, tournamentId }: { approved: TournamentRegis
   const unassigned = approved.filter((registration) => !assignedIds.has(registration.teamId));
 
   async function mutate(action: () => Promise<unknown>, fallback: string) {
+    if (isMutating || !canEdit) return false;
     setIsMutating(true);
     setError(null);
 
@@ -182,7 +200,7 @@ function OrganizerGroups({ approved, tournamentId }: { approved: TournamentRegis
     event.preventDefault();
     const name = newGroupName.trim();
 
-    if (name && (await mutate(() => createOrganizerTournamentGroup(tournamentId, { name, sortOrder: groups.length + 1 }), "The group couldn't be created."))) {
+    if (name && (await mutate(() => createOrganizerTournamentGroup(tournamentId, { name }), "The group couldn't be created."))) {
       setNewGroupName("");
     }
   }
@@ -227,7 +245,7 @@ function OrganizerGroups({ approved, tournamentId }: { approved: TournamentRegis
               <article className="ui-card ui-card-flush org-group" key={group.id}>
                 <header className="org-group-head">
                   <h3 className="org-group-name">{group.name}</h3>
-                  {groupStandings.length > 0 ? <span className="ui-label">W–L · Pts</span> : null}
+                  {groupStandings.length > 0 ? <span className="ui-label">W–D–L · Games · Pts</span> : null}
                 </header>
                 <ul className="org-group-teams">
                   {teams.map((team) => {
@@ -238,10 +256,10 @@ function OrganizerGroups({ approved, tournamentId }: { approved: TournamentRegis
                         <span className="org-group-team">{team.teamName}</span>
                         {standing ? (
                           <span className="ui-num ui-muted">
-                            {standing.matchWins}–{standing.matchLosses} · <strong className="org-points">{standing.points}</strong>
+                            {standing.matchWins}–{standing.matchDraws}–{standing.matchLosses} · {standing.gameWins}–{standing.gameLosses} · <strong className="org-points">{standing.points}</strong>
                           </span>
                         ) : null}
-                        <button
+                        {canEdit && !group.hasMatches ? <button
                           aria-label={`Remove ${team.teamName} from ${group.name}`}
                           className="ui-button ui-button-quiet ui-button-sm"
                           disabled={isMutating}
@@ -249,56 +267,75 @@ function OrganizerGroups({ approved, tournamentId }: { approved: TournamentRegis
                           type="button"
                         >
                           Remove
-                        </button>
+                        </button> : null}
                       </li>
                     );
                   })}
                   {teams.length === 0 ? <li className="ui-muted">No teams yet.</li> : null}
                 </ul>
-                {unassigned.length > 0 ? (
+                {canEdit && !group.hasMatches && (unassigned.length > 0 || group.teams.length >= 2) ? (
                   <div className="org-group-add">
-                    <select
-                      aria-label={`Team to add to ${group.name}`}
-                      className="ui-input"
-                      disabled={isMutating}
-                      onChange={(event) => setAssign((current) => ({ ...current, [group.id]: event.target.value }))}
-                      value={assign[group.id] ?? ""}
-                    >
-                      <option value="">Add a team…</option>
-                      {unassigned.map((registration) => (
-                        <option key={registration.teamId} value={registration.teamId}>
-                          {registration.teamName}
-                        </option>
-                      ))}
-                    </select>
-                    <button
-                      className="ui-button ui-button-ghost ui-button-sm"
-                      disabled={isMutating || !assign[group.id]}
-                      onClick={() => addTeam(group)}
-                      type="button"
-                    >
-                      Add
-                    </button>
+                    {unassigned.length > 0 ? (
+                      <>
+                        <select
+                          aria-label={`Team to add to ${group.name}`}
+                          className="ui-input"
+                          disabled={isMutating}
+                          onChange={(event) => setAssign((current) => ({ ...current, [group.id]: event.target.value }))}
+                          value={assign[group.id] ?? ""}
+                        >
+                          <option value="">Add a team…</option>
+                          {unassigned.map((registration) => (
+                            <option key={registration.teamId} value={registration.teamId}>
+                              {registration.teamName}
+                            </option>
+                          ))}
+                        </select>
+                        <button
+                          className="ui-button ui-button-ghost ui-button-sm"
+                          disabled={isMutating || !assign[group.id]}
+                          onClick={() => addTeam(group)}
+                          type="button"
+                        >
+                          Add
+                        </button>
+                      </>
+                    ) : null}
+                    {group.teams.length >= 2 ? (
+                      <button
+                        className="ui-button ui-button-ghost ui-button-sm"
+                        disabled={isMutating}
+                        onClick={() => void mutate(
+                          () => generateOrganizerGroupMatches(group.id),
+                          "Group matches couldn't be generated."
+                        ).then((generated) => { if (generated) onChanged(); })}
+                        type="button"
+                      >
+                        Generate matches
+                      </button>
+                    ) : null}
                   </div>
                 ) : null}
               </article>
             );
           })}
 
-          <form className="org-group-new" onSubmit={createGroup}>
-            <input
-              aria-label="New group name"
-              className="ui-input"
-              disabled={isMutating}
-              maxLength={80}
-              onChange={(event) => setNewGroupName(event.target.value)}
-              placeholder={`Group ${String.fromCharCode(65 + groups.length)}`}
-              value={newGroupName}
-            />
-            <button className="ui-button ui-button-ghost" disabled={isMutating || !newGroupName.trim()} type="submit">
-              Add group
-            </button>
-          </form>
+          {canEdit && (tournament.format !== "round_robin" || groups.length === 0) ? (
+            <form className="org-group-new" onSubmit={createGroup}>
+              <input
+                aria-label="New group name"
+                className="ui-input"
+                disabled={isMutating}
+                maxLength={80}
+                onChange={(event) => setNewGroupName(event.target.value)}
+                placeholder={`Group ${String.fromCharCode(65 + groups.length)}`}
+                value={newGroupName}
+              />
+              <button className="ui-button ui-button-ghost" disabled={isMutating || !newGroupName.trim()} type="submit">
+                Add group
+              </button>
+            </form>
+          ) : null}
         </div>
       ) : null}
 

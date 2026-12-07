@@ -18,6 +18,7 @@ import { PlayerHeroDetailsPanel } from "@/components/analytics/comparison/player
 import { SharedHeroComparisonTable } from "@/components/analytics/comparison/shared-hero-comparison-table";
 import { PlayerComparisonSearch } from "@/components/player-comparison-search";
 import { EmptyState } from "@/components/ui/ui";
+import { useAnalyticsResource } from "@/hooks/use-analytics-resource";
 import {
   compareAnalyticsPlayers,
   getMyTeamLookups,
@@ -183,16 +184,15 @@ export function PlayerComparisonPanel({
   appliedFilters,
   currentProfile,
   currentProfileId,
-  fallbackPlayers
+  fallbackPlayers,
+  refreshVersion
 }: Readonly<{
   appliedFilters: AnalyticsFilters;
   currentProfile: CurrentUserProfile | null;
   currentProfileId: string;
   fallbackPlayers: PlayerAnalyticsMetric[];
+  refreshVersion: number;
 }>) {
-  const [comparison, setComparison] = useState<PlayerComparisonResponse | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [isComparing, setIsComparing] = useState(false);
   const [teammates, setTeammates] = useState<TeamPlayerLookup[]>([]);
   const [left, setLeft] = useState<PlayerComparisonCandidate | null>(null);
   const [leftTouched, setLeftTouched] = useState(false);
@@ -205,9 +205,9 @@ export function PlayerComparisonPanel({
     async function loadTeammates() {
       try {
         const teams = await getMyTeamLookups(20);
-        const rosters = await Promise.all(teams.map((team) => getTeamPlayerLookups(team.teamId, 100)));
+        const rosters = await Promise.allSettled(teams.map((team) => getTeamPlayerLookups(team.teamId, 100)));
         if (!cancelled) {
-          setTeammates(rosters.flat());
+          setTeammates(rosters.flatMap((roster) => roster.status === "fulfilled" ? roster.value : []));
         }
       } catch {
         if (!cancelled) {
@@ -284,53 +284,17 @@ export function PlayerComparisonPanel({
   const playerAId = playerA?.profileId ?? "";
   const playerBId = playerB?.profileId ?? "";
 
-  useEffect(() => {
-    let cancelled = false;
-
-    async function runComparison() {
-      if (!playerAId || !playerBId || playerAId === playerBId) {
-        setComparison(null);
-        return;
-      }
-
-      setIsComparing(true);
-      setError(null);
-
-      try {
-        // No team filter: teammates are compared on their shared team's games, anyone else on public games.
-        const response = await compareAnalyticsPlayers({
-          filters: {
-            from: appliedFilters.from,
-            heroId: appliedFilters.heroId,
-            limit: appliedFilters.limit,
-            to: appliedFilters.to,
-            tournamentId: appliedFilters.tournamentId
-          },
-          profileAId: playerAId,
-          profileBId: playerBId
-        });
-
-        if (!cancelled) {
-          setComparison(response);
-        }
-      } catch (caught) {
-        if (!cancelled) {
-          setComparison(null);
-          setError(analyticsErrorMessage(caught));
-        }
-      } finally {
-        if (!cancelled) {
-          setIsComparing(false);
-        }
-      }
-    }
-
-    void runComparison();
-
-    return () => {
-      cancelled = true;
-    };
-  }, [appliedFilters.from, appliedFilters.heroId, appliedFilters.limit, appliedFilters.to, appliedFilters.tournamentId, playerAId, playerBId]);
+  // The backend derives the shared-team or public scope for the selected pair.
+  const { data: comparison, error, status } = useAnalyticsResource({
+    enabled: Boolean(playerAId && playerBId && !samePlayerSelected),
+    errorMessage: analyticsErrorMessage,
+    key: JSON.stringify([playerAId, playerBId, searchFilters, appliedFilters.limit, refreshVersion]),
+    load: (signal) => compareAnalyticsPlayers({
+      filters: { ...searchFilters, limit: appliedFilters.limit },
+      profileAId: playerAId,
+      profileBId: playerBId
+    }, signal)
+  });
 
   return (
     <section className="ui-section cmp-panel">
@@ -383,7 +347,7 @@ export function PlayerComparisonPanel({
           {!playerA ? "Pick Player A." : "Pick Player B: search a name or a team, or click a teammate."}
         </p>
       ) : null}
-      {isComparing ? (
+      {status === "loading" ? (
         <p aria-live="polite" className="ui-muted" role="status">
           Comparing players…
         </p>

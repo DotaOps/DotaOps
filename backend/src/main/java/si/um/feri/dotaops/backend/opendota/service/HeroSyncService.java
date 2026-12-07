@@ -55,6 +55,9 @@ public class HeroSyncService {
             }
         }
 
+        if (!heroes.isEmpty()) {
+            heroRepository.linkPreviouslyImportedHeroes();
+        }
         OffsetDateTime finishedAt = OffsetDateTime.now(ZoneOffset.UTC);
         return new HeroSyncResponse(
                 insertedCount + updatedCount,

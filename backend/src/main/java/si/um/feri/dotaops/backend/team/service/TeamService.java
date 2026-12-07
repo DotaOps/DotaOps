@@ -17,8 +17,9 @@ import org.springframework.web.multipart.MultipartFile;
 import si.um.feri.dotaops.backend.auth.domain.AuthenticatedProfile;
 import si.um.feri.dotaops.backend.auth.domain.ProfileRole;
 import si.um.feri.dotaops.backend.auth.service.CurrentUserProvider;
+import si.um.feri.dotaops.backend.common.error.ActiveTeamConflictException;
+import si.um.feri.dotaops.backend.common.error.ApiException;
 import si.um.feri.dotaops.backend.common.error.BadRequestException;
-import si.um.feri.dotaops.backend.common.error.ConflictException;
 import si.um.feri.dotaops.backend.common.error.ResourceNotFoundException;
 import si.um.feri.dotaops.backend.common.pagination.PageResponse;
 import si.um.feri.dotaops.backend.storage.service.StoredImage;
@@ -105,7 +106,7 @@ public class TeamService {
         }
         teamMemberRepository.lockProfileForMembership(profile.profileId());
         if (teamRepository.existsCurrentTeamForProfileExcluding(profile.profileId(), null)) {
-            throw new ConflictException("Profile already belongs to an active team.");
+            throw new ActiveTeamConflictException();
         }
         UUID authUserId = profile.authUserId();
 
@@ -242,7 +243,10 @@ public class TeamService {
                         .toList());
     }
 
-    private BadRequestException duplicateTeamException(DataIntegrityViolationException exception) {
+    private ApiException duplicateTeamException(DataIntegrityViolationException exception) {
+        if (ActiveTeamConflictException.isCausedBy(exception)) {
+            return new ActiveTeamConflictException();
+        }
         String message = exception.getMostSpecificCause().getMessage();
 
         if (message != null && message.contains("teams_name_key")) {

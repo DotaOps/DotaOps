@@ -6,10 +6,12 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { MouseEvent } from "react";
 
+import { AssignedTournamentAnalytics } from "@/components/analytics/staff/staff-analytics";
 import { OrganizerBracket } from "@/components/organizer/organizer-bracket";
 import { OrganizerForm } from "@/components/organizer/organizer-form";
 import { OrganizerMatches } from "@/components/organizer/organizer-matches";
 import { OrganizerRegistrations, type ReviewAction } from "@/components/organizer/organizer-registrations";
+import { OrganizerStaff } from "@/components/organizer/organizer-staff";
 import { OrganizerTournamentImage } from "@/components/organizer/organizer-tournament-image";
 import {
   apiProblem,
@@ -28,8 +30,11 @@ import {
 } from "@/components/organizer/organizer-shared";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { useTournamentLiveRefresh } from "@/hooks/use-tournament-live-refresh";
+import { isStaleState } from "@/lib/api";
 import {
   archiveOrganizerTournament,
+  canManageOrganizerTournament,
+  finishOrganizerTournament,
   getOrganizerTournament,
   publishOrganizerTournament,
   removeOrganizerTournamentImage,
@@ -61,6 +66,12 @@ const lifecycleActions = {
     label: "Archive",
     success: "Archived."
   },
+  finish: {
+    action: finishOrganizerTournament,
+    description: "The tournament is marked finished and match results are closed for editing.",
+    label: "Finish tournament",
+    success: "The tournament is finished."
+  },
   publish: {
     action: publishOrganizerTournament,
     description: "It becomes visible on the Tournaments page.",
@@ -77,12 +88,14 @@ const lifecycleActions = {
 
 /** One tournament: header with the next lifecycle step, then Registrations, Bracket, Matches and Settings. */
 export function OrganizerDetail({
+  isAdmin,
   onBack,
   onListChanged,
   onTabChange,
   tab,
   tournament: initialTournament
 }: {
+  isAdmin: boolean;
   onBack: (event: MouseEvent<HTMLAnchorElement>) => void;
   onListChanged: () => void;
   onTabChange: (tab: DetailTab) => void;
@@ -102,10 +115,9 @@ export function OrganizerDetail({
 
   const reload = useCallback(async () => {
     const version = ++loadVersion.current;
-    const [nextTournament, nextRegistrations] = await Promise.all([
-      getOrganizerTournament(initialTournament.id),
-      listOrganizerTournamentRegistrations(initialTournament.id)
-    ]);
+    const nextTournament = await getOrganizerTournament(initialTournament.id);
+    const nextRegistrations = canManageOrganizerTournament(nextTournament)
+      ? await listOrganizerTournamentRegistrations(initialTournament.id) : [];
     if (version !== loadVersion.current) return;
     setTournament(nextTournament);
     setRegistrations(nextRegistrations);
@@ -127,7 +139,12 @@ export function OrganizerDetail({
   });
 
   const pending = (registrations ?? []).filter((registration) => registration.status === "pending").length;
-  const activeTab: DetailTab = tab ?? (pending > 0 ? "registrations" : tournament.status === "live" ? "matches" : "registrations");
+  const canManage = canManageOrganizerTournament(tournament);
+  const canOfficiate = canManage || tournament.viewerRole === "referee";
+  const canViewAnalytics = isAdmin || tournament.viewerRole === "analyst";
+  const defaultTab: DetailTab = canManage
+    ? (pending === 0 && tournament.status === "live" ? "matches" : "registrations")
+    : canOfficiate ? "matches" : "analytics";
   const confirmedAction = confirm ? lifecycleActions[confirm] : null;
 
   async function run(action: () => Promise<unknown>, success: string, fallback: string) {
@@ -145,6 +162,10 @@ export function OrganizerDetail({
       return true;
     } catch (caught) {
       setProblem(apiProblem(caught, fallback));
+      if (isStaleState(caught)) {
+        // Another organizer decided first: show the registration as it is now.
+        void reload();
+      }
       return false;
     } finally {
       setIsMutating(false);
@@ -156,26 +177,32 @@ export function OrganizerDetail({
       () =>
         action === "check-in"
           ? checkInTournamentRegistration(tournament.id, registration.id)
-          : reviewTournamentRegistration(tournament.id, registration.id, action),
+          : reviewTournamentRegistration(tournament.id, registration.id, action, {
+              expectedStatus: registration.status
+            }),
       `${registration.teamName} ${reviewNotice[action]}.`,
       "That review action didn't go through."
     );
   }
 
   const when = formatWhen(tournament.startsAt, timeZone);
+  const isPublic = tournament.publicVisible && tournament.status !== "draft" && tournament.status !== "archived";
   const facts = [
     formatLabel(tournament.format),
     `Best of ${tournament.settings.bestOf}`,
     when ? `Starts ${when}` : "No start date",
     `${tournament.registrationsCount}/${tournament.maxTeams} teams`,
-    tournament.publicVisible ? "Public" : "Not public"
+    isPublic ? "Public" : "Not public"
   ];
-  const tabs: Array<{ badge?: number; id: DetailTab; label: string }> = [
+  const allTabs: Array<{ badge?: number; id: DetailTab; label: string }> = [
     { badge: pending, id: "registrations", label: "Registrations" },
-    { id: "bracket", label: tournament.format === "groups_playoff" ? "Groups & bracket" : "Bracket" },
+    { id: "bracket", label: tournament.format === "round_robin" ? "Groups" : tournament.format === "groups_playoff" ? "Groups & bracket" : "Bracket" },
     { id: "matches", label: "Matches" },
+    { id: "analytics", label: "Analytics" },
     { id: "settings", label: "Settings" }
   ];
+  const tabs = allTabs.filter((item) => item.id === "analytics" ? canViewAnalytics : canManage || item.id === defaultTab);
+  const activeTab = tab && tabs.some((item) => item.id === tab) ? tab : defaultTab;
 
   return (
     <div className="ui-page ui-page-full org">
@@ -192,19 +219,24 @@ export function OrganizerDetail({
           <p className="ui-page-subtitle">{facts.join(" · ")}</p>
         </div>
         <div className="ui-row">
-          {tournament.publicVisible && tournament.slug ? (
+          {isPublic && tournament.slug ? (
             <Link className="ui-button ui-button-quiet" href={`/turnirji/${tournament.slug}`}>
               Public page
             </Link>
           ) : null}
-          {canPublish(tournament) ? (
+          {canManage && canPublish(tournament) ? (
             <button className="ui-button ui-button-primary" disabled={isMutating} onClick={() => setConfirm("publish")} type="button">
               Publish
             </button>
           ) : null}
-          {acceptsRegistrationChanges(tournament.status) ? (
+          {canManage && acceptsRegistrationChanges(tournament.status) ? (
             <button className="ui-button ui-button-primary" disabled={isMutating} onClick={() => setConfirm("start")} type="button">
               Start tournament
+            </button>
+          ) : null}
+          {canManage && tournament.status === "live" ? (
+            <button className="ui-button ui-button-primary" disabled={isMutating} onClick={() => setConfirm("finish")} type="button">
+              Finish tournament
             </button>
           ) : null}
         </div>
@@ -233,18 +265,21 @@ export function OrganizerDetail({
       </div>
 
       <div role="tabpanel">
-        {activeTab === "registrations" ? (
+        {canManage && activeTab === "registrations" ? (
           registrations === null ? (
             <span aria-hidden="true" className="ui-bone org-block-bone" />
           ) : (
             <OrganizerRegistrations isMutating={isMutating} onReview={review} referenceTime={referenceTime} registrations={registrations} tournament={tournament} />
           )
         ) : null}
-        {activeTab === "bracket" ? (
+        {canManage && activeTab === "bracket" ? (
           <OrganizerBracket onChanged={() => void reload().then(() => router.refresh())} registrations={registrations ?? []} tournament={tournament} />
         ) : null}
-        {activeTab === "matches" ? <OrganizerMatches onChanged={() => void reload().then(() => router.refresh())} tournament={tournament} /> : null}
-        {activeTab === "settings" ? (
+        {canOfficiate && activeTab === "matches" ? (
+          <OrganizerMatches canImportStandalone={isAdmin} onChanged={() => void reload().then(() => router.refresh())} tournament={tournament} />
+        ) : null}
+        {canViewAnalytics && activeTab === "analytics" ? <AssignedTournamentAnalytics tournamentId={tournament.id} /> : null}
+        {canManage && activeTab === "settings" ? (
           <SettingsTab
             isMutating={isMutating}
             key={tournament.updatedAt ?? tournament.id}
@@ -264,7 +299,7 @@ export function OrganizerDetail({
         ) : null}
       </div>
 
-      {confirmedAction ? (
+      {canManage && confirmedAction ? (
         <ConfirmDialog
           confirmLabel={confirmedAction.label}
           danger={confirm === "archive"}
@@ -277,7 +312,7 @@ export function OrganizerDetail({
               "That tournament action didn't go through."
             ).then(() => setConfirm(null))
           }
-          title={`${confirm === "start" ? "Start" : confirmedAction.label} ${tournament.title}?`}
+          title={`${confirm === "start" ? "Start" : confirm === "finish" ? "Finish" : confirmedAction.label} ${tournament.title}?`}
         >
           <p className="ui-muted">{confirmedAction.description}</p>
         </ConfirmDialog>
@@ -318,6 +353,8 @@ function SettingsTab({
         onUpload={onUploadImage}
         title={tournament.title}
       />
+
+      <OrganizerStaff archived={isArchived} tournamentId={tournament.id} />
 
       <OrganizerForm
         actions={

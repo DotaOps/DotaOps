@@ -1,5 +1,6 @@
 package si.um.feri.dotaops.backend.integration;
 
+import java.util.List;
 import java.util.UUID;
 
 import org.junit.jupiter.api.Test;
@@ -141,6 +142,22 @@ class PublicTournamentOverviewIntegrationTest extends PostgresIntegrationTestSup
         mockMvc.perform(get("/api/public/tournaments/" + privateTournamentId))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.code").value("RESOURCE_NOT_FOUND"));
+    }
+
+    @Test
+    void aDraftIsAbsentFromBothPublicTournamentApiFamilies() throws Exception {
+        String slug = "hidden-draft-" + uniqueSuffix();
+        UUID draftId = asServiceRole(() -> insertTournament(slug, "Hidden draft", true, "draft"));
+        for (String path : List.of(
+                "/api/tournaments/" + slug,
+                "/api/tournaments/" + draftId + "/matches",
+                "/api/tournaments/" + draftId + "/bracket",
+                "/api/public/tournaments/" + draftId,
+                "/api/public/tournaments/" + draftId + "/matches",
+                "/api/public/tournaments/" + draftId + "/standings",
+                "/api/public/tournaments/" + draftId + "/bracket")) {
+            mockMvc.perform(get(path)).andExpect(status().isNotFound());
+        }
     }
 
     private UUID insertTournament(String slug, String title, boolean publicVisible, String status) {

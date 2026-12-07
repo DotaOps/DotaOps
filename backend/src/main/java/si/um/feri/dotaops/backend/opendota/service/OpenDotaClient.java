@@ -39,6 +39,8 @@ import si.um.feri.dotaops.backend.opendota.domain.OpenDotaRawPlayerResponse;
 
 @Component
 public class OpenDotaClient {
+    private static final Duration MAX_INLINE_RETRY_DELAY = Duration.ofSeconds(5);
+    private static final Duration MAX_RETRY_AFTER = Duration.ofDays(1);
 
     private static final Logger LOGGER = LoggerFactory.getLogger(OpenDotaClient.class);
 
@@ -121,8 +123,12 @@ public class OpenDotaClient {
                         "OpenDota match was not found.");
             }
 
-            if (!match.hasNonNull("match_id")) {
-                throw invalidResponse(matchId, "OpenDota match response did not contain match_id.");
+            JsonNode matchIdValue = match.path("match_id");
+            Long providerMatchId = matchIdValue.isIntegralNumber() && matchIdValue.canConvertToLong()
+                    ? Long.valueOf(matchIdValue.longValue())
+                    : matchIdValue.isTextual() ? Long.valueOf(matchIdValue.textValue()) : null;
+            if (providerMatchId == null || providerMatchId != matchId) {
+                throw invalidResponse(matchId, "OpenDota returned a different or missing match id.");
             }
 
             return rawMatch(match);
@@ -295,11 +301,13 @@ public class OpenDotaClient {
                         .body(String.class);
             } catch (RestClientResponseException exception) {
                 OpenDotaClientException clientException = mapResponseException(exception);
-                if (!shouldRetry(clientException.errorCode()) || attempt == maxAttempts) {
+                Duration delay = clientException.retryAfter().isZero() ? retry.backoff() : clientException.retryAfter();
+                if (!clientException.errorCode().retryable() || attempt == maxAttempts
+                        || delay.compareTo(MAX_INLINE_RETRY_DELAY) > 0) {
                     throw clientException;
                 }
 
-                sleepBeforeRetry(delayFor(exception));
+                sleepBeforeRetry(delay);
             } catch (ResourceAccessException exception) {
                 OpenDotaErrorCode errorCode = timeout(exception)
                         ? OpenDotaErrorCode.PROVIDER_TIMEOUT
@@ -308,7 +316,7 @@ public class OpenDotaClient {
                         errorCode,
                         messageFor(errorCode),
                         exception);
-                if (attempt == maxAttempts) {
+                if (attempt == maxAttempts || retry.backoff().compareTo(MAX_INLINE_RETRY_DELAY) > 0) {
                     throw clientException;
                 }
 
@@ -318,7 +326,7 @@ public class OpenDotaClient {
                         OpenDotaErrorCode.PROVIDER_UNAVAILABLE,
                         messageFor(OpenDotaErrorCode.PROVIDER_UNAVAILABLE),
                         exception);
-                if (attempt == maxAttempts) {
+                if (attempt == maxAttempts || retry.backoff().compareTo(MAX_INLINE_RETRY_DELAY) > 0) {
                     throw clientException;
                 }
 
@@ -345,34 +353,27 @@ public class OpenDotaClient {
             return new OpenDotaClientException(
                     OpenDotaErrorCode.RATE_LIMITED,
                     "OpenDota rate limit exceeded.",
-                    exception);
+                    exception,
+                    boundedRetryAfter(exception));
         }
 
         if (exception instanceof HttpServerErrorException || exception.getStatusCode().is5xxServerError()) {
             return new OpenDotaClientException(
                     OpenDotaErrorCode.PROVIDER_UNAVAILABLE,
                     messageFor(OpenDotaErrorCode.PROVIDER_UNAVAILABLE),
-                    exception);
+                    exception,
+                    boundedRetryAfter(exception));
         }
 
         return new OpenDotaClientException(
-                OpenDotaErrorCode.PROVIDER_UNAVAILABLE,
-                messageFor(OpenDotaErrorCode.PROVIDER_UNAVAILABLE),
+                OpenDotaErrorCode.INVALID_PROVIDER_RESPONSE,
+                "OpenDota rejected the request.",
                 exception);
     }
 
-    private boolean shouldRetry(OpenDotaErrorCode errorCode) {
-        return errorCode == OpenDotaErrorCode.PROVIDER_UNAVAILABLE
-                || errorCode == OpenDotaErrorCode.PROVIDER_TIMEOUT
-                || errorCode == OpenDotaErrorCode.RATE_LIMITED;
-    }
-
-    private Duration delayFor(RestClientResponseException exception) {
-        if (exception.getStatusCode() == HttpStatus.TOO_MANY_REQUESTS) {
-            return retryAfter(exception).orElse(retry.backoff());
-        }
-
-        return retry.backoff();
+    private Duration boundedRetryAfter(RestClientResponseException exception) {
+        Duration delay = retryAfter(exception).orElse(Duration.ZERO);
+        return delay.compareTo(MAX_RETRY_AFTER) > 0 ? MAX_RETRY_AFTER : delay;
     }
 
     private Optional<Duration> retryAfter(RestClientResponseException exception) {
@@ -435,10 +436,14 @@ public class OpenDotaClient {
                 nullableInt(match, "lobby_type"),
                 nullableInt(match, "radiant_score"),
                 nullableInt(match, "dire_score"),
-                nullableLong(match, "radiant_team_id"),
-                nullableLong(match, "dire_team_id"),
+                positiveId(nullableLong(match, "radiant_team_id")),
+                positiveId(nullableLong(match, "dire_team_id")),
                 players,
                 match);
+    }
+
+    private static Long positiveId(Long value) {
+        return value != null && value > 0 ? value : null;
     }
 
     private OpenDotaClientException invalidResponse(long matchId, String message) {

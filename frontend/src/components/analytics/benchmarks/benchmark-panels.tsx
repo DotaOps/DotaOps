@@ -17,6 +17,7 @@ import {
   type PersonalBenchmarks,
   type TeamBenchmarks
 } from "@/lib/benchmark-data";
+import { personalAnalyticsFilterKey, type PersonalAnalyticsFilters } from "@/lib/personal-analytics-data";
 import { teamAnalyticsQuery, type TeamAnalyticsFilters } from "@/lib/team-analytics-data";
 
 /** A plain sentence for a failed team benchmarks request; backend text is not shown. */
@@ -118,13 +119,17 @@ function PersonalBenchmarksTable({ benchmarks }: Readonly<{ benchmarks: Personal
  * Personal benchmarks (#165): the median of OpenDota's per-game percentiles over the newest 10, 20 or 50 games. Loads
  * on its own and drops a stale answer when the window changes.
  */
-export function PersonalBenchmarksPanel({ enabled = true }: Readonly<{ enabled?: boolean }>) {
+export function PersonalBenchmarksPanel({
+  filters,
+  refreshVersion
+}: Readonly<{ filters: PersonalAnalyticsFilters; refreshVersion: number }>) {
   const [gameWindow, setGameWindow] = useState<BenchmarkWindow>(20);
+  const filterKey = personalAnalyticsFilterKey(filters);
   const resource = useAnalyticsResource({
-    enabled,
+    enabled: true,
     errorMessage: personalAnalyticsErrorMessage,
-    key: `personal-benchmarks-${gameWindow}`,
-    load: (signal) => getPersonalBenchmarks(gameWindow, signal)
+    key: `${gameWindow}|${filterKey}|${refreshVersion}`,
+    load: (signal) => getPersonalBenchmarks(gameWindow, filters, signal)
   });
   const benchmarks = resource.data;
 
@@ -158,8 +163,10 @@ export function PersonalBenchmarksPanel({ enabled = true }: Readonly<{ enabled?:
       ) : benchmarks.state === "EMPTY" ? (
         <div data-testid="personal-benchmarks-empty">
           <EmptyState
-            detail="OpenDota adds benchmarks to parsed games. Import your recent matches, then check again."
-            title="None of your games has benchmarks yet."
+            detail={filterKey === "?"
+              ? "OpenDota adds benchmarks to parsed games. Import your recent matches, then check again."
+              : "Try a wider time range or reset the filters to see benchmarks from more games."}
+            title={filterKey === "?" ? "None of your games has benchmarks yet." : "No benchmark data for the selected filters."}
           />
         </div>
       ) : (

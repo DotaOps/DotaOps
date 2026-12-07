@@ -21,11 +21,11 @@ interface AnalyticsRouteProps {
 export default async function AnalyticsRoute({ searchParams }: AnalyticsRouteProps) {
   const params = readerOf((await searchParams) ?? {});
   const profile = await getServerProfile();
-  const initialMe = profile?.role === "player" ? await loadInitialMe(params) : null;
+  const initialMe = profile?.role === "player" && profile.profileId ? await loadInitialMe(params) : null;
 
   return (
     <Suspense fallback={<AnalyticsFallback />}>
-      <AnalyticsPage initialMe={initialMe} initialProfile={profile ?? undefined} />
+      <AnalyticsPage initialMe={initialMe} initialProfile={profile ?? undefined} key={profile?.profileId ?? "unresolved"} />
     </Suspense>
   );
 }
