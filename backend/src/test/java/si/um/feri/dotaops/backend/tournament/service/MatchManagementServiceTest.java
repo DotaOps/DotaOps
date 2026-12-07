@@ -14,10 +14,14 @@ import org.springframework.security.access.AccessDeniedException;
 import si.um.feri.dotaops.backend.auth.domain.AuthenticatedActor;
 import si.um.feri.dotaops.backend.auth.domain.ProfileRole;
 import si.um.feri.dotaops.backend.auth.service.CurrentUserProvider;
+import si.um.feri.dotaops.backend.common.error.ApiErrorCode;
+import si.um.feri.dotaops.backend.common.error.ApiException;
 import si.um.feri.dotaops.backend.common.error.BadRequestException;
 import si.um.feri.dotaops.backend.common.error.ConflictException;
+import si.um.feri.dotaops.backend.common.error.StaleStateException;
 import si.um.feri.dotaops.backend.common.security.DatabaseActorContext;
 import si.um.feri.dotaops.backend.notification.service.NotificationOutboxService;
+import si.um.feri.dotaops.backend.tournament.domain.MatchAction;
 import si.um.feri.dotaops.backend.tournament.domain.MatchStatus;
 import si.um.feri.dotaops.backend.tournament.domain.MatchTeamCaptain;
 import si.um.feri.dotaops.backend.tournament.domain.Tournament;
@@ -89,7 +93,7 @@ class MatchManagementServiceTest {
         when(matchRepository.findTeamCaptainsByMatchId(MATCH_ID)).thenReturn(List.of(
                 new MatchTeamCaptain(TEAM_A_ID, "Team A", PLAYER_PROFILE_ID)));
 
-        var response = service.scheduleMatch(MATCH_ID, new ScheduleMatchRequest(SCHEDULED_AT));
+        var response = service.scheduleMatch(MATCH_ID, new ScheduleMatchRequest(SCHEDULED_AT, null));
 
         assertThat(response.status()).isEqualTo("scheduled");
         assertThat(response.scheduledAt()).isEqualTo(SCHEDULED_AT);
@@ -107,7 +111,7 @@ class MatchManagementServiceTest {
         when(matchRepository.findById(MATCH_ID)).thenReturn(Optional.of(existing));
         when(matchRepository.start(eq(MATCH_ID), any(OffsetDateTime.class))).thenReturn(Optional.of(updated));
 
-        var response = service.startMatch(MATCH_ID);
+        var response = service.startMatch(MATCH_ID, null);
 
         assertThat(response.status()).isEqualTo("live");
         assertThat(response.startedAt()).isEqualTo(NOW);
@@ -128,7 +132,7 @@ class MatchManagementServiceTest {
                 null);
         when(matchRepository.findById(MATCH_ID)).thenReturn(Optional.of(existing));
 
-        assertThatThrownBy(() -> service.startMatch(MATCH_ID))
+        assertThatThrownBy(() -> service.startMatch(MATCH_ID, null))
                 .isInstanceOf(ConflictException.class)
                 .hasMessage("Match cannot be started before its scheduled time.");
         verify(matchRepository, never()).start(eq(MATCH_ID), any(OffsetDateTime.class));
@@ -152,21 +156,78 @@ class MatchManagementServiceTest {
         when(matchRepository.cancel(eq(MATCH_ID), eq("Team did not show up."), any(OffsetDateTime.class)))
                 .thenReturn(Optional.of(updated));
 
-        var response = service.cancelMatch(MATCH_ID, new CancelMatchRequest("  Team did not show up.  "));
+        var response = service.cancelMatch(MATCH_ID, new CancelMatchRequest("  Team did not show up.  ", null));
 
         assertThat(response.status()).isEqualTo("cancelled");
         assertThat(response.cancellationReason()).isEqualTo("Team did not show up.");
         assertThat(response.cancelledAt()).isEqualTo(NOW);
     }
 
+    /** #151: a correction made from an older version of a finished match is refused and changes nothing. */
+    @Test
+    void aCorrectionFromAStaleVersionIsRefused() {
+        when(matchRepository.findById(MATCH_ID)).thenReturn(Optional.of(match(MatchStatus.FINISHED, 3, 2, 0, TEAM_A_ID)));
+
+        assertThatThrownBy(() -> service.submitResult(
+                MATCH_ID,
+                new SubmitMatchResultRequest(2, 1, TEAM_A_ID, NOW.minusMinutes(1))))
+                .isInstanceOf(StaleStateException.class)
+                .satisfies(error -> assertThat(((ApiException) error).getCode()).isEqualTo(ApiErrorCode.STALE_STATE));
+
+        verify(matchRepository, never()).submitResult(any(), anyInt(), anyInt(), any(), any());
+        verify(matchAdvancementService, never()).advanceAfterResult(any(), any(), any());
+    }
+
+    @Test
+    void theSameResultAgainIsAnsweredUnchangedEvenFromAStaleVersion() {
+        when(matchRepository.findById(MATCH_ID)).thenReturn(Optional.of(match(MatchStatus.FINISHED, 3, 2, 0, TEAM_A_ID)));
+
+        var response = service.submitResult(MATCH_ID, new SubmitMatchResultRequest(2, 0, TEAM_A_ID, NOW.minusMinutes(1)));
+
+        assertThat(response.status()).isEqualTo("finished");
+        verify(matchRepository, never()).submitResult(any(), anyInt(), anyInt(), any(), any());
+    }
+
+    @Test
+    void aCancelFromTheCurrentVersionGoesThroughAndFromAnOlderOneDoesNot() {
+        when(matchRepository.findById(MATCH_ID)).thenReturn(Optional.of(match(MatchStatus.SCHEDULED, 1, 0, 0, null)));
+        when(matchRepository.cancel(eq(MATCH_ID), any(), any(OffsetDateTime.class)))
+                .thenReturn(Optional.of(match(MatchStatus.CANCELLED, 1, 0, 0, null)));
+
+        assertThatThrownBy(() -> service.cancelMatch(MATCH_ID, new CancelMatchRequest(null, NOW.minusSeconds(1))))
+                .isInstanceOf(StaleStateException.class);
+        verify(matchRepository, never()).cancel(any(), any(), any());
+
+        // The same instant written with another offset is the same version.
+        var response = service.cancelMatch(
+                MATCH_ID,
+                new CancelMatchRequest(null, NOW.withOffsetSameInstant(java.time.ZoneOffset.ofHours(2))));
+        assertThat(response.status()).isEqualTo("cancelled");
+    }
+
+    @Test
+    void theActionTableMatchesTheDocumentedLifecycle() {
+        for (MatchStatus status : List.of(MatchStatus.SCHEDULED, MatchStatus.READY)) {
+            for (MatchAction action : MatchAction.values()) {
+                assertThat(action.isAllowedFrom(status)).as("%s from %s", action, status).isTrue();
+            }
+        }
+        assertThat(List.of(MatchAction.values())).filteredOn(action -> action.isAllowedFrom(MatchStatus.LIVE))
+                .containsExactlyInAnyOrder(MatchAction.CANCEL, MatchAction.FINISH, MatchAction.SUBMIT_RESULT);
+        assertThat(List.of(MatchAction.values())).filteredOn(action -> action.isAllowedFrom(MatchStatus.FINISHED))
+                .containsExactly(MatchAction.SUBMIT_RESULT);
+        assertThat(List.of(MatchAction.values())).filteredOn(action -> action.isAllowedFrom(MatchStatus.CANCELLED))
+                .isEmpty();
+    }
+
     @Test
     void cancelledMatchCannotBeStartedOrFinished() {
         when(matchRepository.findById(MATCH_ID)).thenReturn(Optional.of(match(MatchStatus.CANCELLED, 1, 0, 0, null)));
 
-        assertThatThrownBy(() -> service.startMatch(MATCH_ID))
+        assertThatThrownBy(() -> service.startMatch(MATCH_ID, null))
                 .isInstanceOf(ConflictException.class)
                 .hasMessage("Cancelled matches cannot be started.");
-        assertThatThrownBy(() -> service.finishMatch(MATCH_ID))
+        assertThatThrownBy(() -> service.finishMatch(MATCH_ID, null))
                 .isInstanceOf(ConflictException.class)
                 .hasMessage("Cancelled matches cannot be finished.");
         verify(matchRepository, never()).start(eq(MATCH_ID), any(OffsetDateTime.class));
@@ -186,7 +247,7 @@ class MatchManagementServiceTest {
         when(matchRepository.submitResult(eq(MATCH_ID), eq(scoreA), eq(scoreB), eq(TEAM_A_ID), any(OffsetDateTime.class)))
                 .thenReturn(Optional.of(updated));
 
-        var response = service.submitResult(MATCH_ID, new SubmitMatchResultRequest(scoreA, scoreB, TEAM_A_ID));
+        var response = service.submitResult(MATCH_ID, new SubmitMatchResultRequest(scoreA, scoreB, TEAM_A_ID, null));
 
         assertThat(response.status()).isEqualTo("finished");
         assertThat(response.scoreA()).isEqualTo(scoreA);
@@ -202,7 +263,7 @@ class MatchManagementServiceTest {
         when(matchRepository.findById(MATCH_ID)).thenReturn(Optional.of(existing));
         when(matchRepository.finish(eq(MATCH_ID), any(OffsetDateTime.class))).thenReturn(Optional.of(updated));
 
-        var response = service.finishMatch(MATCH_ID);
+        var response = service.finishMatch(MATCH_ID, null);
 
         assertThat(response.status()).isEqualTo("finished");
         assertThat(response.scoreA()).isEqualTo(2);
@@ -218,7 +279,7 @@ class MatchManagementServiceTest {
         when(matchRepository.submitResult(eq(MATCH_ID), eq(2), eq(1), eq(TEAM_A_ID), any(OffsetDateTime.class)))
                 .thenReturn(Optional.of(updated));
 
-        var response = service.submitResult(MATCH_ID, new SubmitMatchResultRequest(2, 1, TEAM_A_ID));
+        var response = service.submitResult(MATCH_ID, new SubmitMatchResultRequest(2, 1, TEAM_A_ID, null));
 
         assertThat(response.status()).isEqualTo("finished");
         assertThat(response.winnerTeamId()).isEqualTo(TEAM_A_ID);
@@ -229,7 +290,7 @@ class MatchManagementServiceTest {
     void bo3RejectsResultThatExceedsRequiredWins() {
         when(matchRepository.findById(MATCH_ID)).thenReturn(Optional.of(match(MatchStatus.LIVE, 3, 0, 0, null)));
 
-        assertThatThrownBy(() -> service.submitResult(MATCH_ID, new SubmitMatchResultRequest(3, 0, TEAM_A_ID)))
+        assertThatThrownBy(() -> service.submitResult(MATCH_ID, new SubmitMatchResultRequest(3, 0, TEAM_A_ID, null)))
                 .isInstanceOf(BadRequestException.class)
                 .hasMessage("Match result must give the winner exactly 2 game wins.");
         verify(matchRepository, never()).submitResult(
@@ -244,7 +305,7 @@ class MatchManagementServiceTest {
     void bo3RejectsTwoTwoResult() {
         when(matchRepository.findById(MATCH_ID)).thenReturn(Optional.of(match(MatchStatus.LIVE, 3, 0, 0, null)));
 
-        assertThatThrownBy(() -> service.submitResult(MATCH_ID, new SubmitMatchResultRequest(2, 2, TEAM_A_ID)))
+        assertThatThrownBy(() -> service.submitResult(MATCH_ID, new SubmitMatchResultRequest(2, 2, TEAM_A_ID, null)))
                 .isInstanceOf(BadRequestException.class)
                 .hasMessage("Draw results are not supported for this match format.");
     }
@@ -253,7 +314,7 @@ class MatchManagementServiceTest {
     void bo3RejectsOneOneDraw() {
         when(matchRepository.findById(MATCH_ID)).thenReturn(Optional.of(match(MatchStatus.LIVE, 3, 0, 0, null)));
 
-        assertThatThrownBy(() -> service.submitResult(MATCH_ID, new SubmitMatchResultRequest(1, 1, TEAM_A_ID)))
+        assertThatThrownBy(() -> service.submitResult(MATCH_ID, new SubmitMatchResultRequest(1, 1, TEAM_A_ID, null)))
                 .isInstanceOf(BadRequestException.class)
                 .hasMessage("Draw results are not supported for this match format.");
     }
@@ -262,7 +323,7 @@ class MatchManagementServiceTest {
     void winnerMustBeOneOfMatchTeams() {
         when(matchRepository.findById(MATCH_ID)).thenReturn(Optional.of(match(MatchStatus.LIVE, 1, 0, 0, null)));
 
-        assertThatThrownBy(() -> service.submitResult(MATCH_ID, new SubmitMatchResultRequest(1, 0, OTHER_TEAM_ID)))
+        assertThatThrownBy(() -> service.submitResult(MATCH_ID, new SubmitMatchResultRequest(1, 0, OTHER_TEAM_ID, null)))
                 .isInstanceOf(BadRequestException.class)
                 .hasMessage("winnerTeamId must be one of the teams in the match.");
     }
@@ -271,7 +332,7 @@ class MatchManagementServiceTest {
     void winnerMustMatchSubmittedScoreWinner() {
         when(matchRepository.findById(MATCH_ID)).thenReturn(Optional.of(match(MatchStatus.LIVE, 3, 0, 0, null)));
 
-        assertThatThrownBy(() -> service.submitResult(MATCH_ID, new SubmitMatchResultRequest(2, 1, TEAM_B_ID)))
+        assertThatThrownBy(() -> service.submitResult(MATCH_ID, new SubmitMatchResultRequest(2, 1, TEAM_B_ID, null)))
                 .isInstanceOf(BadRequestException.class)
                 .hasMessage("winnerTeamId must match the submitted score winner.");
     }
@@ -281,7 +342,7 @@ class MatchManagementServiceTest {
         when(matchRepository.findById(MATCH_ID))
                 .thenReturn(Optional.of(match(MatchStatus.FINISHED, 1, 1, 0, TEAM_A_ID)));
 
-        assertThatThrownBy(() -> service.startMatch(MATCH_ID))
+        assertThatThrownBy(() -> service.startMatch(MATCH_ID, null))
                 .isInstanceOf(ConflictException.class)
                 .hasMessage("Finished matches cannot be started.");
     }
@@ -292,7 +353,7 @@ class MatchManagementServiceTest {
         when(tournamentRepository.canManage(TOURNAMENT_ID, PLAYER_PROFILE_ID, false)).thenReturn(true);
         when(matchRepository.findById(MATCH_ID)).thenReturn(Optional.of(match(MatchStatus.LIVE, 1, 0, 0, null)));
 
-        assertThatThrownBy(() -> service.submitResult(MATCH_ID, new SubmitMatchResultRequest(1, 0, TEAM_A_ID)))
+        assertThatThrownBy(() -> service.submitResult(MATCH_ID, new SubmitMatchResultRequest(1, 0, TEAM_A_ID, null)))
                 .isInstanceOf(AccessDeniedException.class)
                 .hasMessage("Only tournament managers, assigned referees, or admins can manage matches.");
         verify(matchRepository, never()).submitResult(
@@ -311,7 +372,7 @@ class MatchManagementServiceTest {
         when(matchRepository.findById(MATCH_ID)).thenReturn(Optional.of(match(MatchStatus.LIVE, 1, 0, 0, null)));
         when(matchRepository.submitResult(eq(MATCH_ID), eq(1), eq(0), eq(TEAM_A_ID), any(OffsetDateTime.class)))
                 .thenReturn(Optional.of(match(MatchStatus.FINISHED, 1, 1, 0, TEAM_A_ID)));
-        var result = new SubmitMatchResultRequest(1, 0, TEAM_A_ID);
+        var result = new SubmitMatchResultRequest(1, 0, TEAM_A_ID, null);
 
         assertThat(service.submitResult(MATCH_ID, result).scoreA()).isOne();
         assertThatThrownBy(() -> service.submitResult(MATCH_ID, result)).isInstanceOf(AccessDeniedException.class);
@@ -323,7 +384,7 @@ class MatchManagementServiceTest {
                 .thenReturn(Optional.of(match(MatchStatus.FINISHED, 3, 2, 1, TEAM_A_ID)));
         when(matchRepository.countImportedGameWins(MATCH_ID)).thenReturn(new RecordedGameWins(2, 1));
 
-        assertThatThrownBy(() -> service.submitResult(MATCH_ID, new SubmitMatchResultRequest(1, 2, TEAM_B_ID)))
+        assertThatThrownBy(() -> service.submitResult(MATCH_ID, new SubmitMatchResultRequest(1, 2, TEAM_B_ID, null)))
                 .isInstanceOf(ConflictException.class).hasMessage("The result conflicts with wins already recorded in imported games.");
         verify(matchRepository, never()).submitResult(any(), anyInt(), anyInt(), any(), any());
     }

@@ -1,6 +1,7 @@
 package si.um.feri.dotaops.backend.auth.web;
 
 import java.io.IOException;
+import java.net.URI;
 import java.util.Arrays;
 import java.util.Optional;
 
@@ -20,18 +21,21 @@ import org.springframework.security.web.authentication.WebAuthenticationDetailsS
 import org.springframework.stereotype.Component;
 import org.springframework.http.HttpHeaders;
 import org.springframework.util.StringUtils;
+import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import si.um.feri.dotaops.backend.auth.domain.AuthenticatedProfile;
 import si.um.feri.dotaops.backend.auth.domain.SupabaseJwtClaims;
 import si.um.feri.dotaops.backend.auth.repository.AuthenticatedProfileRepository;
 import si.um.feri.dotaops.backend.auth.steam.domain.SteamSessionClaims;
+import si.um.feri.dotaops.backend.auth.steam.repository.SteamSessionRevocationRepository;
 import si.um.feri.dotaops.backend.auth.steam.service.SteamSessionCookieService;
 import si.um.feri.dotaops.backend.auth.steam.service.SteamSessionTokenService;
 import si.um.feri.dotaops.backend.auth.service.SupabaseAuthorities;
 import si.um.feri.dotaops.backend.auth.service.SupabaseJwtVerifier;
 import si.um.feri.dotaops.backend.auth.service.SupabasePrincipal;
 import si.um.feri.dotaops.backend.common.security.JsonAccessDeniedHandler;
+import si.um.feri.dotaops.backend.config.properties.CorsProperties;
 
 @Component
 public class SupabaseJwtAuthenticationFilter extends OncePerRequestFilter {
@@ -43,6 +47,8 @@ public class SupabaseJwtAuthenticationFilter extends OncePerRequestFilter {
     private final AuthenticatedProfileRepository profileRepository;
     private final SteamSessionTokenService steamSessionTokenService;
     private final SteamSessionCookieService steamSessionCookieService;
+    private final SteamSessionRevocationRepository revocationRepository;
+    private final CorsConfiguration allowedOrigins;
     private final AuthenticationEntryPoint authenticationEntryPoint;
     private final JsonAccessDeniedHandler accessDeniedHandler;
 
@@ -51,6 +57,8 @@ public class SupabaseJwtAuthenticationFilter extends OncePerRequestFilter {
             AuthenticatedProfileRepository profileRepository,
             SteamSessionTokenService steamSessionTokenService,
             SteamSessionCookieService steamSessionCookieService,
+            SteamSessionRevocationRepository revocationRepository,
+            CorsProperties corsProperties,
             AuthenticationEntryPoint authenticationEntryPoint,
             JsonAccessDeniedHandler accessDeniedHandler
     ) {
@@ -58,6 +66,9 @@ public class SupabaseJwtAuthenticationFilter extends OncePerRequestFilter {
         this.profileRepository = profileRepository;
         this.steamSessionTokenService = steamSessionTokenService;
         this.steamSessionCookieService = steamSessionCookieService;
+        this.revocationRepository = revocationRepository;
+        this.allowedOrigins = new CorsConfiguration();
+        this.allowedOrigins.setAllowedOriginPatterns(corsProperties.allowedOriginPatterns());
         this.authenticationEntryPoint = authenticationEntryPoint;
         this.accessDeniedHandler = accessDeniedHandler;
     }
@@ -116,10 +127,14 @@ public class SupabaseJwtAuthenticationFilter extends OncePerRequestFilter {
 
         try {
             SteamSessionClaims claims = steamSessionTokenService.verify(sessionToken.orElseThrow());
-            // CORS checks the supplied Origin. Cookie-authenticated writes must supply one.
-            if (!isReadOnly(request.getMethod()) && !StringUtils.hasText(request.getHeader(HttpHeaders.ORIGIN))) {
-                accessDeniedHandler.handle(request, response, new AccessDeniedException("Request origin is required."));
+            // #147: a cookie is sent with any request to this host, so a cookie-authenticated write must come from
+            // an origin on the CORS allow-list. Bearer requests never reach this branch.
+            if (!isReadOnly(request.getMethod()) && !hasAllowedOrigin(request)) {
+                accessDeniedHandler.handle(request, response, new AccessDeniedException("Request origin is not allowed."));
                 return;
+            }
+            if (revocationRepository.isRevoked(claims.sessionId())) {
+                throw new BadCredentialsException("Steam session was signed out.");
             }
             Optional<AuthenticatedProfile> profile = profileRepository.findByProfileId(claims.profileId());
             if (profile.isEmpty()) {
@@ -146,6 +161,30 @@ public class SupabaseJwtAuthenticationFilter extends OncePerRequestFilter {
                     HttpHeaders.SET_COOKIE,
                     steamSessionCookieService.clearSessionCookie().toString());
             filterChain.doFilter(request, response);
+        }
+    }
+
+    /** The Origin header, or when a browser leaves it out, the origin of the Referer, must be allowed. */
+    private boolean hasAllowedOrigin(HttpServletRequest request) {
+        String origin = request.getHeader(HttpHeaders.ORIGIN);
+        if (!StringUtils.hasText(origin)) {
+            origin = refererOrigin(request.getHeader(HttpHeaders.REFERER));
+        }
+        return StringUtils.hasText(origin) && !"null".equals(origin) && allowedOrigins.checkOrigin(origin) != null;
+    }
+
+    private static String refererOrigin(String referer) {
+        if (!StringUtils.hasText(referer)) {
+            return null;
+        }
+        try {
+            URI uri = URI.create(referer.trim());
+            if (uri.getScheme() == null || uri.getHost() == null) {
+                return null;
+            }
+            return uri.getScheme() + "://" + uri.getHost() + (uri.getPort() == -1 ? "" : ":" + uri.getPort());
+        } catch (IllegalArgumentException exception) {
+            return null;
         }
     }
 

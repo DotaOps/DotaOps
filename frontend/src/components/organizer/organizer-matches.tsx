@@ -8,6 +8,7 @@ import { OrganizerImport } from "@/components/organizer/organizer-import";
 import { OrganizerMatchGames } from "@/components/organizer/organizer-match-games";
 import { apiProblem, formatWhen, fromLocalInput, toLocalInput } from "@/components/organizer/organizer-shared";
 import { EmptyState } from "@/components/ui/ui";
+import { isStaleState } from "@/lib/api";
 import type { OrganizerTournament } from "@/lib/organizer-tournament-data";
 import {
   cancelOrganizerMatch,
@@ -207,6 +208,9 @@ function MatchActions({ canEdit, match, onChanged }: {
   const canStart = ready && status !== "live" && !closed;
   const canFinish = Boolean(match.winnerTeamId) && !closed;
 
+  // The version every action sends back, so a change someone else made first is refused, not overwritten (#151).
+  const version = match.updatedAt ?? undefined;
+
   async function run(action: () => Promise<unknown>, fallback: string) {
     if (!canEdit || isMutating) return false;
     setIsMutating(true);
@@ -219,6 +223,10 @@ function MatchActions({ canEdit, match, onChanged }: {
     } catch (caught) {
       const problem = apiProblem(caught, fallback);
       setError([problem.message, ...problem.fieldErrors.map((item) => item.message)].filter(Boolean).join(" "));
+      if (isStaleState(caught)) {
+        // Someone changed the match first: show it as it is now.
+        void onChanged();
+      }
       return false;
     } finally {
       setIsMutating(false);
@@ -230,7 +238,12 @@ function MatchActions({ canEdit, match, onChanged }: {
 
     if (winner?.id && (!isCorrecting || resultChanged)) {
       void run(
-        () => submitOrganizerMatchResult(match.id, { scoreA: a, scoreB: b, winnerTeamId: winner.id as string }),
+        () => submitOrganizerMatchResult(match.id, {
+          expectedUpdatedAt: version,
+          scoreA: a,
+          scoreB: b,
+          winnerTeamId: winner.id as string
+        }),
         "The result couldn't be saved."
       ).then((saved) => { if (saved) setIsCorrecting(false); });
     }
@@ -241,7 +254,7 @@ function MatchActions({ canEdit, match, onChanged }: {
     const iso = fromLocalInput(scheduledAt);
 
     if (iso) {
-      void run(() => scheduleOrganizerMatch(match.id, { scheduledAt: iso }), "The time couldn't be saved.");
+      void run(() => scheduleOrganizerMatch(match.id, { expectedUpdatedAt: version, scheduledAt: iso }), "The time couldn't be saved.");
     }
   }
 
@@ -358,7 +371,7 @@ function MatchActions({ canEdit, match, onChanged }: {
             <button
               className="ui-button ui-button-ghost ui-button-sm"
               disabled={isMutating}
-              onClick={() => void run(() => startOrganizerMatch(match.id), "The match couldn't be started.")}
+              onClick={() => void run(() => startOrganizerMatch(match.id, { expectedUpdatedAt: version }), "The match couldn't be started.")}
               type="button"
             >
               Mark live
@@ -368,7 +381,7 @@ function MatchActions({ canEdit, match, onChanged }: {
             <button
               className="ui-button ui-button-ghost ui-button-sm"
               disabled={isMutating}
-              onClick={() => void run(() => finishOrganizerMatch(match.id), "The match couldn't be finished.")}
+              onClick={() => void run(() => finishOrganizerMatch(match.id, { expectedUpdatedAt: version }), "The match couldn't be finished.")}
               type="button"
             >
               Finish match
@@ -387,7 +400,10 @@ function MatchActions({ canEdit, match, onChanged }: {
           className="org-cancel"
           onSubmit={(event) => {
             event.preventDefault();
-            void run(() => cancelOrganizerMatch(match.id, { reason: cancelReason.trim() || undefined }), "The match couldn't be cancelled.");
+            void run(() => cancelOrganizerMatch(match.id, {
+              expectedUpdatedAt: version,
+              reason: cancelReason.trim() || undefined
+            }), "The match couldn't be cancelled.");
           }}
         >
           <input

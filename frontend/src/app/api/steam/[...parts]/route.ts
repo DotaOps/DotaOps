@@ -208,6 +208,11 @@ async function steamRequest(request: NextRequest, { params }: RouteContext) {
         return backendResponse(upstream, request);
       }
       if (action === "logout" && request.method === "POST") {
+        if (cookie) {
+          // The backend revokes the session (#147), so a copied cookie stops working too. Sign-out in this
+          // browser goes ahead even when the backend can't be reached.
+          await backendRequest(request, "/auth/steam/logout", { cookie }).catch(() => null);
+        }
         const response = new NextResponse(null, { headers: { "Cache-Control": "no-store" }, status: 204 });
         response.cookies.set(STEAM_SESSION_COOKIE, "", {
           httpOnly: true,

@@ -11,6 +11,7 @@ import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -118,12 +119,21 @@ public class TournamentBracketService {
         int bracketSize = nextPowerOfTwo(participants.size());
         Map<Integer, SeededParticipant> participantsBySeed = participants.stream()
                 .collect(Collectors.toMap(SeededParticipant::effectiveSeed, Function.identity()));
-        List<BracketMatch> generatedMatches = createMatches(
-                tournament,
-                stageName,
-                bracketSize,
-                participants.size(),
-                participantsBySeed);
+        List<BracketMatch> generatedMatches;
+        try {
+            generatedMatches = createMatches(
+                    tournament,
+                    stageName,
+                    bracketSize,
+                    participants.size(),
+                    participantsBySeed);
+        } catch (DataIntegrityViolationException exception) {
+            // V48's index refuses a second match at the same position: another request generated this stage.
+            if (isBracketPositionConflict(exception)) {
+                throw new ConflictException("Bracket already exists for this tournament stage.");
+            }
+            throw exception;
+        }
         advanceGeneratedByeMatches(generatedMatches, actor.profileId());
         generatedMatches = bracketRepository.findBracket(tournament.id(), stageName);
 
@@ -470,6 +480,11 @@ public class TournamentBracketService {
         }
 
         throw new AccessDeniedException("Only the tournament owner, tournament organizers, or admins can generate brackets.");
+    }
+
+    private static boolean isBracketPositionConflict(DataIntegrityViolationException exception) {
+        String message = exception.getMostSpecificCause().getMessage();
+        return message != null && message.contains("matches_bracket_position_idx");
     }
 
     private String normalizeStageName(String value) {
