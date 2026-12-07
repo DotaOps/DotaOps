@@ -100,6 +100,7 @@ export function TeamManagementPage({ initialData }: { initialData?: TeamManageme
 
   /** Runs one mutation, then reloads quietly; returns whether it succeeded. */
   async function run(action: () => Promise<unknown>, success: string, fallback: string) {
+    if (isMutating) return false;
     setIsMutating(true);
     setError(null);
     setNotice(null);
@@ -161,10 +162,11 @@ export function TeamManagementPage({ initialData }: { initialData?: TeamManageme
   }
 
   async function changeRole(member: TeamMember, role: TeamMemberRole) {
-    if (!team || role === member.role) {
+    if (!team || !canManageRoster || isMutating || role === member.role) {
       return;
     }
 
+    setIsMutating(true);
     setError(null);
     setNotice(null);
     setSavedMemberId(null);
@@ -181,7 +183,13 @@ export function TeamManagementPage({ initialData }: { initialData?: TeamManageme
       window.setTimeout(() => setSavedMemberId((id) => (id === member.id ? null : id)), 1800);
     } catch (caught) {
       setError(readableError(caught, "The role couldn't be saved."));
-      await refresh().catch(() => undefined);
+      setViewModel((current) =>
+        current
+          ? { ...current, members: current.members.map((item) => (item.id === member.id ? { ...item, role: member.role } : item)) }
+          : current
+      );
+    } finally {
+      setIsMutating(false);
     }
   }
 

@@ -217,6 +217,7 @@ public class TeamRosterService {
         profileRepository.findById(targetProfileId)
                 .orElseThrow(() -> new ResourceNotFoundException("Profile", "id", targetProfileId));
 
+        teamMemberRepository.lockProfileForMembership(targetProfileId);
         if (targetProfileId.equals(team.captainProfileId())
                 || teamMemberRepository.existsActive(teamId, targetProfileId)) {
             throw new BadRequestException("Profile is already an active team member.");
@@ -355,7 +356,7 @@ public class TeamRosterService {
 
     @Transactional
     public TeamInvitationResponse createInvitation(UUID teamId, CreateTeamInvitationRequest request) {
-        Team team = ensureTeamExists(teamId);
+        Team team = ensureTeamExistsForUpdate(teamId);
         AuthenticatedProfile currentProfile = currentUserProvider.requireProfile();
         ensureCanManageTeam(currentProfile, team);
         teamRosterCapacityService.ensureHasOpenSlot(team);
@@ -411,6 +412,7 @@ public class TeamRosterService {
         ensureCanRespondToInvitation(currentProfile, invitation);
         ensurePendingAndNotExpired(invitation);
         Team team = ensureTeamExistsForUpdate(invitation.teamId());
+        teamMemberRepository.lockProfileForMembership(currentProfile.profileId());
         if (teamMemberRepository.existsActive(invitation.teamId(), currentProfile.profileId())) {
             throw new BadRequestException("Profile is already an active team member.");
         }

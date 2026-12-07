@@ -4,6 +4,7 @@ import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Locale;
+import java.util.Objects;
 import java.util.UUID;
 
 import org.springframework.dao.DataIntegrityViolationException;
@@ -92,8 +93,9 @@ public class TournamentRegistrationService {
     public TournamentRegistrationResponse registerTeam(UUID tournamentId, CreateTournamentRegistrationRequest request) {
         AuthenticatedActor actor = currentUserProvider.requireActor();
         UUID profileId = actor.requireProfileId();
+        tournamentRepository.lockForUpdate(tournamentId);
         Tournament tournament = ensureTournamentExists(tournamentId);
-        Team team = teamRepository.findById(request.teamId())
+        Team team = teamRepository.findByIdForUpdate(request.teamId())
                 .orElseThrow(() -> new ResourceNotFoundException("Team", "id", request.teamId()));
 
         ensureCanRegisterTeam(actor, team);
@@ -146,9 +148,13 @@ public class TournamentRegistrationService {
     @Transactional
     public TournamentRegistrationResponse checkInRegistration(UUID tournamentId, UUID registrationId) {
         AuthenticatedActor actor = currentUserProvider.requireActor();
+        tournamentRepository.lockForUpdate(tournamentId);
         Tournament tournament = ensureTournamentExists(tournamentId);
         TournamentRegistration registration = findRegistration(tournamentId, registrationId);
         ensureCanCheckIn(actor, registration, tournamentId);
+        if (registration.checkedInAt() != null) {
+            return toResponse(registration);
+        }
         ensureCheckInAllowed(tournament, registration);
         databaseActorContext.apply(actor);
 
@@ -164,9 +170,13 @@ public class TournamentRegistrationService {
             Integer seedNumber
     ) {
         AuthenticatedActor actor = currentUserProvider.requireActor();
+        tournamentRepository.lockForUpdate(tournamentId);
         Tournament tournament = ensureTournamentExists(tournamentId);
         TournamentRegistration existing = findRegistration(tournamentId, registrationId);
         ensureCanManage(actor, tournamentId);
+        if (existing.status() == status && (seedNumber == null || Objects.equals(existing.seedNumber(), seedNumber))) {
+            return toResponse(existing);
+        }
         validateReview(status, seedNumber, tournament, existing);
         databaseActorContext.apply(actor);
 
@@ -179,7 +189,9 @@ public class TournamentRegistrationService {
                             seedNumber)
                     .orElseThrow(() -> new ResourceNotFoundException("Tournament registration", "id", registrationId));
 
-            notifyReviewResult(status, updated);
+            if (existing.status() != status) {
+                notifyReviewResult(status, updated);
+            }
             return toResponse(updated);
         } catch (DataIntegrityViolationException exception) {
             throw registrationConstraintException(exception);
@@ -257,7 +269,7 @@ public class TournamentRegistrationService {
             return;
         }
 
-        Team team = teamRepository.findById(registration.teamId())
+        Team team = teamRepository.findByIdForUpdate(registration.teamId())
                 .orElseThrow(() -> new ResourceNotFoundException("Team", "id", registration.teamId()));
         if (actor.role() == ProfileRole.PLAYER
                 && profileId.equals(team.captainProfileId())
@@ -269,14 +281,11 @@ public class TournamentRegistrationService {
     }
 
     private void ensureRegistrationWindowOpen(Tournament tournament) {
-        if (tournament.status() == TournamentStatus.DRAFT
-                || tournament.status() == TournamentStatus.LIVE
-                || tournament.status() == TournamentStatus.ARCHIVED) {
-            throw new ConflictException("Tournament is not open for registrations.");
-        }
-
         if (tournament.status() == TournamentStatus.FINISHED) {
             throw new ConflictException("Finished tournaments do not accept registrations.");
+        }
+        if (!tournament.status().acceptsRegistrationChanges() || !tournament.publicVisible()) {
+            throw new ConflictException("Tournament is not open for registrations.");
         }
 
         OffsetDateTime now = OffsetDateTime.now(ZoneOffset.UTC);
@@ -308,6 +317,9 @@ public class TournamentRegistrationService {
             Tournament tournament,
             TournamentRegistration registration
     ) {
+        if (!tournament.status().acceptsRegistrationChanges()) {
+            throw new ConflictException("Registration decisions are closed for this tournament.");
+        }
         if (registration.checkedInAt() != null) {
             throw new ConflictException("Checked-in registrations can no longer be reviewed.");
         }
@@ -330,6 +342,9 @@ public class TournamentRegistrationService {
     }
 
     private void ensureCheckInAllowed(Tournament tournament, TournamentRegistration registration) {
+        if (!tournament.status().acceptsRegistrationChanges()) {
+            throw new ConflictException("Check-in is closed for this tournament.");
+        }
         if (registration.status() != TournamentRegistrationStatus.APPROVED) {
             throw new ConflictException("Only approved registrations can check in.");
         }

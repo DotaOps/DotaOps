@@ -112,6 +112,7 @@ public class TeamJoinRequestService {
         AuthenticatedProfile currentProfile = currentUserProvider.requireProfile();
         ensureCaptain(currentProfile, team);
         ensurePending(joinRequest);
+        teamMemberRepository.lockProfileForMembership(joinRequest.requesterProfileId());
         ensureRequesterIsNotMember(team, joinRequest.requesterProfileId());
         ensureRequesterHasNoOtherActiveTeam(team, joinRequest.requesterProfileId());
         teamRosterCapacityService.ensureHasOpenSlot(team);

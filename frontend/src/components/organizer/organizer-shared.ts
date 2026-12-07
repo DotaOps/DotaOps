@@ -1,3 +1,5 @@
+import { useSyncExternalStore } from "react";
+
 import { ApiRequestError, type ApiFieldError } from "@/lib/api";
 import type {
   OrganizerTournament,
@@ -104,7 +106,15 @@ export function organizerHref(tournament: Pick<OrganizerTournament, "id" | "slug
   return `/organizator?tournamentId=${encodeURIComponent(tournament.id)}&slug=${encodeURIComponent(tournament.slug)}&view=${tab}`;
 }
 
-export function formatWhen(value: string | null) {
+const subscribeToTimeZone = () => () => undefined;
+const getBrowserTimeZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
+const getServerTimeZone = () => "UTC";
+
+export function useOrganizerTimeZone() {
+  return useSyncExternalStore(subscribeToTimeZone, getBrowserTimeZone, getServerTimeZone);
+}
+
+export function formatWhen(value: string | null, timeZone?: string) {
   if (!value) {
     return null;
   }
@@ -113,7 +123,8 @@ export function formatWhen(value: string | null) {
     day: "numeric",
     hour: "2-digit",
     minute: "2-digit",
-    month: "short"
+    month: "short",
+    timeZone
   }).format(new Date(value));
 }
 

@@ -3,6 +3,7 @@
 import { formatWhen } from "@/components/organizer/organizer-shared";
 import { EmptyState } from "@/components/ui/ui";
 import type { OrganizerTournament } from "@/lib/organizer-tournament-data";
+import { acceptsRegistrationChanges, isTournamentWindowOpen } from "@/lib/tournament-phase";
 import type { TournamentRegistration } from "@/lib/tournament-registration-data";
 
 export type ReviewAction = "approve" | "check-in" | "reject" | "waitlist";
@@ -34,11 +35,13 @@ function TeamCell({ registration }: { registration: TournamentRegistration }) {
 export function OrganizerRegistrations({
   isMutating,
   onReview,
+  referenceTime,
   registrations,
   tournament
 }: {
   isMutating: boolean;
   onReview: (registration: TournamentRegistration, action: ReviewAction) => void;
+  referenceTime: number;
   registrations: TournamentRegistration[];
   tournament: OrganizerTournament;
 }) {
@@ -48,6 +51,11 @@ export function OrganizerRegistrations({
     .sort((left, right) => (left.seedNumber ?? 999) - (right.seedNumber ?? 999));
   const other = registrations.filter((registration) => registration.status === "rejected" || registration.status === "waitlisted");
   const checkedIn = accepted.filter((registration) => registration.displayStatus === "checked-in").length;
+  const canReview = acceptsRegistrationChanges(tournament.status);
+  const canCheckIn = canReview && tournament.settings.checkInEnabled &&
+    isTournamentWindowOpen(referenceTime, tournament.checkInOpensAt, tournament.checkInClosesAt);
+  const canRejectNoShow = canReview && tournament.settings.checkInEnabled &&
+    Boolean(tournament.checkInClosesAt && Date.parse(tournament.checkInClosesAt) < referenceTime);
 
   if (registrations.length === 0) {
     return (
@@ -74,7 +82,7 @@ export function OrganizerRegistrations({
                 <div className="org-row-actions">
                   <button
                     className="ui-button ui-button-quiet ui-button-sm"
-                    disabled={isMutating}
+                    disabled={isMutating || !canReview}
                     onClick={() => onReview(registration, "waitlist")}
                     type="button"
                   >
@@ -82,7 +90,7 @@ export function OrganizerRegistrations({
                   </button>
                   <button
                     className="ui-button ui-button-quiet ui-button-sm"
-                    disabled={isMutating}
+                    disabled={isMutating || !canReview}
                     onClick={() => onReview(registration, "reject")}
                     type="button"
                   >
@@ -90,7 +98,7 @@ export function OrganizerRegistrations({
                   </button>
                   <button
                     className="ui-button ui-button-primary ui-button-sm"
-                    disabled={isMutating}
+                    disabled={isMutating || !canReview}
                     onClick={() => onReview(registration, "approve")}
                     type="button"
                   >
@@ -125,7 +133,8 @@ export function OrganizerRegistrations({
                   <div className="org-row-actions">
                     {isCheckedIn ? (
                       <span className="ui-pill ui-pill-ok">Checked in</span>
-                    ) : (
+                    ) : null}
+                    {!isCheckedIn && canCheckIn ? (
                       <button
                         className="ui-button ui-button-ghost ui-button-sm"
                         disabled={isMutating}
@@ -134,7 +143,17 @@ export function OrganizerRegistrations({
                       >
                         Check in
                       </button>
-                    )}
+                    ) : null}
+                    {!isCheckedIn && canRejectNoShow ? (
+                      <button
+                        className="ui-button ui-button-quiet ui-button-sm"
+                        disabled={isMutating}
+                        onClick={() => onReview(registration, "reject")}
+                        type="button"
+                      >
+                        Reject
+                      </button>
+                    ) : null}
                   </div>
                 </li>
               );
@@ -156,7 +175,7 @@ export function OrganizerRegistrations({
                   </span>
                   <button
                     className="ui-button ui-button-ghost ui-button-sm"
-                    disabled={isMutating}
+                    disabled={isMutating || !canReview}
                     onClick={() => onReview(registration, "approve")}
                     type="button"
                   >

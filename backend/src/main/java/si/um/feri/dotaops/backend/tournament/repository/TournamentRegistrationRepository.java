@@ -137,6 +137,25 @@ public class TournamentRegistrationRepository {
         return count == null ? 0 : count;
     }
 
+    public ApprovedTeamCounts countActiveApprovedTeams(UUID tournamentId) {
+        return jdbcTemplate.queryForObject(
+                """
+                select count(*) as approved,
+                       count(tr.checked_in_at) as checked_in
+                from public.tournament_registrations tr
+                join public.teams t on t.id = tr.team_id
+                where tr.tournament_id = ?
+                  and tr.status = 'approved'
+                  and t.disbanded_at is null
+                """,
+                (result, row) -> new ApprovedTeamCounts(
+                        result.getLong("approved"), result.getLong("checked_in")),
+                tournamentId);
+    }
+
+    public record ApprovedTeamCounts(long approved, long checkedIn) {
+    }
+
     public TournamentRegistration create(CreateTournamentRegistrationCommand command, int rosterSnapshotSize) {
         TournamentRegistration registration = jdbcTemplate.queryForObject(
                 """

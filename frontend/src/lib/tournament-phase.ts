@@ -7,6 +7,18 @@ export function tournamentReferenceTime() {
   return Date.now();
 }
 
+export function acceptsRegistrationChanges(status: string) {
+  return status === "registration" || status === "published";
+}
+
+export function isTournamentWindowOpen(
+  now: number,
+  opensAt?: string | null,
+  closesAt?: string | null
+) {
+  return (!opensAt || Date.parse(opensAt) <= now) && (!closesAt || Date.parse(closesAt) >= now);
+}
+
 /**
  * Phase comes from the backend status only. Dates never promote a tournament to
  * "live" or "finished"; a published tournament whose start has passed is still
