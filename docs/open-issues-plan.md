@@ -220,7 +220,9 @@ Done on 7 December: V48 adds `matches_bracket_position_idx`, unique on tournamen
 
 **Proof:** two generate requests at once leave one bracket, and every advancement appears once in the advancement audit log.
 
-### #147 (08) Steam session, logout, CSRF and rate limiting · M
+### #147 (08) Steam session, logout, CSRF and rate limiting · M · done in V49
+
+Done on 7 December: the Steam secret has no fallback, and with an `https` return URL the backend refuses to start without its own secret or with an insecure cookie (`SteamSessionSettingsCheck`). Logout revokes the cookie's `jti` in `private.steam_session_revocations`, and the Next.js logout route now calls the backend. Cookie writes need an `Origin` (or `Referer`) on the CORS allow-list. Rate-limit counters are in `private.rate_limit_counters`, shared by all instances (`DOTAOPS_RATE_LIMIT_STORE=memory` for one instance). `SteamSessionSecurityIntegrationTest` covers the four proofs below; the SameSite choice is in the security model §18.
 
 **Already there**
 

@@ -28,6 +28,7 @@ import si.um.feri.dotaops.backend.BackendApplication;
 import si.um.feri.dotaops.backend.auth.domain.AuthenticatedProfile;
 import si.um.feri.dotaops.backend.auth.domain.ProfileRole;
 import si.um.feri.dotaops.backend.auth.repository.AuthenticatedProfileRepository;
+import si.um.feri.dotaops.backend.auth.steam.repository.SteamSessionRevocationRepository;
 import si.um.feri.dotaops.backend.auth.service.SupabaseJwtTestSupport;
 import si.um.feri.dotaops.backend.auth.steam.domain.SteamAuthResult;
 import si.um.feri.dotaops.backend.auth.steam.service.SteamSessionTokenService;
@@ -290,6 +291,19 @@ class TeamControllerTest {
         @Primary
         AuthenticatedProfileRepository authenticatedProfileRepository() {
             return Mockito.mock(AuthenticatedProfileRepository.class);
+        }
+
+
+        // H2 has no private schema; no session is revoked in these tests.
+
+        @Bean
+
+        @Primary
+
+        SteamSessionRevocationRepository steamSessionRevocationRepository() {
+
+            return Mockito.mock(SteamSessionRevocationRepository.class);
+
         }
     }
 }

@@ -331,10 +331,12 @@ Plan section 9 asks for two logins and no shared-password logins. None of the re
   The password never enters the repository, a script or the database in plain text.
 - **PLAYER (your Steam account).** Steam OpenID through the backend. The backend creates or links the profile with `private.upsert_steam_profile` and issues its own session cookie. There is no Supabase password. The backend needs:
   - `STEAM_WEB_API_KEY`;
-  - a freshly generated `STEAM_SESSION_JWT_SECRET`;
+  - a freshly generated `STEAM_SESSION_JWT_SECRET` (32+ random bytes, not the Supabase JWT secret). Since #147 there is no fallback: with an `https` return URL the backend refuses to start without it, with the Supabase secret, or without `STEAM_SESSION_COOKIE_SECURE=true`;
   - `STEAM_OPENID_REALM` set to the frontend origin, and `STEAM_OPENID_RETURN_URL` set to that origin plus `/api/steam/callback`;
   - `FRONTEND_AUTH_REDIRECT_URL` set to the frontend profile URL and the frontend origin permitted in `CORS_ALLOWED_ORIGIN_PATTERNS`;
   - `STEAM_SESSION_COOKIE_SECURE=true` behind HTTPS.
+
+Rate-limit counters live in the database (`private.rate_limit_counters`, V49), so every backend instance shares them; `DOTAOPS_RATE_LIMIT_STORE=memory` keeps them in one instance's memory instead. Logout revokes the Steam session in `private.steam_session_revocations`, so a copied cookie stops working too.
 
 The Next.js Steam routes keep the session cookie on the frontend's origin, including when Render and Vercel use different domains. Keep the cookie name at its default, or set the same `STEAM_SESSION_COOKIE_NAME` on both services. For email sign-ups, add the frontend origin plus `/auth/confirm` to the Supabase Auth redirect allowlist.
 
