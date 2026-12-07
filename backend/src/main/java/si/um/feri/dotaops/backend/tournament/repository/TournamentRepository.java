@@ -219,6 +219,13 @@ public class TournamentRepository {
         return Boolean.TRUE.equals(canManage);
     }
 
+    public void lockForUpdate(UUID tournamentId) {
+        jdbcTemplate.queryForList(
+                "select id from public.tournaments where id = ? for update",
+                UUID.class,
+                tournamentId);
+    }
+
     public Tournament create(CreateTournamentCommand command) {
         Tournament tournament = jdbcTemplate.queryForObject(
                 """
@@ -381,6 +388,19 @@ public class TournamentRepository {
                           is_public = true,
                           published_at = coalesce(published_at, now()),
                           updated_at = now()
+                        where id = ?
+                        """ + returningTournamentSql(),
+                        this::mapTournament,
+                        tournamentId)
+                .stream()
+                .findFirst();
+    }
+
+    public Optional<Tournament> start(UUID tournamentId) {
+        return jdbcTemplate.query(
+                        """
+                        update public.tournaments
+                        set status = 'live', updated_at = now()
                         where id = ?
                         """ + returningTournamentSql(),
                         this::mapTournament,

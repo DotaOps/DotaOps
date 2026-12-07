@@ -1,5 +1,7 @@
-import { createBrowserClient } from "@supabase/ssr";
+import { createBrowserClient, parseCookieHeader, serializeCookieHeader } from "@supabase/ssr";
 import type { SupabaseClient } from "@supabase/supabase-js";
+
+import { REMEMBER_COOKIE_NAME, sessionCookieOptions } from "./persistence";
 
 let browserClient: SupabaseClient | null = null;
 
@@ -23,7 +25,26 @@ export function createClient() {
     throw new Error("Missing Supabase frontend environment variables.");
   }
 
-  return createBrowserClient(config.supabaseUrl, config.supabaseKey);
+  return createBrowserClient(config.supabaseUrl, config.supabaseKey, {
+    cookies: {
+      getAll() {
+        return typeof document === "undefined"
+          ? []
+          : parseCookieHeader(document.cookie).map(({ name, value }) => ({ name, value: value ?? "" }));
+      },
+      setAll(cookies) {
+        if (typeof document === "undefined") {
+          return;
+        }
+
+        const remember = parseCookieHeader(document.cookie)
+          .some(({ name, value }) => name === REMEMBER_COOKIE_NAME && value === "1");
+        for (const { name, value, options } of cookies) {
+          document.cookie = serializeCookieHeader(name, value, sessionCookieOptions(options, remember));
+        }
+      }
+    }
+  });
 }
 
 export function getSupabaseBrowserClient() {
@@ -34,7 +55,7 @@ export function getSupabaseBrowserClient() {
   }
 
   if (!browserClient) {
-    browserClient = createBrowserClient(config.supabaseUrl, config.supabaseKey);
+    browserClient = createClient();
   }
 
   return browserClient;

@@ -32,6 +32,10 @@ public enum TournamentStatus {
         return this == DRAFT || this == REGISTRATION || this == PUBLISHED;
     }
 
+    public boolean acceptsRegistrationChanges() {
+        return this == REGISTRATION || this == PUBLISHED;
+    }
+
     @JsonCreator
     public static TournamentStatus fromDatabaseValue(String value) {
         if (value == null || value.isBlank()) {

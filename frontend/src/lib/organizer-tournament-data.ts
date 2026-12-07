@@ -358,6 +358,12 @@ export async function publishOrganizerTournament(tournamentId: string) {
   );
 }
 
+export async function startOrganizerTournament(tournamentId: string) {
+  return asTournament(
+    await postApiAuthenticated<unknown>(`/organizer/tournaments/${tournamentId}/start`, {})
+  );
+}
+
 export async function archiveOrganizerTournament(tournamentId: string) {
   return asTournament(
     await postApiAuthenticated<unknown>(`/organizer/tournaments/${tournamentId}/archive`, {})

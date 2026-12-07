@@ -1,6 +1,8 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
+import { REMEMBER_COOKIE_NAME, sessionCookieOptions } from "./persistence";
+
 function getSupabaseConfig() {
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const supabaseKey =
@@ -38,7 +40,7 @@ export async function updateSession(request: NextRequest) {
       getAll() {
         return request.cookies.getAll();
       },
-      setAll(cookiesToSet) {
+      setAll(cookiesToSet, headers) {
         cookiesToSet.forEach(({ name, value }) => {
           request.cookies.set(name, value);
         });
@@ -50,8 +52,16 @@ export async function updateSession(request: NextRequest) {
         });
 
         cookiesToSet.forEach(({ name, value, options }) => {
-          supabaseResponse.cookies.set(name, value, options);
+          supabaseResponse.cookies.set(
+            name,
+            value,
+            sessionCookieOptions(options, request.cookies.get(REMEMBER_COOKIE_NAME)?.value === "1")
+          );
         });
+
+        for (const [name, value] of Object.entries(headers)) {
+          supabaseResponse.headers.set(name, value);
+        }
       }
     }
   });

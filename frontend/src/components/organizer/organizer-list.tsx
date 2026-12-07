@@ -5,7 +5,8 @@ import {
   formatWhen,
   organizerHref,
   tournamentStatusPill,
-  tournamentStatusText
+  tournamentStatusText,
+  useOrganizerTimeZone
 } from "@/components/organizer/organizer-shared";
 import { EmptyState, PageHeader } from "@/components/ui/ui";
 import type { OrganizerTournament, OrganizerTournamentStatus } from "@/lib/organizer-tournament-data";
@@ -35,6 +36,7 @@ export function OrganizerList({
   pendingById: Record<string, number>;
   tournaments: OrganizerTournament[];
 }) {
+  const timeZone = useOrganizerTimeZone();
   const ordered = [...tournaments].sort((left, right) => {
     const pendingDiff = Number((pendingById[right.id] ?? 0) > 0) - Number((pendingById[left.id] ?? 0) > 0);
     const rankDiff = statusRank[left.status] - statusRank[right.status];
@@ -76,7 +78,7 @@ export function OrganizerList({
         <ul className="ui-card ui-card-flush org-list">
           {ordered.map((tournament) => {
             const pending = pendingById[tournament.id] ?? 0;
-            const when = formatWhen(tournament.startsAt);
+            const when = formatWhen(tournament.startsAt, timeZone);
             const href = organizerHref(tournament, pending > 0 ? "registrations" : tournament.status === "live" ? "matches" : "registrations");
 
             return (

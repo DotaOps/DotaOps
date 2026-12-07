@@ -118,6 +118,7 @@ export function RegisterForm() {
   const [fieldErrors, setFieldErrors] = useState<RegisterErrors>({});
   const [notice, setNotice] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
+  const [submitted, setSubmitted] = useState(false);
   const [cooldownSeconds, setCooldownSeconds] = useState(0);
 
   useEffect(() => {
@@ -134,6 +135,7 @@ export function RegisterForm() {
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (submitted || isLoading) return;
     setError(null);
     setFieldErrors({});
     setNotice(null);
@@ -173,6 +175,7 @@ export function RegisterForm() {
         steamIdOrProfile: steamIdOrProfile.trim()
       });
       setNotice(result.message ?? "Account created.");
+      setSubmitted(true);
       setIsLoading(false);
 
       if (!result.requiresEmailConfirmation) {
@@ -298,7 +301,7 @@ export function RegisterForm() {
                 <span>Country / Region</span>
                 <input
                   aria-invalid={Boolean(fieldErrors.countryCode)}
-                  maxLength={24}
+                  maxLength={2}
                   onChange={(event) => setCountryCode(event.target.value)}
                   placeholder="Sector"
                   value={countryCode}
@@ -355,22 +358,22 @@ export function RegisterForm() {
               })}
             </div>
             <p>
-              Note: team captain access follows team ownership. Organizer access can be enabled on
-              the same login when the email already belongs to your DotaOps account.
+              Team captain access follows team ownership. If email confirmation is required,
+              confirm your address to finish setting up your chosen role.
             </p>
           </div>
 
-          {error ? <p className="auth-message auth-error">{error}</p> : null}
+          {error ? <p className="auth-message auth-error" role="alert">{error}</p> : null}
           {cooldownSeconds > 0 ? (
             <p className="auth-message auth-cooldown" aria-live="polite">
               Registration is temporarily locked. Try again in {cooldownSeconds}s.
             </p>
           ) : null}
-          {notice ? <p className="auth-message auth-success">{notice}</p> : null}
+          {notice ? <p className="auth-message auth-success" role="status">{notice}</p> : null}
 
           <button
             className="auth-submit auth-register-submit"
-            disabled={isLoading || cooldownSeconds > 0}
+            disabled={submitted || isLoading || cooldownSeconds > 0}
             type="submit"
           >
             {isLoading

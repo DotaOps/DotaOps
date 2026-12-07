@@ -103,6 +103,7 @@ public class TeamService {
         if (profile.role() != ProfileRole.PLAYER) {
             throw new AccessDeniedException("Only players can create teams.");
         }
+        teamMemberRepository.lockProfileForMembership(profile.profileId());
         if (teamRepository.existsCurrentTeamForProfileExcluding(profile.profileId(), null)) {
             throw new ConflictException("Profile already belongs to an active team.");
         }

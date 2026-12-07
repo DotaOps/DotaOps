@@ -421,6 +421,19 @@ class SecurityConfigTest {
     }
 
     @Test
+    void steamCookieWritesRequireAnAllowedOrigin() throws Exception {
+        mockMvc.perform(post("/api/auth/steam/logout").cookie(steamSessionCookie()))
+                .andExpect(status().isForbidden());
+
+        mockMvc.perform(post("/api/auth/steam/logout")
+                        .cookie(steamSessionCookie())
+                        .header(HttpHeaders.ORIGIN, "https://app.example.test"))
+                .andExpect(status().isOk())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.header()
+                        .string(HttpHeaders.SET_COOKIE, containsString("Max-Age=0")));
+    }
+
+    @Test
     void invalidSteamSessionCookieReturnsUnauthorizedContract() throws Exception {
         mockMvc.perform(get("/api/me/security-test")
                         .cookie(new Cookie("dotaops_steam_session", "invalid")))

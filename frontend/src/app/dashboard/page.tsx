@@ -1,6 +1,6 @@
 import { RoleDashboard, type InitialDashboard } from "@/components/dashboard/role-dashboard";
 import { dashboardViewerKey, getMeDashboard, type MeDashboardRole } from "@/lib/me-dashboard-data";
-import { getServerProfile, getServerSession } from "@/lib/server-session";
+import { getServerProfile } from "@/lib/server-session";
 
 type DashboardRoleHint = MeDashboardRole | "public";
 
@@ -19,10 +19,6 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
 
 /** Profile and dashboard load in parallel; on any failure the client component fetches and shows the error. */
 async function loadInitialDashboard(): Promise<InitialDashboard | null> {
-  if (!(await getServerSession())?.access_token) {
-    return null;
-  }
-
   const [profile, dashboard] = await Promise.all([getServerProfile(), getMeDashboard().catch(() => null)]);
   const viewerKey = dashboardViewerKey(profile);
 

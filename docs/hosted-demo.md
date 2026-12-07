@@ -295,8 +295,11 @@ Plan section 9 asks for two logins and no shared-password logins. None of the re
 - **PLAYER (your Steam account).** Steam OpenID through the backend. The backend creates or links the profile with `private.upsert_steam_profile` and issues its own session cookie. There is no Supabase password. The backend needs:
   - `STEAM_WEB_API_KEY`;
   - a freshly generated `STEAM_SESSION_JWT_SECRET`;
-  - `STEAM_OPENID_REALM`, `STEAM_OPENID_RETURN_URL` and `FRONTEND_AUTH_REDIRECT_URL` for the hosts actually used;
+  - `STEAM_OPENID_REALM` set to the frontend origin, and `STEAM_OPENID_RETURN_URL` set to that origin plus `/api/steam/callback`;
+  - `FRONTEND_AUTH_REDIRECT_URL` set to the frontend profile URL and the frontend origin permitted in `CORS_ALLOWED_ORIGIN_PATTERNS`;
   - `STEAM_SESSION_COOKIE_SECURE=true` behind HTTPS.
+
+The Next.js Steam routes keep the session cookie on the frontend's origin, including when Render and Vercel use different domains. Keep the cookie name at its default, or set the same `STEAM_SESSION_COOKIE_NAME` on both services. For email sign-ups, add the frontend origin plus `/auth/confirm` to the Supabase Auth redirect allowlist.
 
   Personal analytics need public Dota games on the account. Phase 2 noted that the author's account had none, so play and import a few games in the week before the defense (plan section 9).
 
