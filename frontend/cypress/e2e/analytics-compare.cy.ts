@@ -129,6 +129,24 @@ describe("player compare", () => {
     stubPlayerLookups();
   });
 
+  it("refreshes the selected pair and clears an in-flight comparison immediately", () => {
+    cy.intercept("GET", COMPARE_PLAYERS_URL, { body: { data: playerComparison("COMPARABLE", 12, 9) } }).as("compare");
+    openAndPick();
+    cy.wait("@compare");
+    cy.get('[data-testid="comparison-summary"]').should("be.visible");
+
+    cy.intercept("GET", COMPARE_PLAYERS_URL, {
+      body: { data: playerComparison("COMPARABLE", 12, 9) },
+      delay: 500
+    }).as("refreshComparison");
+    cy.contains("button", /^Refresh$/).click();
+    cy.contains("Comparing players…").should("be.visible");
+    cy.get('button[aria-label="Clear Player B"]').click();
+    cy.get('[data-testid="player-comparison-hint"]').should("contain", "Pick Player B");
+    cy.contains("Comparing players…").should("not.exist");
+    cy.get('[data-testid="comparison-summary"]').should("not.exist");
+  });
+
   it("keeps the two players apart and shows the scope and each sample", () => {
     cy.intercept("GET", COMPARE_PLAYERS_URL, { body: { data: playerComparison("COMPARABLE", 12, 9) } }).as("compare");
     openAndPick();
@@ -230,6 +248,18 @@ describe("admin team compare", () => {
     cy.get(".analytics-drilldown-form button[type=submit]").click();
     cy.get('[data-testid="team-comparison"]', { timeout: 60_000 }).scrollIntoView();
   }
+
+  it("refreshes Team Compare in the same tournament with the selected teams", () => {
+    cy.intercept("GET", COMPARE_TEAMS_URL).as("compareTeams");
+    openDrilldown();
+    cy.wait("@compareTeams");
+    cy.contains('[aria-label="Analytics sections"] [role="tab"]', /^Compare$/).click();
+    cy.wait("@compareTeams").then(({ request }) => {
+      const scope = request.query;
+      cy.contains("button", /^Refresh$/).click();
+      cy.wait("@compareTeams").its("request.query").should("deep.equal", scope);
+    });
+  });
 
   it("compares two real teams with separate hero series and own denominators", () => {
     cy.intercept("GET", COMPARE_TEAMS_URL).as("compareTeams");

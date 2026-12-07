@@ -215,9 +215,10 @@ function RecentMatchRow({ match }: Readonly<{ match: PersonalRecentMatch }>) {
  * independent of recent form.
  */
 export function SnapshotLists({
+  filtered,
   heroLink,
   resource
-}: Readonly<{ heroLink?: HeroLink; resource: AnalyticsResource<PersonalAnalyticsSnapshot> }>) {
+}: Readonly<{ filtered: boolean; heroLink?: HeroLink; resource: AnalyticsResource<PersonalAnalyticsSnapshot> }>) {
   const snapshot = resource.data;
 
   function body() {
@@ -235,7 +236,7 @@ export function SnapshotLists({
     }
 
     if (snapshot.state === "EMPTY") {
-      return <PersonalEmptyState pendingImports={snapshot.coverage.imports.pending} />;
+      return <PersonalEmptyState filtered={filtered} pendingImports={snapshot.coverage.imports.pending} />;
     }
 
     return (

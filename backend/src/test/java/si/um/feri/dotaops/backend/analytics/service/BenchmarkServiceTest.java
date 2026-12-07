@@ -13,6 +13,7 @@ import java.util.UUID;
 
 import org.junit.jupiter.api.Test;
 
+import si.um.feri.dotaops.backend.analytics.domain.AnalyticsFilters;
 import si.um.feri.dotaops.backend.analytics.domain.BenchmarkCohortEntry;
 import si.um.feri.dotaops.backend.analytics.domain.PersonalBenchmarkValue;
 import si.um.feri.dotaops.backend.analytics.domain.TeamBenchmarkMetric;
@@ -31,6 +32,7 @@ import si.um.feri.dotaops.backend.tournament.repository.TournamentRepository;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /** The benchmark arithmetic of #165 on a deterministic set (docs/analytics-benchmarks.md). */
@@ -38,6 +40,7 @@ class BenchmarkServiceTest {
 
     private static final OffsetDateTime NOW = OffsetDateTime.of(2026, 12, 4, 20, 0, 0, 0, ZoneOffset.UTC);
     private static final UUID PROFILE_ID = UUID.randomUUID();
+    private static final AnalyticsFilters ALL_GAMES = new AnalyticsFilters(null, null, null, null, 10);
 
     private final BenchmarkRepository repository = mock(BenchmarkRepository.class);
     private final CurrentUserProvider currentUserProvider = mock(CurrentUserProvider.class);
@@ -93,9 +96,9 @@ class BenchmarkServiceTest {
             rows.add(new PersonalBenchmarkValue(game, playedAt, "unknown_metric", BigDecimal.ONE, BigDecimal.ONE));
         }
         rows.add(new PersonalBenchmarkValue(UUID.randomUUID(), NOW.minusHours(1), null, null, null));
-        when(repository.findPersonalValues(PROFILE_ID)).thenReturn(rows);
+        when(repository.findPersonalValues(PROFILE_ID, ALL_GAMES)).thenReturn(rows);
 
-        PersonalBenchmarksResponse response = service.personal(10);
+        PersonalBenchmarksResponse response = service.personal(10, ALL_GAMES);
 
         assertThat(response.state()).isEqualTo(PersonalAnalyticsState.OK);
         assertThat(response.gamesInWindow()).isEqualTo(7);
@@ -118,16 +121,31 @@ class BenchmarkServiceTest {
             rows.add(new PersonalBenchmarkValue(UUID.randomUUID(), NOW.minusDays(12 - index), "gold_per_min",
                     index < 2 ? BigDecimal.ZERO : BigDecimal.ONE, BigDecimal.TEN));
         }
-        when(repository.findPersonalValues(PROFILE_ID)).thenReturn(rows);
+        when(repository.findPersonalValues(PROFILE_ID, ALL_GAMES)).thenReturn(rows);
 
-        PersonalBenchmarksResponse response = service.personal(null);
+        PersonalBenchmarksResponse response = service.personal(null, ALL_GAMES);
         assertThat(response.window()).isEqualTo(20);
         assertThat(metric(response, "gold_per_min").games()).isEqualTo(12);
 
-        response = service.personal(10);
+        response = service.personal(10, ALL_GAMES);
         assertThat(metric(response, "gold_per_min").games()).isEqualTo(10);
         assertThat(metric(response, "gold_per_min").percentile()).isEqualTo(100);
-        assertThatThrownBy(() -> service.personal(7)).isInstanceOf(BadRequestException.class);
+        assertThatThrownBy(() -> service.personal(7, ALL_GAMES)).isInstanceOf(BadRequestException.class);
+    }
+
+    @Test
+    void personalBenchmarksUseTheActorsOwnFilteredGames() {
+        actor();
+        AnalyticsFilters filters = new AnalyticsFilters(UUID.randomUUID(), UUID.randomUUID(), null, null,
+                NOW.minusDays(7), NOW, 10);
+        when(repository.findPersonalValues(PROFILE_ID, filters)).thenReturn(List.of());
+
+        PersonalBenchmarksResponse response = service.personal(10, filters);
+
+        verify(repository).findPersonalValues(PROFILE_ID, filters);
+        assertThat(response.state()).isEqualTo(PersonalAnalyticsState.EMPTY);
+        assertThat(response.gamesInWindow()).isZero();
+        assertThat(response.metrics()).allMatch(metric -> metric.percentile() == null);
     }
 
     @Test
