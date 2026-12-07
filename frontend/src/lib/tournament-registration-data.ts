@@ -1,5 +1,4 @@
 import {
-  ApiRequestError,
   getApiAuthenticated,
   postApiAuthenticated
 } from "@/lib/api";
@@ -240,17 +239,6 @@ export async function reviewTournamentRegistration(
         ...(action === "approve" && seedNumber ? { seedNumber } : {})
       }
     )
-  );
-}
-
-/** True when a review was refused because another organizer changed the registration first. */
-export function isStaleReview(error: unknown) {
-  return (
-    error instanceof ApiRequestError &&
-    error.status === 409 &&
-    typeof error.payload === "object" &&
-    error.payload !== null &&
-    (error.payload as { code?: unknown }).code === "STALE_STATE"
   );
 }
 
