@@ -16,6 +16,7 @@ import si.um.feri.dotaops.backend.tournament.domain.BracketMatchSlot;
 import si.um.feri.dotaops.backend.tournament.domain.BracketParticipant;
 import si.um.feri.dotaops.backend.tournament.domain.MatchSlotName;
 import si.um.feri.dotaops.backend.tournament.domain.MatchSlotSourceType;
+import si.um.feri.dotaops.backend.tournament.domain.PublicTournamentVisibility;
 
 @Repository
 public class TournamentBracketRepository {
@@ -53,8 +54,7 @@ public class TournamentBracketRepository {
                   select 1
                   from public.tournaments t
                   where t.id = ?
-                    and t.is_public = true
-                    and t.status in ('registration', 'published', 'live', 'finished')
+                    and """ + PublicTournamentVisibility.sqlCondition("t") + """
                 )
                 """,
                 Boolean.class,

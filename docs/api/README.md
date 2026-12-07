@@ -8,10 +8,9 @@ Ta dokument je krovni kazalnik za obstojece API zapiske. Namenjen je hitremu isk
 - Register UI uporablja samo globalni vlogi `player` in `organizer`.
 - Team captain je team-specific stanje prek ekipe, ne globalna auth rola.
 
-## Tournaments
+## Tournaments In Matches
 
-- Public tournament list/detail, registration, groups, standings, bracket, schedule and result flows are covered across `../project-current-state-overview.md` and implementation notes in the frontend/backend source.
-- Organizer tournament management uses protected `/api/organizer/**` routes.
+- [tournament-match-api.md](tournament-match-api.md): canonical public, player and organizer routes for tournaments, groups, brackets, schedules, matches and games; the error and paging contract; the deprecated routes and their removal date (#154).
 
 ## My Team
 

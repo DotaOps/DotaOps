@@ -24,6 +24,12 @@ public record PublicTournamentListItem(
         int finishedMatchCount,
         String organizerNickname,
         OffsetDateTime publishedAt,
-        OffsetDateTime createdAt
+        OffsetDateTime createdAt,
+        OffsetDateTime checkInOpensAt,
+        OffsetDateTime checkInClosesAt,
+        long registrationsCount,
+        TournamentSettings settings,
+        String imageUrl,
+        OffsetDateTime updatedAt
 ) {
 }

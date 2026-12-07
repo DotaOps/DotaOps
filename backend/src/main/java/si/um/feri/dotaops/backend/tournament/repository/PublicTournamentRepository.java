@@ -6,6 +6,7 @@ import java.time.OffsetDateTime;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
@@ -23,16 +24,20 @@ import si.um.feri.dotaops.backend.tournament.domain.PublicTournamentMatch;
 import si.um.feri.dotaops.backend.tournament.domain.PublicTournamentMatchSlot;
 import si.um.feri.dotaops.backend.tournament.domain.PublicTournamentMetrics;
 import si.um.feri.dotaops.backend.tournament.domain.PublicTournamentTeam;
+import si.um.feri.dotaops.backend.tournament.domain.PublicTournamentVisibility;
 import si.um.feri.dotaops.backend.tournament.domain.TournamentFormat;
 import si.um.feri.dotaops.backend.tournament.domain.TournamentStatus;
+import si.um.feri.dotaops.backend.tournament.mapper.TournamentSettingsMapper;
 
 @Repository
 public class PublicTournamentRepository {
 
     private final JdbcTemplate jdbcTemplate;
+    private final TournamentSettingsMapper settingsMapper;
 
-    public PublicTournamentRepository(JdbcTemplate jdbcTemplate) {
+    public PublicTournamentRepository(JdbcTemplate jdbcTemplate, TournamentSettingsMapper settingsMapper) {
         this.jdbcTemplate = jdbcTemplate;
+        this.settingsMapper = settingsMapper;
     }
 
     public List<PublicTournamentListItem> findPublicTournaments(String search, int size, long offset) {
@@ -61,7 +66,18 @@ public class PublicTournamentRepository {
                   coalesce(matches.finished_match_count, 0)::integer as finished_match_count,
                   p.nickname as organizer_nickname,
                   t.published_at,
-                  t.created_at
+                  t.created_at,
+                  t.check_in_opens_at,
+                  t.check_in_closes_at,
+                  (
+                    select count(*)
+                    from public.tournament_registrations tr
+                    where tr.tournament_id = t.id
+                      and tr.status in ('pending', 'approved', 'waitlisted')
+                  ) as registrations_count,
+                  t.settings::text as settings,
+                  t.image_url,
+                  t.updated_at
                 from public.tournaments t
                 left join public.profiles p on p.id = t.organizer_profile_id
                 left join lateral (
@@ -82,8 +98,7 @@ public class PublicTournamentRepository {
                   from public.matches m
                   where m.tournament_id = t.id
                 ) matches on true
-                where t.is_public = true
-                  and t.status in ('registration', 'published', 'live', 'finished')
+                where """ + PublicTournamentVisibility.sqlCondition("t") + """
                   and (
                     cast(? as text) is null
                     or t.title ilike '%' || cast(? as text) || '%'
@@ -112,8 +127,7 @@ public class PublicTournamentRepository {
                 """
                 select count(*)
                 from public.tournaments t
-                where t.is_public = true
-                  and t.status in ('registration', 'published', 'live', 'finished')
+                where """ + PublicTournamentVisibility.sqlCondition("t") + """
                   and (
                     cast(? as text) is null
                     or t.title ilike '%' || cast(? as text) || '%'
@@ -189,6 +203,21 @@ public class PublicTournamentRepository {
                         group.sortOrder(),
                         teamsByGroupId.getOrDefault(group.id(), List.of())))
                 .toList();
+    }
+
+    /** The tournament of a match, when the match's tournament is public. */
+    public Optional<UUID> findPublicMatchTournamentId(UUID matchId) {
+        return jdbcTemplate.query(
+                """
+                select m.tournament_id
+                from public.matches m
+                join public.tournaments t on t.id = m.tournament_id
+                where m.id = ?
+                  and """ + PublicTournamentVisibility.sqlCondition("t"),
+                (resultSet, rowNumber) -> resultSet.getObject("tournament_id", UUID.class),
+                matchId)
+                .stream()
+                .findFirst();
     }
 
     public List<PublicTournamentMatch> findMatches(UUID tournamentId) {
@@ -441,12 +470,15 @@ public class PublicTournamentRepository {
     }
 
     private PublicTournamentListItem mapListItem(ResultSet resultSet, int rowNumber) throws SQLException {
+        TournamentFormat format = TournamentFormat.fromDatabaseValue(resultSet.getString("format"));
+        int maxTeams = resultSet.getInt("max_teams");
+
         return new PublicTournamentListItem(
                 resultSet.getObject("id", UUID.class),
                 resultSet.getString("slug"),
                 resultSet.getString("title"),
                 TournamentStatus.fromDatabaseValue(resultSet.getString("status")),
-                TournamentFormat.fromDatabaseValue(resultSet.getString("format")),
+                format,
                 resultSet.getString("description"),
                 resultSet.getString("prize_pool"),
                 resultSet.getObject("starts_at", OffsetDateTime.class),
@@ -454,7 +486,7 @@ public class PublicTournamentRepository {
                 resultSet.getObject("registration_opens_at", OffsetDateTime.class),
                 resultSet.getObject("registration_closes_at", OffsetDateTime.class),
                 resultSet.getString("timezone"),
-                resultSet.getInt("max_teams"),
+                maxTeams,
                 resultSet.getInt("team_size"),
                 resultSet.getInt("team_count"),
                 resultSet.getInt("group_count"),
@@ -462,7 +494,13 @@ public class PublicTournamentRepository {
                 resultSet.getInt("finished_match_count"),
                 resultSet.getString("organizer_nickname"),
                 resultSet.getObject("published_at", OffsetDateTime.class),
-                resultSet.getObject("created_at", OffsetDateTime.class));
+                resultSet.getObject("created_at", OffsetDateTime.class),
+                resultSet.getObject("check_in_opens_at", OffsetDateTime.class),
+                resultSet.getObject("check_in_closes_at", OffsetDateTime.class),
+                resultSet.getLong("registrations_count"),
+                settingsMapper.fromJson(resultSet.getString("settings"), format, maxTeams),
+                resultSet.getString("image_url"),
+                resultSet.getObject("updated_at", OffsetDateTime.class));
     }
 
     private PublicTournamentTeam mapTeam(ResultSet resultSet, int rowNumber) throws SQLException {
