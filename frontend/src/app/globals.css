@@ -2657,7 +2657,7 @@ select option {
 .role-form-chips .is-win {
   border: 1px solid rgba(132, 189, 144, 0.66);
   background: rgba(132, 189, 144, 0.18);
-  color: #84bd90;
+  color: var(--ops-green);
 }
 
 .role-form-chips .is-loss {

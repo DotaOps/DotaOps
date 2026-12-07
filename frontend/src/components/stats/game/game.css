@@ -1227,7 +1227,7 @@ a.gm-series-game:hover {
 .gm-verdict.is-dire {
   border-color: rgba(226, 72, 45, 0.45);
   background: rgba(226, 72, 45, 0.12);
-  color: #ec8f7c;
+  color: var(--ops-danger);
 }
 
 .gm-verdict.is-even {
