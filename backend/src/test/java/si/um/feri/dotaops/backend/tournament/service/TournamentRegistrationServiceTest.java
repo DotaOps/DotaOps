@@ -74,6 +74,7 @@ class TournamentRegistrationServiceTest {
     @BeforeEach
     void setUpActiveCaptainMembership() {
         when(teamRepository.findById(TEAM_ID)).thenReturn(Optional.of(team(CAPTAIN_PROFILE_ID)));
+        when(teamRepository.findByIdForUpdate(TEAM_ID)).thenReturn(Optional.of(team(CAPTAIN_PROFILE_ID)));
         when(teamMemberRepository.existsActive(TEAM_ID, CAPTAIN_PROFILE_ID)).thenReturn(true);
     }
 
@@ -413,7 +414,7 @@ class TournamentRegistrationServiceTest {
                 NOW.plusHours(1))));
         when(registrationRepository.findByIdAndTournamentId(REGISTRATION_ID, TOURNAMENT_ID))
                 .thenReturn(Optional.of(registration(TournamentRegistrationStatus.APPROVED)));
-        when(teamRepository.findById(TEAM_ID)).thenReturn(Optional.of(team(OTHER_PROFILE_ID)));
+        when(teamRepository.findByIdForUpdate(TEAM_ID)).thenReturn(Optional.of(team(OTHER_PROFILE_ID)));
 
         assertThatThrownBy(() -> service.checkInRegistration(TOURNAMENT_ID, REGISTRATION_ID))
                 .isInstanceOf(AccessDeniedException.class)
@@ -520,6 +521,48 @@ class TournamentRegistrationServiceTest {
         assertThatThrownBy(() -> service.rejectRegistration(TOURNAMENT_ID, REGISTRATION_ID))
                 .isInstanceOf(ConflictException.class)
                 .hasMessage("Checked-in registrations can no longer be reviewed.");
+    }
+
+    @Test
+    void repeatedApprovalDoesNotUpdateTheRegistrationOrNotifyAgain() {
+        mockOrganizerReview(TournamentRegistrationStatus.APPROVED);
+
+        assertThat(service.approveRegistration(TOURNAMENT_ID, REGISTRATION_ID, null).status()).isEqualTo("approved");
+
+        verify(registrationRepository, never()).updateStatus(any(), any(), any(), any(), any());
+        verify(notificationOutboxService, never()).createTeamApplicationApprovedNotification(any());
+    }
+
+    @Test
+    void startingTournamentClosesRegistrationDecisionsAndNewCheckIns() {
+        mockOrganizerReview(TournamentRegistrationStatus.PENDING);
+        when(tournamentRepository.findById(TOURNAMENT_ID)).thenReturn(Optional.of(tournament(
+                TournamentStatus.LIVE, settings(true), NOW.minusHours(1), NOW.plusHours(1))));
+
+        assertThatThrownBy(() -> service.approveRegistration(TOURNAMENT_ID, REGISTRATION_ID, null))
+                .isInstanceOf(ConflictException.class)
+                .hasMessage("Registration decisions are closed for this tournament.");
+
+        when(registrationRepository.findByIdAndTournamentId(REGISTRATION_ID, TOURNAMENT_ID))
+                .thenReturn(Optional.of(registration(TournamentRegistrationStatus.APPROVED)));
+
+        assertThatThrownBy(() -> service.checkInRegistration(TOURNAMENT_ID, REGISTRATION_ID))
+                .isInstanceOf(ConflictException.class)
+                .hasMessage("Check-in is closed for this tournament.");
+        verify(registrationRepository, never()).checkIn(any(), any());
+    }
+
+    @Test
+    void checkInRetryReturnsOriginalTimestampAfterTheWindowCloses() {
+        mockOrganizerReview(TournamentRegistrationStatus.APPROVED);
+        OffsetDateTime checkedInAt = NOW.minusHours(2);
+        when(tournamentRepository.findById(TOURNAMENT_ID)).thenReturn(Optional.of(tournament(
+                TournamentStatus.LIVE, settings(true), NOW.minusHours(3), NOW.minusHours(1))));
+        when(registrationRepository.findByIdAndTournamentId(REGISTRATION_ID, TOURNAMENT_ID))
+                .thenReturn(Optional.of(registration(TournamentRegistrationStatus.APPROVED, checkedInAt)));
+
+        assertThat(service.checkInRegistration(TOURNAMENT_ID, REGISTRATION_ID).checkedInAt()).isEqualTo(checkedInAt);
+        verify(registrationRepository, never()).checkIn(any(), any());
     }
 
     private void mockOrganizerReview(TournamentRegistrationStatus currentStatus) {

@@ -26,6 +26,7 @@ import {
 } from "@/lib/tournament-group-data";
 import { getPublicTournamentBracket, type TournamentBracket } from "@/lib/tournament-bracket-data";
 import { getPublicTournamentMatches, type TournamentMatch } from "@/lib/tournament-match-data";
+import { getPublicTournamentBySlug } from "@/lib/tournament-data";
 import { publicGamesQuery } from "@/lib/public-games-data";
 import {
   formatTournamentFormat,
@@ -61,10 +62,14 @@ export function TournamentDetail({
   initialRegistration,
   loadErrors,
   referenceTime,
-  tournament
+  tournament: initialTournament
 }: TournamentDetailProps) {
   const shellProfile = useCurrentUserProfile();
-  const registration = useTournamentRegistration(tournament, referenceTime, shellProfile, initialRegistration);
+  const [latestTournament, setLatestTournament] = useState<{ baseline: Tournament; value: Tournament } | null>(null);
+  const [lastRefreshAt, setLastRefreshAt] = useState(0);
+  const tournament = latestTournament?.baseline === initialTournament ? latestTournament.value : initialTournament;
+  const now = Math.max(lastRefreshAt, referenceTime);
+  const registration = useTournamentRegistration(tournament, now, shellProfile, initialRegistration);
   const [groups, setGroups] = useState(initialGroups);
   const [bracket, setBracket] = useState(initialBracket);
   const [matches, setMatches] = useState(initialMatches);
@@ -77,27 +82,33 @@ export function TournamentDetail({
   const isClosed = phase === "finished";
 
   const reloadRegistration = registration.reload;
-  const registrationReady = registration.state === "ready";
+  const shouldReloadRegistration = registration.state === "ready" || registration.state === "error";
+  const tournamentId = tournament.id;
 
   const refresh = useCallback(async () => {
+    setLastRefreshAt(Date.now());
     setGamesRefresh((current) => current + 1);
-    const [groupsResult, bracketResult, matchesResult] = await Promise.allSettled([
-      getPublicGroupsStandingsData(tournament.id),
-      getPublicTournamentBracket(tournament.id),
-      getPublicTournamentMatches(tournament.id),
-      registrationReady ? reloadRegistration() : Promise.resolve()
+    const [groupsResult, bracketResult, matchesResult, tournamentResult] = await Promise.allSettled([
+      getPublicGroupsStandingsData(tournamentId),
+      getPublicTournamentBracket(tournamentId),
+      getPublicTournamentMatches(tournamentId),
+      getPublicTournamentBySlug(initialTournament.slug),
+      shouldReloadRegistration ? reloadRegistration() : Promise.resolve()
     ]);
 
     if (groupsResult.status === "fulfilled") setGroups(groupsResult.value);
     if (bracketResult.status === "fulfilled") setBracket(bracketResult.value);
     if (matchesResult.status === "fulfilled") setMatches(matchesResult.value);
+    if (tournamentResult.status === "fulfilled" && tournamentResult.value) {
+      setLatestTournament({ baseline: initialTournament, value: tournamentResult.value });
+    }
 
-    const failed = [groupsResult, bracketResult, matchesResult].find((result) => result.status === "rejected");
+    const failed = [groupsResult, bracketResult, matchesResult, tournamentResult].find((result) => result.status === "rejected");
 
     if (failed?.status === "rejected") {
       throw failed.reason;
     }
-  }, [registrationReady, reloadRegistration, tournament.id]);
+  }, [initialTournament, reloadRegistration, shouldReloadRegistration, tournamentId]);
 
   const live = useTournamentLiveRefresh({
     enabled: !isClosed,
@@ -136,7 +147,7 @@ export function TournamentDetail({
           <div className="ui-row">
             <h1 className="ui-page-title">{tournament.title}</h1>
             <span className={phase === "live" ? "ui-pill ui-pill-accent" : phase === "registration" ? "ui-pill ui-pill-ok" : "ui-pill"}>
-              {tournamentPhaseLabel(tournament, referenceTime)}
+              {tournamentPhaseLabel(tournament, now)}
             </span>
           </div>
           <p className="td-facts-line">{facts.join(" · ")}</p>

@@ -204,6 +204,17 @@ class TournamentControllerTest {
     }
 
     @Test
+    void startTournamentRequiresAuthenticationAndReturnsLiveStatus() throws Exception {
+        String path = "/api/organizer/tournaments/" + TOURNAMENT_ID + "/start";
+        when(tournamentService.startTournament(TOURNAMENT_ID)).thenReturn(organizerResponse("live"));
+
+        mockMvc.perform(post(path)).andExpect(status().isUnauthorized());
+        mockMvc.perform(post(path).header("Authorization", bearerToken()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.status").value("live"));
+    }
+
+    @Test
     void archiveTournamentReturnsArchivedTournament() throws Exception {
         when(tournamentService.archiveTournament(TOURNAMENT_ID)).thenReturn(organizerResponse("archived"));
 

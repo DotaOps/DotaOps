@@ -3,7 +3,7 @@
 import { ArrowLeft } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { MouseEvent } from "react";
 
 import { OrganizerBracket } from "@/components/organizer/organizer-bracket";
@@ -21,6 +21,7 @@ import {
   payloadFromForm,
   tournamentStatusPill,
   tournamentStatusText,
+  useOrganizerTimeZone,
   type ApiProblem,
   type DetailTab,
   type TournamentFormState
@@ -32,6 +33,7 @@ import {
   getOrganizerTournament,
   publishOrganizerTournament,
   removeOrganizerTournamentImage,
+  startOrganizerTournament,
   updateOrganizerTournament,
   uploadOrganizerTournamentImage,
   type OrganizerTournament
@@ -42,6 +44,7 @@ import {
   reviewTournamentRegistration,
   type TournamentRegistration
 } from "@/lib/tournament-registration-data";
+import { acceptsRegistrationChanges } from "@/lib/tournament-phase";
 import { classNames } from "@/lib/utils";
 
 const reviewNotice: Record<ReviewAction, string> = {
@@ -49,6 +52,27 @@ const reviewNotice: Record<ReviewAction, string> = {
   "check-in": "checked in",
   reject: "rejected",
   waitlist: "waitlisted"
+};
+
+const lifecycleActions = {
+  archive: {
+    action: archiveOrganizerTournament,
+    description: "It's hidden from active lists and can no longer be edited or published.",
+    label: "Archive",
+    success: "Archived."
+  },
+  publish: {
+    action: publishOrganizerTournament,
+    description: "It becomes visible on the Tournaments page.",
+    label: "Publish",
+    success: "Published. Teams can now find it."
+  },
+  start: {
+    action: startOrganizerTournament,
+    description: "The tournament goes live and team registration, reviews, and check-in close.",
+    label: "Start tournament",
+    success: "The tournament is live."
+  }
 };
 
 /** One tournament: header with the next lifecycle step, then Registrations, Bracket, Matches and Settings. */
@@ -66,20 +90,26 @@ export function OrganizerDetail({
   tournament: OrganizerTournament;
 }) {
   const router = useRouter();
+  const timeZone = useOrganizerTimeZone();
   const [tournament, setTournament] = useState(initialTournament);
   const [registrations, setRegistrations] = useState<TournamentRegistration[] | null>(null);
   const [problem, setProblem] = useState<ApiProblem | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [isMutating, setIsMutating] = useState(false);
-  const [confirm, setConfirm] = useState<"archive" | "publish" | null>(null);
+  const [confirm, setConfirm] = useState<keyof typeof lifecycleActions | null>(null);
+  const [referenceTime, setReferenceTime] = useState(0);
+  const loadVersion = useRef(0);
 
   const reload = useCallback(async () => {
+    const version = ++loadVersion.current;
     const [nextTournament, nextRegistrations] = await Promise.all([
       getOrganizerTournament(initialTournament.id),
       listOrganizerTournamentRegistrations(initialTournament.id)
     ]);
+    if (version !== loadVersion.current) return;
     setTournament(nextTournament);
     setRegistrations(nextRegistrations);
+    setReferenceTime(Date.now());
   }, [initialTournament.id]);
 
   useEffect(() => {
@@ -98,8 +128,10 @@ export function OrganizerDetail({
 
   const pending = (registrations ?? []).filter((registration) => registration.status === "pending").length;
   const activeTab: DetailTab = tab ?? (pending > 0 ? "registrations" : tournament.status === "live" ? "matches" : "registrations");
+  const confirmedAction = confirm ? lifecycleActions[confirm] : null;
 
   async function run(action: () => Promise<unknown>, success: string, fallback: string) {
+    if (isMutating) return false;
     setIsMutating(true);
     setProblem(null);
     setNotice(null);
@@ -130,7 +162,7 @@ export function OrganizerDetail({
     );
   }
 
-  const when = formatWhen(tournament.startsAt);
+  const when = formatWhen(tournament.startsAt, timeZone);
   const facts = [
     formatLabel(tournament.format),
     `Best of ${tournament.settings.bestOf}`,
@@ -170,6 +202,11 @@ export function OrganizerDetail({
               Publish
             </button>
           ) : null}
+          {acceptsRegistrationChanges(tournament.status) ? (
+            <button className="ui-button ui-button-primary" disabled={isMutating} onClick={() => setConfirm("start")} type="button">
+              Start tournament
+            </button>
+          ) : null}
         </div>
       </header>
 
@@ -200,7 +237,7 @@ export function OrganizerDetail({
           registrations === null ? (
             <span aria-hidden="true" className="ui-bone org-block-bone" />
           ) : (
-            <OrganizerRegistrations isMutating={isMutating} onReview={review} registrations={registrations} tournament={tournament} />
+            <OrganizerRegistrations isMutating={isMutating} onReview={review} referenceTime={referenceTime} registrations={registrations} tournament={tournament} />
           )
         ) : null}
         {activeTab === "bracket" ? (
@@ -227,25 +264,22 @@ export function OrganizerDetail({
         ) : null}
       </div>
 
-      {confirm ? (
+      {confirmedAction ? (
         <ConfirmDialog
-          confirmLabel={confirm === "publish" ? "Publish" : "Archive"}
+          confirmLabel={confirmedAction.label}
           danger={confirm === "archive"}
           isWorking={isMutating}
           onCancel={() => setConfirm(null)}
           onConfirm={() =>
-            void (confirm === "publish"
-              ? run(() => publishOrganizerTournament(tournament.id), "Published. Teams can now find it.", "The tournament couldn't be published.")
-              : run(() => archiveOrganizerTournament(tournament.id), "Archived.", "The tournament couldn't be archived.")
+            void run(
+              () => confirmedAction.action(tournament.id),
+              confirmedAction.success,
+              "That tournament action didn't go through."
             ).then(() => setConfirm(null))
           }
-          title={confirm === "publish" ? `Publish ${tournament.title}?` : `Archive ${tournament.title}?`}
+          title={`${confirm === "start" ? "Start" : confirmedAction.label} ${tournament.title}?`}
         >
-          <p className="ui-muted">
-            {confirm === "publish"
-              ? "It becomes visible on the Tournaments page."
-              : "It's hidden from active lists and can no longer be edited or published."}
-          </p>
+          <p className="ui-muted">{confirmedAction.description}</p>
         </ConfirmDialog>
       ) : null}
     </div>

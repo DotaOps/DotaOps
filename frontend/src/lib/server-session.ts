@@ -1,4 +1,4 @@
-import { headers } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { unstable_rethrow } from "next/navigation";
 import { cache } from "react";
 
@@ -6,6 +6,7 @@ import {
   ApiRequestError,
   getApiAuthenticated,
   registerServerAccessTokenReader,
+  registerServerSteamCookieReader,
   registerServerVisitorHeadersReader
 } from "@/lib/api";
 import {
@@ -15,6 +16,7 @@ import {
   type CurrentUserProfile
 } from "@/lib/profile-mapping";
 import { getSupabaseServerClient } from "@/lib/supabase/server";
+import { STEAM_SESSION_COOKIE } from "@/lib/steam-session";
 
 /**
  * The signed-in session for this request, read from the Supabase auth cookies.
@@ -56,13 +58,20 @@ export async function getServerAccessToken() {
 // Lets the shared data helpers in lib/*-data.ts call authenticated endpoints during server rendering.
 registerServerAccessTokenReader(getServerAccessToken);
 
+const getSteamCookie = cache(async () => {
+  const value = (await cookies()).get(STEAM_SESSION_COOKIE)?.value;
+  return value ? `${STEAM_SESSION_COOKIE}=${encodeURIComponent(value)}` : null;
+});
+
+registerServerSteamCookieReader(getSteamCookie);
+
 /**
  * Names the visitor of this request for the backend's per-address limits (security model §12, rule 9). Only with
  * DOTAOPS_PROXY_KEY set, the same key as the backend's, and only on a host that overwrites X-Forwarded-For with the
  * visitor's real address (Vercel does). A self-hosted Next.js server keeps a header the visitor sent, so leave the key
  * unset there: its requests then count against its own address. The key never leaves the server.
  */
-async function getVisitorHeaders(): Promise<Record<string, string>> {
+export async function getVisitorHeaders(): Promise<Record<string, string>> {
   const proxyKey = process.env.DOTAOPS_PROXY_KEY;
 
   if (!proxyKey) {
@@ -94,18 +103,22 @@ registerServerVisitorHeadersReader(getVisitorHeaders);
 
 /** Current user's profile for server rendering; null when signed out or the token is rejected. */
 export const getServerProfile = cache(async (): Promise<CurrentUserProfile | null> => {
-  const session = await getServerSession();
+  const [session, steamCookie] = await Promise.all([getServerSession(), getSteamCookie()]);
 
-  if (!session?.access_token) {
+  if (!session?.access_token && !steamCookie) {
     return null;
   }
 
   const [claims, response] = await Promise.all([
-    getServerClaims(),
-    getApiAuthenticated<BackendProfileResponse>("/me/profile", session.access_token).catch((error: unknown) => error)
+    session ? getServerClaims() : null,
+    getApiAuthenticated<BackendProfileResponse>("/me/profile", session?.access_token ?? null)
+      .catch((error: unknown) => error)
   ]);
 
-  if (response instanceof ApiRequestError && response.status === 401) {
+  if (
+    response instanceof ApiRequestError &&
+    (response.status === 401 || response.status === 403 || response.status === 404)
+  ) {
     return null;
   }
 
@@ -115,8 +128,8 @@ export const getServerProfile = cache(async (): Promise<CurrentUserProfile | nul
   };
 
   if (response instanceof Error) {
-    return profileFromUserMetadata(identity);
+    return claims ? profileFromUserMetadata(identity) : null;
   }
 
-  return profileFromBackend(response as BackendProfileResponse, identity.email ?? null) ?? profileFromUserMetadata(identity);
+  return profileFromBackend(response as BackendProfileResponse, identity.email ?? null);
 });

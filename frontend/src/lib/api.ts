@@ -1,3 +1,4 @@
+import { STEAM_BACKEND_PATH } from "@/lib/steam-session";
 import type { ApiResult } from "@/lib/types";
 
 const PUBLIC_API_URL = process.env.NEXT_PUBLIC_API_URL;
@@ -39,7 +40,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return Boolean(value) && typeof value === "object" && !Array.isArray(value);
 }
 
-function resolveApiUrl() {
+export function getBackendApiUrl() {
   return typeof window === "undefined"
     ? SERVER_API_URL ?? PUBLIC_API_URL
     : PUBLIC_API_URL;
@@ -62,7 +63,15 @@ async function readJson(response: Response) {
     return null;
   }
 
-  return JSON.parse(text) as unknown;
+  try {
+    return JSON.parse(text) as unknown;
+  } catch (error) {
+    if (!response.ok) {
+      return null;
+    }
+
+    throw error;
+  }
 }
 
 function apiErrorMessage(value: unknown) {
@@ -91,59 +100,37 @@ function apiFieldErrors(value: unknown): ApiFieldError[] {
     }));
 }
 
-function debugAuthFailure(path: string, response: Response, accessToken: string) {
-  if (response.status !== 401 && response.status !== 403) {
-    return;
-  }
+type ServerCredentialReader = () => Promise<string | null>;
 
-  console.warn("Authenticated API request failed.", {
-    authorizationHeaderSent: Boolean(accessToken),
-    path,
-    status: response.status,
-    tokenLength: accessToken.length
-  });
-}
+let serverAccessTokenReader: ServerCredentialReader | null = null;
+let serverSteamCookieReader: ServerCredentialReader | null = null;
 
-type ServerAccessTokenReader = () => Promise<string | null>;
-
-let serverAccessTokenReader: ServerAccessTokenReader | null = null;
-
-/** Called once by lib/server-session on the server; the reader resolves the token per request via cookies(). */
-export function registerServerAccessTokenReader(reader: ServerAccessTokenReader) {
+/** Server credentials are read from this request's cookies and verified again by Spring. */
+export function registerServerAccessTokenReader(reader: ServerCredentialReader) {
   serverAccessTokenReader = reader;
 }
 
-async function freshAccessToken() {
+export function registerServerSteamCookieReader(reader: ServerCredentialReader) {
+  serverSteamCookieReader = reader;
+}
+
+export async function getAccessToken(): Promise<string | null> {
   if (typeof window === "undefined") {
-    // Server components: lib/server-session registers a reader for this request's auth cookies.
-    // api.ts can't import it directly because this module is also bundled for the browser.
-    const token = await serverAccessTokenReader?.();
-
-    if (!token) {
-      throw new ApiRequestError("Login session expired. Please log in again.", 401);
-    }
-
-    return token;
+    return await serverAccessTokenReader?.() ?? null;
   }
 
   const { getSupabaseBrowserClient } = await import("@/lib/supabase");
   const supabase = getSupabaseBrowserClient();
-
   if (!supabase) {
-    throw new ApiRequestError("Supabase frontend environment variables are missing.", 401);
+    return null;
   }
 
   const { data, error } = await supabase.auth.getSession();
-
   if (error) {
     throw error;
   }
 
-  if (!data.session?.access_token) {
-    throw new ApiRequestError("Login session expired. Please log in again.", 401);
-  }
-
-  return data.session.access_token;
+  return data.session?.access_token ?? null;
 }
 
 type ServerVisitorHeadersReader = () => Promise<Record<string, string>>;
@@ -165,15 +152,6 @@ async function visitorHeaders(): Promise<Record<string, string>> {
   }
 
   return serverVisitorHeadersReader();
-}
-
-/** The signed-in user's access token: the browser session, or the request's cookies on the server. */
-export function getAccessToken() {
-  return freshAccessToken();
-}
-
-async function resolveAccessToken(accessToken?: string) {
-  return accessToken ?? freshAccessToken();
 }
 
 function hasCompatibleShape<T>(value: unknown, fallback: T): value is T {
@@ -213,7 +191,7 @@ function hasCompatibleShape<T>(value: unknown, fallback: T): value is T {
 }
 
 async function requestApi(path: string, init?: ApiRequestInit) {
-  const apiUrl = resolveApiUrl();
+  const apiUrl = getBackendApiUrl();
 
   if (!apiUrl) {
     throw new Error("Backend API URL is not configured.");
@@ -253,7 +231,7 @@ export async function getPagedApi<T>(path: string, init?: ApiRequestInit): Promi
 }
 
 export async function postApi<T>(path: string, body: unknown): Promise<T> {
-  const apiUrl = resolveApiUrl();
+  const apiUrl = getBackendApiUrl();
 
   if (!apiUrl) {
     throw new Error("Backend API URL is not configured.");
@@ -277,32 +255,40 @@ export async function postApi<T>(path: string, body: unknown): Promise<T> {
   return unwrapBackendPayload(rawPayload) as T;
 }
 
-export async function patchApiAuthenticated<T>(
+async function requestAuthenticated<T>(
   path: string,
-  body: unknown,
-  accessToken?: string
+  init: RequestInit,
+  accessToken?: string | null,
+  unwrap = true
 ): Promise<T> {
-  const apiUrl = resolveApiUrl();
+  const token = accessToken === undefined ? await getAccessToken() : accessToken;
+  const server = typeof window === "undefined";
+  const cookie = !token && server ? await serverSteamCookieReader?.() : null;
+  if (server && !token && !cookie) {
+    throw new ApiRequestError("Login session expired. Please log in again.", 401);
+  }
 
+  const apiUrl = token || server ? getBackendApiUrl() : STEAM_BACKEND_PATH;
   if (!apiUrl) {
     throw new Error("Backend API URL is not configured.");
   }
 
-  const resolvedToken = await resolveAccessToken(accessToken);
+  const headers = new Headers(init.headers);
+  if (token) {
+    headers.set("Authorization", `Bearer ${token}`);
+  }
+  if (cookie) {
+    headers.set("Cookie", cookie);
+  }
   const response = await fetch(`${apiUrl}${path}`, {
-    body: JSON.stringify(body),
+    ...init,
     cache: "no-store",
     credentials: "include",
-    headers: {
-      Authorization: `Bearer ${resolvedToken}`,
-      "Content-Type": "application/json"
-    },
-    method: "PATCH"
+    headers
   });
   const rawPayload = await readJson(response);
 
   if (!response.ok) {
-    debugAuthFailure(path, response, resolvedToken);
     throw new ApiRequestError(
       apiErrorMessage(rawPayload) ?? "Authenticated backend request failed.",
       response.status,
@@ -310,184 +296,48 @@ export async function patchApiAuthenticated<T>(
     );
   }
 
-  return unwrapBackendPayload(rawPayload) as T;
+  return (unwrap ? unwrapBackendPayload(rawPayload) : rawPayload) as T;
 }
 
-export async function putApiAuthenticated<T>(
+function authenticatedJson<T>(
+  method: "PATCH" | "POST" | "PUT",
   path: string,
   body: unknown,
-  accessToken?: string
-): Promise<T> {
-  const apiUrl = resolveApiUrl();
-
-  if (!apiUrl) {
-    throw new Error("Backend API URL is not configured.");
-  }
-
-  const resolvedToken = await resolveAccessToken(accessToken);
-  const response = await fetch(`${apiUrl}${path}`, {
+  accessToken?: string | null
+) {
+  return requestAuthenticated<T>(path, {
     body: JSON.stringify(body),
-    cache: "no-store",
-    credentials: "include",
-    headers: {
-      Authorization: `Bearer ${resolvedToken}`,
-      "Content-Type": "application/json"
-    },
-    method: "PUT"
-  });
-  const rawPayload = await readJson(response);
-
-  if (!response.ok) {
-    debugAuthFailure(path, response, resolvedToken);
-    throw new ApiRequestError(
-      apiErrorMessage(rawPayload) ?? "Authenticated backend request failed.",
-      response.status,
-      rawPayload
-    );
-  }
-
-  return unwrapBackendPayload(rawPayload) as T;
+    headers: { "Content-Type": "application/json" },
+    method
+  }, accessToken);
 }
 
-export async function getApiAuthenticated<T>(
+export function patchApiAuthenticated<T>(path: string, body: unknown, accessToken?: string | null) {
+  return authenticatedJson<T>("PATCH", path, body, accessToken);
+}
+
+export function putApiAuthenticated<T>(path: string, body: unknown, accessToken?: string | null) {
+  return authenticatedJson<T>("PUT", path, body, accessToken);
+}
+
+export function getApiAuthenticated<T>(
   path: string,
-  accessToken?: string,
+  accessToken?: string | null,
   options?: AuthenticatedGetOptions
-): Promise<T> {
-  const apiUrl = resolveApiUrl();
-
-  if (!apiUrl) {
-    throw new Error("Backend API URL is not configured.");
-  }
-
-  const resolvedToken = await resolveAccessToken(accessToken);
-  const response = await fetch(`${apiUrl}${path}`, {
-    cache: "no-store",
-    credentials: "include",
-    headers: {
-      Authorization: `Bearer ${resolvedToken}`,
-      "Content-Type": "application/json"
-    },
-    method: "GET",
-    signal: options?.signal
-  });
-  const rawPayload = await readJson(response);
-
-  if (!response.ok) {
-    debugAuthFailure(path, response, resolvedToken);
-    throw new ApiRequestError(
-      apiErrorMessage(rawPayload) ?? "Authenticated backend request failed.",
-      response.status,
-      rawPayload
-    );
-  }
-
-  return (options?.unwrap === false ? rawPayload : unwrapBackendPayload(rawPayload)) as T;
+) {
+  return requestAuthenticated<T>(path, { method: "GET", signal: options?.signal }, accessToken, options?.unwrap);
 }
 
-export async function postApiAuthenticated<T>(
-  path: string,
-  body: unknown,
-  accessToken?: string
-): Promise<T> {
-  const apiUrl = resolveApiUrl();
-
-  if (!apiUrl) {
-    throw new Error("Backend API URL is not configured.");
-  }
-
-  const resolvedToken = await resolveAccessToken(accessToken);
-  const response = await fetch(`${apiUrl}${path}`, {
-    body: JSON.stringify(body),
-    cache: "no-store",
-    credentials: "include",
-    headers: {
-      Authorization: `Bearer ${resolvedToken}`,
-      "Content-Type": "application/json"
-    },
-    method: "POST"
-  });
-  const rawPayload = await readJson(response);
-
-  if (!response.ok) {
-    debugAuthFailure(path, response, resolvedToken);
-    throw new ApiRequestError(
-      apiErrorMessage(rawPayload) ?? "Authenticated backend request failed.",
-      response.status,
-      rawPayload
-    );
-  }
-
-  return unwrapBackendPayload(rawPayload) as T;
+export function postApiAuthenticated<T>(path: string, body: unknown, accessToken?: string | null) {
+  return authenticatedJson<T>("POST", path, body, accessToken);
 }
 
-export async function deleteApiAuthenticated<T>(
-  path: string,
-  accessToken?: string
-): Promise<T> {
-  const apiUrl = resolveApiUrl();
-
-  if (!apiUrl) {
-    throw new Error("Backend API URL is not configured.");
-  }
-
-  const resolvedToken = await resolveAccessToken(accessToken);
-  const response = await fetch(`${apiUrl}${path}`, {
-    cache: "no-store",
-    credentials: "include",
-    headers: {
-      Authorization: `Bearer ${resolvedToken}`,
-      "Content-Type": "application/json"
-    },
-    method: "DELETE"
-  });
-  const rawPayload = await readJson(response);
-
-  if (!response.ok) {
-    debugAuthFailure(path, response, resolvedToken);
-    throw new ApiRequestError(
-      apiErrorMessage(rawPayload) ?? "Authenticated backend request failed.",
-      response.status,
-      rawPayload
-    );
-  }
-
-  return unwrapBackendPayload(rawPayload) as T;
+export function deleteApiAuthenticated<T>(path: string, accessToken?: string | null) {
+  return requestAuthenticated<T>(path, { method: "DELETE" }, accessToken);
 }
 
-export async function postFormApiAuthenticated<T>(
-  path: string,
-  body: FormData,
-  accessToken?: string
-): Promise<T> {
-  const apiUrl = resolveApiUrl();
-
-  if (!apiUrl) {
-    throw new Error("Backend API URL is not configured.");
-  }
-
-  const resolvedToken = await resolveAccessToken(accessToken);
-  const response = await fetch(`${apiUrl}${path}`, {
-    body,
-    cache: "no-store",
-    credentials: "include",
-    headers: {
-      Authorization: `Bearer ${resolvedToken}`
-    },
-    method: "POST"
-  });
-  const rawPayload = await readJson(response);
-
-  if (!response.ok) {
-    debugAuthFailure(path, response, resolvedToken);
-    throw new ApiRequestError(
-      apiErrorMessage(rawPayload) ?? "Authenticated backend request failed.",
-      response.status,
-      rawPayload
-    );
-  }
-
-  return unwrapBackendPayload(rawPayload) as T;
+export function postFormApiAuthenticated<T>(path: string, body: FormData, accessToken?: string | null) {
+  return requestAuthenticated<T>(path, { body, method: "POST" }, accessToken);
 }
 
 export async function fetchApi<T>(
@@ -497,7 +347,7 @@ export async function fetchApi<T>(
 ): Promise<ApiResult<T>> {
   // Legacy helper for development-only fallback callers. Production feature data should use
   // the strict getApi/getPagedApi wrappers so missing backend data surfaces as an error.
-  const apiUrl = resolveApiUrl();
+  const apiUrl = getBackendApiUrl();
 
   if (!apiUrl) {
     return { data: fallback, source: "mock" };

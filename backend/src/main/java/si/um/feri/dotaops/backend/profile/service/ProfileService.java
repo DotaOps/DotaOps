@@ -99,6 +99,16 @@ public class ProfileService {
     }
 
     @Transactional
+    public ProfileResponse enableOrganizerForCurrentUser() {
+        UUID authUserId = currentUserProvider.requireAuthUserId();
+        profileRepository.enableOrganizerForAuthUser(authUserId);
+
+        return profileRepository.findByAuthUserId(authUserId)
+                .map(ProfileResponse::from)
+                .orElseThrow(() -> new ResourceNotFoundException("Profile", "authUserId", authUserId));
+    }
+
+    @Transactional
     public ProfileMutationResult createCurrentProfile(CreateProfileRequest request) {
         UUID authUserId = currentUserProvider.requireAuthUserId();
         Optional<Profile> existingProfile = profileRepository.findByAuthUserId(authUserId);
@@ -161,19 +171,7 @@ public class ProfileService {
         StoredImage storedAvatar = imageStorageService.storeProfileAvatar(currentProfile.id(), avatar);
 
         try {
-            profileRepository.updateById(
-                            currentProfile.id(),
-                            new UpdateProfileCommand(
-                                    false,
-                                    null,
-                                    false,
-                                    null,
-                                    true,
-                                    storedAvatar.publicUrl(),
-                                    false,
-                                    null,
-                                    false,
-                                    null))
+            profileRepository.updateAvatarStorage(currentProfile.id(), storedAvatar.publicUrl(), storedAvatar.path())
                     .orElseThrow(() -> new ResourceNotFoundException("Profile", "id", currentProfile.id()));
         } catch (DataIntegrityViolationException exception) {
             throw profileConstraintException(exception);
