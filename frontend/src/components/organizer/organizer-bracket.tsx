@@ -1,0 +1,310 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useState } from "react";
+import type { FormEvent } from "react";
+
+import { apiProblem } from "@/components/organizer/organizer-shared";
+import { BracketView } from "@/components/tournaments/tournament-views";
+import { EmptyState } from "@/components/ui/ui";
+import { ApiRequestError } from "@/lib/api";
+import type { OrganizerTournament } from "@/lib/organizer-tournament-data";
+import {
+  generateOrganizerTournamentBracket,
+  getOrganizerTournamentBracket,
+  type TournamentBracket
+} from "@/lib/tournament-bracket-data";
+import {
+  addTeamToOrganizerGroup,
+  createOrganizerTournamentGroup,
+  getOrganizerGroupsData,
+  removeTeamFromOrganizerGroup,
+  type OrganizerGroupsData,
+  type TournamentGroup
+} from "@/lib/tournament-group-data";
+import type { TournamentRegistration } from "@/lib/tournament-registration-data";
+
+import "@/components/tournaments/tournaments.css";
+
+type Load<T> = { status: "loading" } | { message: string; status: "error" } | { data: T; status: "ready" };
+
+/** Bracket (and groups, for group formats): view it, generate it, assign teams. Results are entered in Matches. */
+export function OrganizerBracket({
+  onChanged,
+  registrations,
+  tournament
+}: {
+  onChanged: () => void;
+  registrations: TournamentRegistration[];
+  tournament: OrganizerTournament;
+}) {
+  const approved = registrations.filter((registration) => registration.status === "approved");
+
+  return (
+    <div className="ui-stack org-stack-lg">
+      {tournament.format === "groups_playoff" ? (
+        <OrganizerGroups approved={approved} tournamentId={tournament.id} />
+      ) : null}
+      <BracketSection approvedCount={approved.length} onChanged={onChanged} tournamentId={tournament.id} />
+    </div>
+  );
+}
+
+function BracketSection({
+  approvedCount,
+  onChanged,
+  tournamentId
+}: {
+  approvedCount: number;
+  onChanged: () => void;
+  tournamentId: string;
+}) {
+  const [state, setState] = useState<Load<TournamentBracket | null>>({ status: "loading" });
+  const [error, setError] = useState<string | null>(null);
+  const [isGenerating, setIsGenerating] = useState(false);
+
+  const load = useCallback(async () => {
+    try {
+      setState({ data: await getOrganizerTournamentBracket(tournamentId), status: "ready" });
+    } catch (caught) {
+      // No bracket yet is a normal state, not an error.
+      if (caught instanceof ApiRequestError && caught.status === 404) {
+        setState({ data: null, status: "ready" });
+        return;
+      }
+
+      setState({ message: apiProblem(caught, "The bracket couldn't be loaded.").message, status: "error" });
+    }
+  }, [tournamentId]);
+
+  useEffect(() => {
+    Promise.resolve().then(load).catch(() => undefined);
+  }, [load]);
+
+  async function generate() {
+    setIsGenerating(true);
+    setError(null);
+
+    try {
+      setState({ data: await generateOrganizerTournamentBracket(tournamentId, { stageName: "Playoffs" }), status: "ready" });
+      onChanged();
+    } catch (caught) {
+      setError(apiProblem(caught, "The bracket couldn't be generated.").message);
+    } finally {
+      setIsGenerating(false);
+    }
+  }
+
+  const bracket = state.status === "ready" ? state.data : null;
+  const hasBracket = Boolean(bracket && bracket.matches.length > 0);
+
+  return (
+    <section className="ui-section">
+      <div className="ui-section-head">
+        <h2 className="ui-section-title">Bracket</h2>
+        {hasBracket ? <span className="ui-muted">Enter results in Matches; winners advance automatically.</span> : null}
+      </div>
+
+      {error ? <p className="ui-alert ui-alert-error" role="alert">{error}</p> : null}
+
+      {state.status === "loading" ? <span aria-hidden="true" className="ui-bone org-block-bone" /> : null}
+      {state.status === "error" ? <p className="ui-alert ui-alert-error">{state.message}</p> : null}
+
+      {state.status === "ready" && hasBracket && bracket ? <BracketView bracket={bracket} /> : null}
+
+      {state.status === "ready" && !hasBracket ? (
+        <EmptyState
+          action={
+            <button
+              className="ui-button ui-button-primary"
+              disabled={isGenerating || approvedCount < 2}
+              onClick={() => void generate()}
+              type="button"
+            >
+              {isGenerating ? "Generating…" : "Generate bracket"}
+            </button>
+          }
+          detail={
+            approvedCount < 2
+              ? "Approve at least two teams first."
+              : `${approvedCount} approved teams will be seeded into the bracket.`
+          }
+          title="No bracket yet."
+        />
+      ) : null}
+    </section>
+  );
+}
+
+function OrganizerGroups({ approved, tournamentId }: { approved: TournamentRegistration[]; tournamentId: string }) {
+  const [state, setState] = useState<Load<OrganizerGroupsData>>({ status: "loading" });
+  const [error, setError] = useState<string | null>(null);
+  const [isMutating, setIsMutating] = useState(false);
+  const [newGroupName, setNewGroupName] = useState("");
+  const [assign, setAssign] = useState<Record<string, string>>({});
+
+  const load = useCallback(async () => {
+    try {
+      setState({ data: await getOrganizerGroupsData(tournamentId), status: "ready" });
+    } catch (caught) {
+      setState({ message: apiProblem(caught, "Groups couldn't be loaded.").message, status: "error" });
+    }
+  }, [tournamentId]);
+
+  useEffect(() => {
+    Promise.resolve().then(load).catch(() => undefined);
+  }, [load]);
+
+  const groups = useMemo(
+    () => (state.status === "ready" ? [...state.data.groups].sort((left, right) => left.sortOrder - right.sortOrder) : []),
+    [state]
+  );
+  const standings = state.status === "ready" ? state.data.standings : [];
+  const assignedIds = new Set(groups.flatMap((group) => group.teams.map((team) => team.teamId)));
+  const unassigned = approved.filter((registration) => !assignedIds.has(registration.teamId));
+
+  async function mutate(action: () => Promise<unknown>, fallback: string) {
+    setIsMutating(true);
+    setError(null);
+
+    try {
+      await action();
+      await load();
+      return true;
+    } catch (caught) {
+      setError(apiProblem(caught, fallback).message);
+      return false;
+    } finally {
+      setIsMutating(false);
+    }
+  }
+
+  async function createGroup(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const name = newGroupName.trim();
+
+    if (name && (await mutate(() => createOrganizerTournamentGroup(tournamentId, { name, sortOrder: groups.length + 1 }), "The group couldn't be created."))) {
+      setNewGroupName("");
+    }
+  }
+
+  function addTeam(group: TournamentGroup) {
+    const teamId = assign[group.id];
+
+    if (teamId) {
+      void mutate(() => addTeamToOrganizerGroup(group.id, { seedNumber: null, teamId }), "The team couldn't be added.").then(
+        (ok) => ok && setAssign((current) => ({ ...current, [group.id]: "" }))
+      );
+    }
+  }
+
+  return (
+    <section className="ui-section">
+      <div className="ui-section-head">
+        <h2 className="ui-section-title">Groups</h2>
+        {unassigned.length > 0 && groups.length > 0 ? (
+          <span className="ui-muted">{unassigned.length} approved {unassigned.length === 1 ? "team" : "teams"} not in a group</span>
+        ) : null}
+      </div>
+
+      {error ? <p className="ui-alert ui-alert-error" role="alert">{error}</p> : null}
+      {state.status === "loading" ? <span aria-hidden="true" className="ui-bone org-block-bone" /> : null}
+      {state.status === "error" ? <p className="ui-alert ui-alert-error">{state.message}</p> : null}
+
+      {state.status === "ready" ? (
+        <div className="org-groups">
+          {groups.map((group) => {
+            const groupStandings = standings
+              .filter((standing) => standing.groupId === group.id)
+              .sort((left, right) => left.rank - right.rank);
+            const standingByTeam = new Map(groupStandings.map((standing) => [standing.teamId, standing]));
+            const teams = [...group.teams].sort(
+              (left, right) =>
+                (standingByTeam.get(left.teamId)?.rank ?? 99) - (standingByTeam.get(right.teamId)?.rank ?? 99) ||
+                (left.seedNumber ?? 99) - (right.seedNumber ?? 99)
+            );
+
+            return (
+              <article className="ui-card ui-card-flush org-group" key={group.id}>
+                <header className="org-group-head">
+                  <h3 className="org-group-name">{group.name}</h3>
+                  {groupStandings.length > 0 ? <span className="ui-label">W–L · Pts</span> : null}
+                </header>
+                <ul className="org-group-teams">
+                  {teams.map((team) => {
+                    const standing = standingByTeam.get(team.teamId);
+
+                    return (
+                      <li key={team.teamId}>
+                        <span className="org-group-team">{team.teamName}</span>
+                        {standing ? (
+                          <span className="ui-num ui-muted">
+                            {standing.matchWins}–{standing.matchLosses} · <strong className="org-points">{standing.points}</strong>
+                          </span>
+                        ) : null}
+                        <button
+                          aria-label={`Remove ${team.teamName} from ${group.name}`}
+                          className="ui-button ui-button-quiet ui-button-sm"
+                          disabled={isMutating}
+                          onClick={() => void mutate(() => removeTeamFromOrganizerGroup(group.id, team.teamId), "The team couldn't be removed.")}
+                          type="button"
+                        >
+                          Remove
+                        </button>
+                      </li>
+                    );
+                  })}
+                  {teams.length === 0 ? <li className="ui-muted">No teams yet.</li> : null}
+                </ul>
+                {unassigned.length > 0 ? (
+                  <div className="org-group-add">
+                    <select
+                      aria-label={`Team to add to ${group.name}`}
+                      className="ui-input"
+                      disabled={isMutating}
+                      onChange={(event) => setAssign((current) => ({ ...current, [group.id]: event.target.value }))}
+                      value={assign[group.id] ?? ""}
+                    >
+                      <option value="">Add a team…</option>
+                      {unassigned.map((registration) => (
+                        <option key={registration.teamId} value={registration.teamId}>
+                          {registration.teamName}
+                        </option>
+                      ))}
+                    </select>
+                    <button
+                      className="ui-button ui-button-ghost ui-button-sm"
+                      disabled={isMutating || !assign[group.id]}
+                      onClick={() => addTeam(group)}
+                      type="button"
+                    >
+                      Add
+                    </button>
+                  </div>
+                ) : null}
+              </article>
+            );
+          })}
+
+          <form className="org-group-new" onSubmit={createGroup}>
+            <input
+              aria-label="New group name"
+              className="ui-input"
+              disabled={isMutating}
+              maxLength={80}
+              onChange={(event) => setNewGroupName(event.target.value)}
+              placeholder={`Group ${String.fromCharCode(65 + groups.length)}`}
+              value={newGroupName}
+            />
+            <button className="ui-button ui-button-ghost" disabled={isMutating || !newGroupName.trim()} type="submit">
+              Add group
+            </button>
+          </form>
+        </div>
+      ) : null}
+
+      {state.status === "ready" && state.data.standingsError && groups.length > 0 ? (
+        <p className="ui-muted">Standings aren&apos;t available yet: {state.data.standingsError}</p>
+      ) : null}
+    </section>
+  );
+}

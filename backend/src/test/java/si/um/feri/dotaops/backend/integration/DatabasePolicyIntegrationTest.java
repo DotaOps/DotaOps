@@ -205,7 +205,15 @@ class DatabasePolicyIntegrationTest extends PostgresIntegrationTestSupport {
                     ('match_imports'),
                     ('match_import_events'),
                     ('match_advancement_audit_logs'),
+                    ('match_game_draft'),
+                    ('match_game_objectives'),
+                    ('match_player_timelines'),
+                    ('match_game_kills'),
+                    ('match_game_teamfights'),
                     ('heroes'),
+                    ('items'),
+                    ('abilities'),
+                    ('patches'),
                     ('notification_outbox'),
                     ('audit_log')
                 ),
@@ -236,6 +244,56 @@ class DatabasePolicyIntegrationTest extends PostgresIntegrationTestSupport {
 
         assertThat(unexpectedPrivileges)
                 .as("anon/authenticated must not have effective business INSERT, UPDATE or DELETE privileges")
+                .isEmpty();
+    }
+
+    /**
+     * Since V41 browsers read no view or materialized view in public: analytics and standings reach the frontend only
+     * through Spring. The schema's default privileges grant browser roles SELECT, TRUNCATE, REFERENCES and TRIGGER on
+     * every new view, so a view that a migration creates or creates again must be revoked explicitly.
+     */
+    @Test
+    void browserRolesHaveNoPrivilegesOnViews() {
+        Integer viewCount = jdbcTemplate.queryForObject(
+                """
+                select count(*)::integer
+                from pg_class c
+                join pg_namespace n on n.oid = c.relnamespace
+                where n.nspname = 'public'
+                  and c.relkind in ('v', 'm')
+                """,
+                Integer.class);
+        List<String> unexpectedPrivileges = jdbcTemplate.queryForList(
+                """
+                with browser_roles(role_name) as (
+                  values ('anon'), ('authenticated')
+                ),
+                view_privileges(privilege_name) as (
+                  values ('SELECT'), ('INSERT'), ('UPDATE'), ('DELETE'), ('TRUNCATE'), ('REFERENCES'), ('TRIGGER')
+                ),
+                public_views as (
+                  select c.oid, c.relname
+                  from pg_class c
+                  join pg_namespace n on n.oid = c.relnamespace
+                  where n.nspname = 'public'
+                    and c.relkind in ('v', 'm')
+                )
+                select concat(role_name, ':', relname, ':', privilege_name)
+                from browser_roles
+                cross join public_views
+                cross join view_privileges
+                where has_table_privilege(role_name, public_views.oid, privilege_name)
+                   or (
+                     privilege_name in ('SELECT', 'INSERT', 'UPDATE', 'REFERENCES')
+                     and has_any_column_privilege(role_name, public_views.oid, privilege_name)
+                   )
+                order by role_name, relname, privilege_name
+                """,
+                String.class);
+
+        assertThat(viewCount).as("views and materialized views in public").isPositive();
+        assertThat(unexpectedPrivileges)
+                .as("anon/authenticated must not have any privilege on a view or materialized view in public")
                 .isEmpty();
     }
 

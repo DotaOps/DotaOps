@@ -33,7 +33,8 @@ public record PlayerHeroPerformanceResponse(
         UUID bestMatchGameId,
         String bestDotaMatchId,
         OffsetDateTime bestPlayedAt,
-        BigDecimal bestKda
+        BigDecimal bestKda,
+        String iconUrl
 ) {
 
     public static PlayerHeroPerformanceResponse from(PlayerHeroPerformance performance) {
@@ -64,6 +65,7 @@ public record PlayerHeroPerformanceResponse(
                 performance.bestMatchGameId(),
                 performance.bestDotaMatchId(),
                 performance.bestPlayedAt(),
-                performance.bestKda());
+                performance.bestKda(),
+                performance.iconUrl());
     }
 }

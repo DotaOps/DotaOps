@@ -1,14 +1,21 @@
-"use client";
-
 import {
   deleteApiAuthenticated,
+  getAccessToken,
   getApi,
   getApiAuthenticated,
   patchApiAuthenticated,
-  postApiAuthenticated
+  postApiAuthenticated,
+  postFormApiAuthenticated
 } from "@/lib/api";
 import { getCurrentUserProfile, type CurrentUserProfile } from "@/lib/auth";
-import { getSupabaseBrowserClient } from "@/lib/supabase";
+import type { TeamSettingsPatch } from "@/lib/team-settings";
+import {
+  mergeRosterHeroes,
+  type BackendRosterHeroMetricsResponse,
+  type RosterHeroMetrics
+} from "@/lib/team-roster-heroes";
+
+export type { RosterHeroMetrics } from "@/lib/team-roster-heroes";
 
 export type TeamMemberRole =
   | "carry"
@@ -123,14 +130,6 @@ export interface RosterProfileStats {
   wins: number;
 }
 
-export interface RosterHeroMetrics {
-  heroId?: number | null;
-  heroName?: string | null;
-  gamesPlayed?: number | null;
-  wins?: number | null;
-  winRate?: number | null;
-}
-
 export interface RosterMatchHistory {
   [key: string]: unknown;
 }
@@ -155,7 +154,6 @@ export interface DisbandTeamResponse {
 }
 
 export interface TeamManagementViewModel {
-  accessToken: string;
   activeEvents: TournamentRegistration[];
   availableTeams: TeamSummary[];
   canCreateTeam: boolean;
@@ -290,14 +288,6 @@ interface BackendRosterProfileStatsResponse {
   wins?: number | null;
 }
 
-interface BackendRosterHeroMetricsResponse {
-  heroId?: number | null;
-  heroName?: string | null;
-  gamesPlayed?: number | null;
-  wins?: number | null;
-  winRate?: number | null;
-}
-
 interface BackendTeamRosterProfileResponse {
   avatarUrl?: string | null;
   displayName?: string | null;
@@ -354,26 +344,6 @@ interface BackendTeamPageResponse {
 
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
-function requireSupabaseClient() {
-  const supabase = getSupabaseBrowserClient();
-
-  if (!supabase) {
-    throw new Error("Supabase frontend environment variables are missing.");
-  }
-
-  return supabase;
-}
-
-async function getFreshAccessToken() {
-  const supabase = requireSupabaseClient();
-  const { data } = await supabase.auth.getSession();
-
-  if (!data.session?.access_token) {
-    throw new Error("Login session expired. Please log in again.");
-  }
-
-  return data.session.access_token;
-}
 
 function asTeam(response: BackendTeamResponse): TeamSummary {
   return {
@@ -472,13 +442,7 @@ function asRosterProfile(response: BackendTeamRosterProfileResponse): TeamRoster
     avatarUrl: response.avatarUrl ?? null,
     displayName: response.displayName ?? null,
     joinedAt: response.joinedAt ?? null,
-    mostPlayedHeroes: (response.mostPlayedHeroes ?? []).map((hero) => ({
-      gamesPlayed: hero.gamesPlayed ?? null,
-      heroId: hero.heroId ?? null,
-      heroName: hero.heroName ?? null,
-      winRate: hero.winRate ?? null,
-      wins: hero.wins ?? null
-    })),
+    mostPlayedHeroes: mergeRosterHeroes(response.mostPlayedHeroes),
     nickname: response.nickname,
     profileId: response.profileId,
     recentMatches: response.recentMatches ?? [],
@@ -568,46 +532,55 @@ function protectedErrorMessage(error: unknown) {
   return error instanceof Error ? error.message : "Protected team data could not be loaded.";
 }
 
-export async function loadTeamManagementData(): Promise<TeamManagementViewModel | null> {
-  const currentProfile = await getCurrentUserProfile();
+async function settled<T>(promise: Promise<T>, fallback: T) {
+  try {
+    return { error: null, value: await promise };
+  } catch (error) {
+    return { error: protectedErrorMessage(error), value: fallback };
+  }
+}
+
+/**
+ * Everything the My Team page needs. Requests that don't depend on each other run in parallel:
+ * first the team aggregate, the team list and incoming invitations, then the team-specific lists.
+ * Pass the profile when the caller already has it (server rendering, the app shell's context).
+ */
+export async function loadTeamManagementData(
+  profile?: CurrentUserProfile | null
+): Promise<TeamManagementViewModel | null> {
+  const currentProfile = profile === undefined ? await getCurrentUserProfile() : profile;
 
   if (!currentProfile) {
     return null;
   }
 
-  const accessToken = await getFreshAccessToken();
-  let protectedDataError: string | null = null;
-  let currentTeamAggregate: BackendCurrentTeamResponse | null = null;
+  const accessToken = await getAccessToken();
+  const [aggregateResult, teamsResult, incomingResult] = await Promise.all([
+    getApiAuthenticated<BackendCurrentTeamResponse>("/me/team", accessToken).then(
+      (value) => ({ error: null, value }),
+      (error: unknown) => ({ error, value: null })
+    ),
+    listTeams(),
+    settled(
+      getApiAuthenticated<BackendTeamInvitationResponse[]>("/me/team-invitations", accessToken).then((items) =>
+        items.map(asInvitation)
+      ),
+      [] as TeamInvitation[]
+    )
+  ]);
 
-  try {
-    currentTeamAggregate = await getApiAuthenticated<BackendCurrentTeamResponse>("/me/team", accessToken);
-  } catch (error) {
-    throw new Error(protectedErrorMessage(error));
+  if (aggregateResult.error) {
+    throw new Error(protectedErrorMessage(aggregateResult.error));
   }
 
-  const teamsResult = await listTeams();
+  const currentTeamAggregate: BackendCurrentTeamResponse | null = aggregateResult.value;
   const dataSource: "api" = teamsResult.source;
   const availableTeams = teamsResult.data;
-  const aggregateTeam = currentTeamAggregate?.team ? asTeam(currentTeamAggregate.team) : null;
-  const selectedTeam = aggregateTeam;
+  const selectedTeam = currentTeamAggregate?.team ? asTeam(currentTeamAggregate.team) : null;
   const members = (currentTeamAggregate?.members ?? []).map(asMember);
-  let manualPlayers =
-    (currentTeamAggregate?.manualPlayers ?? currentTeamAggregate?.team?.manualPlayers ?? []).map(
-      asManualPlayer
-    );
   const hasAggregateManualPlayers =
     Array.isArray(currentTeamAggregate?.manualPlayers) ||
     Array.isArray(currentTeamAggregate?.team?.manualPlayers);
-
-  if (selectedTeam && !hasAggregateManualPlayers) {
-    try {
-      manualPlayers = (
-        await getApi<BackendTeamManualPlayerResponse[]>(`/teams/${selectedTeam.id}/manual-players`)
-      ).map(asManualPlayer);
-    } catch {
-      manualPlayers = selectedTeam.manualPlayers;
-    }
-  }
   const isTeamOwner = Boolean(currentTeamAggregate?.isTeamOwner);
   const isCaptain = isTeamOwner;
   const canCreateTeam = Boolean(currentTeamAggregate?.canCreateTeam);
@@ -629,72 +602,61 @@ export async function loadTeamManagementData(): Promise<TeamManagementViewModel 
   const slotsRemaining = optionalNonNegativeInteger(currentTeamAggregate?.slotsRemaining);
   const teamResolution =
     currentTeamAggregate?.teamResolution ?? "No team found for the current profile.";
-  let outgoingInvitations: TeamInvitation[] = [];
-  let incomingInvitations: TeamInvitation[] = [];
-  let outgoingJoinRequests: TeamJoinRequest[] = [];
-  let teamJoinRequests: TeamJoinRequest[] = [];
-  let activeEvents: TournamentRegistration[] = [];
+  const aggregateManualPlayers = (
+    currentTeamAggregate?.manualPlayers ?? currentTeamAggregate?.team?.manualPlayers ?? []
+  ).map(asManualPlayer);
 
-  try {
-    incomingInvitations = (
-      await getApiAuthenticated<BackendTeamInvitationResponse[]>("/me/team-invitations", accessToken)
-    ).map(asInvitation);
-  } catch (error) {
-    protectedDataError = protectedErrorMessage(error);
-  }
-
-  if (canRequestTeamMembership) {
-    try {
-      outgoingJoinRequests = (
-        await getApiAuthenticated<BackendTeamJoinRequestResponse[]>("/me/team-join-requests", accessToken)
-      ).map(asJoinRequest);
-    } catch (error) {
-      protectedDataError = protectedDataError ?? protectedErrorMessage(error);
-    }
-  }
-
-  if (selectedTeam && canInvitePlayers) {
-    try {
-      outgoingInvitations = (
-        await getApiAuthenticated<BackendTeamInvitationResponse[]>(
-          `/teams/${selectedTeam.id}/invitations`,
-          accessToken
-        )
-      ).map(asInvitation);
-    } catch (error) {
-      protectedDataError = protectedDataError ?? protectedErrorMessage(error);
-    }
-  }
-
-  if (selectedTeam && canManageTeam) {
-    try {
-      teamJoinRequests = (
-        await getApiAuthenticated<BackendTeamJoinRequestResponse[]>(
-          `/teams/${selectedTeam.id}/join-requests`,
-          accessToken
-        )
-      ).map(asJoinRequest);
-    } catch (error) {
-      protectedDataError = protectedDataError ?? protectedErrorMessage(error);
-    }
-  }
-
-  if (selectedTeam) {
-    try {
-      activeEvents = (
-        await getApiAuthenticated<BackendTournamentRegistrationResponse[]>(
-          `/teams/${selectedTeam.id}/tournament-registrations`,
-          accessToken
-        )
-      ).map(asRegistration);
-    } catch (error) {
-      protectedDataError = protectedDataError ?? protectedErrorMessage(error);
-    }
-  }
+  const [manualPlayersResult, outgoingJoinResult, outgoingInvitationResult, teamJoinResult, eventsResult] =
+    await Promise.all([
+      selectedTeam && !hasAggregateManualPlayers
+        ? getApi<BackendTeamManualPlayerResponse[]>(`/teams/${selectedTeam.id}/manual-players`).then(
+            (items) => items.map(asManualPlayer),
+            () => selectedTeam.manualPlayers
+          )
+        : Promise.resolve(aggregateManualPlayers),
+      canRequestTeamMembership
+        ? settled(
+            getApiAuthenticated<BackendTeamJoinRequestResponse[]>("/me/team-join-requests", accessToken).then(
+              (items) => items.map(asJoinRequest)
+            ),
+            [] as TeamJoinRequest[]
+          )
+        : Promise.resolve({ error: null, value: [] as TeamJoinRequest[] }),
+      selectedTeam && canInvitePlayers
+        ? settled(
+            getApiAuthenticated<BackendTeamInvitationResponse[]>(
+              `/teams/${selectedTeam.id}/invitations`,
+              accessToken
+            ).then((items) => items.map(asInvitation)),
+            [] as TeamInvitation[]
+          )
+        : Promise.resolve({ error: null, value: [] as TeamInvitation[] }),
+      selectedTeam && canManageTeam
+        ? settled(
+            getApiAuthenticated<BackendTeamJoinRequestResponse[]>(
+              `/teams/${selectedTeam.id}/join-requests`,
+              accessToken
+            ).then((items) => items.map(asJoinRequest)),
+            [] as TeamJoinRequest[]
+          )
+        : Promise.resolve({ error: null, value: [] as TeamJoinRequest[] }),
+      selectedTeam
+        ? settled(
+            getApiAuthenticated<BackendTournamentRegistrationResponse[]>(
+              `/teams/${selectedTeam.id}/tournament-registrations`,
+              accessToken
+            ).then((items) => items.map(asRegistration)),
+            [] as TournamentRegistration[]
+          )
+        : Promise.resolve({ error: null, value: [] as TournamentRegistration[] })
+    ]);
+  const protectedDataError =
+    [incomingResult, outgoingJoinResult, outgoingInvitationResult, teamJoinResult, eventsResult].find(
+      (result) => result.error
+    )?.error ?? null;
 
   return {
-    accessToken,
-    activeEvents,
+    activeEvents: eventsResult.value,
     availableTeams,
     canCreateTeam,
     canDisbandTeam,
@@ -709,26 +671,26 @@ export async function loadTeamManagementData(): Promise<TeamManagementViewModel 
     currentProfile,
     currentUserTeamRole,
     dataSource,
-    incomingInvitations,
+    incomingInvitations: incomingResult.value,
     isCaptain,
     isFull,
     isTeamOwner,
-    manualPlayers,
+    manualPlayers: manualPlayersResult,
     members,
-    outgoingJoinRequests,
-    outgoingInvitations,
+    outgoingJoinRequests: outgoingJoinResult.value,
+    outgoingInvitations: outgoingInvitationResult.value,
     participantsCount,
     protectedDataError,
     slotsFilled,
     slotsRemaining,
     team: selectedTeam,
-    teamJoinRequests,
+    teamJoinRequests: teamJoinResult.value,
     teamResolution
   };
 }
 
 export async function sendTeamInvitation(teamId: string, input: TeamInvitationInput) {
-  const accessToken = await getFreshAccessToken();
+  const accessToken = await getAccessToken();
   const invitee = input.invitee.trim();
 
   if (!invitee) {
@@ -749,7 +711,7 @@ export async function sendTeamInvitation(teamId: string, input: TeamInvitationIn
 }
 
 export async function createTeam(input: CreateTeamInput) {
-  const accessToken = await getFreshAccessToken();
+  const accessToken = await getAccessToken();
 
   return asTeam(
     await postApiAuthenticated<BackendTeamResponse>(
@@ -766,8 +728,29 @@ export async function createTeam(input: CreateTeamInput) {
   );
 }
 
+/** Saves the owner's changes to the team's name, tag, slug or description (only the fields in `patch`). */
+export async function updateTeamSettings(teamId: string, patch: TeamSettingsPatch) {
+  const accessToken = await getAccessToken();
+
+  return asTeam(await patchApiAuthenticated<BackendTeamResponse>(`/teams/${teamId}`, patch, accessToken));
+}
+
+export async function uploadTeamLogo(teamId: string, file: File) {
+  const accessToken = await getAccessToken();
+  const formData = new FormData();
+  formData.append("logo", file);
+
+  return asTeam(await postFormApiAuthenticated<BackendTeamResponse>(`/teams/${teamId}/logo`, formData, accessToken));
+}
+
+export async function deleteTeamLogo(teamId: string) {
+  const accessToken = await getAccessToken();
+
+  return asTeam(await deleteApiAuthenticated<BackendTeamResponse>(`/teams/${teamId}/logo`, accessToken));
+}
+
 export async function updateTeamMemberRole(teamId: string, memberId: string, role: TeamMemberRole) {
-  const accessToken = await getFreshAccessToken();
+  const accessToken = await getAccessToken();
 
   return asMember(
     await patchApiAuthenticated<BackendTeamMemberResponse>(
@@ -779,7 +762,7 @@ export async function updateTeamMemberRole(teamId: string, memberId: string, rol
 }
 
 export async function removeTeamMember(teamId: string, memberId: string) {
-  const accessToken = await getFreshAccessToken();
+  const accessToken = await getAccessToken();
 
   return asMember(
     await deleteApiAuthenticated<BackendTeamMemberResponse>(
@@ -790,7 +773,7 @@ export async function removeTeamMember(teamId: string, memberId: string) {
 }
 
 export async function acceptTeamInvitation(invitationId: string) {
-  const accessToken = await getFreshAccessToken();
+  const accessToken = await getAccessToken();
 
   return asInvitation(
     await postApiAuthenticated<BackendTeamInvitationResponse>(
@@ -802,7 +785,7 @@ export async function acceptTeamInvitation(invitationId: string) {
 }
 
 export async function declineTeamInvitation(invitationId: string) {
-  const accessToken = await getFreshAccessToken();
+  const accessToken = await getAccessToken();
 
   return asInvitation(
     await postApiAuthenticated<BackendTeamInvitationResponse>(
@@ -814,7 +797,7 @@ export async function declineTeamInvitation(invitationId: string) {
 }
 
 export async function cancelTeamInvitation(invitationId: string) {
-  const accessToken = await getFreshAccessToken();
+  const accessToken = await getAccessToken();
 
   return asInvitation(
     await postApiAuthenticated<BackendTeamInvitationResponse>(
@@ -826,7 +809,7 @@ export async function cancelTeamInvitation(invitationId: string) {
 }
 
 export async function transferTeamOwnership(teamId: string, newOwnerProfileId: string) {
-  const accessToken = await getFreshAccessToken();
+  const accessToken = await getAccessToken();
 
   return postApiAuthenticated<BackendCurrentTeamResponse>(
     `/teams/${teamId}/transfer-ownership`,
@@ -836,13 +819,13 @@ export async function transferTeamOwnership(teamId: string, newOwnerProfileId: s
 }
 
 export async function leaveCurrentTeam() {
-  const accessToken = await getFreshAccessToken();
+  const accessToken = await getAccessToken();
 
   return postApiAuthenticated<BackendCurrentTeamResponse>("/me/team/leave", {}, accessToken);
 }
 
 export async function disbandTeam(teamId: string) {
-  const accessToken = await getFreshAccessToken();
+  const accessToken = await getAccessToken();
 
   return asDisbandResponse(
     await postApiAuthenticated<BackendDisbandTeamResponse>(
@@ -854,7 +837,7 @@ export async function disbandTeam(teamId: string) {
 }
 
 export async function getTeamRosterProfile(teamId: string, profileId: string) {
-  const accessToken = await getFreshAccessToken();
+  const accessToken = await getAccessToken();
 
   return asRosterProfile(
     await getApiAuthenticated<BackendTeamRosterProfileResponse>(
@@ -865,7 +848,7 @@ export async function getTeamRosterProfile(teamId: string, profileId: string) {
 }
 
 export async function createTeamJoinRequest(teamId: string, message?: string) {
-  const accessToken = await getFreshAccessToken();
+  const accessToken = await getAccessToken();
 
   return asJoinRequest(
     await postApiAuthenticated<BackendTeamJoinRequestResponse>(
@@ -877,7 +860,7 @@ export async function createTeamJoinRequest(teamId: string, message?: string) {
 }
 
 export async function getMyTeamJoinRequests() {
-  const accessToken = await getFreshAccessToken();
+  const accessToken = await getAccessToken();
 
   return (
     await getApiAuthenticated<BackendTeamJoinRequestResponse[]>("/me/team-join-requests", accessToken)
@@ -885,7 +868,7 @@ export async function getMyTeamJoinRequests() {
 }
 
 export async function getTeamJoinRequests(teamId: string) {
-  const accessToken = await getFreshAccessToken();
+  const accessToken = await getAccessToken();
 
   return (
     await getApiAuthenticated<BackendTeamJoinRequestResponse[]>(
@@ -896,7 +879,7 @@ export async function getTeamJoinRequests(teamId: string) {
 }
 
 export async function acceptTeamJoinRequest(requestId: string) {
-  const accessToken = await getFreshAccessToken();
+  const accessToken = await getAccessToken();
 
   return asJoinRequest(
     await postApiAuthenticated<BackendTeamJoinRequestResponse>(
@@ -908,7 +891,7 @@ export async function acceptTeamJoinRequest(requestId: string) {
 }
 
 export async function declineTeamJoinRequest(requestId: string) {
-  const accessToken = await getFreshAccessToken();
+  const accessToken = await getAccessToken();
 
   return asJoinRequest(
     await postApiAuthenticated<BackendTeamJoinRequestResponse>(
@@ -920,7 +903,7 @@ export async function declineTeamJoinRequest(requestId: string) {
 }
 
 export async function cancelTeamJoinRequest(requestId: string) {
-  const accessToken = await getFreshAccessToken();
+  const accessToken = await getAccessToken();
 
   return asJoinRequest(
     await postApiAuthenticated<BackendTeamJoinRequestResponse>(

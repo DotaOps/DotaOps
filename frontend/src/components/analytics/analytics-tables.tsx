@@ -1,9 +1,9 @@
 import { AnalyticsEmptyBlock } from "@/components/analytics/analytics-empty-block";
+import { HeroIcon } from "@/components/analytics/hero-icon";
 import {
   formatAnalyticsDateTime,
   matchTeamsLabel,
   matchWinnerLabel,
-  playerHeroReferenceLabel,
   safeMetricNumber
 } from "@/components/analytics/analytics-formatters";
 import {
@@ -28,7 +28,7 @@ export function MatchHistoryList({
 
   return (
     <div className="analytics-real-table-wrap">
-      <table className="analytics-real-table">
+      <table className="analytics-real-table an-stack an-stack-roomy">
         <thead>
           <tr>
             <th>Dota Match ID</th>
@@ -44,15 +44,15 @@ export function MatchHistoryList({
                 <strong>{match.dotaMatchId ?? "No data"}</strong>
                 <span>Official match history</span>
               </td>
-              <td>
+              <td data-label="Tournament">
                 <strong>{match.tournamentName ?? "Tournament unavailable"}</strong>
                 <span>{formatAnalyticsDateTime(match.playedAt)}</span>
               </td>
-              <td>
+              <td data-label="Teams">
                 <strong>{matchTeamsLabel(match)}</strong>
                 <span>{matchWinnerLabel(match)}</span>
               </td>
-              <td>
+              <td data-label="Game">
                 <strong>{match.matchGameId ?? "No game ID"}</strong>
                 <span>{match.matchId ?? "No match ID"}</span>
               </td>
@@ -84,17 +84,14 @@ export function PlayerHeroPerformanceTable({
 
   return (
     <div className="analytics-real-table-wrap">
-      <table className="analytics-real-table">
+      <table className="analytics-real-table cmp-fit an-stack an-stack-roomy">
         <thead>
           <tr>
             <th>Hero</th>
-            <th>Matches</th>
-            <th>W-L</th>
-            <th>Win Rate</th>
+            <th>Games</th>
             <th>Avg KDA</th>
-            <th>Economy</th>
-            <th>Impact</th>
-            <th>Recent / Best</th>
+            <th>GPM / XPM</th>
+            <th>Damage</th>
           </tr>
         </thead>
         <tbody>
@@ -111,32 +108,31 @@ export function PlayerHeroPerformanceTable({
                 onClick={onSelectHero && hero.heroId ? () => onSelectHero(hero.heroId as string, hero.heroName) : undefined}
               >
                 <td>
-                  <HeroSelectButton
-                    heroId={hero.heroId}
-                    heroName={hero.heroName}
-                    isSelected={isSelected}
-                    onSelectHero={onSelectHero}
-                    secondaryLabel={hero.heroId ?? "Hero ID unavailable"}
-                  />
+                  <span className="an-hero-cell">
+                    <HeroIcon iconUrl={hero.iconUrl} name={hero.heroName} size={28} />
+                    <HeroSelectButton
+                      heroId={hero.heroId}
+                      heroName={hero.heroName}
+                      isSelected={isSelected}
+                      onSelectHero={onSelectHero}
+                    />
+                  </span>
                 </td>
-                <td>{hero.matches}</td>
-                <td>{hero.wins}-{hero.losses}</td>
-                <td>{formatPercent(hero.winRate)}</td>
-                <td>
+                <td data-label="Games">
+                  <strong>{hero.matches}</strong>
+                  <span>{hero.wins}-{hero.losses} · {formatPercent(hero.winRate)}</span>
+                </td>
+                <td data-label="Avg KDA">
                   <strong>{safeMetricNumber(hero.avgKda, 2)}</strong>
                   <span>{safeMetricNumber(hero.avgKills)} / {safeMetricNumber(hero.avgDeaths)} / {safeMetricNumber(hero.avgAssists)}</span>
                 </td>
-                <td>
-                  <strong>{safeMetricNumber(hero.avgGpm)} / {safeMetricNumber(hero.avgXpm)}</strong>
+                <td data-label="GPM / XPM">
+                  <strong>{Math.round(hero.avgGpm)} / {Math.round(hero.avgXpm)}</strong>
                   <span>LH/DN {safeMetricNumber(hero.avgLastHits)} / {safeMetricNumber(hero.avgDenies)}</span>
                 </td>
-                <td>
-                  <strong>{Math.round(hero.avgHeroDamage).toLocaleString("en-US")} hero / {Math.round(hero.avgTowerDamage).toLocaleString("en-US")} tower</strong>
-                  <span>Healing {Math.round(hero.avgHeroHealing).toLocaleString("en-US")}</span>
-                </td>
-                <td>
-                  <strong>{formatAnalyticsDateTime(hero.recentPlayedAt)}</strong>
-                  <span>Best KDA {safeMetricNumber(hero.bestKda, 2)} / {hero.bestDotaMatchId ?? playerHeroReferenceLabel(hero)}</span>
+                <td data-label="Damage">
+                  <strong>{Math.round(hero.avgHeroDamage).toLocaleString("en-US")} hero</strong>
+                  <span>{Math.round(hero.avgTowerDamage).toLocaleString("en-US")} tower · heal {Math.round(hero.avgHeroHealing).toLocaleString("en-US")}</span>
                 </td>
               </tr>
             );
@@ -162,7 +158,7 @@ export function HeroMatrix({
 
   return (
     <div className="analytics-real-table-wrap">
-      <table className="analytics-real-table">
+      <table className="analytics-real-table an-stack">
         <thead>
           <tr>
             <th>Hero</th>
@@ -195,11 +191,11 @@ export function HeroMatrix({
                     secondaryLabel={hero.tournamentName ?? "Tournament aggregate"}
                   />
                 </td>
-                <td>{hero.gamesPlayed}</td>
-                <td>{hero.wins}-{hero.losses}</td>
-                <td>{formatPercent(hero.winRate)}</td>
-                <td>{hero.kda.toFixed(2)}</td>
-                <td>{Math.round(hero.avgHeroDamage).toLocaleString("en-US")}</td>
+                <td data-label="Games">{hero.gamesPlayed}</td>
+                <td data-label="W-L">{hero.wins}-{hero.losses}</td>
+                <td data-label="Win rate">{formatPercent(hero.winRate)}</td>
+                <td data-label="KDA">{hero.kda.toFixed(2)}</td>
+                <td data-label="Avg damage">{Math.round(hero.avgHeroDamage).toLocaleString("en-US")}</td>
               </tr>
             );
           })}
@@ -220,7 +216,7 @@ function HeroSelectButton({
   heroName: string | null;
   isSelected: boolean;
   onSelectHero?: HeroSelectHandler;
-  secondaryLabel: string;
+  secondaryLabel?: string;
 }>) {
   const title = heroName ?? "Hero unavailable";
 
@@ -228,7 +224,7 @@ function HeroSelectButton({
     return (
       <>
         <strong>{title}</strong>
-        <span>{secondaryLabel}</span>
+        {secondaryLabel ? <span>{secondaryLabel}</span> : null}
       </>
     );
   }
@@ -244,7 +240,7 @@ function HeroSelectButton({
       type="button"
     >
       <strong>{title}</strong>
-      <span>{isSelected ? "Mastery selected" : secondaryLabel}</span>
+      {isSelected || secondaryLabel ? <span>{isSelected ? "Mastery selected" : secondaryLabel}</span> : null}
     </button>
   );
 }

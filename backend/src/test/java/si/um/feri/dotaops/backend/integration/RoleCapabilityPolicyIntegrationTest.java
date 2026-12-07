@@ -633,7 +633,7 @@ class RoleCapabilityPolicyIntegrationTest extends PostgresIntegrationTestSupport
                 """,
                 UUID.class,
                 matchId,
-                UUID.randomUUID().toString(),
+                Long.toString(java.util.concurrent.ThreadLocalRandom.current().nextLong(1_000_000_000L, 9_000_000_000_000L)),
                 requestedByProfileId);
     }
 }

@@ -8,9 +8,18 @@ import {
   postApiAuthenticated,
   postFormApiAuthenticated
 } from "@/lib/api";
+import { clearCachedMeDashboard } from "@/lib/me-dashboard-data";
+import {
+  profileFromBackend,
+  profileFromUserMetadata,
+  type BackendProfileResponse,
+  type CurrentUserProfile,
+  type ProfileRole,
+  type RequestedAuthRole
+} from "@/lib/profile-mapping";
 
-export type RequestedAuthRole = "player" | "organizer";
-export type ProfileRole = RequestedAuthRole | "visitor" | "admin";
+export type { CurrentUserProfile, ProfileRole, RequestedAuthRole };
+
 
 export interface LoginInput {
   email: string;
@@ -44,23 +53,6 @@ export class RegistrationRateLimitError extends Error {
     this.name = "RegistrationRateLimitError";
     this.retryAfterSeconds = retryAfterSeconds;
   }
-}
-
-export interface CurrentUserProfile {
-  avatarUrl: string | null;
-  bio: string | null;
-  countryCode: string | null;
-  createdAt: string | null;
-  displayName: string | null;
-  email: string | null;
-  nickname: string;
-  opendotaAccountId: number | null;
-  opendotaProfileSyncedAt: string | null;
-  profileId: string | null;
-  role: ProfileRole;
-  steamId: string | null;
-  steamProfileSyncedAt: string | null;
-  updatedAt: string | null;
 }
 
 export interface ProfileUpdateInput {
@@ -148,22 +140,6 @@ export interface ProfileSaveResult {
 
 interface SteamLinkStartResponse {
   redirectUrl?: string | null;
-}
-
-interface BackendProfileResponse {
-  id?: string | null;
-  avatarUrl?: string | null;
-  bio?: string | null;
-  countryCode?: string | null;
-  createdAt?: string | null;
-  displayName?: string | null;
-  nickname?: string | null;
-  opendotaAccountId?: number | null;
-  opendotaProfileSyncedAt?: string | null;
-  role?: ProfileRole | null;
-  steamId?: string | null;
-  steamProfileSyncedAt?: string | null;
-  updatedAt?: string | null;
 }
 
 function requireSupabaseClient() {
@@ -260,32 +236,6 @@ export async function getCurrentProfileRole(accessToken: string) {
   return profile.role ?? null;
 }
 
-function profileFromBackend(
-  profile: BackendProfileResponse | null,
-  email: string | null
-): CurrentUserProfile | null {
-  if (!profile?.nickname) {
-    return null;
-  }
-
-  return {
-    avatarUrl: profile.avatarUrl ?? null,
-    bio: profile.bio ?? null,
-    countryCode: profile.countryCode ?? null,
-    createdAt: profile.createdAt ?? null,
-    displayName: profile.displayName ?? null,
-    email,
-    nickname: profile.nickname,
-    opendotaAccountId: profile.opendotaAccountId ?? null,
-    opendotaProfileSyncedAt: profile.opendotaProfileSyncedAt ?? null,
-    profileId: profile.id ?? null,
-    role: profile.role ?? "player",
-    steamId: profile.steamId ?? null,
-    steamProfileSyncedAt: profile.steamProfileSyncedAt ?? null,
-    updatedAt: profile.updatedAt ?? null
-  };
-}
-
 export async function getCurrentUserProfile(): Promise<CurrentUserProfile | null> {
   const supabase = requireSupabaseClient();
   const [{ data: userData, error: userError }, { data: sessionData }] = await Promise.all([
@@ -323,27 +273,7 @@ export async function getCurrentUserProfile(): Promise<CurrentUserProfile | null
     }
   }
 
-  const metadata = user.user_metadata ?? {};
-
-  return {
-    avatarUrl: null,
-    bio: null,
-    countryCode: null,
-    createdAt: null,
-    displayName: typeof metadata.display_name === "string" ? metadata.display_name : null,
-    email: user.email ?? null,
-    nickname:
-      (typeof metadata.nickname === "string" && metadata.nickname) ||
-      user.email?.split("@")[0] ||
-      "player",
-    opendotaAccountId: null,
-    opendotaProfileSyncedAt: null,
-    profileId: null,
-    role: "player",
-    steamId: null,
-    steamProfileSyncedAt: null,
-    updatedAt: null
-  };
+  return profileFromUserMetadata(user);
 }
 
 async function updateProfileViaBackend(
@@ -499,6 +429,7 @@ export async function signOutCurrentUser() {
   const supabase = requireSupabaseClient();
   const { error } = await supabase.auth.signOut();
   clearLoginPersistenceMode();
+  clearCachedMeDashboard();
 
   if (error) {
     throw error;
@@ -513,6 +444,7 @@ export async function enforceSessionOnlyPersistence() {
   const supabase = requireSupabaseClient();
   await supabase.auth.signOut();
   clearLoginPersistenceMode();
+  clearCachedMeDashboard();
 
   return true;
 }

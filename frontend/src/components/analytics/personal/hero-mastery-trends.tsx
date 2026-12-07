@@ -1,327 +1,203 @@
-import { AnalyticsEmptyBlock } from "@/components/analytics/analytics-empty-block";
-import {
-  countMetricValue,
-  safeMetricNumber
-} from "@/components/analytics/analytics-formatters";
+import { formatDecimal, formatWhole } from "@/components/analytics/personal/personal-analytics-format";
 import type {
+  HeroMasteryComparisonDirection,
   HeroMasteryRecentMatch,
-  HeroMasteryResponse
+  HeroMasteryResponse,
+  HeroMasteryTrendMetric
 } from "@/lib/analytics-data";
-import { classNames, formatPercent } from "@/lib/utils";
+import { classNames } from "@/lib/utils";
 
-type TrendPoint = {
-  label: string;
-  outcome: "win" | "loss" | "unknown";
-  value: number | null;
+// Keyed by the metric name in lower case without separators, so "KDA", "kda" and "hero_damage" all match.
+const METRIC_LABELS: Record<string, string> = {
+  assists: "Assists",
+  deaths: "Deaths",
+  denies: "Denies",
+  goldpermin: "GPM",
+  gpm: "GPM",
+  herodamage: "Hero damage",
+  herohealing: "Healing",
+  kda: "KDA",
+  kills: "Kills",
+  lasthits: "Last hits",
+  networth: "Net worth",
+  towerdamage: "Tower damage",
+  winrate: "Win rate",
+  xpm: "XPM",
+  xppermin: "XPM"
 };
 
-type TrendSeries = {
-  description: string;
-  emptyText: string;
-  label: string;
-  points: TrendPoint[];
-  valueSuffix?: string;
-};
+/** "heroDamage" → "Hero damage"; known metrics keep their usual short name (KDA, GPM). */
+export function heroMetricLabel(metric: string) {
+  const known = METRIC_LABELS[metric.replace(/[\s_-]/g, "").toLowerCase()];
 
-type RecentFormSummary = {
-  avgGoldPerMin: number | null;
-  avgKda: number | null;
-  avgXpPerMin: number | null;
-  losses: number;
-  roughContextCount: number;
-  sampleSize: number;
-  stompContextCount: number;
-  winRate: number | null;
-  wins: number;
-};
-
-export function HeroMasteryTrends({ mastery }: Readonly<{ mastery: HeroMasteryResponse }>) {
-  const chronologicalMatches = [...mastery.recentMatches].reverse();
-  const recentForm = recentFormSummary(mastery.recentMatches);
-  const trendSeries = buildTrendSeries(chronologicalMatches);
-  const hasTrendData = trendSeries.some((series) => series.points.some((point) => point.value !== null));
-  const hasRecentTrend = mastery.recentTrend.sampleSize > 0 || mastery.recentTrend.metrics.length > 0;
-
-  if (chronologicalMatches.length === 0 && !hasRecentTrend) {
-    return (
-      <AnalyticsEmptyBlock
-        title="No recent form sample yet."
-        detail="Recent trend cards appear after this hero has imported matches in the current analytics scope."
-      />
-    );
+  if (known) {
+    return known;
   }
 
+  const words = metric.replace(/([a-z])([A-Z])/g, "$1 $2").replace(/_/g, " ").toLowerCase();
+  return words.charAt(0).toUpperCase() + words.slice(1);
+}
+
+/** Green when the change is good for the player, red when it is bad (the backend knows which way is better). */
+export function directionClass(direction: HeroMasteryComparisonDirection) {
+  return direction === "BETTER" ? "an-better" : direction === "WORSE" ? "an-worse" : undefined;
+}
+
+function signed(value: number, digits: number) {
+  const rounded = Number(value.toFixed(digits));
+  const sign = rounded > 0 ? "+" : rounded < 0 ? "−" : "±";
+  return `${sign}${Math.abs(rounded).toLocaleString("en-US", { maximumFractionDigits: digits, minimumFractionDigits: digits })}`;
+}
+
+function metricDigits(metric: string) {
+  return /kda|level/i.test(metric) ? 2 : /deaths|kills|assists/i.test(metric) ? 1 : 0;
+}
+
+function metricValue(metric: string, value: number) {
+  const digits = metricDigits(metric);
+  return value.toLocaleString("en-US", { maximumFractionDigits: digits, minimumFractionDigits: digits });
+}
+
+function ResultStrip({ matches }: Readonly<{ matches: HeroMasteryRecentMatch[] }>) {
+  const label = `Newest first: ${matches.map((match) => (match.won === true ? "win" : match.won === false ? "loss" : "unknown")).join(", ")}`;
+
   return (
-    <section className="analytics-mastery-card analytics-mastery-trends-card">
-      <div className="analytics-mastery-card-header">
-        <div>
-          <span className="ops-label">Recent form</span>
-          <strong>Recent Performance Trends</strong>
-          <p>Calculated only from recent matches returned for this hero, not from the full baseline.</p>
-        </div>
-        <span className="ops-badge">{recentForm.sampleSize} recent rows</span>
-      </div>
+    <ol aria-label={label} className="an-strip" data-testid="hero-mastery-strip">
+      {matches.map((match, index) => (
+        <li
+          className={classNames(match.won === true && "is-win", match.won === false && "is-loss", match.won === null && "is-missing")}
+          key={`${match.matchGameId ?? match.matchId ?? "match"}-${index}`}
+        >
+          {match.won === true ? "W" : match.won === false ? "L" : "?"}
+        </li>
+      ))}
+    </ol>
+  );
+}
 
-      <div className="analytics-mastery-recent-form-grid">
-        <RecentFormStat label="Recent games" value={countMetricValue(recentForm.sampleSize)} detail="sample only" />
-        <RecentFormStat
-          label="Recent W-L"
-          value={`${recentForm.wins}-${recentForm.losses}`}
-          detail={recentForm.winRate === null ? "win rate unavailable" : `${formatPercent(recentForm.winRate)} win rate`}
-        />
-        <RecentFormStat
-          label="Recent avg KDA"
-          value={safeMetricNumber(recentForm.avgKda, 2)}
-          detail="from returned recent matches"
-        />
-        <RecentFormStat
-          label="Recent GPM / XPM"
-          value={`${safeMetricNumber(recentForm.avgGoldPerMin)} / ${safeMetricNumber(recentForm.avgXpPerMin)}`}
-          detail="from returned recent matches"
-        />
-        <RecentFormStat
-          label="Rough / stomp context"
-          value={`${recentForm.roughContextCount} / ${recentForm.stompContextCount}`}
-          detail="rough or stomp classifications"
-        />
-      </div>
-
-      {hasRecentTrend ? (
-        <div className="analytics-mastery-trend-note">
-          <span className="ops-label">Backend trend window</span>
-          <p>{mastery.recentTrend.interpretation}</p>
-        </div>
-      ) : null}
-
-      {hasTrendData ? (
-        <div className="analytics-mastery-mini-trend-grid">
-          {trendSeries.map((series) => (
-            <MiniTrendCard key={series.label} series={series} />
+function TrendTable({
+  metrics,
+  previousSize,
+  recentSize
+}: Readonly<{ metrics: HeroMasteryTrendMetric[]; previousSize: number; recentSize: number }>) {
+  return (
+    <div className="ui-table-wrap">
+      <table className="ui-table an-table an-form-table an-stack">
+        <thead>
+          <tr>
+            <th scope="col">Per game</th>
+            <th className="ui-num" scope="col">Last {recentSize}</th>
+            <th className="ui-num" scope="col">Previous {previousSize}</th>
+            <th className="ui-num" scope="col">Change</th>
+          </tr>
+        </thead>
+        <tbody>
+          {metrics.map((metric) => (
+            <tr key={metric.metric}>
+              <th scope="row">{heroMetricLabel(metric.metric)}</th>
+              <td className="ui-num" data-label={`Last ${recentSize}`}>
+                {metricValue(metric.metric, metric.recentValue)}
+              </td>
+              <td className="ui-num" data-label={`Previous ${previousSize}`}>
+                {metricValue(metric.metric, metric.previousValue)}
+              </td>
+              <td className={classNames("ui-num", directionClass(metric.direction))} data-label="Change">
+                {signed(metric.delta, metricDigits(metric.metric))}
+              </td>
+            </tr>
           ))}
-          <OutcomeStrip matches={chronologicalMatches} />
-        </div>
-      ) : (
-        <AnalyticsEmptyBlock
-          title="Not enough recent rows for mini trends."
-          detail="The recent form sample exists, but numeric trend values are not available for this hero in the current filter scope."
-        />
-      )}
-    </section>
-  );
-}
-
-function RecentFormStat({
-  detail,
-  label,
-  value
-}: Readonly<{
-  detail: string;
-  label: string;
-  value: string;
-}>) {
-  return (
-    <article>
-      <span className="ops-label">{label}</span>
-      <strong>{value}</strong>
-      <p>{detail}</p>
-    </article>
-  );
-}
-
-function MiniTrendCard({ series }: Readonly<{ series: TrendSeries }>) {
-  const values = series.points.map((point) => point.value).filter((value): value is number => value !== null);
-
-  return (
-    <article className="analytics-mastery-mini-trend-card">
-      <div>
-        <span className="ops-label">{series.label}</span>
-        <strong>{latestValueLabel(values.at(-1), series.valueSuffix)}</strong>
-        <p>{series.description}</p>
-      </div>
-      {values.length >= 2 ? (
-        <Sparkline points={series.points} valueSuffix={series.valueSuffix} />
-      ) : (
-        <p className="analytics-mastery-mini-trend-empty">{series.emptyText}</p>
-      )}
-    </article>
-  );
-}
-
-function Sparkline({
-  points,
-  valueSuffix
-}: Readonly<{
-  points: TrendPoint[];
-  valueSuffix?: string;
-}>) {
-  const numericPoints = points.filter((point): point is TrendPoint & { value: number } => point.value !== null);
-  const values = numericPoints.map((point) => point.value);
-  const min = Math.min(...values);
-  const max = Math.max(...values);
-  const range = max - min || 1;
-  const step = numericPoints.length > 1 ? 100 / (numericPoints.length - 1) : 100;
-  const chartPoints = numericPoints.map((point, index) => {
-    const x = index * step;
-    const y = 34 - ((point.value - min) / range) * 28;
-    return {
-      ...point,
-      x,
-      y
-    };
-  });
-  const polyline = chartPoints.map((point) => `${point.x.toFixed(1)},${point.y.toFixed(1)}`).join(" ");
-
-  return (
-    <div className="analytics-mastery-sparkline" aria-label={`${numericPoints.length} point ${valueSuffix ?? ""} trend`}>
-      <svg aria-hidden="true" focusable="false" viewBox="0 0 100 40">
-        <polyline points={polyline} />
-        {chartPoints.map((point, index) => (
-          <circle
-            className={classNames(`is-${point.outcome}`)}
-            cx={point.x}
-            cy={point.y}
-            key={`${point.label}-${index}`}
-            r="2.6"
-          />
-        ))}
-      </svg>
-      <div>
-        <span>{numericPoints[0]?.label ?? "Start"}</span>
-        <span>{numericPoints.at(-1)?.label ?? "Latest"}</span>
-      </div>
+        </tbody>
+      </table>
     </div>
   );
 }
 
-function OutcomeStrip({ matches }: Readonly<{ matches: HeroMasteryRecentMatch[] }>) {
-  if (matches.length === 0) {
+type TrendSeries = { format: (value: number) => string; label: string; values: Array<{ value: number | null; won: boolean | null }> };
+
+function Sparkline({ series }: Readonly<{ series: TrendSeries }>) {
+  const points = series.values.filter((point): point is { value: number; won: boolean | null } => point.value !== null);
+
+  if (points.length < 2) {
+    return null;
+  }
+
+  const values = points.map((point) => point.value);
+  const min = Math.min(...values);
+  const range = Math.max(...values) - min || 1;
+  const step = 100 / (points.length - 1);
+  const coords = points.map((point, index) => ({ ...point, x: index * step, y: 34 - ((point.value - min) / range) * 28 }));
+
+  return (
+    <figure className="ui-card an-spark" data-testid="hero-mastery-trend">
+      <figcaption>
+        <span className="ui-label">{series.label}</span>
+        <strong>{series.format(points.at(-1)?.value ?? 0)}</strong>
+      </figcaption>
+      <svg aria-hidden="true" focusable="false" preserveAspectRatio="none" viewBox="-3 0 106 40">
+        <polyline points={coords.map((point) => `${point.x.toFixed(1)},${point.y.toFixed(1)}`).join(" ")} />
+        {/* Zero-length lines with round caps: dots that stay round when the chart stretches. */}
+        {coords.map((point, index) => (
+          <line
+            className={classNames(point.won === true && "is-win", point.won === false && "is-loss")}
+            key={index}
+            x1={point.x}
+            x2={point.x}
+            y1={point.y}
+            y2={point.y}
+          />
+        ))}
+      </svg>
+      <span className="ui-muted an-spark-axis">Oldest to newest</span>
+    </figure>
+  );
+}
+
+/** Recent form on the hero: the results strip, the last games against the ones before, and small trend lines. */
+export function HeroMasteryTrends({ mastery }: Readonly<{ mastery: HeroMasteryResponse }>) {
+  const trend = mastery.recentTrend;
+  const matches = mastery.recentMatches;
+  const oldestFirst = [...matches].reverse();
+  const series: TrendSeries[] = [
+    { format: (value) => value.toFixed(2), label: "KDA", values: oldestFirst.map((match) => ({ value: match.kda, won: match.won })) },
+    { format: (value) => formatWhole(value), label: "GPM", values: oldestFirst.map((match) => ({ value: match.goldPerMin, won: match.won })) },
+    {
+      format: (value) => formatWhole(value),
+      label: "Hero damage",
+      values: oldestFirst.map((match) => ({ value: match.heroDamage, won: match.won }))
+    },
+    { format: (value) => formatDecimal(value, 0), label: "Deaths", values: oldestFirst.map((match) => ({ value: match.deaths, won: match.won })) }
+  ];
+  const sparkCount = series.filter((item) => item.values.filter((point) => point.value !== null).length >= 2).length;
+
+  if (matches.length === 0 && trend.metrics.length === 0) {
     return null;
   }
 
   return (
-    <article className="analytics-mastery-mini-trend-card analytics-mastery-outcome-strip">
-      <div>
-        <span className="ops-label">Win/loss sequence</span>
-        <strong>{matches.length} recent matches</strong>
-        <p>Oldest to newest returned match sample.</p>
+    <section className="an-subsection" data-testid="hero-mastery-trends">
+      <div className="ui-section-head">
+        <div>
+          <h3 className="ui-section-title">Recent form</h3>
+          <p className="ui-section-desc">
+            {trend.metrics.length > 0
+              ? `Your last ${trend.recentWindowSize} games on this hero against the ${trend.previousWindowSize} before them.`
+              : "Your latest games on this hero."}
+          </p>
+        </div>
       </div>
-      <div className="analytics-mastery-result-strip">
-        {matches.map((match, index) => (
-          <span
-            className={classNames(
-              match.won === true && "is-win",
-              match.won === false && "is-loss",
-              match.won === null && "is-unknown"
-            )}
-            key={`${match.matchId ?? match.matchGameId ?? "match"}-${index}`}
-            title={`${matchLabel(match, index)}: ${resultLabel(match.won)}`}
-          >
-            {match.won === true ? "W" : match.won === false ? "L" : "?"}
-          </span>
-        ))}
+      <div className="ui-card an-form-card">
+        {matches.length > 0 ? <ResultStrip matches={matches} /> : null}
+        {trend.metrics.length > 0 ? (
+          <TrendTable metrics={trend.metrics} previousSize={trend.previousWindowSize} recentSize={trend.recentWindowSize} />
+        ) : null}
       </div>
-    </article>
+      {sparkCount > 0 ? (
+        <div className="an-sparks">
+          {series.map((item) => (
+            <Sparkline key={item.label} series={item} />
+          ))}
+        </div>
+      ) : null}
+    </section>
   );
-}
-
-function buildTrendSeries(matches: HeroMasteryRecentMatch[]): TrendSeries[] {
-  return [
-    {
-      description: "KDA across recent returned matches.",
-      emptyText: "KDA trend needs at least two numeric recent matches.",
-      label: "KDA trend",
-      points: matches.map((match, index) => trendPoint(match, index, match.kda))
-    },
-    {
-      description: "Gold and XP pacing shown as GPM/XPM average.",
-      emptyText: "Economy trend needs GPM or XPM values.",
-      label: "GPM/XPM trend",
-      points: matches.map((match, index) => {
-        const economyValue = averageNullable(match.goldPerMin, match.xpPerMin);
-        return trendPoint(match, index, economyValue);
-      })
-    },
-    {
-      description: "Hero damage when available, otherwise tower damage.",
-      emptyText: "Impact trend needs damage values.",
-      label: "Damage trend",
-      points: matches.map((match, index) => trendPoint(match, index, match.heroDamage ?? match.towerDamage))
-    },
-    {
-      description: "Deaths across recent returned matches.",
-      emptyText: "Deaths trend needs at least two recent rows.",
-      label: "Deaths trend",
-      points: matches.map((match, index) => trendPoint(match, index, match.deaths))
-    }
-  ];
-}
-
-function trendPoint(match: HeroMasteryRecentMatch, index: number, value: number | null): TrendPoint {
-  return {
-    label: matchLabel(match, index),
-    outcome: match.won === true ? "win" : match.won === false ? "loss" : "unknown",
-    value
-  };
-}
-
-function recentFormSummary(matches: HeroMasteryRecentMatch[]): RecentFormSummary {
-  const sampleSize = matches.length;
-  const wins = matches.filter((match) => match.won === true).length;
-  const losses = matches.filter((match) => match.won === false).length;
-  const roughContextCount = matches.filter((match) => match.contextClassification === "ROUGH_GAME").length;
-  const stompContextCount = matches.filter((match) => match.contextClassification === "STOMP_LOSS").length;
-
-  return {
-    avgGoldPerMin: average(matches.map((match) => match.goldPerMin)),
-    avgKda: average(matches.map((match) => match.kda)),
-    avgXpPerMin: average(matches.map((match) => match.xpPerMin)),
-    losses,
-    roughContextCount,
-    sampleSize,
-    stompContextCount,
-    winRate: sampleSize > 0 ? (wins / sampleSize) * 100 : null,
-    wins
-  };
-}
-
-function average(values: Array<number | null>) {
-  const numericValues = values.filter((value): value is number => value !== null && Number.isFinite(value));
-
-  if (numericValues.length === 0) {
-    return null;
-  }
-
-  return numericValues.reduce((sum, value) => sum + value, 0) / numericValues.length;
-}
-
-function averageNullable(first: number | null, second: number | null) {
-  return average([first, second]);
-}
-
-function latestValueLabel(value: number | undefined, suffix?: string) {
-  if (value === undefined) {
-    return "No data";
-  }
-
-  return `${safeMetricNumber(value, 2)}${suffix ?? ""}`;
-}
-
-function matchLabel(match: HeroMasteryRecentMatch, index: number) {
-  if (match.dotaMatchId) {
-    return `Dota ${match.dotaMatchId}`;
-  }
-
-  return `Match ${index + 1}`;
-}
-
-function resultLabel(won: boolean | null) {
-  if (won === true) {
-    return "Win";
-  }
-
-  if (won === false) {
-    return "Loss";
-  }
-
-  return "Result unavailable";
 }

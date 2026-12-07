@@ -5,29 +5,28 @@ import {
   Brackets,
   LayoutDashboard,
   LogIn,
+  Menu,
   ScrollText,
   Swords,
+  Table2,
   Trophy,
   UserPlus,
   UserRound,
+  X,
   UsersRound
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 
 import { CurrentUserProfileProvider } from "@/components/current-user-profile-context";
 import { UserAvatar } from "@/components/user-avatar";
 import { enforceSessionOnlyPersistence, getCurrentUserProfile, type CurrentUserProfile } from "@/lib/auth";
 import { isAdminRole, isOrganizerRole, routeAccessForPath } from "@/lib/route-access";
+import { getSupabaseBrowserClient } from "@/lib/supabase";
 import { classNames } from "@/lib/utils";
-import {
-  DashboardLoadingSkeleton,
-  type DashboardLoadingRole
-} from "@/components/dashboard/dashboard-loading-skeleton";
-import { RouteLoadingSkeleton } from "@/components/route-loading-skeleton";
 import { WorkspaceLoadingSkeleton } from "@/components/workspace-loading-skeleton";
 
 const navItems: Array<{
@@ -40,9 +39,10 @@ const navItems: Array<{
 }> = [
   { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
   { href: "/turnirji", label: "Tournaments", icon: Trophy },
+  { href: "/stats", label: "Stats", icon: Table2 },
   { href: "/organizator", label: "Organizer", icon: Brackets, organizerOnly: true },
   { href: "/ekipe", label: "My Team", icon: UsersRound, hideForOrganizer: true },
-  { href: "/analitika", label: "Analytics", icon: BarChart3 },
+  { href: "/analitika", label: "Analytics", icon: BarChart3, hideForOrganizer: true },
   { href: "/draft-simulation", label: "Draft Simulation", icon: Swords },
   { href: "/profile", label: "Profile", icon: UserRound },
   { href: "/admin/audit", label: "Audit Log", icon: ScrollText, adminOnly: true }
@@ -54,138 +54,127 @@ const publicContentNavItems: Array<{
   label: string;
 }> = [
   { href: "/turnirji", label: "Tournaments", icon: Trophy },
+  { href: "/stats", label: "Stats", icon: Table2 },
   { href: "/draft-simulation", label: "Draft Simulation", icon: Swords },
   { href: "/login", label: "Login", icon: LogIn },
   { href: "/register", label: "Register", icon: UserPlus }
 ];
 
-function dashboardLoadingRole(role?: string | null): DashboardLoadingRole {
-  if (isOrganizerRole(role)) {
-    return "organizer";
-  }
+const BACKGROUND_CHECK_INTERVAL_MS = 60_000;
 
-  return "player";
-}
-
-function formatRoleLabel(role?: string | null) {
-  if (!role) {
-    return "Visitor";
-  }
-
-  return role.replace(/_/g, " ");
-}
-
-export function AppShell({ children }: { children: ReactNode }) {
+/**
+ * Layout chrome plus the client side of auth. The root layout passes the profile it read on the
+ * server, so pages render signed-in immediately. The profile is then kept in memory across page
+ * switches and only re-checked in the background (tab focus, Supabase auth events), instead of
+ * blocking every navigation on a Supabase + backend round trip.
+ */
+export function AppShell({ children, initialProfile }: { children: ReactNode; initialProfile: CurrentUserProfile | null }) {
   const pathname = usePathname();
   const router = useRouter();
   const isRoleDashboard = pathname.startsWith("/dashboard");
   const access = routeAccessForPath(pathname);
   const isOrganizerWorkspace = access === "organizer";
-  const [profile, setProfile] = useState<CurrentUserProfile | null>(null);
-  const [isCheckingAuth, setIsCheckingAuth] = useState(
-    access !== "public" && access !== "transition"
-  );
-  const [checkedAuthPathname, setCheckedAuthPathname] = useState<string | null>(
-    access === "public" || access === "transition" ? pathname : null
-  );
+  const isPrivateRoute = access !== "public" && access !== "public-content" && access !== "transition";
+  const [profile, setProfile] = useState<CurrentUserProfile | null>(initialProfile);
+  // Pathname for which a signed-out client check finished; only used while there is no profile.
+  const [checkedAuthPathname, setCheckedAuthPathname] = useState<string | null>(null);
+  // Phone/tablet only: the sidebar is an off-canvas drawer opened from the top bar.
+  const [isNavOpen, setIsNavOpen] = useState(false);
+  // The sidebar link just clicked, so it highlights at once instead of when the next page arrives.
+  // Cleared as soon as the URL changes (by that click, Back/Forward, or any other link); then the pathname decides.
+  const [pendingHref, setPendingHref] = useState<string | null>(null);
+  const [seenPathname, setSeenPathname] = useState(pathname);
+
+  if (seenPathname !== pathname) {
+    setSeenPathname(pathname);
+    setPendingHref(null);
+  }
+  const lastCheckRef = useRef(0);
   const canUseOrganizer = isOrganizerRole(profile?.role);
   const canUseAdmin = isAdminRole(profile?.role);
   const isPublicContentGuest = access === "public-content" && !profile;
-  const isPrivateAuthCheckPending =
-    access !== "public" &&
-    access !== "public-content" &&
-    access !== "transition" &&
-    (isCheckingAuth || checkedAuthPathname !== pathname);
+  const isPrivateAuthCheckPending = isPrivateRoute && !profile && checkedAuthPathname !== pathname;
   const shouldUseOrganizerLoader = isOrganizerWorkspace && isPrivateAuthCheckPending;
 
+  const refreshProfile = useCallback(async () => {
+    lastCheckRef.current = Date.now();
+
+    try {
+      const loaded = await getCurrentUserProfile();
+      setProfile(loaded);
+      return loaded;
+    } catch {
+      return null;
+    }
+  }, []);
+
+  // "Remember me" off: a new browser session signs the user out. Checked once per page load.
   useEffect(() => {
     let isMounted = true;
 
-    async function enforceSessionMode() {
-      try {
-        const wasCleared = await enforceSessionOnlyPersistence();
-
-        if (!isMounted || !wasCleared) {
-          return false;
-        }
-
-        setProfile(null);
-
-        if (access === "public" || access === "public-content") {
+    enforceSessionOnlyPersistence()
+      .then((wasCleared) => {
+        if (isMounted && wasCleared) {
+          setProfile(null);
           router.refresh();
         }
-
-        return true;
-      } catch {
-        return false;
-      }
-    }
-
-    if (access === "public" || access === "transition") {
-      const timeout = window.setTimeout(async () => {
-        if (isMounted) {
-          await enforceSessionMode();
-          setCheckedAuthPathname(pathname);
-        }
-      }, 0);
-
-      return () => {
-        isMounted = false;
-        window.clearTimeout(timeout);
-      };
-    }
-
-    const timeout = window.setTimeout(async () => {
-      if (!isMounted) {
-        return;
-      }
-
-      setIsCheckingAuth(true);
-
-      const wasSessionCleared = await enforceSessionMode();
-
-      if (wasSessionCleared) {
-        if (isMounted) {
-          setCheckedAuthPathname(pathname);
-          setIsCheckingAuth(false);
-        }
-
-        return;
-      }
-
-      getCurrentUserProfile()
-        .then((loadedProfile) => {
-          if (isMounted) {
-            setProfile(loadedProfile);
-          }
-        })
-        .catch(() => {
-          if (isMounted) {
-            setProfile(null);
-          }
-        })
-        .finally(() => {
-          if (isMounted) {
-            setCheckedAuthPathname(pathname);
-            setIsCheckingAuth(false);
-          }
-        });
-    }, 0);
+      })
+      .catch(() => undefined);
 
     return () => {
       isMounted = false;
-      window.clearTimeout(timeout);
     };
-  }, [access, pathname, router]);
+  }, [router]);
+
+  // No profile yet on a private page (just signed in, or the server saw no session): ask once per pathname.
+  useEffect(() => {
+    if (!isPrivateRoute || profile || checkedAuthPathname === pathname) {
+      return;
+    }
+
+    let isMounted = true;
+
+    void Promise.resolve()
+      .then(refreshProfile)
+      .finally(() => {
+        if (isMounted) {
+          setCheckedAuthPathname(pathname);
+        }
+      });
+
+    return () => {
+      isMounted = false;
+    };
+  }, [checkedAuthPathname, isPrivateRoute, pathname, profile, refreshProfile]);
+
+  // Background re-validation: Supabase sign-in/out events, and returning to the tab.
+  useEffect(() => {
+    const supabase = getSupabaseBrowserClient();
+    const subscription = supabase?.auth.onAuthStateChange((event) => {
+      if (event === "SIGNED_OUT") {
+        setProfile(null);
+      } else if (event === "SIGNED_IN" || event === "USER_UPDATED") {
+        void refreshProfile();
+      }
+    }).data.subscription;
+
+    function onVisible() {
+      if (document.visibilityState === "visible" && Date.now() - lastCheckRef.current > BACKGROUND_CHECK_INTERVAL_MS) {
+        void refreshProfile();
+      }
+    }
+
+    lastCheckRef.current = Date.now();
+    document.addEventListener("visibilitychange", onVisible);
+
+    return () => {
+      subscription?.unsubscribe();
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, [refreshProfile]);
 
   useEffect(() => {
-    if (
-      isPrivateAuthCheckPending ||
-      profile ||
-      access === "public" ||
-      access === "public-content" ||
-      access === "transition"
-    ) {
+    if (!isPrivateRoute || isPrivateAuthCheckPending || profile) {
       return;
     }
 
@@ -208,7 +197,29 @@ export function AppShell({ children }: { children: ReactNode }) {
     }
 
     router.replace(`/login?next=${encodeURIComponent(pathname)}`);
-  }, [access, isPrivateAuthCheckPending, pathname, profile, router]);
+  }, [isPrivateAuthCheckPending, isPrivateRoute, pathname, profile, router]);
+
+  useEffect(() => {
+    if (!isNavOpen) {
+      return;
+    }
+
+    function onKey(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        setIsNavOpen(false);
+      }
+    }
+
+    // Keep the page behind the open drawer from scrolling.
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    window.addEventListener("keydown", onKey);
+
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [isNavOpen]);
 
   const visibleNavItems = useMemo(() => {
     if (isPublicContentGuest) {
@@ -226,16 +237,6 @@ export function AppShell({ children }: { children: ReactNode }) {
   const profileDisplayName = profile?.displayName || profile?.nickname || "Profile";
   const sidebarProfileHref = hasAuthenticatedProfile ? "/profile" : "/login";
   const sidebarProfileLabel = hasAuthenticatedProfile ? profileDisplayName : "Public visitor";
-  const sidebarProfileMeta = hasAuthenticatedProfile
-    ? formatRoleLabel(profile?.role)
-    : "Browse public tournaments";
-  const sidebarProfileSyncState = profile?.steamId
-    ? "Steam linked"
-    : hasAuthenticatedProfile
-      ? "Steam/Dota profile pending"
-      : "Login to unlock workspace";
-  const shouldShowPageSkeleton = isPrivateAuthCheckPending && Boolean(profile) && !shouldUseOrganizerLoader;
-  const pageDashboardLoadingRole = dashboardLoadingRole(profile?.role);
 
   if (access === "public" || access === "transition") {
     return <>{children}</>;
@@ -286,9 +287,52 @@ export function AppShell({ children }: { children: ReactNode }) {
   }
 
   return (
-    <div className="app-shell">
-      <aside className="sidebar ops-panel ops-scanline">
-        <Link href="/" className="brand" aria-label="DotaOps home">
+    <div className={classNames("app-shell", isNavOpen && "is-nav-open")}>
+      {/* Phone/tablet top bar: menu, brand, profile. Hidden on desktop, where the sidebar is always shown. */}
+      <header className="mobile-bar">
+        <button
+          aria-controls="app-sidebar"
+          aria-expanded={isNavOpen}
+          aria-label="Open navigation"
+          className="mobile-bar-button"
+          onClick={() => setIsNavOpen(true)}
+          type="button"
+        >
+          <Menu aria-hidden="true" size={22} />
+        </button>
+        <Link aria-label="DotaOps home" className="mobile-bar-brand" href="/">
+          <span className="brand-mark" aria-hidden="true">
+            <Swords size={18} />
+          </span>
+          <strong>DotaOps</strong>
+        </Link>
+        <Link
+          aria-label={hasAuthenticatedProfile ? `Profile: ${sidebarProfileLabel}` : "Login"}
+          className="mobile-bar-profile"
+          href={sidebarProfileHref}
+        >
+          <UserAvatar avatarUrl={profile?.avatarUrl} className="sidebar-user-avatar" size={16} />
+        </Link>
+      </header>
+
+      <button
+        aria-hidden="true"
+        className="sidebar-backdrop"
+        onClick={() => setIsNavOpen(false)}
+        tabIndex={-1}
+        type="button"
+      />
+
+      <aside className="sidebar ops-panel ops-scanline" id="app-sidebar">
+        <button
+          aria-label="Close navigation"
+          className="sidebar-close"
+          onClick={() => setIsNavOpen(false)}
+          type="button"
+        >
+          <X aria-hidden="true" size={20} />
+        </button>
+        <Link href="/" className="brand" aria-label="DotaOps home" onClick={() => setIsNavOpen(false)}>
           <span className="brand-mark" aria-hidden="true">
             <Swords size={22} />
           </span>
@@ -300,8 +344,9 @@ export function AppShell({ children }: { children: ReactNode }) {
 
         <nav className="nav-list" aria-label="Main navigation">
           {visibleNavItems.map((item) => {
-            const isActive =
-              item.href === "/dashboard"
+            const isActive = pendingHref
+              ? item.href === pendingHref
+              : item.href === "/dashboard"
                 ? pathname === "/" || pathname.startsWith(item.href)
                 : pathname.startsWith(item.href);
             const Icon = item.icon;
@@ -311,6 +356,18 @@ export function AppShell({ children }: { children: ReactNode }) {
                 className={classNames("nav-link", isActive && "is-active")}
                 href={item.href}
                 key={item.href}
+                // Pages read the session cookie, so Next treats them as dynamic and by default prefetches
+                // almost nothing. `true` loads each page and its data in the background (production only),
+                // cached for the 5-minute staleTimes window, so a click shows it at once.
+                prefetch={true}
+                onClick={(event) => {
+                  setIsNavOpen(false);
+
+                  // A new-tab or new-window click doesn't navigate this page.
+                  if (!event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey && event.button === 0) {
+                    setPendingHref(item.href);
+                  }
+                }}
               >
                 <Icon size={18} />
                 <span>{item.label}</span>
@@ -318,30 +375,12 @@ export function AppShell({ children }: { children: ReactNode }) {
             );
           })}
         </nav>
-
-        <Link className="sidebar-user-card ops-card" href={sidebarProfileHref}>
-          <UserAvatar avatarUrl={profile?.avatarUrl} className="sidebar-user-avatar" size={18} />
-          <span className="sidebar-user-copy">
-            <span className="sidebar-user-kicker">
-              {hasAuthenticatedProfile ? "Signed in" : "Public session"}
-            </span>
-            <strong>{sidebarProfileLabel}</strong>
-            <span className="sidebar-user-meta">{sidebarProfileMeta}</span>
-          </span>
-          <span className="sidebar-user-badge">{sidebarProfileSyncState}</span>
-        </Link>
       </aside>
 
       <div className="main-area">
-        <CurrentUserProfileProvider profile={profile}>
+        <CurrentUserProfileProvider profile={profile} refreshProfile={refreshProfile}>
           <main className={classNames("page", isRoleDashboard && "dashboard-page")}>
-            {shouldShowPageSkeleton ? (
-              isRoleDashboard ? (
-                <DashboardLoadingSkeleton role={pageDashboardLoadingRole} />
-              ) : (
-                <RouteLoadingSkeleton />
-              )
-            ) : children}
+            {children}
           </main>
         </CurrentUserProfileProvider>
       </div>
