@@ -71,7 +71,7 @@
   gap: 8px 12px;
   padding: 16px;
   border: 1px dashed var(--ops-line-soft);
-  border-radius: 8px;
+  border-radius: 3px;
   color: var(--ops-muted);
 }
 
@@ -82,7 +82,7 @@
 }
 
 .ui-alert.gm-partial {
-  border-color: rgba(233, 195, 73, 0.35);
+  border-color: rgba(205, 170, 95, 0.35);
   background: var(--ops-secondary-soft);
   color: var(--ops-text);
 }
@@ -138,7 +138,7 @@
 .gm-nav-link {
   padding: 4px 12px;
   border: 1px solid var(--ops-line-soft);
-  border-radius: 999px;
+  border-radius: 3px;
   color: var(--ops-muted);
   font-size: 0.8125rem;
   text-decoration: none;
@@ -233,10 +233,8 @@
   gap: 16px;
   padding: 18px 20px;
   border: 1px solid var(--ops-line-soft);
-  border-radius: 8px;
-  background:
-    linear-gradient(90deg, rgba(110, 231, 168, 0.07), transparent 35%, transparent 65%, rgba(255, 84, 78, 0.07)),
-    var(--ops-surface);
+  border-radius: 3px;
+  background: var(--ops-surface);
 }
 
 .gm-team {
@@ -369,7 +367,7 @@
   gap: 6px;
   padding: 4px 10px;
   border: 1px solid var(--ops-line-soft);
-  border-radius: 999px;
+  border-radius: 3px;
   color: var(--ops-muted);
   font-size: 0.8125rem;
   text-decoration: none;
@@ -384,7 +382,7 @@ a.gm-series-game:hover {
 }
 
 .gm-series-game.is-current {
-  border-color: rgba(240, 238, 238, 0.45);
+  border-color: rgba(236, 230, 217, 0.45);
   background: var(--ops-surface-elevated);
   color: var(--ops-text);
   font-weight: 600;
@@ -455,7 +453,7 @@ a.gm-series-game:hover {
   padding: 14px 16px 16px;
   border: 1px solid var(--ops-line-soft);
   border-top: 3px solid var(--ops-line);
-  border-radius: 8px;
+  border-radius: 3px;
   background: var(--ops-surface);
 }
 
@@ -520,7 +518,7 @@ a.gm-series-game:hover {
 /* A grid, so the icon sits on no text line; the step number stays placed against the entry. */
 .gm-draft-link {
   display: grid;
-  border-radius: 4px;
+  border-radius: 3px;
 }
 
 .gm-draft-entry.is-ban .an-hero-icon {
@@ -532,12 +530,12 @@ a.gm-series-game:hover {
 .gm-draft-entry.is-ban::after {
   position: absolute;
   inset: 0;
-  border-radius: 4px;
+  border-radius: 3px;
   background: linear-gradient(
     to top right,
     transparent calc(50% - 1px),
-    rgba(255, 84, 78, 0.9) calc(50% - 1px),
-    rgba(255, 84, 78, 0.9) calc(50% + 1px),
+    rgba(226, 72, 45, 0.9) calc(50% - 1px),
+    rgba(226, 72, 45, 0.9) calc(50% + 1px),
     transparent calc(50% + 1px)
   );
   content: "";
@@ -570,7 +568,7 @@ a.gm-series-game:hover {
   min-width: 0;
   overflow: hidden;
   border: 1px solid var(--ops-line-soft);
-  border-radius: 8px;
+  border-radius: 3px;
   background: var(--ops-surface);
 }
 
@@ -651,7 +649,7 @@ a.gm-series-game:hover {
 .gm-identity-icon {
   display: flex;
   flex: none;
-  border-radius: 4px;
+  border-radius: 3px;
 }
 
 .gm-table td.is-uncertain {
@@ -675,11 +673,11 @@ a.gm-series-game:hover {
 }
 
 .gm-table tbody.is-radiant th.gm-identity {
-  box-shadow: inset 3px 0 0 rgba(110, 231, 168, 0.55);
+  box-shadow: inset 3px 0 0 rgba(132, 189, 144, 0.55);
 }
 
 .gm-table tbody.is-dire th.gm-identity {
-  box-shadow: inset 3px 0 0 rgba(255, 84, 78, 0.55);
+  box-shadow: inset 3px 0 0 rgba(226, 72, 45, 0.55);
 }
 
 .gm-diff.is-pos {
@@ -687,7 +685,7 @@ a.gm-series-game:hover {
 }
 
 .gm-diff.is-neg {
-  color: #ff8a85;
+  color: #ec8f7c;
 }
 
 .gm-narrow-note {
@@ -887,16 +885,16 @@ a.gm-series-game:hover {
 }
 
 .gm-legend-swatch.is-radiant {
-  background: rgba(110, 231, 168, 0.5);
+  background: rgba(132, 189, 144, 0.5);
 }
 
 .gm-legend-swatch.is-dire {
-  background: rgba(255, 84, 78, 0.5);
+  background: rgba(226, 72, 45, 0.5);
 }
 
 .gm-legend-swatch.is-band {
-  border: 1px solid rgba(240, 238, 238, 0.25);
-  background: rgba(240, 238, 238, 0.12);
+  border: 1px solid rgba(236, 230, 217, 0.25);
+  background: rgba(236, 230, 217, 0.12);
 }
 
 .gm-legend-dot {
@@ -927,7 +925,7 @@ a.gm-series-game:hover {
   min-width: 0;
   overflow: hidden;
   border: 1px solid var(--ops-line-soft);
-  border-radius: 8px;
+  border-radius: 3px;
   background: var(--ops-surface);
 }
 
@@ -948,7 +946,7 @@ a.gm-series-game:hover {
 }
 
 .gm-chart-band {
-  fill: rgba(240, 238, 238, 0.08);
+  fill: rgba(236, 230, 217, 0.08);
 }
 
 .gm-chart-grid {
@@ -957,7 +955,7 @@ a.gm-series-game:hover {
 }
 
 .gm-chart-grid.is-zero {
-  stroke: rgba(240, 238, 238, 0.4);
+  stroke: rgba(236, 230, 217, 0.4);
 }
 
 .gm-chart-tick {
@@ -977,11 +975,11 @@ a.gm-series-game:hover {
 }
 
 .gm-chart-area.is-radiant {
-  fill: rgba(110, 231, 168, 0.3);
+  fill: rgba(132, 189, 144, 0.3);
 }
 
 .gm-chart-area.is-dire {
-  fill: rgba(255, 84, 78, 0.3);
+  fill: rgba(226, 72, 45, 0.3);
 }
 
 .gm-chart-line {
@@ -1015,13 +1013,13 @@ a.gm-series-game:hover {
 }
 
 .gm-chart-objective rect {
-  fill: rgba(110, 231, 168, 0.16);
+  fill: rgba(132, 189, 144, 0.16);
   stroke: var(--ops-green);
   stroke-width: 1;
 }
 
 .gm-chart-objective.is-dire rect {
-  fill: rgba(255, 84, 78, 0.16);
+  fill: rgba(226, 72, 45, 0.16);
   stroke: var(--ops-primary);
 }
 
@@ -1032,7 +1030,7 @@ a.gm-series-game:hover {
 }
 
 .gm-chart-cross line {
-  stroke: rgba(240, 238, 238, 0.6);
+  stroke: rgba(236, 230, 217, 0.6);
   stroke-dasharray: 3 3;
 }
 
@@ -1117,7 +1115,7 @@ a.gm-series-game:hover {
   overflow-x: hidden;
   overflow-y: auto;
   border: 1px solid var(--ops-line-soft);
-  border-radius: 8px;
+  border-radius: 3px;
   background: var(--ops-surface);
   overscroll-behavior: contain;
 }
@@ -1140,12 +1138,12 @@ a.gm-series-game:hover {
   min-height: 48px;
   border: 4px solid transparent;
   border-radius: 999px;
-  background-color: rgba(240, 238, 238, 0.2);
+  background-color: rgba(236, 230, 217, 0.2);
   background-clip: padding-box;
 }
 
 .gm-scroll::-webkit-scrollbar-thumb:hover {
-  background-color: rgba(240, 238, 238, 0.34);
+  background-color: rgba(236, 230, 217, 0.34);
 }
 
 .gm-scroll::-webkit-scrollbar-thumb:active {
@@ -1159,7 +1157,7 @@ a.gm-series-game:hover {
 @supports not selector(::-webkit-scrollbar) {
   .gm-scroll {
     scrollbar-width: thin;
-    scrollbar-color: rgba(240, 238, 238, 0.28) transparent;
+    scrollbar-color: rgba(236, 230, 217, 0.28) transparent;
   }
 }
 
@@ -1192,7 +1190,7 @@ a.gm-series-game:hover {
   gap: 10px;
   padding: 14px;
   border: 1px solid var(--ops-line-soft);
-  border-radius: 8px;
+  border-radius: 3px;
   background: var(--ops-surface);
 }
 
@@ -1213,7 +1211,7 @@ a.gm-series-game:hover {
 .gm-verdict {
   padding: 2px 10px;
   border: 1px solid var(--ops-line-soft);
-  border-radius: 999px;
+  border-radius: 2px;
   color: var(--ops-muted);
   font-size: 0.75rem;
   font-weight: 600;
@@ -1221,15 +1219,15 @@ a.gm-series-game:hover {
 }
 
 .gm-verdict.is-radiant {
-  border-color: rgba(110, 231, 168, 0.45);
-  background: rgba(110, 231, 168, 0.12);
+  border-color: rgba(132, 189, 144, 0.45);
+  background: rgba(132, 189, 144, 0.12);
   color: var(--ops-green);
 }
 
 .gm-verdict.is-dire {
-  border-color: rgba(255, 84, 78, 0.45);
-  background: rgba(255, 84, 78, 0.12);
-  color: #ff8a85;
+  border-color: rgba(226, 72, 45, 0.45);
+  background: rgba(226, 72, 45, 0.12);
+  color: #ec8f7c;
 }
 
 .gm-verdict.is-even {
@@ -1324,7 +1322,7 @@ a.gm-series-game:hover {
   padding: 8px 12px;
   border: 1px solid var(--ops-line-soft);
   border-left: 3px solid var(--ops-line);
-  border-radius: 8px;
+  border-radius: 3px;
   background: var(--ops-surface);
 }
 
@@ -1388,7 +1386,7 @@ a.gm-series-game:hover {
 .gm-picker-button {
   padding: 2px;
   border: 2px solid transparent;
-  border-radius: 6px;
+  border-radius: 3px;
   background: none;
   line-height: 0;
   cursor: pointer;
@@ -1403,7 +1401,7 @@ a.gm-series-game:hover {
 }
 
 .gm-picker-button.is-active {
-  border-color: rgba(240, 238, 238, 0.85);
+  border-color: rgba(236, 230, 217, 0.85);
   opacity: 1;
 }
 
@@ -1479,7 +1477,7 @@ a.gm-series-game:hover {
   width: 36px;
   height: 36px;
   overflow: hidden;
-  border-radius: 4px;
+  border-radius: 3px;
   background: var(--ops-surface-elevated);
   color: var(--ops-muted);
   font-size: 0.75rem;
@@ -1494,7 +1492,7 @@ a.gm-series-game:hover {
 }
 
 .gm-ability.is-talent {
-  border: 1px solid rgba(233, 195, 73, 0.6);
+  border: 1px solid rgba(205, 170, 95, 0.6);
   background: var(--ops-secondary-soft);
   color: var(--ops-secondary);
 }

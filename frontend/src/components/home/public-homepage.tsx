@@ -1,7 +1,6 @@
 import Link from "next/link";
 
 import { ScrollMotion } from "@/components/home/scroll-motion";
-import { publicFontClasses } from "@/components/public/fonts";
 import { PublicFooter } from "@/components/public/public-footer";
 import { PublicHeader } from "@/components/public/public-header";
 import { QuietImage } from "@/components/public/quiet-image";
@@ -322,7 +321,7 @@ export function PublicHomepage({
   const account = isAuthenticated ? { avatarUrl, displayName } : null;
 
   return (
-    <div className={`pb-page lp-page ${publicFontClasses}`}>
+    <div className="pb-page lp-page">
       <ScrollMotion />
       <PublicHeader account={account} current="home" overlay />
 
