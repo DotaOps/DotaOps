@@ -33,12 +33,12 @@ Organizers move a tournament through its lifecycle with `publish`, `start`, `fin
 | Use case | Route | DTO | Frontend consumer |
 | --- | --- | --- | --- |
 | Tournament list | `GET /public/tournaments?search&page&size` | `PageResponse<PublicTournamentListItemResponse>` | `tournament-data.getPublicTournaments` (tournament list, home page, player analytics filter) |
-| Tournament detail | `GET /public/tournaments/{idOrSlug}` | `PublicTournamentOverviewResponse` | `tournament-data.getPublicTournamentBySlug` (`/turnirji/[slug]`) |
+| Tournament detail | `GET /public/tournaments/{idOrSlug}` | `PublicTournamentOverviewResponse` | `tournament-data.getPublicTournamentPageBySlug` (`/turnirji/[slug]`, which also reads the embedded groups and schedule from it) |
 | Approved teams | `GET /public/tournaments/{id}/teams` | `List<PublicTeamResponse>` | — (also embedded in the detail) |
-| Groups with teams | `GET /public/tournaments/{id}/groups` | `List<PublicTournamentGroupResponse>` | `tournament-group-data.getPublicGroupsStandingsData` |
-| Standings, all groups | `GET /public/tournaments/{id}/standings` | `List<PublicGroupStandingResponse>` | `tournament-group-data.getPublicGroupsStandingsData` |
+| Groups with teams | `GET /public/tournaments/{id}/groups` | `List<PublicTournamentGroupResponse>` | � (the page uses the copy embedded in the detail, #168) |
+| Standings, all groups | `GET /public/tournaments/{id}/standings` | `List<PublicGroupStandingResponse>` | `tournament-group-data.getPublicTournamentStandings` |
 | Standings, one group | `GET /public/tournament-groups/{groupId}/standings` | `List<GroupStandingResponse>` | — |
-| Schedule and results | `GET /public/tournaments/{id}/matches` | `List<PublicTournamentMatchResponse>` | `tournament-match-data.getPublicTournamentMatches` |
+| Schedule and results | `GET /public/tournaments/{id}/matches` | `List<PublicTournamentMatchResponse>` | � (the page uses the copy embedded in the detail, #168) |
 | Bracket | `GET /public/tournaments/{id}/bracket?stageName` | `PublicBracketResponse` (rounds of matches with slots; `bracketType` `double_elimination` with a round per `bracketSection` and round number, V54) | `tournament-bracket-data.getPublicTournamentBracket` |
 | Tournament metrics | `GET /public/tournaments/{id}/metrics` | `PublicTournamentMetricsResponse` | — (embedded in the detail) |
 | **One match (series)** | `GET /public/matches/{matchId}` | `PublicMatchDetailResponse`: `match` (the same shape as in the schedule), `tournament` (`id`, `slug`, `title`, `status`), `links` | — (#173 and #177 build on it) |

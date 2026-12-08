@@ -26,6 +26,8 @@ Runs backend tests on every PR and push to `main` and `development` branches.
 
 **OpenAPI (#182):** the unit test run includes `OpenApiDocumentTest`. It fails when `docs/api/openapi.json` differs from the backend, when the document is invalid, or when its documented access does not match real requests. The generated document is uploaded as the `openapi` artifact.
 
+**Query budget (#168):** the integration test run includes `QueryBudgetIntegrationTest`. It fails when an endpoint runs more SQL statements than `backend/src/test/resources/query-budget.json` allows, runs more statements at ten times the data, or gets a non-200 answer under 32 concurrent clients. The reports are uploaded as the `query-budget` artifact; see [docs/query-budget.md](../../docs/query-budget.md).
+
 ### frontend-ci.yml
 Runs frontend checks (lint, typecheck, build) on every PR and push to `main` and `development` branches.
 

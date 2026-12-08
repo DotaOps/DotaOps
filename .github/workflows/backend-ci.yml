@@ -133,3 +133,13 @@ jobs:
           SUPABASE_JWT_AUDIENCE: authenticated
           SPRING_FLYWAY_ENABLED: "true"
         run: ./mvnw -B "-Dtest=*IntegrationTest" test -Dspring.profiles.active=integration
+
+      - name: Upload the query budget and load reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: query-budget
+          path: |
+            backend/target/query-budget-report.json
+            backend/target/query-budget-load.json
+          if-no-files-found: ignore
