@@ -22,6 +22,7 @@ export interface DraftHero {
   id: number;
   name: string;
   normalizedName: string;
+  supportsPrediction: boolean;
 }
 
 export interface DraftPredictionInput {
@@ -94,6 +95,7 @@ interface FeatureSpace {
 
 let cachedModel: DraftModel | null = null;
 let cachedHeroes: DraftHero[] | null = null;
+let cachedSupportedIds: ReadonlySet<number> | null = null;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return Boolean(value) && typeof value === "object" && !Array.isArray(value);
@@ -152,7 +154,7 @@ function getDraftModel(): DraftModel {
   throw new Error(`Draft prediction model could not be loaded. ${failures.join(" | ")}`);
 }
 
-function normalizeHeroName(value: string) {
+export function normalizeHeroName(value: string) {
   return value
     .trim()
     .toLowerCase()
@@ -180,17 +182,36 @@ export function listDraftHeroes(): DraftHero[] {
   }
 
   const model = getDraftModel();
-  cachedHeroes = Object.entries(model.hero_names)
-    .map(([rawId, name]) => ({
+  cachedHeroes = [...getDraftSupportedHeroIds()]
+    .map((id) => ({ id, name: model.hero_names[id] }))
+    .filter(({ name }) => Boolean(name))
+    .map(({ id, name }) => ({
       iconUrl: publicHeroIconUrl(name),
-      id: Number(rawId),
+      id,
       name,
-      normalizedName: normalizeHeroName(name)
+      normalizedName: normalizeHeroName(name),
+      supportsPrediction: true
     }))
-    .filter((hero) => hero.id !== UNKNOWN_HERO_ID && Number.isFinite(hero.id))
     .sort((a, b) => a.name.localeCompare(b.name));
 
   return cachedHeroes;
+}
+
+export function getDraftSupportedHeroIds(): ReadonlySet<number> {
+  if (!cachedSupportedIds) {
+    const model = getDraftModel();
+    const componentIds = model.model_type === "ensemble"
+      ? model.components
+        .filter((component) => Number(component.component_weight ?? 1) !== 0)
+        .map((component) => new Set(component.hero_ids.map(Number)))
+      : [];
+
+    cachedSupportedIds = new Set(model.hero_ids.map(Number).filter((id) =>
+      Number.isInteger(id) && id > 0 && componentIds.every((ids) => ids.has(id))
+    ));
+  }
+
+  return cachedSupportedIds;
 }
 
 export function getDraftModelMetadata() {
@@ -198,7 +219,7 @@ export function getDraftModelMetadata() {
 
   return {
     createdAt: model.created_at_utc ?? null,
-    heroCount: listDraftHeroes().length,
+    heroCount: getDraftSupportedHeroIds().size,
     modelType: model.model_type,
     threshold: Number(model.threshold ?? 0.5),
     version: model.model_version
@@ -516,6 +537,12 @@ export function predictDraft(input: DraftPredictionInput): DraftPredictionResult
   const teamASide = normalizeTeamSide(input.teamASide);
 
   validateDraft(teamAHeroIds, teamBHeroIds);
+  const supportedIds = getDraftSupportedHeroIds();
+  const unsupportedIds = [...teamAHeroIds, ...teamBHeroIds].filter((id) => !supportedIds.has(id));
+  if (unsupportedIds.length > 0) {
+    throw new Error(`The model does not support hero IDs ${unsupportedIds.join(", ")}.`);
+  }
+
 
   const teamAWinProbability = modelProbability(model, teamAHeroIds, teamBHeroIds, teamASide);
 

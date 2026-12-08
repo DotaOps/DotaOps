@@ -285,14 +285,14 @@ export function roundLabel(series: GameSeries | null) {
   return series.roundName ?? (series.roundNumber !== null ? `Round ${series.roundNumber}` : null);
 }
 
-/** "Game 2 of 3" (of the best-of), or "Game 2" when the best-of is unknown. */
+/** "Game 2 · BO3" names the format without implying all three games were played. */
 export function gameOfSeriesLabel(game: Pick<PublicGame, "gameNumber" | "series">) {
   if (game.gameNumber === null) {
     return null;
   }
 
   const bestOf = game.series?.bestOf ?? null;
-  return bestOf !== null && bestOf > 1 ? `Game ${game.gameNumber} of ${bestOf}` : `Game ${game.gameNumber}`;
+  return bestOf !== null && bestOf > 1 ? `Game ${game.gameNumber} · BO${bestOf}` : `Game ${game.gameNumber}`;
 }
 
 /** The page title: "Team A vs Team B — game 2 · DotaOps". */
