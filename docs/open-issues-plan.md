@@ -568,21 +568,21 @@ Done on 8 December: `GET /api/me/analytics/heroes/v2` ([hero-analytics-v2.md](he
 **Steps**
 
 1. Fan-out: `NotificationOutboxService` also queues `email` and `discord` rows for each event, only when the channel is on and the recipient can be reached (an auth user with an email; a linked Discord account). Look up the address or Discord id when sending, never put it in `payload`: users read the payload, and the audit log copies the row.
-2. Email through a mail provider's HTTP API with `RestClient`, not SMTP: Render's free plan blocks the SMTP ports 25, 465 and 587. The notification id is the provider's idempotency key where the API takes one, and the `Message-ID` otherwise.
+2. Email through Resend's HTTP API with `RestClient`, not SMTP: Render's free plan blocks the SMTP ports 25, 465 and 587. The notification id is the request's `Idempotency-Key`. Until a domain is verified, the sender is Resend's test address `onboarding@resend.dev`, which delivers only to the Resend account's own address.
 3. Discord linking, built like the Steam link flow: a start endpoint with a state value (a migration for the link state, at the next free number), Discord OAuth with the scopes `identify` and `guilds.join`, and a callback that reads `/users/@me`, adds the user to the DotaOps server and saves the Discord id in `profile_external_accounts`. Keep no user access token. An unlink endpoint, and Connect and Disconnect on the profile page.
 4. Discord provider: open the DM channel (`POST /users/@me/channels`), then post an embed with `allowed_mentions: {parse: []}`, and the notification id (22 characters in base64url) as `nonce` with `enforce_nonce`, so a resend within a few minutes returns the first message instead of a second one.
 5. Templates for registration submitted, approval or rejection, and match scheduled: email subject with a text and HTML body, and a Discord embed, with links from a new frontend base URL setting. Escape user text such as team names: HTML in the email, CR/LF in the subject, markdown and mentions in Discord.
 6. Errors. Discord 50007 (DMs closed or the bot blocked), 50278 (no mutual server), 10013 (unknown user) and other 4xx end the row; 429 and 40003 (opening DMs too fast) retry after Discord's `retry_after`, so the exception carries a retry time and the processor uses it; 5xx and timeouts retry with backoff. Mail API 4xx other than 429 end the row; 5xx and timeouts retry. A bad API key or bot token is caught at startup, as `SteamSessionSettingsCheck` does, instead of failing the queue row by row.
 7. Processor: provider timeouts and the batch size keep a batch inside the claim lease, so another backend on the same database cannot reclaim a row mid-batch and send it again.
 8. Redaction: providers throw only messages we write. No recipient address, API key, bot token, OAuth secret or provider response in `last_error` or the logs.
-9. Settings per channel from the environment (`DOTAOPS_NOTIFICATIONS_EMAIL_*`, `DOTAOPS_NOTIFICATIONS_DISCORD_*`): enabled, API key or bot token, OAuth client, server id, sender, timeouts. Document them in [hosted-demo.md](hosted-demo.md).
+9. Settings per channel from the environment (`RESEND_API_KEY`, `DOTAOPS_NOTIFICATION_EMAIL_*`, `DOTAOPS_NOTIFICATION_DISCORD_*`; the email names are already in `.env.example`): enabled, API key or bot token, OAuth client, server id, sender, timeouts. Document them in [hosted-demo.md](hosted-demo.md).
 10. Tests: unit tests for the error classes, and `*IntegrationTest` classes with a fake mail API and a fake Discord API (JDK `HttpServer`, no new dependency) for delivery, retry, the final failure, the nonce and the link flow, so the CI's Postgres job runs them.
 
 **Proof:** a test notification arrives by email and as a Discord direct message; a disabled or misconfigured channel never marks a row delivered; a retry after an unknown outcome sends no second Discord message within the nonce window.
 
-**Limits:** exactly-once delivery is not possible. If the provider accepts a message and the database write then fails, a resend after Discord's nonce window, or through a mail API without an idempotency key, is a second message. A user who leaves the DotaOps server or closes DMs from server members cannot be reached; those rows fail for good. Discord's docs ask that DMs be started by a user action and limit bots that open many quickly: linking is that action, and the volume is small. When the bot is set up, check once that it can send without having connected to the Gateway.
+**Limits:** exactly-once delivery is not possible. If the provider accepts a message and the database write then fails, a resend after Discord's nonce window, or after Resend's idempotency key has expired, is a second message. With the test sender, email reaches only the Resend account's own address; other users need a verified domain. A user who leaves the DotaOps server or closes DMs from server members cannot be reached; those rows fail for good. Discord's docs ask that DMs be started by a user action and limit bots that open many quickly: linking is that action, and the volume is small. When the bot is set up, check once that it can send without having connected to the Gateway.
 
-**Needs from you:** a mail API account with a sender address and its key; a Discord application with a bot and an OAuth client, and a DotaOps Discord server with the bot in it (the bot needs the Create Invite permission).
+**Needs from you:** a Resend account and a sending-only API key in `RESEND_API_KEY` (decided on 8 December: the test sender, no domain of our own); a Discord application with a bot and an OAuth client, and a DotaOps Discord server with the bot in it (the bot needs the Create Invite permission).
 
 ### #175 (36) Notification inbox, player half · S–M
 
@@ -764,7 +764,7 @@ Done on 8 December: `GET /api/me/analytics/heroes/v2` ([hero-analytics-v2.md](he
 ## Decisions for you
 
 - **New dependencies** (AGENTS.md rule 3): springdoc-openapi (#182) and Micrometer's Prometheus registry (#184). #176 needs none: email and Discord go through `RestClient`, and its fakes use the JDK's `HttpServer`. Test-only: datasource-proxy (#168), axe for Cypress (#181), and maybe Vitest with Testing Library (#28).
-- **Outside accounts and services:** a mail API account with a sender address, and a Discord application with a bot and a DotaOps server (#176); monitoring and alerts (#184); the staging project and service, GHCR and backup storage (#30).
+- **Outside accounts and services:** a Resend account with a sending-only key, and a Discord application with a bot and a DotaOps server (#176); monitoring and alerts (#184); the staging project and service, GHCR and backup storage (#30).
 - **CI tools:** a backend CVE scanner (#148), an OpenAPI linter (#182) and a link checker (#32).
 - **GitHub settings only you can change:** required checks (#149, #28), and Environments with approvals (#30).
 
