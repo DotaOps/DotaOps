@@ -108,6 +108,36 @@ public class NotificationOutboxRepository {
                 limit);
     }
 
+    /** One page of the recipient's in-app notifications, newest first (the inbox). */
+    public List<NotificationOutbox> findInAppPage(UUID recipientProfileId, int offset, int size) {
+        return jdbcTemplate.query(
+                selectSql() + """
+                where recipient_profile_id = ?
+                  and channel = 'in_app'
+                order by created_at desc, id desc
+                limit ? offset ?
+                """,
+                this::mapNotification,
+                recipientProfileId,
+                size,
+                offset);
+    }
+
+    /** The recipient's in-app notifications: all of them and the unread ones, in one statement. */
+    public InAppCounts countInApp(UUID recipientProfileId) {
+        return jdbcTemplate.queryForObject(
+                """
+                select
+                  count(*) as total,
+                  count(*) filter (where read_at is null) as unread
+                from public.notification_outbox
+                where recipient_profile_id = ?
+                  and channel = 'in_app'
+                """,
+                (resultSet, rowNumber) -> new InAppCounts(resultSet.getLong("total"), resultSet.getLong("unread")),
+                recipientProfileId);
+    }
+
     public Optional<NotificationOutbox> findById(UUID notificationId) {
         return jdbcTemplate.query(
                         selectSql() + """
@@ -358,5 +388,8 @@ public class NotificationOutboxRepository {
         }
 
         return value.substring(0, maxLength);
+    }
+
+    public record InAppCounts(long total, long unread) {
     }
 }

@@ -970,6 +970,15 @@
         },
         "type" : "object"
       },
+      "ApiResponseNotificationInboxResponse" : {
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/NotificationInboxResponse"
+          },
+          "meta" : { }
+        },
+        "type" : "object"
+      },
       "ApiResponseNotificationOutboxProcessResponse" : {
         "properties" : {
           "data" : {
@@ -983,6 +992,15 @@
         "properties" : {
           "data" : {
             "$ref" : "#/components/schemas/NotificationResponse"
+          },
+          "meta" : { }
+        },
+        "type" : "object"
+      },
+      "ApiResponseNotificationUnreadCountResponse" : {
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/NotificationUnreadCountResponse"
           },
           "meta" : { }
         },
@@ -3887,6 +3905,70 @@
         },
         "type" : "object"
       },
+      "NotificationInboxItem" : {
+        "properties" : {
+          "createdAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "id" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "readAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "target" : {
+            "$ref" : "#/components/schemas/NotificationInboxTarget"
+          },
+          "title" : {
+            "type" : "string"
+          },
+          "type" : {
+            "enum" : [ "system", "team_application_submitted", "team_application_approved", "team_application_rejected", "match_scheduled" ],
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "NotificationInboxResponse" : {
+        "properties" : {
+          "items" : {
+            "items" : {
+              "$ref" : "#/components/schemas/NotificationInboxItem"
+            },
+            "type" : "array"
+          },
+          "page" : {
+            "$ref" : "#/components/schemas/PageMeta"
+          },
+          "unreadCount" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        },
+        "type" : "object"
+      },
+      "NotificationInboxTarget" : {
+        "properties" : {
+          "matchId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "tournamentId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "tournamentSlug" : {
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
       "NotificationOutboxProcessResponse" : {
         "properties" : {
           "deliveredCount" : {
@@ -3939,6 +4021,15 @@
           "type" : {
             "enum" : [ "system", "team_application_submitted", "team_application_approved", "team_application_rejected", "match_scheduled" ],
             "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "NotificationUnreadCountResponse" : {
+        "properties" : {
+          "unreadCount" : {
+            "format" : "int64",
+            "type" : "integer"
           }
         },
         "type" : "object"
@@ -11765,6 +11856,61 @@
         "x-dotaops-roles" : [ "visitor", "player", "organizer", "admin" ]
       }
     },
+    "/api/me/notifications/inbox" : {
+      "get" : {
+        "operationId" : "notification_inbox",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "page",
+          "required" : false,
+          "schema" : {
+            "default" : 0,
+            "format" : "int32",
+            "minimum" : 0,
+            "type" : "integer"
+          }
+        }, {
+          "in" : "query",
+          "name" : "size",
+          "required" : false,
+          "schema" : {
+            "default" : 20,
+            "format" : "int32",
+            "maximum" : 50,
+            "minimum" : 1,
+            "type" : "integer"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseNotificationInboxResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "$ref" : "#/components/responses/BadRequest"
+          },
+          "401" : {
+            "$ref" : "#/components/responses/Unauthorized"
+          },
+          "403" : {
+            "$ref" : "#/components/responses/Forbidden"
+          }
+        },
+        "security" : [ {
+          "supabaseBearer" : [ ]
+        }, {
+          "steamSessionCookie" : [ ]
+        } ],
+        "tags" : [ "me" ],
+        "x-dotaops-roles" : [ "visitor", "player", "organizer", "admin" ]
+      }
+    },
     "/api/me/notifications/read-all" : {
       "post" : {
         "operationId" : "notification_markAllRead",
@@ -11787,6 +11933,36 @@
           },
           "409" : {
             "$ref" : "#/components/responses/Conflict"
+          }
+        },
+        "security" : [ {
+          "supabaseBearer" : [ ]
+        }, {
+          "steamSessionCookie" : [ ]
+        } ],
+        "tags" : [ "me" ],
+        "x-dotaops-roles" : [ "visitor", "player", "organizer", "admin" ]
+      }
+    },
+    "/api/me/notifications/unread-count" : {
+      "get" : {
+        "operationId" : "notification_unreadCount",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseNotificationUnreadCountResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "401" : {
+            "$ref" : "#/components/responses/Unauthorized"
+          },
+          "403" : {
+            "$ref" : "#/components/responses/Forbidden"
           }
         },
         "security" : [ {

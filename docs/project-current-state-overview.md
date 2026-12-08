@@ -456,7 +456,7 @@ Outbox je trajen DB zapis. Trenutni dogodki so submission, approval, rejection i
 | Ekipe | create/update/image endpointi, signed logo/banner upload-url + confirm endpointi, roster write endpointi, invitations, join requests, `/api/me/team`, `POST /api/teams/{teamId}/transfer-ownership` |
 | Prijave | `POST /api/tournaments/{id}/registrations`, check-in, team registration pregled |
 | Import pregled | `GET /api/match-imports/{id}`, `/by-match/{id}`, `/{id}/events` |
-| Obvestila | `GET /api/me/notifications`, mark-read, read-all |
+| Obvestila | `GET /api/me/notifications/inbox` (strani, unread count), `GET /api/me/notifications/unread-count`, mark-read, read-all; stran `/obvestila` ([notifications.md](notifications.md)) |
 | Dashboard | `GET /api/me/dashboard` |
 | Zascitena player analitika | `GET /api/me/analytics`, `GET /api/me/team/analytics` |
 
