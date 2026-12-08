@@ -1,0 +1,14 @@
+.env*
+**/.env*
+env
+.git
+.next
+.vercel
+node_modules
+out
+coverage
+cypress/downloads
+cypress/screenshots
+cypress/videos
+*.log
+*.tsbuildinfo

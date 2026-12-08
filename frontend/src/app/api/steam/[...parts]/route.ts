@@ -2,9 +2,9 @@ import { NextResponse, type NextRequest } from "next/server";
 
 import { getBackendApiUrl } from "@/lib/api";
 import { getVisitorHeaders } from "@/lib/server-session";
-import { STEAM_API_PATH, STEAM_SESSION_COOKIE } from "@/lib/steam-session";
+import { STEAM_API_PATH, STEAM_FLOW_COOKIE, STEAM_SESSION_COOKIE } from "@/lib/steam-session";
+import { setSteamFlowCookie, signOutSteam } from "@/lib/steam-session-response";
 
-const FLOW_COOKIE = "dotaops_steam_flow";
 const BACKEND_RESOURCES = new Set([
   "admin", "analytics", "lookups", "match-imports", "matches", "me",
   "organizer", "team-invitations", "teams", "tournament-groups", "tournaments"
@@ -22,16 +22,6 @@ function frontendOrigin(request: NextRequest) {
   return host ? `${request.nextUrl.protocol}//${host}` : request.nextUrl.origin;
 }
 
-function setFlowCookie(response: NextResponse, request: NextRequest, value: string, maxAge: number) {
-  response.cookies.set(FLOW_COOKIE, value, {
-    httpOnly: true,
-    maxAge,
-    path: STEAM_API_PATH,
-    sameSite: "lax",
-    secure: request.nextUrl.protocol === "https:"
-  });
-}
-
 function flowRedirect(request: NextRequest, flow: Flow, result: "failed" | "success" | "unavailable") {
   const page = flow === "link" || result === "success" ? "/profile" : "/login";
   const response = new NextResponse(null, {
@@ -42,7 +32,7 @@ function flowRedirect(request: NextRequest, flow: Flow, result: "failed" | "succ
     },
     status: 303
   });
-  setFlowCookie(response, request, "", 0);
+  setSteamFlowCookie(response, request, "", 0);
   return response;
 }
 
@@ -72,7 +62,7 @@ function steamFlowState(location: string, request: NextRequest) {
 async function backendRequest(
   request: NextRequest,
   path: string,
-  { cookie, bearer }: { cookie?: string; bearer?: string } = {}
+  { cookie, bearer, signal }: { cookie?: string; bearer?: string; signal?: AbortSignal } = {}
 ) {
   const apiUrl = getBackendApiUrl();
   if (!apiUrl) {
@@ -100,7 +90,8 @@ async function backendRequest(
     cache: "no-store",
     headers,
     method: request.method,
-    redirect: "manual"
+    redirect: "manual",
+    signal
   };
   if (request.body) {
     init.body = request.body;
@@ -158,12 +149,12 @@ async function startSteam(request: NextRequest, flow: Flow) {
     ? NextResponse.redirect(location)
     : NextResponse.json({ redirectUrl: location });
   response.headers.set("Cache-Control", "no-store");
-  setFlowCookie(response, request, `${flow}:${state}`, 600);
+  setSteamFlowCookie(response, request, `${flow}:${state}`, 600);
   return response;
 }
 
 async function completeSteam(request: NextRequest) {
-  const [kind, expected] = request.cookies.get(FLOW_COOKIE)?.value.split(":") ?? [];
+  const [kind, expected] = request.cookies.get(STEAM_FLOW_COOKIE)?.value.split(":") ?? [];
   const flow = kind === "link" ? "link" : "login";
   const state = request.nextUrl.searchParams.get("state");
   if (!state || !expected || state !== expected || request.nextUrl.searchParams.get("openid.mode") === "cancel") {
@@ -208,21 +199,9 @@ async function steamRequest(request: NextRequest, { params }: RouteContext) {
         return backendResponse(upstream, request);
       }
       if (action === "logout" && request.method === "POST") {
-        if (cookie) {
-          // The backend revokes the session (#147), so a copied cookie stops working too. Sign-out in this
-          // browser goes ahead even when the backend can't be reached.
-          await backendRequest(request, "/auth/steam/logout", { cookie }).catch(() => null);
-        }
-        const response = new NextResponse(null, { headers: { "Cache-Control": "no-store" }, status: 204 });
-        response.cookies.set(STEAM_SESSION_COOKIE, "", {
-          httpOnly: true,
-          maxAge: 0,
-          path: "/",
-          sameSite: "lax",
-          secure: request.nextUrl.protocol === "https:"
-        });
-        setFlowCookie(response, request, "", 0);
-        return response;
+        return await signOutSteam(request, (cookie, signal) =>
+          backendRequest(request, "/auth/steam/logout", { cookie, signal })
+        );
       }
     }
 
@@ -240,7 +219,7 @@ async function steamRequest(request: NextRequest, { params }: RouteContext) {
     return backendResponse(await backendRequest(request, backendPath, { cookie }), request);
   } catch {
     if (action === "login" || action === "callback") {
-      const flow = request.cookies.get(FLOW_COOKIE)?.value.startsWith("link:") ? "link" : "login";
+      const flow = request.cookies.get(STEAM_FLOW_COOKIE)?.value.startsWith("link:") ? "link" : "login";
       return flowRedirect(request, flow, action === "login" ? "unavailable" : "failed");
     }
     return failure("The Steam session service is unavailable.", 502);

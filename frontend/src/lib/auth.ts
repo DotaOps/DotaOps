@@ -11,7 +11,7 @@ import { clearCachedMeDashboard } from "@/lib/me-dashboard-data";
 import { signedUploadDeps } from "@/lib/signed-upload-client";
 import { uploadImageWithSignedUrl } from "@/lib/signed-upload";
 import { finishRegistrationProfile } from "@/lib/registration-profile";
-import { STEAM_API_PATH } from "@/lib/steam-session";
+import { STEAM_API_PATH, STEAM_LOGOUT_UNCONFIRMED } from "@/lib/steam-session";
 import { REMEMBER_COOKIE_NAME } from "@/lib/supabase/persistence";
 import {
   profileFromBackend,
@@ -253,9 +253,16 @@ export async function signOutCurrentUser() {
 
   if (email.status === "rejected") throw email.reason;
   if (email.value?.error) throw email.value.error;
-  if (steam.status === "rejected" || !steam.value.ok) {
-    throw new Error("Steam session could not be signed out. Please try again.");
+  if (steam.status === "fulfilled") {
+    if (steam.value.ok) return { steamRevocationConfirmed: true };
+    if (steam.value.status === 503) {
+      const error = await steam.value.json().catch(() => null);
+      if (error?.code === STEAM_LOGOUT_UNCONFIRMED) {
+        return { steamRevocationConfirmed: false };
+      }
+    }
   }
+  throw new Error("Steam session could not be signed out. Please try again.");
 }
 
 export async function hasAuthenticatedSession() {

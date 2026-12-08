@@ -5,45 +5,18 @@ import Image from "next/image";
 import { useEffect, useMemo, useState } from "react";
 
 import { PageHeader } from "@/components/ui/ui";
+import type { DraftHeroesResponse } from "@/lib/draft-heroes";
+import type { DraftHero, DraftPredictionResult, DraftTeamSide } from "@/lib/draft-prediction";
 import { classNames } from "@/lib/utils";
 
 import "./draft-simulation.css";
 
 type DraftTeam = "teamA" | "teamB";
-type DraftTeamSide = "radiant" | "dire" | "neutral";
-
-interface DraftHero {
-  iconUrl: string | null;
-  id: number;
-  name: string;
-  normalizedName: string;
-}
-
-interface DraftModelMetadata {
-  createdAt: string | null;
-  heroCount: number;
-  modelType: string;
-  threshold: number;
-  version: number;
-}
-
-export interface DraftHeroesResponse {
-  heroes: DraftHero[];
-  model: DraftModelMetadata;
-}
-
-interface DraftPredictionResult {
-  modelCreatedAt: string | null;
-  modelThreshold: number;
-  teamASide: DraftTeamSide;
-  teamAWinProbability: number;
-  teamBWinProbability: number;
-}
 
 type HeroesState =
   | { status: "loading" }
   | { message: string; status: "error" }
-  | { heroes: DraftHero[]; model: DraftModelMetadata; status: "ready" };
+  | ({ status: "ready" } & DraftHeroesResponse);
 
 /** A prediction (or its failure) for one exact draft, so a stale response never shows for a changed draft. */
 interface PredictionOutcome {
@@ -100,7 +73,7 @@ async function readResponseMessage(response: Response, fallback: string) {
 export function DraftSimulationPage({ initialData }: { initialData?: DraftHeroesResponse | null }) {
   const [activeTeam, setActiveTeam] = useState<DraftTeam>("teamA");
   const [heroesState, setHeroesState] = useState<HeroesState>(() =>
-    initialData ? { heroes: initialData.heroes, model: initialData.model, status: "ready" } : { status: "loading" }
+    initialData ? { ...initialData, status: "ready" } : { status: "loading" }
   );
   const [hasServerData] = useState(Boolean(initialData));
   const [heroesToken, setHeroesToken] = useState(0);
@@ -125,7 +98,7 @@ export function DraftSimulationPage({ initialData }: { initialData?: DraftHeroes
         }
 
         const payload = (await response.json()) as DraftHeroesResponse;
-        setHeroesState({ heroes: payload.heroes, model: payload.model, status: "ready" });
+        setHeroesState({ ...payload, status: "ready" });
       })
       .catch((caught: unknown) => {
         if (!controller.signal.aborted) {
@@ -139,8 +112,18 @@ export function DraftSimulationPage({ initialData }: { initialData?: DraftHeroes
     return () => controller.abort();
   }, [hasServerData, heroesToken]);
 
-  // The draft identity: a prediction runs automatically whenever both teams are full and this changes.
-  const draftKey = teamA.length === TEAM_SIZE && teamB.length === TEAM_SIZE
+  const heroes = useMemo(() => (heroesState.status === "ready" ? heroesState.heroes : []), [heroesState]);
+  const model = heroesState.status === "ready" ? heroesState.model : null;
+  const catalogAvailable = heroesState.status === "ready" && heroesState.catalogStatus === "full";
+  const heroById = useMemo(() => new Map(heroes.map((hero) => [hero.id, hero])), [heroes]);
+  const unsupportedPicks = [...teamA, ...teamB].flatMap((id) => {
+    const hero = heroById.get(id);
+    return hero?.supportsPrediction ? [] : [hero?.name ?? `#${id}`];
+  });
+  const supportedHeroCount = heroes.filter((hero) => hero.supportsPrediction).length;
+
+  // The draft identity changes when a supported pair of full rosters or the side changes.
+  const draftKey = teamA.length === TEAM_SIZE && teamB.length === TEAM_SIZE && unsupportedPicks.length === 0
     ? `${teamA.join(",")}|${teamB.join(",")}|${teamASide}|${predictToken}`
     : null;
 
@@ -173,9 +156,6 @@ export function DraftSimulationPage({ initialData }: { initialData?: DraftHeroes
     return () => controller.abort();
   }, [draftKey, teamA, teamASide, teamB]);
 
-  const heroes = useMemo(() => (heroesState.status === "ready" ? heroesState.heroes : []), [heroesState]);
-  const model = heroesState.status === "ready" ? heroesState.model : null;
-  const heroById = useMemo(() => new Map(heroes.map((hero) => [hero.id, hero])), [heroes]);
   const teamOf = useMemo(() => {
     const map = new Map<number, DraftTeam>();
     teamA.forEach((id) => map.set(id, "teamA"));
@@ -291,6 +271,7 @@ export function DraftSimulationPage({ initialData }: { initialData?: DraftHeroes
             picksLeft={picksLeft}
             teamASide={teamASide}
             teamBSide={teamBSide}
+            unsupportedPicks={unsupportedPicks}
           />
 
           {version ? <p className="ds-model">{version}</p> : null}
@@ -315,17 +296,27 @@ export function DraftSimulationPage({ initialData }: { initialData?: DraftHeroes
               <span className="ds-pool-target"> · picking for {teamLabel[activeTeam]}</span>
             ) : null}
           </h2>
-          <label className="ds-search">
-            <Search aria-hidden="true" size={16} />
-            <input
-              aria-label="Search heroes"
-              className="ui-input"
-              onChange={(event) => setQuery(event.target.value)}
-              placeholder="Search heroes"
-              type="search"
-              value={query}
-            />
-          </label>
+          <div className="ds-search-group">
+            <label className="ds-search">
+              <Search aria-hidden="true" size={16} />
+              <input
+                aria-describedby={model ? "draft-hero-coverage" : undefined}
+                aria-label="Search heroes"
+                className="ui-input"
+                onChange={(event) => setQuery(event.target.value)}
+                placeholder="Search heroes"
+                type="search"
+                value={query}
+              />
+            </label>
+            {model ? (
+              <p className="ui-muted ds-search-hint" id="draft-hero-coverage">
+                {catalogAvailable
+                  ? `This model version supports ${supportedHeroCount} of ${heroes.length} heroes for predictions.`
+                  : `Full hero catalog unavailable. Showing ${supportedHeroCount} model-supported heroes.`}
+              </p>
+            ) : null}
+          </div>
         </div>
 
         {heroesState.status === "loading" ? (
@@ -349,7 +340,7 @@ export function DraftSimulationPage({ initialData }: { initialData?: DraftHeroes
         ) : null}
 
         {heroesState.status === "ready" && filteredHeroes.length === 0 ? (
-          <p className="ui-muted">No hero matches &ldquo;{query}&rdquo;.</p>
+          <p className="ui-muted" role="status">No hero matches &ldquo;{query}&rdquo;.</p>
         ) : null}
 
         {filteredHeroes.length > 0 ? (
@@ -367,7 +358,10 @@ export function DraftSimulationPage({ initialData }: { initialData?: DraftHeroes
                   type="button"
                 >
                   <HeroIcon eager={index < EAGER_ICON_COUNT} hero={hero} />
-                  <span className="ds-tile-name">{hero.name}</span>
+                  <span className="ds-tile-label">
+                    <span className="ds-tile-name">{hero.name}</span>
+                    {hero.supportsPrediction ? null : <span className="ds-tile-model">No prediction</span>}
+                  </span>
                   {pickedBy ? <span className="ds-tile-team">{pickedBy === "teamA" ? "A" : "B"}</span> : null}
                 </button>
               );
@@ -413,10 +407,10 @@ function TeamDraft({
           if (!hero) {
             return (
               <li key={`empty-${index}`}>
-                <button className="ds-slot is-empty" onClick={onActivate} tabIndex={-1} type="button">
+                <div className="ds-slot is-empty">
                   <span aria-hidden="true" className="ds-icon is-empty" />
-                  <span>{index === ids.length && isActive ? "Next pick" : ""}</span>
-                </button>
+                  {index === ids.length && isActive ? <span>Next pick</span> : null}
+                </div>
               </li>
             );
           }
@@ -444,10 +438,20 @@ function TeamDraft({
 }
 
 function HeroIcon({ eager = false, hero }: { eager?: boolean; hero: DraftHero }) {
+  const [failedUrl, setFailedUrl] = useState<string | null>(null);
   return (
     <span className="ds-icon">
-      {hero.iconUrl ? (
-        <Image alt="" height={32} loading={eager ? "eager" : "lazy"} sizes="32px" src={hero.iconUrl} width={32} />
+      {hero.iconUrl && failedUrl !== hero.iconUrl ? (
+        <Image
+          alt=""
+          height={32}
+          loading={eager ? "eager" : "lazy"}
+          onError={() => setFailedUrl(hero.iconUrl)}
+          sizes="32px"
+          src={hero.iconUrl}
+          unoptimized={hero.iconUrl.startsWith("https://")}
+          width={32}
+        />
       ) : (
         <span aria-hidden="true">{hero.name.slice(0, 2).toUpperCase()}</span>
       )}
@@ -461,7 +465,8 @@ function PredictionResult({
   outcome,
   picksLeft,
   teamASide,
-  teamBSide
+  teamBSide,
+  unsupportedPicks
 }: {
   isPredicting: boolean;
   onRetry: () => void;
@@ -469,7 +474,17 @@ function PredictionResult({
   picksLeft: number;
   teamASide: DraftTeamSide;
   teamBSide: DraftTeamSide;
+  unsupportedPicks: string[];
 }) {
+  if (unsupportedPicks.length > 0) {
+    return (
+      <div className="ds-result-body">
+        <p className="ds-result-note">Prediction unavailable</p>
+        <p className="ds-model">This model cannot estimate drafts that include {unsupportedPicks.join(", ")}.</p>
+      </div>
+    );
+  }
+
   if (outcome?.error) {
     return (
       <div className="ds-result-body">
