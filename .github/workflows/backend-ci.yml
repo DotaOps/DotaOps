@@ -73,7 +73,7 @@ jobs:
         working-directory: backend
         run: |
           scanner="$RUNNER_TEMP/osv-scanner"
-          curl --fail --silent --show-error --location --retry 3 \
+          curl --fail --silent --show-error --location --retry 3 --proto '=https' --proto-redir '=https' \
             --output "$scanner" \
             https://github.com/google/osv-scanner/releases/download/v2.7.1/osv-scanner_linux_amd64
           printf '%s  %s\n' 'fb7dab19a8bd9bbe5c3189f09d4b7ee1820c9553a23bac202648a56efd2f6ee8' "$scanner" | sha256sum --check
