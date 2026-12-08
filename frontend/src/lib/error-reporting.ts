@@ -21,21 +21,51 @@ const MAX_STACK = 16000;
 const MAX_PATH = 1000;
 const RELEASE = /^[A-Za-z0-9._-]{1,64}$/;
 
-/** A URL or path followed by a query string or fragment; the URL or path stays, the rest goes. */
-const URL_QUERY = /((?:https?:\/\/|\/)[^\s?#)'"]*)[?#][^\s)'"]*/g;
 const SECRETS: Array<[RegExp, string]> = [
-  [/\b(Bearer)\s+[A-Za-z0-9._~+/=-]{8,}/gi, "$1 [REDACTED]"],
+  [/\b(Bearer)\s+[\w.~+/=-]{8,}/gi, "$1 [REDACTED]"],
   [/\beyJ[A-Za-z0-9_-]{5,}\.[A-Za-z0-9_-]{5,}\.[A-Za-z0-9_-]{5,}/g, "[REDACTED]"],
   [/((?:access_|refresh_)?token|password|secret|code|key)=[^&\s"',;)]+/gi, "$1=[REDACTED]"],
-  [/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g, "[REDACTED_EMAIL]"]
+  // Bounded parts keep the search linear on long texts without an address.
+  [/[\w.%+-]{1,64}@[\w-]{1,63}(?:\.[\w-]{1,63}){1,8}/g, "[REDACTED_EMAIL]"]
 ];
+const WHITESPACE = /\s/;
 
 /** Errors the page cannot do anything about: other origins' scripts without details, and browser extensions. */
 const IGNORED_MESSAGES = new Set(["Script error.", "Script error", "ResizeObserver loop limit exceeded"]);
 const EXTENSION_FRAME = /(?:chrome|moz|safari(?:-web)?)-extension:\/\//;
 
+/**
+ * Cuts the query string and fragment from every URL and path: a "?" or "#" after a "/" in the same word goes, with
+ * the rest of the word. A word ends at white space, ")" or a quote, so a stack frame keeps its closing parenthesis. A
+ * "?" or "#" with no "/" before it in its word, as in an ordinary question, stays. One pass, so long texts stay cheap.
+ */
+function stripUrlQueries(text: string): string {
+  let result = "";
+  let pathInWord = false;
+  let skipping = false;
+  for (const char of text) {
+    const endsWord = WHITESPACE.test(char) || char === ")" || char === "'" || char === '"';
+    if (skipping && !endsWord) {
+      continue;
+    }
+    skipping = false;
+    if (endsWord) {
+      pathInWord = false;
+    } else if (char === "?" || char === "#") {
+      if (pathInWord) {
+        skipping = true;
+        continue;
+      }
+    } else if (char === "/") {
+      pathInWord = true;
+    }
+    result += char;
+  }
+  return result;
+}
+
 export function cleanText(text: string, maxLength: number): string {
-  let cleaned = text.trim().replace(URL_QUERY, "$1");
+  let cleaned = stripUrlQueries(text.trim());
   for (const [pattern, replacement] of SECRETS) {
     cleaned = cleaned.replace(pattern, replacement);
   }

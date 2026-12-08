@@ -18,6 +18,16 @@ describe("frontend error reports", () => {
       "at load (https://dotaops.example/_next/static/chunk.js)"
     );
     assert.equal(cleanText("Why is x undefined?", 200), "Why is x undefined?");
+    assert.equal(cleanText("issue #5 on /turnirji/abc#zapisnik?x=1 and 'a?b/c?d'", 200), "issue #5 on /turnirji/abc and 'a?b/c'");
+    assert.equal(cleanText("load@https://dotaops.example/chunk.js?v=3:1:2", 200), "load@https://dotaops.example/chunk.js");
+  });
+
+  it("cleans long texts without an address or query in one pass", () => {
+    const slashes = "/a".repeat(50_000);
+    assert.equal(cleanText(slashes, 200_000), slashes);
+    const word = "a".repeat(100_000);
+    assert.equal(cleanText(word, 200_000), word);
+    assert.ok(cleanText(`${"x".repeat(100)}@example.com`, 200).endsWith("[REDACTED_EMAIL]"));
   });
 
   it("removes tokens and email addresses", () => {
