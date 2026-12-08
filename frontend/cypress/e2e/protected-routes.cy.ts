@@ -1,6 +1,6 @@
 /// <reference types="cypress" />
 
-const protectedRoutes = ["/dashboard", "/ekipe", "/analitika"];
+const protectedRoutes = ["/dashboard", "/ekipe", "/analitika", "/obvestila"];
 
 function expectProtectedState() {
   cy.location("pathname").then((pathname) => {

@@ -7,6 +7,7 @@ import type { MouseEvent, ReactNode } from "react";
 
 import { CurrentUserProfileProvider } from "@/components/current-user-profile-context";
 import { HeaderProfileLink } from "@/components/header-profile-link";
+import { HeaderNotificationsLink } from "@/components/notifications/header-notifications-link";
 import { PublicFooter } from "@/components/public/public-footer";
 import { PUBLIC_LINKS } from "@/components/public/public-header";
 import { getCurrentUserProfile, type CurrentUserProfile } from "@/lib/auth";
@@ -288,6 +289,7 @@ export function AppShell({ children, initialProfile }: { children: ReactNode; in
         <div className="pb-account">
           {profile ? (
             <>
+              <HeaderNotificationsLink profileId={profile.profileId} />
               <HeaderProfileLink avatarUrl={profile.avatarUrl} displayName={profileDisplayName} />
               {renderNavLink(
                 { href: DASHBOARD_HREF, label: "Dashboard" },

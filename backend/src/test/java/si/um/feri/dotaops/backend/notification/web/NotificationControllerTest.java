@@ -25,6 +25,7 @@ import si.um.feri.dotaops.backend.auth.domain.AuthenticatedProfile;
 import si.um.feri.dotaops.backend.auth.domain.ProfileRole;
 import si.um.feri.dotaops.backend.auth.repository.AuthenticatedProfileRepository;
 import si.um.feri.dotaops.backend.auth.service.SupabaseJwtTestSupport;
+import si.um.feri.dotaops.backend.common.pagination.PageMeta;
 import si.um.feri.dotaops.backend.notification.domain.NotificationChannel;
 import si.um.feri.dotaops.backend.notification.domain.NotificationStatus;
 import si.um.feri.dotaops.backend.notification.domain.NotificationType;
@@ -99,6 +100,62 @@ class NotificationControllerTest {
     }
 
     @Test
+    void theInboxReturnsAPageAndTheUnreadCount() throws Exception {
+        when(notificationService.inbox(1, 10)).thenReturn(new NotificationInboxResponse(
+                List.of(inboxItem()),
+                new PageMeta(1, 10, 11, 2, false, true),
+                3));
+
+        mockMvc.perform(get("/api/me/notifications/inbox")
+                        .param("page", "1")
+                        .param("size", "10")
+                        .header("Authorization", bearerToken()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.items[0].id").value(NOTIFICATION_ID.toString()))
+                .andExpect(jsonPath("$.data.items[0].type").value("team_application_approved"))
+                .andExpect(jsonPath("$.data.items[0].target.tournamentSlug").value("winter-cup"))
+                .andExpect(jsonPath("$.data.items[0].payload").doesNotExist())
+                .andExpect(jsonPath("$.data.items[0].channel").doesNotExist())
+                .andExpect(jsonPath("$.data.page.totalElements").value(11))
+                .andExpect(jsonPath("$.data.page.hasPrevious").value(true))
+                .andExpect(jsonPath("$.data.unreadCount").value(3));
+    }
+
+    @Test
+    void theInboxDefaultsToTheFirstPageOfTwenty() throws Exception {
+        when(notificationService.inbox(0, 20)).thenReturn(new NotificationInboxResponse(
+                List.of(), new PageMeta(0, 20, 0, 0, false, false), 0));
+
+        mockMvc.perform(get("/api/me/notifications/inbox").header("Authorization", bearerToken()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.items").isEmpty())
+                .andExpect(jsonPath("$.data.unreadCount").value(0));
+    }
+
+    @Test
+    void theInboxRejectsAPageOutOfRange() throws Exception {
+        mockMvc.perform(get("/api/me/notifications/inbox").param("page", "-1").header("Authorization", bearerToken()))
+                .andExpect(status().isBadRequest());
+        mockMvc.perform(get("/api/me/notifications/inbox").param("size", "51").header("Authorization", bearerToken()))
+                .andExpect(status().isBadRequest());
+        mockMvc.perform(get("/api/me/notifications/inbox").param("size", "x").header("Authorization", bearerToken()))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void theUnreadCountNeedsASignedInUser() throws Exception {
+        mockMvc.perform(get("/api/me/notifications/unread-count"))
+                .andExpect(status().isUnauthorized());
+        mockMvc.perform(get("/api/me/notifications/inbox"))
+                .andExpect(status().isUnauthorized());
+
+        when(notificationService.unreadCount()).thenReturn(new NotificationUnreadCountResponse(4));
+        mockMvc.perform(get("/api/me/notifications/unread-count").header("Authorization", bearerToken()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.unreadCount").value(4));
+    }
+
+    @Test
     void authenticatedUserCanMarkNotificationRead() throws Exception {
         when(notificationService.markRead(NOTIFICATION_ID)).thenReturn(notificationResponse());
 
@@ -169,6 +226,17 @@ class NotificationControllerTest {
                 NotificationStatus.DELIVERED,
                 NOW,
                 NOW.minusMinutes(5));
+    }
+
+    private static NotificationInboxItem inboxItem() {
+        return new NotificationInboxItem(
+                NOTIFICATION_ID,
+                NotificationType.TEAM_APPLICATION_APPROVED,
+                "Ekipa odobrena",
+                "Tvoja ekipa je bila odobrena.",
+                null,
+                NOW.minusMinutes(5),
+                new NotificationInboxItem.Target(null, "winter-cup", null));
     }
 
     @TestConfiguration

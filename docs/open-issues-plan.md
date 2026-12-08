@@ -584,7 +584,9 @@ Done on 8 December: `GET /api/me/analytics/heroes/v2` ([hero-analytics-v2.md](he
 
 **Needs from you:** a Resend account and a sending-only API key in `RESEND_API_KEY` (decided on 8 December: the test sender, no domain of our own); a Discord application with a bot and an OAuth client, and a DotaOps Discord server with the bot in it (the bot needs the Create Invite permission).
 
-### #175 (36) Notification inbox, player half · S–M
+### #175 (36) Notification inbox, player half · S–M · done
+
+Done on 8 December; details in [notifications.md](notifications.md). `GET /api/me/notifications/inbox` returns one page of the caller's in-app notifications, newest first, with the project's `PageMeta` and the unread count of all pages, read in one snapshot; `GET /api/me/notifications/unread-count` feeds the header. Inbox items carry the title, message, read marker and a target (tournament id and slug, match id) read from the payload, never the payload itself (security model §11.2). The header has a bell with the unread count beside the profile, read on mount, on navigation and on tab focus at most every 30 seconds, without polling; `/obvestila` lists 20 a page with Previous and Next, loading, empty and error states, Mark read and Mark all read, and links to the tournament or the organizer's registrations. `NotificationInboxIntegrationTest` covers own-only rows, paging, the unread count after read and read-all, a foreign id (404, left unread) and the email rows left out; Cypress `player-notifications.cy.ts` covers the badge, paging, read markers across a reload and the empty and error states (it needs the seeded demo player, so it was not run locally). No migration: the existing indexes on the recipient serve both queries. The admin half stays open.
 
 **Already there:** `GET /api/me/notifications`, `POST /api/me/notifications/{id}/read` and `POST /api/me/notifications/read-all`. The UI has no inbox; notifications appear only in `lib/mock-data.ts`.
 
