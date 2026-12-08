@@ -586,3 +586,12 @@ Vsaka vrstica ima dovoljen in zavrnjen primer; zadnji stolpec pove, kateri test 
 
 Vsi testi tečejo v `backend-ci.yml` (korak »Run Postgres integration tests«) na sveže migrirani bazi Postgres 16 brez produkcijskih podatkov. CI pred tem postavi minimalen Supabase Storage, zato storage del migracij in test zgornje vrstice o Storage tečeta tudi v CI. Korak za njim podre CI, če je bil kakšen test preskočen ali kakšen integracijski razred sploh ni tekel ([backend-reliability-tests.md](backend-reliability-tests.md)). Ponovno odprta neposredna mutacija, nov grant ali izgubljeno preverjanje lastništva podre CI. Da je ta CI obvezen pogoj za merge v `development` in `main`, je nastavitev zaščite vej na GitHubu.
 
+## 21. Observability: poročila o napakah, metrike in logi (#184)
+
+Podrobnosti so v [observability.md](observability.md).
+
+- **`POST /api/client-errors`** je javen, ker se napake zgodijo tudi na javnih straneh. Sprejme le fiksno obliko: `kind` je `error` ali `unhandledrejection`, besedila imajo omejeno dolžino, `release` vsebuje le črke, številke, `.`, `_` in `-`. Na IP naslov sprejme največ 30 poročil v 10 minutah, nato vrne 429 `RATE_LIMITED`. Besedila ponovno očisti, jih zapiše v log in prešteje; nič ne shrani v bazo in nič ne pošlje tretjim.
+- **`/actuator/prometheus`** ima svojo verigo filtrov in zahteva `Authorization: Bearer` z vrednostjo `DOTAOPS_METRICS_SCRAPE_TOKEN` (primerjava v konstantnem času). Brez nastavljene spremenljivke je zaprt (401); JWT uporabnika tu ne velja. Drugi actuator endpointi (`env`, `metrics`, `beans` ...) niso izpostavljeni, `health` pa anonimnemu klicatelju pokaže le status brez komponent.
+- **Logi** v JSON obliki gredo skozi `LogRedaction`: žetoni, piškotki, ključi ponudnikov, gesla, JWT in e-poštni naslovi se zamenjajo z `[REDACTED]`. Telesa zahtev in odgovori ponudnikov se ne logirajo; redakcija je varovalka, ne pravilo.
+- **Oznake metrik** vsebujejo predloge poti (`/api/teams/{teamId}`, `/channels/{channelId}/messages`), nikoli id-jev uporabnikov ali kanalov, žetonov ali IP naslovov.
+- **Testi:** `ObservabilityEndpointsTest`, `MetricsScrapeAuthorizationTest`, `LogRedactionTest`, `StructuredLogRedactionTest`, `ClientErrorRecorderTest`, `DiscordNotificationDeliveryProviderTest.theClientMetricsNameTheRouteButNoUserChannelOrToken`.

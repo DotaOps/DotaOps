@@ -34,6 +34,11 @@
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-actuator</artifactId>
         </dependency>
+        <!-- 46. Uvedi observability (#184): the /actuator/prometheus scrape endpoint. Version from the Spring Boot BOM. -->
+        <dependency>
+            <groupId>io.micrometer</groupId>
+            <artifactId>micrometer-registry-prometheus</artifactId>
+        </dependency>
         <!-- #182: the OpenAPI document of the API (docs/api/openapi.json). Only the JSON, no Swagger UI. 3.0.x is the
              line built on Spring Boot 4.0. -->
         <dependency>

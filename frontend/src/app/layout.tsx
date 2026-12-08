@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 
 import { AppShell } from "@/components/app-shell";
+import { ErrorReporter } from "@/components/error-reporter";
 import { appFontClasses } from "@/components/public/fonts";
 import { TooltipLayer } from "@/components/ui/tooltip-layer";
 import { getServerProfile } from "@/lib/server-session";
@@ -26,6 +27,7 @@ export default async function RootLayout({
       <body>
         <AppShell initialProfile={profile}>{children}</AppShell>
         <TooltipLayer />
+        <ErrorReporter />
       </body>
     </html>
   );

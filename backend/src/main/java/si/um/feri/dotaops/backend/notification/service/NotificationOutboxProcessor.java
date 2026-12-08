@@ -14,6 +14,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
+import si.um.feri.dotaops.backend.common.observability.CorrelationContext;
 import si.um.feri.dotaops.backend.config.properties.NotificationWorkerProperties;
 import si.um.feri.dotaops.backend.notification.domain.NotificationChannel;
 import si.um.feri.dotaops.backend.notification.domain.NotificationOutbox;
@@ -81,7 +82,13 @@ public class NotificationOutboxProcessor {
                 deferred = release(claims.subList(index, claims.size()));
                 break;
             }
-            if (deliver(claims.get(index))) {
+            ClaimedNotification claim = claims.get(index);
+            // The worker's log lines and audit rows carry the id of the request that queued the row (#184).
+            boolean sent = CorrelationContext.runWith(
+                    claim.correlationId(),
+                    Map.of("notificationId", claim.notification().id().toString()),
+                    () -> deliver(claim));
+            if (sent) {
                 delivered++;
             } else {
                 failed++;

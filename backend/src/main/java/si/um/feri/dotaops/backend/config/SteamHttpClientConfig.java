@@ -1,5 +1,7 @@
 package si.um.feri.dotaops.backend.config;
 
+import io.micrometer.observation.ObservationRegistry;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
@@ -22,16 +24,25 @@ public class SteamHttpClientConfig {
 
     @Bean
     @Qualifier("steamRestClientBuilder")
-    RestClient.Builder steamRestClientBuilder(IntegrationHttpProperties properties) {
+    RestClient.Builder steamRestClientBuilder(
+            IntegrationHttpProperties properties,
+            ObjectProvider<ObservationRegistry> observationRegistry
+    ) {
         return RestClient.builder()
-                .requestFactory(requestFactory(properties.steam()));
+                .requestFactory(requestFactory(properties.steam()))
+                .observationRegistry(observationRegistry.getIfAvailable(() -> ObservationRegistry.NOOP));
     }
 
     @Bean
     @Qualifier("openDotaRestClientBuilder")
-    RestClient.Builder openDotaRestClientBuilder(IntegrationHttpProperties properties) {
+    RestClient.Builder openDotaRestClientBuilder(
+            IntegrationHttpProperties properties,
+            ObjectProvider<ObservationRegistry> observationRegistry
+    ) {
+        // Every OpenDota call is timed as http.client.requests{client_name="api.opendota.com"} (#184).
         return RestClient.builder()
-                .requestFactory(requestFactory(properties.opendota()));
+                .requestFactory(requestFactory(properties.opendota()))
+                .observationRegistry(observationRegistry.getIfAvailable(() -> ObservationRegistry.NOOP));
     }
 
     static SimpleClientHttpRequestFactory requestFactory(IntegrationHttpProperties.Client properties) {

@@ -9,6 +9,7 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.context.request.RequestContextHolder;
 
 import si.um.feri.dotaops.backend.auth.service.SupabasePrincipal;
+import si.um.feri.dotaops.backend.common.observability.CorrelationContext;
 
 /**
  * Resolves the actor for the transaction that is starting (#155): a background job named with {@link #runAsSystem},
@@ -36,12 +37,16 @@ public final class AuditContext {
         });
     }
 
-    /** Runs {@code work} attributed to {@code actor}, for example the replay loader's bot. */
+    /**
+     * Runs {@code work} attributed to {@code actor}, for example the replay loader's bot. Outside a request the job also
+     * gets its own run id in the log context (#184), which its transactions write to the audit log.
+     */
     public static <T> T runAs(AuditActor actor, Supplier<T> work) {
         AuditActor previous = SYSTEM_ACTOR.get();
         SYSTEM_ACTOR.set(actor);
         try {
-            return work.get();
+            String job = actor.label() != null ? actor.label() : actor.role();
+            return CorrelationContext.runJob(job, work);
         } finally {
             if (previous == null) {
                 SYSTEM_ACTOR.remove();

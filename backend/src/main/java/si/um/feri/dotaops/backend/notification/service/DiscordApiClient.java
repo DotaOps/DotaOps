@@ -64,14 +64,14 @@ public class DiscordApiClient {
 
     /** As the bot: a message in a channel. */
     public Answer createMessage(String channelId, Map<String, Object> message) {
-        return send(HttpMethod.POST, "/channels/" + channelId + "/messages", this::asBot, json(message),
-                MediaType.APPLICATION_JSON);
+        return send(HttpMethod.POST, "/channels/{channelId}/messages", this::asBot, json(message),
+                MediaType.APPLICATION_JSON, channelId);
     }
 
     /** As the bot: adds the user to the DotaOps server with their own {@code guilds.join} grant. */
     public Answer addGuildMember(String userId, String userAccessToken) {
-        return send(HttpMethod.PUT, "/guilds/" + settings.guildId() + "/members/" + userId, this::asBot,
-                json(Map.of("access_token", userAccessToken)), MediaType.APPLICATION_JSON);
+        return send(HttpMethod.PUT, "/guilds/{guildId}/members/{userId}", this::asBot,
+                json(Map.of("access_token", userAccessToken)), MediaType.APPLICATION_JSON, settings.guildId(), userId);
     }
 
     /** Exchanges the code Discord gave the user's browser for that user's access token. */
@@ -93,16 +93,21 @@ public class DiscordApiClient {
         headers.set(HttpHeaders.AUTHORIZATION, "Bot " + settings.botToken());
     }
 
+    /**
+     * Calls the Discord API. Ids go in as variables of {@code pathTemplate}, never into the string itself: the HTTP
+     * client metrics tag each call with its template, so a user or channel id must not be part of it (#184).
+     */
     private Answer send(
             HttpMethod method,
-            String path,
+            String pathTemplate,
             Consumer<HttpHeaders> authorization,
             byte[] body,
-            MediaType contentType
+            MediaType contentType,
+            Object... pathVariables
     ) {
         try {
             RestClient.RequestBodySpec request = restClient.method(method)
-                    .uri(settings.apiBaseUrl() + path)
+                    .uri(settings.apiBaseUrl() + pathTemplate, pathVariables)
                     .headers(authorization)
                     .header(HttpHeaders.USER_AGENT, userAgent);
             if (body != null) {

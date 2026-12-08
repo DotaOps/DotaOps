@@ -1667,6 +1667,38 @@
         },
         "type" : "object"
       },
+      "ClientErrorReport" : {
+        "properties" : {
+          "kind" : {
+            "minLength" : 1,
+            "pattern" : "error|unhandledrejection",
+            "type" : "string"
+          },
+          "message" : {
+            "maxLength" : 2000,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "path" : {
+            "maxLength" : 1000,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "release" : {
+            "maxLength" : 64,
+            "minLength" : 0,
+            "pattern" : "[A-Za-z0-9._-]*",
+            "type" : "string"
+          },
+          "stack" : {
+            "maxLength" : 16000,
+            "minLength" : 0,
+            "type" : "string"
+          }
+        },
+        "required" : [ "kind", "message" ],
+        "type" : "object"
+      },
       "ComparisonScopeResponse" : {
         "properties" : {
           "accessScope" : {
@@ -10734,6 +10766,36 @@
           }
         },
         "tags" : [ "auth" ]
+      }
+    },
+    "/api/client-errors" : {
+      "post" : {
+        "operationId" : "clientError_report",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ClientErrorReport"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "202" : {
+            "description" : "Accepted"
+          },
+          "400" : {
+            "$ref" : "#/components/responses/BadRequest"
+          },
+          "409" : {
+            "$ref" : "#/components/responses/Conflict"
+          },
+          "429" : {
+            "$ref" : "#/components/responses/TooManyRequests"
+          }
+        },
+        "tags" : [ "public" ]
       }
     },
     "/api/health" : {

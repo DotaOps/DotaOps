@@ -26,6 +26,8 @@ Runs backend tests on every PR and push to `main` and `development` branches.
 
 **OpenAPI (#182):** the unit test run includes `OpenApiDocumentTest`. It fails when `docs/api/openapi.json` differs from the backend, when the document is invalid, or when its documented access does not match real requests. The generated document is uploaded as the `openapi` artifact.
 
+**Alert rules (#184):** before the Java steps, `promtool` from the `prom/prometheus:v3.16.0` image checks `ops/observability/prometheus/dotaops-rules.yml` and runs its unit tests (`dotaops-rules.test.yml`). Each test simulates a failure, such as a stuck job, pool saturation or an error spike, and fails when the alert does not fire or fires too early. The backend tests also check that every metric the rules and the dashboard read is exported; see [docs/observability.md](../../docs/observability.md) §8.
+
 **Query budget (#168):** the integration test run includes `QueryBudgetIntegrationTest`. It fails when an endpoint runs more SQL statements than `backend/src/test/resources/query-budget.json` allows, runs more statements at ten times the data, or gets a non-200 answer under 32 concurrent clients. The reports are uploaded as the `query-budget` artifact; see [docs/query-budget.md](../../docs/query-budget.md).
 
 ### frontend-ci.yml

@@ -18,6 +18,7 @@ import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
 
 import si.um.feri.dotaops.backend.common.error.BadRequestException;
+import si.um.feri.dotaops.backend.common.observability.CorrelationContext;
 import si.um.feri.dotaops.backend.notification.domain.NotificationChannel;
 import si.um.feri.dotaops.backend.notification.domain.NotificationOutbox;
 import si.um.feri.dotaops.backend.notification.domain.NotificationStatus;
@@ -59,7 +60,8 @@ public class NotificationOutboxRepository {
                           attempts,
                           next_attempt_at,
                           available_at,
-                          event_key
+                          event_key,
+                          correlation_id
                         )
                         values (
                           ?,
@@ -75,6 +77,7 @@ public class NotificationOutboxRepository {
                           0,
                           coalesce(cast(? as timestamptz), now()),
                           coalesce(cast(? as timestamptz), now()),
+                          ?,
                           ?
                         )
                         on conflict (recipient_profile_id, channel, event_key) where event_key is not null do nothing
@@ -90,7 +93,8 @@ public class NotificationOutboxRepository {
                         toJson(command.payload()),
                         nextAttemptAt,
                         nextAttemptAt,
-                        command.eventKey())
+                        command.eventKey(),
+                        CorrelationContext.current().orElse(null))
                 .stream()
                 .findFirst();
     }
@@ -226,11 +230,13 @@ public class NotificationOutboxRepository {
                   coalesce(n.processed_at, n.sent_at) as processed_at,
                   n.read_at,
                   n.created_at,
-                  n.updated_at
+                  n.updated_at,
+                  n.correlation_id
                 """,
                 (resultSet, rowNumber) -> new ClaimedNotification(
                         mapNotification(resultSet, rowNumber),
-                        resultSet.getObject("claim_token", UUID.class)),
+                        resultSet.getObject("claim_token", UUID.class),
+                        resultSet.getString("correlation_id")),
                 limit,
                 lease.toMillis() / 1000.0);
     }
