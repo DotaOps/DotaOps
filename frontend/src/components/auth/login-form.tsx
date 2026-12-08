@@ -15,6 +15,16 @@ const LoginPortalOverlay = dynamic(() => loadPortalOverlay().then((module) => mo
   ssr: false
 });
 
+const steamLoginErrors = new Map([
+  ["failed", "Steam sign-in was not completed. Please try again."],
+  ["unavailable", "Steam sign-in is currently unavailable. You can still sign in with email."]
+]);
+
+const emailConfirmationErrors = new Map([
+  ["failed", "The confirmation link could not be completed. If you already confirmed your email, sign in."],
+  ["profile", "Email confirmed. Sign in to finish setting up your profile."]
+]);
+
 export function LoginForm({
   emailConfirmation,
   steamLogin,
@@ -37,11 +47,7 @@ export function LoginForm({
     window.location.replace(destination);
   }, []);
 
-  const callbackError =
-    steamLogin === "failed" ? "Steam sign-in was not completed. Please try again."
-      : steamLogin === "unavailable" ? "Steam sign-in is currently unavailable. You can still sign in with email."
-        : emailConfirmation === "failed" ? "The confirmation link could not be completed. If you already confirmed your email, sign in."
-          : emailConfirmation === "profile" ? "Email confirmed. Sign in to finish setting up your profile." : null;
+  const callbackError = steamLoginErrors.get(steamLogin ?? "") ?? emailConfirmationErrors.get(emailConfirmation ?? "");
 
   useEffect(() => {
     let isMounted = true;
@@ -128,9 +134,9 @@ export function LoginForm({
             <p className="au-message au-message-error" role="alert">{error ?? callbackError}</p>
           ) : null}
           {steamLogout === "unconfirmed" && !isLoading ? (
-            <p className="au-message au-message-error" role="status">
+            <output className="au-message au-message-error">
               Signed out in this browser. The server could not confirm that your Steam session was revoked.
-            </p>
+            </output>
           ) : null}
           {notice ? <p className="au-message au-message-ok">{notice}</p> : null}
 
