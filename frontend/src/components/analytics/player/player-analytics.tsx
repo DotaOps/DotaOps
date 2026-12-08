@@ -28,6 +28,8 @@ import {
   analyticsUrlQuery,
   hasActiveFilters,
   parseAnalyticsUrl,
+  recheckFilters,
+  recheckSelectedHero,
   replaceAnalyticsUrl,
   playerTabFrom,
   resolveAnalyticsFilters,
@@ -60,19 +62,20 @@ const PLAYER_TABS: readonly AnalyticsTabItem<PlayerAnalyticsTab>[] = [
 ];
 
 interface FilterLookups {
-  teams: FilterOption[];
-  tournaments: FilterOption[];
+  /** `null` when the list could not be loaded, so the URL's pick is kept rather than dropped. */
+  teams: FilterOption[] | null;
+  tournaments: FilterOption[] | null;
 }
 
 async function loadFilterLookups(): Promise<FilterLookups> {
   const [teams, tournaments] = await Promise.all([
-    getMyTeamLookups(100).catch(() => []),
-    getPublicTournaments().catch(() => [])
+    getMyTeamLookups(100).catch(() => null),
+    getPublicTournaments().catch(() => null)
   ]);
 
   return {
-    teams: teams.map((team) => ({ id: team.teamId, label: team.tag ? `${team.name} (${team.tag})` : team.name })),
-    tournaments: tournaments.map((tournament) => ({ id: tournament.id, label: tournament.title }))
+    teams: teams?.map((team) => ({ id: team.teamId, label: team.tag ? `${team.name} (${team.tag})` : team.name })) ?? null,
+    tournaments: tournaments?.map((tournament) => ({ id: tournament.id, label: tournament.title })) ?? null
   };
 }
 
@@ -100,22 +103,22 @@ export function PlayerAnalytics({
   const searchParams = useSearchParams();
   const searchKey = searchParams.toString();
   const url = useMemo(() => parseAnalyticsUrl(new URLSearchParams(searchKey), true), [searchKey]);
-  const tab = playerTabFrom(url.rawTab, url.heroId);
-  const { filters, heroId } = url;
+  const tab = playerTabFrom(url.rawTab, url.selectedHeroId);
+  const { filters, selectedHeroId } = url;
   const filtersKey = analyticsFiltersKey(filters);
-  const canonicalQuery = analyticsUrlQuery({ defaultTab: "me", filters, heroId, tab });
+  const canonicalQuery = analyticsUrlQuery({ defaultTab: "me", filters, selectedHeroId, tab });
 
   const navigate = useCallback(
-    (next: { filters?: AnalyticsUrlFilters; heroId?: string | null; tab?: PlayerAnalyticsTab }) => {
+    (next: { filters?: AnalyticsUrlFilters; selectedHeroId?: string | null; tab?: PlayerAnalyticsTab }) => {
       const query = analyticsUrlQuery({
         defaultTab: "me",
         filters: next.filters ?? filters,
-        heroId: next.heroId === undefined ? heroId : next.heroId,
+        selectedHeroId: next.selectedHeroId === undefined ? selectedHeroId : next.selectedHeroId,
         tab: next.tab ?? tab
       });
       replaceAnalyticsUrl(pathname, query);
     },
-    [filters, heroId, pathname, tab]
+    [filters, pathname, selectedHeroId, tab]
   );
 
   // Old links (tab=overview, local times, limit=…) are rewritten to the canonical form once.
@@ -174,6 +177,29 @@ export function PlayerAnalytics({
       setRefreshVersion((version) => version + 1);
     }
   });
+
+  // Dependent picks: a team or tournament the viewer cannot choose is dropped, and a selected hero with no games
+  // under the current filters is cleared (22. Uskladi analytics filtre, URL in authorization).
+  const checkedFilters = useMemo(
+    () =>
+      lookups.data
+        ? recheckFilters(filters, {
+            teamIds: lookups.data.teams?.map((team) => team.id) ?? null,
+            tournamentIds: lookups.data.tournaments?.map((tournament) => tournament.id) ?? null
+          })
+        : filters,
+    [filters, lookups.data]
+  );
+  const checkedHeroId = recheckSelectedHero(
+    selectedHeroId,
+    tab === "heroes" && heroes.status === "success" && heroes.data ? heroes.data.map((hero) => hero.heroId) : null
+  );
+
+  useEffect(() => {
+    if (checkedFilters !== filters || checkedHeroId !== selectedHeroId) {
+      navigate({ filters: checkedFilters, selectedHeroId: checkedHeroId });
+    }
+  }, [checkedFilters, checkedHeroId, filters, navigate, selectedHeroId]);
 
   function refresh() {
     switch (tab) {
@@ -249,8 +275,8 @@ export function PlayerAnalytics({
             <SnapshotLists
               filtered={hasActiveFilters(filters)}
               heroLink={{
-                href: (id) => `${pathname}?${analyticsUrlQuery({ defaultTab: "me", filters, heroId: id, tab: "heroes" })}`,
-                onSelect: (id) => navigate({ heroId: id, tab: "heroes" })
+                href: (id) => `${pathname}?${analyticsUrlQuery({ defaultTab: "me", filters, selectedHeroId: id, tab: "heroes" })}`,
+                onSelect: (id) => navigate({ selectedHeroId: id, tab: "heroes" })
               }}
               resource={snapshot}
             />
@@ -264,10 +290,10 @@ export function PlayerAnalytics({
         {tab === "heroes" ? (
           <HeroesTab
             filters={resolvedFilters}
-            onSelectHero={(nextHeroId) => navigate({ heroId: nextHeroId })}
+            onSelectHero={(nextHeroId) => navigate({ selectedHeroId: nextHeroId })}
             refreshVersion={refreshVersion}
             resource={heroes}
-            selectedHeroId={heroId}
+            selectedHeroId={selectedHeroId}
           />
         ) : null}
         {tab === "team" ? <TeamTab filters={resolvedFilters} resource={team} /> : null}

@@ -415,6 +415,8 @@ Done on 8 December; how it works is in [api/README.md](api/README.md#openapi).
 
 ### #161 (22) Analytics filters, URL and scope · M
 
+Done on 8 December: the hero in the URL is now `selectedHeroId`, a selection only (the old `heroId` link still reads), and the frontend never sends a hero data filter. `analytics-url-state.ts` gained `recheckFilters` and `recheckSelectedHero`, so a team, tournament or hero that the loaded lists don't offer is dropped. A malformed or missing parameter is 400 `VALIDATION_FAILED` naming the field on every route, and `AnalyticsFilterContractTest` checks 400 and 403 without data on 14 analytics routes. The contract is in [backend-analytics-api.md](backend-analytics-api.md) ("Pogodba filtrov"). The Cypress reload test was written but not run, since it needs the full stack.
+
 **Already there**
 
 - Personal analytics refuse another profile's id (`AnalyticsScope.java:49`, `PersonalAnalyticsService.java:188`).

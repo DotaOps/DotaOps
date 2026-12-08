@@ -2,6 +2,10 @@
  * URL state of /analitika: tab, filters and the selected hero. Pure, so the server page and the client shell read
  * the URL the same way.
  *
+ * The hero in the URL (`selectedHeroId`) only picks which hero's detail is open. It never filters the data: the
+ * analytics have no hero filter in the UI (22. Uskladi analytics filtre, URL in authorization). Old links carry it
+ * as `heroId` and are read the same way.
+ *
  * Time filters live in the URL either as a preset (`range=30d|90d`) or as UTC instants (`from=…Z&to=…Z`). Old links
  * carry local times (`from=2026-11-01T00:00`); only the browser knows the viewer's time zone, so the server skips
  * them and the client converts them and rewrites the URL.
@@ -25,8 +29,9 @@ export interface ParsedAnalyticsUrl {
   filters: AnalyticsUrlFilters;
   /** The URL had local times; the server can't resolve them. */
   hasLocalTimes: boolean;
-  heroId: string | null;
   rawTab: string | null;
+  /** The hero whose detail is open; not a data filter. */
+  selectedHeroId: string | null;
 }
 
 /** The filters as the analytics endpoints take them. */
@@ -117,13 +122,13 @@ export function parseAnalyticsUrl(params: SearchParamReader, convertLocalTimes: 
       tournamentId: uuidOrNull(params.get("tournamentId"))
     },
     hasLocalTimes: from.local || to.local,
-    heroId: uuidOrNull(params.get("heroId")),
-    rawTab: (params.get("tab") ?? params.get("analyticsTab"))?.trim().toLowerCase() || null
+    rawTab: (params.get("tab") ?? params.get("analyticsTab"))?.trim().toLowerCase() || null,
+    selectedHeroId: uuidOrNull(params.get("selectedHeroId") ?? params.get("heroId"))
   };
 }
 
 /** Old player tabs map onto the new ones: overview → me, personal → heroes, public and filters → me. */
-export function playerTabFrom(rawTab: string | null, heroId: string | null): PlayerAnalyticsTab {
+export function playerTabFrom(rawTab: string | null, selectedHeroId: string | null): PlayerAnalyticsTab {
   switch (rawTab) {
     case "me":
     case "heroes":
@@ -133,7 +138,7 @@ export function playerTabFrom(rawTab: string | null, heroId: string | null): Pla
     case "personal":
       return "heroes";
     case null:
-      return heroId ? "heroes" : "me";
+      return selectedHeroId ? "heroes" : "me";
     default:
       return "me";
   }
@@ -155,18 +160,18 @@ export function staffTabFrom(rawTab: string | null): StaffAnalyticsTab {
 export function analyticsUrlQuery({
   defaultTab,
   filters,
-  heroId,
+  selectedHeroId,
   tab
 }: {
   defaultTab: string;
   filters: AnalyticsUrlFilters;
-  heroId: string | null;
+  selectedHeroId: string | null;
   tab: string;
 }) {
   const params = new URLSearchParams();
 
   // A link with a hero but no tab opens Heroes (playerTabFrom), so the default tab is written out when a hero is set.
-  if (tab !== defaultTab || heroId) {
+  if (tab !== defaultTab || selectedHeroId) {
     params.set("tab", tab);
   }
   if (filters.range === "30d" || filters.range === "90d") {
@@ -186,8 +191,8 @@ export function analyticsUrlQuery({
   if (filters.tournamentId) {
     params.set("tournamentId", filters.tournamentId);
   }
-  if (heroId) {
-    params.set("heroId", heroId);
+  if (selectedHeroId) {
+    params.set("selectedHeroId", selectedHeroId);
   }
 
   return params.toString();
@@ -235,6 +240,36 @@ export function resolveAnalyticsFilters(
   }
 
   return resolved;
+}
+
+/**
+ * Rechecks the picks that depend on what the viewer may choose. A team or tournament that is not among the options
+ * (a link from someone else, a team the viewer left) is dropped instead of turning into a 403. A list that could not
+ * be loaded (`null`) checks nothing.
+ */
+export function recheckFilters(
+  filters: AnalyticsUrlFilters,
+  options: { teamIds: readonly string[] | null; tournamentIds: readonly string[] | null }
+): AnalyticsUrlFilters {
+  const teamId = filters.teamId && options.teamIds && !options.teamIds.includes(filters.teamId) ? null : filters.teamId;
+  const tournamentId =
+    filters.tournamentId && options.tournamentIds && !options.tournamentIds.includes(filters.tournamentId)
+      ? null
+      : filters.tournamentId;
+
+  return teamId === filters.teamId && tournamentId === filters.tournamentId ? filters : { ...filters, teamId, tournamentId };
+}
+
+/**
+ * The selected hero after the data filters changed: kept while the hero still has games in the new scope, cleared
+ * otherwise. `heroIds` is the hero list loaded for the current filters, or `null` while it is not loaded.
+ */
+export function recheckSelectedHero(selectedHeroId: string | null, heroIds: readonly (string | null)[] | null) {
+  if (!selectedHeroId || !heroIds) {
+    return selectedHeroId;
+  }
+
+  return heroIds.includes(selectedHeroId) ? selectedHeroId : null;
 }
 
 export function hasActiveFilters(filters: AnalyticsUrlFilters) {
