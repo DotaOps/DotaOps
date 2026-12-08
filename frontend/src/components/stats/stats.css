@@ -123,7 +123,7 @@
   outline-offset: 2px;
 }
 
-/* Summary and export */
+/* Results and export */
 .st-body {
   display: grid;
   min-width: 0;
@@ -135,36 +135,13 @@
   gap: 16px;
 }
 
-.st-summary {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 12px 24px;
-}
-
-.st-summary-text {
-  display: grid;
-  gap: 4px;
-  max-width: 90ch;
-  font-size: 0.875rem;
-}
-
-.st-summary-text strong {
-  font-size: 0.9375rem;
-  font-weight: 600;
-}
-
-.st-loading-note {
-  font-weight: 400;
-}
-
 .st-actions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: flex-end;
   gap: 8px;
+  margin-left: auto;
 }
 
 .st-notice:empty {
@@ -186,6 +163,13 @@
   justify-content: space-between;
   gap: 8px 16px;
   margin-bottom: -4px;
+}
+
+.st-viewbar-start {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
 }
 
 .st-views .ui-segment {
@@ -713,10 +697,6 @@
   .st-field-search {
     flex: 1 1 140px;
     max-width: none;
-  }
-
-  .st-actions {
-    justify-content: flex-start;
   }
 }
 

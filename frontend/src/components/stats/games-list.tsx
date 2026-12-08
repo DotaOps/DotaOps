@@ -137,19 +137,6 @@ export function GamesResults({
 
   return (
     <section aria-busy={controls.busy} aria-label="Games" className="st-results">
-      <div className="st-summary">
-        <div className="st-summary-text">
-          <strong>
-            {statsPlural(page.totalElements, "matches")}
-            {controls.busy ? <span className="ui-muted st-loading-note"> · Loading…</span> : null}
-          </strong>
-          <span className="ui-muted">
-            Public tournament games, newest first. Dates are UTC and the score is the kill score. Point at a hero to see
-            its player; click a game to open it.
-          </span>
-        </div>
-      </div>
-
       {rows.length === 0 ? (
         pastTheEnd ? (
           <EmptyState

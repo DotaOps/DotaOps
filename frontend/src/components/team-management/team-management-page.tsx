@@ -322,11 +322,11 @@ export function TeamManagementPage({ initialData }: { initialData?: TeamManageme
     <div className="ui-page ui-page-full mt">
       <header className="ui-page-header">
         <div className="mt-identity">
-          {team.logoUrl || canManageTeam ? <TeamLogo logoUrl={team.logoUrl} name={team.name} size={56} /> : null}
           <div className="mt-identity-text">
             <div className="ui-row mt-title-row">
               <h1 className="ui-page-title">{team.name}</h1>
               {team.tag ? <span className="ui-pill">{team.tag}</span> : null}
+              {team.logoUrl || canManageTeam ? <TeamLogo logoUrl={team.logoUrl} name={team.name} size={40} /> : null}
             </div>
             <p className="ui-page-subtitle">{facts.join(" · ")}</p>
             {team.description ? <p className="mt-description">{team.description}</p> : null}
