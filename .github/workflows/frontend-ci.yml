@@ -5,18 +5,25 @@ on:
     branches: [ main, development ]
   push:
     branches: [ main, development ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
   test:
     name: Frontend checks
     runs-on: ubuntu-latest
+    timeout-minutes: 20
 
     steps:
       - uses: actions/checkout@v4
-      - name: Use Node.js 20
+        with:
+          persist-credentials: false
+      - name: Use Node.js 24
         uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: '24'
           cache: 'npm'
           cache-dependency-path: frontend/package-lock.json
       - name: Install deps
@@ -31,6 +38,61 @@ jobs:
       - name: Typecheck
         working-directory: frontend
         run: npm run typecheck
+      - name: Unit tests
+        working-directory: frontend
+        run: npm test
       - name: Build
         working-directory: frontend
         run: npm run build
+      - name: Public Cypress smoke
+        uses: cypress-io/github-action@0ed14f5d30c4ad6e5e8ffb6f57dbb69150137a3f # v7.4.10
+        with:
+          working-directory: frontend
+          install: false
+          start: npm run start -- --hostname 127.0.0.1
+          wait-on: http://127.0.0.1:3000/login
+          wait-on-timeout: 120
+          config: baseUrl=http://127.0.0.1:3000,requestTimeout=30000
+          browser: electron
+          spec: cypress/e2e/public.cy.ts,cypress/e2e/protected-routes.cy.ts,cypress/e2e/public-ui.cy.ts
+        env:
+          NEXT_SERVER_API_URL: https://dotaops.onrender.com/api
+
+  hosted-auth:
+    name: Hosted Cypress sign-in smoke
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Use Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Check hosted-account configuration
+        env:
+          ORGANIZER_EMAIL: ${{ secrets.CYPRESS_HOSTED_ORGANIZER_EMAIL }}
+          ORGANIZER_PASSWORD: ${{ secrets.CYPRESS_HOSTED_ORGANIZER_PASSWORD }}
+          PLAYER_EMAIL: ${{ secrets.CYPRESS_HOSTED_PLAYER_EMAIL }}
+          PLAYER_PASSWORD: ${{ secrets.CYPRESS_HOSTED_PLAYER_PASSWORD }}
+        run: |
+          if [[ -z "$ORGANIZER_EMAIL" || -z "$ORGANIZER_PASSWORD" || -z "$PLAYER_EMAIL" || -z "$PLAYER_PASSWORD" ]]; then
+            echo '::error::Configure the four CYPRESS_HOSTED_* repository secrets for the hosted smoke.'
+            exit 1
+          fi
+      - name: Install deps
+        working-directory: frontend
+        run: npm ci
+      - name: Sign in with the hosted test accounts
+        working-directory: frontend
+        env:
+          CYPRESS_HOSTED_SMOKE: 'true'
+          CYPRESS_HOSTED_ORGANIZER_EMAIL: ${{ secrets.CYPRESS_HOSTED_ORGANIZER_EMAIL }}
+          CYPRESS_HOSTED_ORGANIZER_PASSWORD: ${{ secrets.CYPRESS_HOSTED_ORGANIZER_PASSWORD }}
+          CYPRESS_HOSTED_PLAYER_EMAIL: ${{ secrets.CYPRESS_HOSTED_PLAYER_EMAIL }}
+          CYPRESS_HOSTED_PLAYER_PASSWORD: ${{ secrets.CYPRESS_HOSTED_PLAYER_PASSWORD }}
+        run: npm run e2e -- --browser electron --spec cypress/e2e/hosted-auth-smoke.cy.ts --config baseUrl=https://dotaops-frontend.vercel.app

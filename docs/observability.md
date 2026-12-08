@@ -86,6 +86,11 @@ Tests: `ObservabilityEndpointsTest` (refusing traffic: readiness and `/api/healt
 liveness 503, readiness 200) and `DatabaseHealthIntegrationTest` (a closed connection pool: readiness and `/api/health`
 503, liveness 200).
 
+After a Render release, request both `/actuator/health/liveness` and `/actuator/health/readiness` anonymously. A healthy
+instance returns `200` with `{"status":"UP"}` from each probe. Set the Render Health Check Path to
+`/actuator/health/readiness` once that probe responds successfully. An older release that returns `401` on the Actuator
+groups can be monitored via its public `/api/health` until the updated backend is live.
+
 ## 4. Metrics
 
 `GET /actuator/prometheus` serves Prometheus text with `Authorization: Bearer <DOTAOPS_METRICS_SCRAPE_TOKEN>`. Without

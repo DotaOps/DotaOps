@@ -1,7 +1,7 @@
 "use client";
 
 import { usePathname, useSearchParams } from "next/navigation";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { type KeyboardEvent, useCallback, useEffect, useMemo, useState } from "react";
 
 import { PanelError } from "@/components/analytics/personal/personal-panel-states";
 import { GamesResults } from "@/components/stats/games-list";
@@ -50,6 +50,27 @@ const TAB_LABELS: Record<StatsTab, string> = {
 
 const FILTERS_KEY = "public-stats-filters";
 
+function moveTabFocus(event: KeyboardEvent<HTMLButtonElement>, index: number) {
+  const count = STATS_TABS.length;
+  let nextIndex: number;
+
+  switch (event.key) {
+    case "Enter":
+    case " ":
+      event.preventDefault();
+      event.currentTarget.click();
+      return;
+    case "ArrowLeft": nextIndex = (index + count - 1) % count; break;
+    case "ArrowRight": nextIndex = (index + 1) % count; break;
+    case "Home": nextIndex = 0; break;
+    case "End": nextIndex = count - 1; break;
+    default: return;
+  }
+
+  event.preventDefault();
+  event.currentTarget.parentElement?.querySelectorAll<HTMLButtonElement>('[role="tab"]')[nextIndex]?.focus();
+}
+
 /** What the server already loaded for the URL; a missing part is loaded in the browser. */
 export interface PublicStatsInitial {
   filters: StatsFilterOptions | null;
@@ -66,6 +87,7 @@ export function PublicStatsPage({ initial }: Readonly<{ initial: PublicStatsInit
   const searchParams = useSearchParams();
   const searchKey = searchParams.toString();
   const state = useMemo(() => parseStatsUrl(new URLSearchParams(searchKey)), [searchKey]);
+  const [focusedTab, setFocusedTab] = useState<StatsTab | null>(null);
   const canonicalQuery = statsUrlQuery(state);
   const rangeIsValid = isValidStatsRange(state);
   const requestKey = statsApiPath(state);
@@ -128,6 +150,31 @@ export function PublicStatsPage({ initial }: Readonly<{ initial: PublicStatsInit
     view: state.view
   };
 
+  let results;
+  if (!rangeIsValid) {
+    results = (
+      <p className="ui-alert ui-alert-error" role="alert">
+        The end date must be on or after the start date.
+      </p>
+    );
+  } else if (table.status === "error") {
+    results = <PanelError message={table.error ?? statsErrorMessage(null)} onRetry={table.reload} />;
+  } else if (shownTable?.tab === "matches") {
+    results = <GamesResults controls={controls} linkScope={linkScope} result={shownTable} />;
+  } else if (shownTable) {
+    results = <StatsResults controls={controls} linkScope={linkScope} result={shownTable} />;
+  } else {
+    results = (
+      <div
+        aria-busy="true"
+        aria-label={state.tab === "matches" ? "Loading games" : `Loading ${TAB_LABELS[state.tab].toLowerCase()} stats`}
+        role="status"
+      >
+        <span aria-hidden="true" className="ui-bone st-bone-table" />
+      </div>
+    );
+  }
+
   return (
     <div className="ui-page ui-page-wide st-page">
       <PageHeader
@@ -136,18 +183,32 @@ export function PublicStatsPage({ initial }: Readonly<{ initial: PublicStatsInit
       />
 
       <div className="st-toolbar">
-        <div aria-label="Stats tables" className="ui-segmented" role="tablist">
-          {STATS_TABS.map((tab) => (
+        <div
+          aria-label="Stats tables"
+          className="ui-segmented"
+          onBlur={(event) => {
+            if (!event.currentTarget.contains(event.relatedTarget)) {
+              setFocusedTab(null);
+            }
+          }}
+          role="tablist"
+        >
+          {STATS_TABS.map((tab, index) => (
             <button
+              aria-controls={`stats-panel-${tab}`}
               aria-selected={state.tab === tab}
               className={classNames("ui-segment", state.tab === tab && "is-active")}
+              id={`stats-tab-${tab}`}
               key={tab}
               onClick={() => {
                 if (tab !== state.tab) {
                   navigate(withStatsTab(state, tab));
                 }
               }}
+              onFocus={() => setFocusedTab(tab)}
+              onKeyDown={(event) => moveTabFocus(event, index)}
               role="tab"
+              tabIndex={(focusedTab ?? state.tab) === tab ? 0 : -1}
               type="button"
             >
               {TAB_LABELS[tab]}
@@ -165,27 +226,19 @@ export function PublicStatsPage({ initial }: Readonly<{ initial: PublicStatsInit
         />
       </div>
 
-      <div className="st-body" role="tabpanel">
-        {!rangeIsValid ? (
-          <p className="ui-alert ui-alert-error" role="alert">
-            The end date must be on or after the start date.
-          </p>
-        ) : table.status === "error" ? (
-          <PanelError message={table.error ?? statsErrorMessage(null)} onRetry={table.reload} />
-        ) : shownTable?.tab === "matches" ? (
-          <GamesResults controls={controls} linkScope={linkScope} result={shownTable} />
-        ) : shownTable ? (
-          <StatsResults controls={controls} linkScope={linkScope} result={shownTable} />
-        ) : (
-          <div
-            aria-busy="true"
-            aria-label={state.tab === "matches" ? "Loading games" : `Loading ${TAB_LABELS[state.tab].toLowerCase()} stats`}
-            role="status"
-          >
-            <span aria-hidden="true" className="ui-bone st-bone-table" />
-          </div>
-        )}
-      </div>
+      {STATS_TABS.map((tab) => (
+        <div
+          aria-labelledby={`stats-tab-${tab}`}
+          className={state.tab === tab ? "st-body" : undefined}
+          hidden={state.tab !== tab}
+          id={`stats-panel-${tab}`}
+          key={tab}
+          role="tabpanel"
+          tabIndex={0}
+        >
+          {state.tab === tab ? results : null}
+        </div>
+      ))}
     </div>
   );
 }
