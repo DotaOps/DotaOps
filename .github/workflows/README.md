@@ -24,6 +24,8 @@ Runs backend tests on every PR and push to `main` and `development` branches.
 - `SUPABASE_SERVICE_ROLE_KEY`
 - `SUPABASE_JWT_SECRET`
 
+**OpenAPI (#182):** the unit test run includes `OpenApiDocumentTest`. It fails when `docs/api/openapi.json` differs from the backend, when the document is invalid, or when its documented access does not match real requests. The generated document is uploaded as the `openapi` artifact.
+
 ### frontend-ci.yml
 Runs frontend checks (lint, typecheck, build) on every PR and push to `main` and `development` branches.
 

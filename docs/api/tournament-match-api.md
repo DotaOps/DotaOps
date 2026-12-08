@@ -1,6 +1,6 @@
 # Tournament and match API
 
-This is the contract for tournaments, groups, brackets, schedules, matches and games (#154). Each use case has one canonical route. The older public routes are deprecated and will be removed on **1 February 2027**. OpenAPI (#182) will be generated from these routes.
+This is the contract for tournaments, groups, brackets, schedules, matches and games (#154). Each use case has one canonical route. The older public routes are deprecated and will be removed on **1 February 2027**. The OpenAPI document of these routes is [openapi.json](openapi.json) (#182).
 
 All paths start with `/api`.
 
