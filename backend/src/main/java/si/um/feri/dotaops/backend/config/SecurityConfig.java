@@ -76,6 +76,7 @@ public class SecurityConfig {
                                 "/api/public/tournaments/**",
                                 "/api/public/matches/*",
                                 "/api/public/matches/*/analytics",
+                                "/api/public/matches/*/insights",
                                 "/api/tournament-groups/*/teams",
                                 "/api/tournament-groups/*/standings",
                                 "/api/public/tournament-groups/*/standings").permitAll()
@@ -101,6 +102,7 @@ public class SecurityConfig {
                                 "/api/me/analytics/heroes/*/mastery",
                                 "/api/me/analytics/heroes/v2",
                                 "/api/me/analytics/insights",
+                                "/api/me/analytics/insights/v2",
                                 "/api/me/analytics/progress",
                                 "/api/me/analytics/snapshot",
                                 "/api/me/analytics/form",
@@ -108,7 +110,8 @@ public class SecurityConfig {
                                 "/api/me/team/analytics",
                                 "/api/me/match-imports").hasRole("PLAYER")
                         .requestMatchers(HttpMethod.POST, "/api/me/match-imports/recent").hasRole("PLAYER")
-                        .requestMatchers(HttpMethod.GET, "/api/teams/*/analytics", "/api/teams/*/benchmarks")
+                        .requestMatchers(HttpMethod.GET, "/api/teams/*/analytics", "/api/teams/*/benchmarks",
+                                "/api/teams/*/insights")
                                 .hasAnyRole("PLAYER", "ADMIN")
                         .requestMatchers(HttpMethod.GET, "/api/organizer/analytics").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.POST, "/api/match-imports").hasRole("ADMIN")

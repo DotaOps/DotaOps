@@ -11,7 +11,7 @@
  * them and the client converts them and rewrites the URL.
  */
 
-export type PlayerAnalyticsTab = "me" | "heroes" | "team" | "compare";
+export type PlayerAnalyticsTab = "me" | "heroes" | "team" | "compare" | "insights";
 export type StaffAnalyticsTab = "overview" | "drilldown" | "compare" | "public";
 export type AnalyticsRange = "all" | "30d" | "90d" | "custom";
 
@@ -134,6 +134,7 @@ export function playerTabFrom(rawTab: string | null, selectedHeroId: string | nu
     case "heroes":
     case "team":
     case "compare":
+    case "insights":
       return rawTab;
     case "personal":
       return "heroes";

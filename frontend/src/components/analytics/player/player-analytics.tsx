@@ -13,6 +13,7 @@ import { PersonalBenchmarksPanel } from "@/components/analytics/benchmarks/bench
 import { PersonalFormPanel } from "@/components/analytics/personal/personal-form-panel";
 import { SnapshotLists, SnapshotSummary } from "@/components/analytics/personal/personal-snapshot-panel";
 import { HeroesTab } from "@/components/analytics/player/heroes-tab";
+import { PersonalInsightsPanel } from "@/components/insights/insight-feed";
 import { TeamTab } from "@/components/analytics/player/team-tab";
 import { PageHeader, Section } from "@/components/ui/ui";
 import { useAnalyticsResource } from "@/hooks/use-analytics-resource";
@@ -57,7 +58,8 @@ const PLAYER_TABS: readonly AnalyticsTabItem<PlayerAnalyticsTab>[] = [
   { id: "me", label: "Me" },
   { id: "heroes", label: "Heroes" },
   { id: "team", label: "Team" },
-  { id: "compare", label: "Compare" }
+  { id: "compare", label: "Compare" },
+  { id: "insights", label: "Insights" }
 ];
 
 interface FilterLookups {
@@ -177,7 +179,7 @@ export function PlayerAnalytics({
     load: () => getMyTeamAnalytics()
   });
   const lookups = useAnalyticsResource({
-    enabled: tab === "me" || tab === "heroes" || tab === "team",
+    enabled: tab === "me" || tab === "heroes" || tab === "team" || tab === "insights",
     errorMessage: () => "",
     key: "filter-lookups",
     load: loadFilterLookups
@@ -231,6 +233,9 @@ export function PlayerAnalytics({
         team.reload();
         setRefreshVersion((version) => version + 1);
         break;
+      case "insights":
+        setRefreshVersion((version) => version + 1);
+        break;
     }
   }
 
@@ -266,7 +271,7 @@ export function PlayerAnalytics({
 
       <div className="an-toolbar">
         <AnalyticsTabs active={tab} onChange={(next) => navigate({ tab: next })} tabs={PLAYER_TABS} />
-        {tab === "heroes" ? filterBar : null}
+        {tab === "heroes" || tab === "insights" ? filterBar : null}
         {tab === "team" ? (
           <AnalyticsFilterBar
             filters={filters}
@@ -318,6 +323,7 @@ export function PlayerAnalytics({
             refreshVersion={refreshVersion}
           />
         ) : null}
+        {tab === "insights" ? <PersonalInsightsPanel filters={resolvedFilters} key={refreshVersion} /> : null}
       </div>
     </div>
   );

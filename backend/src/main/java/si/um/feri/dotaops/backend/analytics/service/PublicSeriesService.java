@@ -102,7 +102,7 @@ public class PublicSeriesService {
                     row.startedAt(),
                     row.durationSeconds(),
                     row.parsed(),
-                    row.playerRows() >= FULL_GAME_ROWS,
+                    complete(row),
                     row.radiantTeam(),
                     row.direTeam(),
                     row.radiantScore(),
@@ -133,7 +133,7 @@ public class PublicSeriesService {
 
     /** Imported when it has counted rows; otherwise what its latest import says. */
     private static String stateOf(SeriesGameRow row, List<SeriesPlayerRow> rows) {
-        if (row.counted() && !rows.isEmpty()) {
+        if (imported(row, rows)) {
             return PublicSeriesAnalytics.GAME_IMPORTED;
         }
         if ("queued".equals(row.importStatus()) || "processing".equals(row.importStatus())) {
@@ -143,6 +143,16 @@ public class PublicSeriesService {
             return PublicSeriesAnalytics.GAME_FAILED;
         }
         return PublicSeriesAnalytics.GAME_NOT_IMPORTED;
+    }
+
+    /** A game the series panel counts: public with counted player rows (also the insight feed's games). */
+    static boolean imported(SeriesGameRow row, List<SeriesPlayerRow> rows) {
+        return row.counted() && rows != null && !rows.isEmpty();
+    }
+
+    /** A game with all ten player rows. */
+    static boolean complete(SeriesGameRow row) {
+        return row.playerRows() >= FULL_GAME_ROWS;
     }
 
     private static List<HeroRef> heroes(List<SeriesPlayerRow> rows, boolean radiant) {

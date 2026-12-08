@@ -122,6 +122,47 @@ public class PublicTournamentAnalyticsService {
             List<PlayerRow> allPlayerRows,
             List<BanRow> allBans
     ) {
+        Selection selection = select(request, allSeries, allGames, allPlayerRows);
+        List<SeriesRow> series = selection.series();
+        List<GameRow> played = selection.played();
+        List<GameRow> sample = selection.sample();
+        Map<UUID, List<PlayerRow>> rowsByGame = selection.rowsByGame();
+
+        return new PublicTournamentAnalytics(
+                tournament,
+                new Filters(request.stage(), request.groupId(), request.teamId(), request.heroId(), request.from(),
+                        request.to()),
+                options(allSeries, allPlayerRows),
+                seriesCounts(series),
+                coverage(played, selection.states(), sample),
+                overview(sample, rowsByGame),
+                sides(sample),
+                teams(series, selection.seriesById(), played, sample),
+                heroes(sample, rowsByGame, allBans),
+                stages(series, played, sample));
+    }
+
+    /**
+     * What a request covers: the series in scope, their played games with each game's state, and the imported games
+     * ({@code sample}) every number counts. The insight feed reads the same selection (35. Implementiraj
+     * confidence-aware Insight Feed).
+     */
+    record Selection(
+            List<SeriesRow> series,
+            Map<UUID, SeriesRow> seriesById,
+            List<GameRow> played,
+            Map<UUID, String> states,
+            List<GameRow> sample,
+            Map<UUID, List<PlayerRow>> rowsByGame
+    ) {
+    }
+
+    static Selection select(
+            Request request,
+            List<SeriesRow> allSeries,
+            List<GameRow> allGames,
+            List<PlayerRow> allPlayerRows
+    ) {
         Map<UUID, List<PlayerRow>> rowsByGame = new HashMap<>();
         for (PlayerRow row : allPlayerRows) {
             rowsByGame.computeIfAbsent(row.gameId(), ignored -> new ArrayList<>()).add(row);
@@ -148,19 +189,7 @@ public class PublicTournamentAnalyticsService {
                 sample.add(game);
             }
         }
-
-        return new PublicTournamentAnalytics(
-                tournament,
-                new Filters(request.stage(), request.groupId(), request.teamId(), request.heroId(), request.from(),
-                        request.to()),
-                options(allSeries, allPlayerRows),
-                seriesCounts(series),
-                coverage(played, states, sample),
-                overview(sample, rowsByGame),
-                sides(sample),
-                teams(series, seriesById, played, sample),
-                heroes(sample, rowsByGame, allBans),
-                stages(series, played, sample));
+        return new Selection(series, seriesById, played, states, sample, rowsByGame);
     }
 
     private static boolean seriesInScope(SeriesRow row, Request request) {
