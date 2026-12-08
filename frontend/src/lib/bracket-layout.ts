@@ -151,25 +151,25 @@ function separate(nodes: BracketNode[]) {
   }
 }
 
-export function layoutBracket(matches: BracketMatch[]): BracketLayout {
-  const feeders = winnerFeeders(matches);
-  const upper = matches.filter((match) => bandOf(match.bracketSection) === "upper");
-  const lower = matches.filter((match) => bandOf(match.bracketSection) === "lower");
-  const finals = matches.filter((match) => bandOf(match.bracketSection) === "finals");
-
-  // Columns. The lower bracket takes one column per round; an upper-bracket round takes the column of the
-  // lower-bracket round its losers drop into, and always comes after the previous upper-bracket round.
-  const lowerRounds = roundsOf(lower);
-  const lowerColumn = new Map(lowerRounds.map((round, index) => [round, index]));
+/** For each upper-bracket match whose loser drops into the lower bracket, the lower-bracket column it drops into. */
+function dropColumns(lower: BracketMatch[], lowerColumn: Map<number, number>) {
   const dropsInto = new Map<string, number>();
   for (const match of lower) {
-    match.slots.forEach((slot) => {
+    for (const slot of match.slots) {
       if (slot.sourceType === "loser" && slot.sourceMatchId) {
         dropsInto.set(slot.sourceMatchId, lowerColumn.get(match.roundNumber) ?? 0);
       }
-    });
+    }
   }
 
+  return dropsInto;
+}
+
+/**
+ * An upper-bracket round takes the column of the lower-bracket round its losers drop into, and always comes after the
+ * previous upper-bracket round.
+ */
+function upperColumns(upper: BracketMatch[], dropsInto: Map<string, number>) {
   const upperColumn = new Map<number, number>();
   let previous = -1;
   for (const round of roundsOf(upper)) {
@@ -182,24 +182,91 @@ export function layoutBracket(matches: BracketMatch[]): BracketLayout {
     previous = column;
   }
 
+  return upperColumn;
+}
+
+function bandNodes(
+  band: "upper" | "lower",
+  matches: BracketMatch[],
+  columns: Map<number, number>,
+  rows: Map<string, number>
+): BracketNode[] {
+  return matches.map((match) => ({
+    band,
+    column: columns.get(match.roundNumber) ?? 0,
+    match,
+    row: rows.get(match.matchId) ?? 0
+  }));
+}
+
+function average(values: number[]) {
+  return values.length > 0 ? values.reduce((sum, value) => sum + value, 0) / values.length : 0;
+}
+
+/**
+ * Connectors: a winner moving on within its band or into the grand final. Drops to the lower bracket and the
+ * third-place match are left out, as bracket pages do.
+ */
+function connectorEdges(
+  nodes: BracketNode[],
+  nodeById: Map<string, BracketNode>,
+  feeders: Map<string, { slotIndex: number; sourceId: string }[]>
+) {
+  const edges: BracketEdge[] = [];
+  for (const node of nodes) {
+    if (node.match.bracketSection === "third_place") {
+      continue;
+    }
+    for (const feeder of feeders.get(node.match.matchId) ?? []) {
+      const source = nodeById.get(feeder.sourceId);
+      if (source && source.column < node.column) {
+        edges.push({ from: feeder.sourceId, slotIndex: feeder.slotIndex, to: node.match.matchId });
+      }
+    }
+  }
+
+  return edges;
+}
+
+function headerRow(node: BracketNode, lowerTop: number) {
+  if (node.band === "lower") {
+    return lowerTop;
+  }
+
+  return node.match.bracketSection === "third_place" ? node.row : 0;
+}
+
+/**
+ * Headers: each band's round names over its columns; the grand final's over the upper bracket's, and the third-place
+ * match's right above it.
+ */
+function roundHeaders(nodes: BracketNode[], lowerTop: number) {
+  const headers: BracketHeader[] = [];
+  for (const node of [...nodes].sort((left, right) => byPosition(left.match, right.match))) {
+    const row = headerRow(node, lowerTop);
+    if (!headers.some((header) => header.column === node.column && header.row === row)) {
+      headers.push({ column: node.column, label: node.match.roundName ?? `Round ${node.match.roundNumber}`, row });
+    }
+  }
+
+  return headers;
+}
+
+export function layoutBracket(matches: BracketMatch[]): BracketLayout {
+  const feeders = winnerFeeders(matches);
+  const upper = matches.filter((match) => bandOf(match.bracketSection) === "upper");
+  const lower = matches.filter((match) => bandOf(match.bracketSection) === "lower");
+  const finals = matches.filter((match) => bandOf(match.bracketSection) === "finals");
+
+  // Columns. The lower bracket takes one column per round; the upper bracket lines up with it (upperColumns).
+  const lowerColumn = new Map(roundsOf(lower).map((round, index) => [round, index]));
+  const upperColumn = upperColumns(upper, dropColumns(lower, lowerColumn));
   const lastColumn = Math.max(-1, ...upperColumn.values(), ...lowerColumn.values());
 
   // Rows.
-  const upperRows = bandRows(upper, feeders);
-  const lowerRows = bandRows(lower, feeders);
   const nodes: BracketNode[] = [
-    ...upper.map((match) => ({
-      band: "upper" as const,
-      column: upperColumn.get(match.roundNumber) ?? 0,
-      match,
-      row: upperRows.get(match.matchId) ?? 0
-    })),
-    ...lower.map((match) => ({
-      band: "lower" as const,
-      column: lowerColumn.get(match.roundNumber) ?? 0,
-      match,
-      row: lowerRows.get(match.matchId) ?? 0
-    }))
+    ...bandNodes("upper", upper, upperColumn, bandRows(upper, feeders)),
+    ...bandNodes("lower", lower, lowerColumn, bandRows(lower, feeders))
   ];
   separate(nodes);
 
@@ -220,8 +287,7 @@ export function layoutBracket(matches: BracketMatch[]): BracketLayout {
     const fedRows = (feeders.get(match.matchId) ?? [])
       .map((feeder) => nodeById.get(feeder.sourceId)?.row)
       .filter((row): row is number => row !== undefined);
-    const row = fedRows.length > 0 ? fedRows.reduce((sum, value) => sum + value, 0) / fedRows.length : 0;
-    const node: BracketNode = { band: "finals", column: grandFinalColumn, match, row: row + index };
+    const node: BracketNode = { band: "finals", column: grandFinalColumn, match, row: average(fedRows) + index };
     nodes.push(node);
     nodeById.set(match.matchId, node);
   });
@@ -232,55 +298,13 @@ export function layoutBracket(matches: BracketMatch[]): BracketLayout {
     .sort((left, right) => right.column - left.column || left.row - right.row)[0];
   const allRows = () => Math.max(0, ...nodes.map((node) => node.row + 1));
   thirdPlace.forEach((match, index) => {
-    const node: BracketNode = {
-      band: "finals",
-      column: finalNode?.column ?? 0,
-      match,
-      row: allRows() + BAND_GAP_ROWS + index
-    };
-    nodes.push(node);
+    nodes.push({ band: "finals", column: finalNode?.column ?? 0, match, row: allRows() + BAND_GAP_ROWS + index });
   });
-
-  // Connectors: a winner moving on within its band or into the grand final. Drops to the lower bracket and the
-  // third-place match are left out, as bracket pages do.
-  const edges: BracketEdge[] = [];
-  for (const node of nodes) {
-    if (node.match.bracketSection === "third_place") {
-      continue;
-    }
-    for (const feeder of feeders.get(node.match.matchId) ?? []) {
-      const source = nodeById.get(feeder.sourceId);
-      if (source && source.column < node.column) {
-        edges.push({ from: feeder.sourceId, slotIndex: feeder.slotIndex, to: node.match.matchId });
-      }
-    }
-  }
-
-  // Headers: each band's round names over its columns; the grand final's over the upper bracket's, and the
-  // third-place match's right above it.
-  const headers: BracketHeader[] = [];
-  const addHeader = (column: number, label: string, row: number) => {
-    if (!headers.some((header) => header.column === column && header.row === row)) {
-      headers.push({ column, label, row });
-    }
-  };
-  for (const node of [...nodes].sort((left, right) => byPosition(left.match, right.match))) {
-    const label = node.match.roundName ?? `Round ${node.match.roundNumber}`;
-    if (node.band === "upper") {
-      addHeader(node.column, label, 0);
-    } else if (node.band === "lower") {
-      addHeader(node.column, label, lowerTop);
-    } else if (node.match.bracketSection === "third_place") {
-      addHeader(node.column, label, node.row);
-    } else {
-      addHeader(node.column, label, 0);
-    }
-  }
 
   return {
     columns: Math.max(0, ...nodes.map((node) => node.column + 1)),
-    edges,
-    headers,
+    edges: connectorEdges(nodes, nodeById, feeders),
+    headers: roundHeaders(nodes, lowerTop),
     nodes,
     rows: allRows()
   };

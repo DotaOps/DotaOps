@@ -35,7 +35,7 @@ export default async function TournamentDetailPage({ params }: TournamentDetailP
   );
 }
 
-async function TournamentContent({ page }: { page: PublicTournamentPage }) {
+async function TournamentContent({ page }: Readonly<{ page: PublicTournamentPage }>) {
   const { tournament } = page;
   // The detail already carried the groups and the schedule (#168). Fetch the rest in parallel; a failing source hides
   // its tab instead of failing the page.

@@ -32,9 +32,9 @@ FORMATS = ("double_elimination", "single_elimination")
 def round_names(section: str, rounds: int) -> dict[int, str]:
     """Names a bracket's rounds the way tournament pages do: the last three by their place, earlier ones by number."""
     if section == GRAND_FINAL:
-        return {number: "Grand final" for number in range(1, rounds + 1)}
+        return dict.fromkeys(range(1, rounds + 1), "Grand final")
     if section == THIRD_PLACE:
-        return {number: "Third-place match" for number in range(1, rounds + 1)}
+        return dict.fromkeys(range(1, rounds + 1), "Third-place match")
 
     prefix = {UPPER: "Upper bracket ", LOWER: "Lower bracket ", None: ""}[section]
     last = ["final", "semifinals", "quarterfinals"]
@@ -78,26 +78,14 @@ def derive(series_list: list[dict], bracket_format: str) -> list[str]:
         loser = None if advancing is None else next(team for team in teams if team != advancing)
 
         if bracket_format == "single_elimination":
-            lost_before = [team in previous and previous[team][1] is False for team in teams]
-            section = THIRD_PLACE if all(lost_before) else None
+            section = single_elimination_section(teams, previous)
         else:
             section = double_elimination_section(series, index, state, loser, plays_after, grand_final_seen, problems)
             grand_final_seen = grand_final_seen or section == GRAND_FINAL
 
-        if section in (GRAND_FINAL, THIRD_PLACE):
-            round_number = 1
-        else:
-            round_number = 1 + max(last_round.get((team, section), 0) for team in teams)
-            for team in teams:
-                last_round[(team, section)] = round_number
-
         series["bracket_section"] = section
-        series["round_number"] = round_number
-        series["sources"] = {
-            str(team): {"type": "winner" if previous[team][1] else "loser", "series": previous[team][0]}
-            for team in teams
-            if team in previous and previous[team][1] is not None
-        }
+        series["round_number"] = next_round(teams, section, last_round)
+        series["sources"] = slot_sources(teams, previous)
 
         for team in teams:
             previous[team] = (series["key"], None if advancing is None else team == advancing)
@@ -105,16 +93,45 @@ def derive(series_list: list[dict], bracket_format: str) -> list[str]:
             state[advancing] = section
             state[loser] = LOWER if section == UPPER else "out"
 
-    rounds: dict[str | None, int] = {}
-    for series in ordered:
-        if "bracket_section" in series:
-            section = series["bracket_section"]
-            rounds[section] = max(rounds.get(section, 0), series["round_number"])
-    names = {section: round_names(section, count) for section, count in rounds.items()}
-    for series in ordered:
-        if "bracket_section" in series:
-            series["round_name"] = names[series["bracket_section"]][series["round_number"]]
+    name_rounds(ordered)
     return problems
+
+
+def single_elimination_section(teams: list[int], previous: dict[int, tuple[str, bool | None]]) -> str | None:
+    """The third-place match is the one between two teams who both lost their previous series."""
+    lost_before = all(team in previous and previous[team][1] is False for team in teams)
+    return THIRD_PLACE if lost_before else None
+
+
+def next_round(teams: list[int], section: str | None, last_round: dict[tuple[int, str | None], int]) -> int:
+    """One more than the latest round either team played in ``section``; records it for both teams."""
+    if section in (GRAND_FINAL, THIRD_PLACE):
+        return 1
+    round_number = 1 + max(last_round.get((team, section), 0) for team in teams)
+    for team in teams:
+        last_round[(team, section)] = round_number
+    return round_number
+
+
+def slot_sources(teams: list[int], previous: dict[int, tuple[str, bool | None]]) -> dict[str, dict]:
+    """Each team's slot source: the series it came from and whether it won or lost it, when the data says."""
+    return {
+        str(team): {"type": "winner" if previous[team][1] else "loser", "series": previous[team][0]}
+        for team in teams
+        if team in previous and previous[team][1] is not None
+    }
+
+
+def name_rounds(ordered: list[dict]) -> None:
+    """Sets ``round_name`` on each placed series from the number of rounds in its bracket section."""
+    placed = [series for series in ordered if "bracket_section" in series]
+    rounds: dict[str | None, int] = {}
+    for series in placed:
+        section = series["bracket_section"]
+        rounds[section] = max(rounds.get(section, 0), series["round_number"])
+    names = {section: round_names(section, count) for section, count in rounds.items()}
+    for series in placed:
+        series["round_name"] = names[series["bracket_section"]][series["round_number"]]
 
 
 def advancing_team(series: dict, index: int, plays_after, problems: list[str]) -> int | None:
