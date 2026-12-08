@@ -6,6 +6,7 @@ import type {
   NotificationPage,
   NotificationTarget
 } from "./notification-data";
+import type { NotificationChannelName } from "./notification-model.ts";
 
 const KINDS: readonly NotificationKind[] = [
   "system",
@@ -98,4 +99,17 @@ export function mapUnreadCount(value: unknown): number {
 /** `POST /api/me/notifications/{id}/read`'s `data`: when the notification was read. */
 export function mapReadAt(value: unknown): string | null {
   return isRecord(value) ? text(value.readAt) : null;
+}
+
+const CHANNELS: readonly NotificationChannelName[] = ["in_app", "email", "discord"];
+
+/** `POST /api/admin/notifications/test`'s `data`: the channels the test notification was queued on. */
+export function mapTestNotificationChannels(value: unknown): NotificationChannelName[] {
+  const channels = isRecord(value) && Array.isArray(value.channels) ? value.channels : null;
+
+  if (channels === null) {
+    throw new Error("Backend returned an invalid test notification answer.");
+  }
+
+  return CHANNELS.filter((channel) => channels.includes(channel));
 }

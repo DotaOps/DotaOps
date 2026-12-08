@@ -409,7 +409,7 @@ Hero sync je locen admin tok prek `POST /api/admin/heroes/sync`. `HeroSyncServic
 
 ### Notification outbox
 
-Outbox je trajen DB zapis. Trenutni dogodki so submission, approval, rejection in match schedule. `IN_APP` provider je implementiran kot obstoj vrstice. Email in Discord providerja sta placeholderja. Obdelava queued zapisov se trenutno rocno sprozi prek admin endpointa.
+Outbox je trajen DB zapis. Trenutni dogodki so submission, approval, rejection in match schedule. `IN_APP` provider je implementiran kot obstoj vrstice. Email (Resend HTTP API) in Discord (direktna sporocila bota povezanim racunom) sta implementirana in privzeto izklopljena; glej [notifications.md](notifications.md). Queued zapise obdeluje `NotificationOutboxWorker`; admin endpoint ostaja rocni sprozilec.
 
 ## 8. Backend <-> frontend povezave
 
@@ -739,7 +739,6 @@ Trenutno iz repozitorija ni razvidno, da bi bilo dokoncanje naslednjih delov imp
 - frontend in-app notification UI in adapter;
 - frontend klic backend Steam logout endpointa;
 - frontend rocni OpenDota profile sync;
-- dejanski email in Discord transport;
 - samodejni scheduler ali worker za outbox;
 - trajen queue za asinhroni profile bootstrap in analytics refresh;
 - frontend unit/component/E2E testi;
@@ -757,7 +756,7 @@ Trenutno iz repozitorija ni razvidno, da bi bilo dokoncanje naslednjih delov imp
 1. Outbox nima samodejnega workerja. `POST /api/admin/notifications/outbox/process` je rocni sprozilec.
 2. Outbox `processing` zapis nima vidne recovery logike za crash med obdelavo. Tak zapis lahko ostane obvisel.
 3. `NotificationOutboxWriter` uporablja `REQUIRES_NEW`. To izolira napako, vendar ni klasicna atomarna transactional-outbox vez z outer poslovno transakcijo; ob kasnejsem rollbacku outer transakcije lahko ostane obvestilo.
-4. Email in Discord providerja sta no-op placeholderja. Ce bi se zaceli ustvarjati taki zapisi, bi jih trenutni processor oznacil kot delivered brez dejanske dostave.
+4. Email in Discord dostava je preverjena samo proti laznima API-jema v testih; posiljanje z resnicnimi kljuci se ni bilo preizkuseno ([notifications.md](notifications.md)).
 5. CSRF model za cookie-auth mutacije zahteva produkcijsko odlocitev in test.
 6. In-memory rate limiter ni primeren kot edina zascita pri multi-instance deploymentu.
 7. Trust-proxy meja za forwarded IP headere ni eksplicitna.
