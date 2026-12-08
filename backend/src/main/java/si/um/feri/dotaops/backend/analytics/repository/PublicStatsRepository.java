@@ -22,6 +22,7 @@ import si.um.feri.dotaops.backend.analytics.domain.PublicStatsQuery;
 import si.um.feri.dotaops.backend.analytics.domain.PublicStatsScope;
 import si.um.feri.dotaops.backend.analytics.domain.PublicTeamStats;
 import si.um.feri.dotaops.backend.analytics.domain.TeamGameFact;
+import si.um.feri.dotaops.backend.tournament.domain.PublicTeamVisibility;
 import si.um.feri.dotaops.backend.tournament.domain.PublicTournamentVisibility;
 
 /**
@@ -349,7 +350,8 @@ public class PublicStatsRepository {
                     coalesce(nullif(btrim(p.display_name), ''), p.nickname) as name,
                     tm.id as team_id,
                     tm.name as team_name,
-                    tm.slug as team_slug,
+                    """ + PublicTeamVisibility.slug("tm") + """
+                   as team_slug,
                     tm.logo_url as team_logo_url,
                     s.games,
                     s.wins,
@@ -446,7 +448,8 @@ public class PublicStatsRepository {
                     tm.id as row_id,
                     tm.name,
                     tm.tag,
-                    tm.slug,
+                    """ + PublicTeamVisibility.slug("tm") + """
+                   as slug,
                     tm.logo_url,
                     s.games,
                     s.wins,
@@ -490,7 +493,8 @@ public class PublicStatsRepository {
         Sql teams = new Sql();
         appendCounted(teams, everything);
         teams.append("""
-                select tm.id, tm.name, tm.tag, tm.slug, tm.logo_url
+                select tm.id, tm.name, tm.tag, """ + PublicTeamVisibility.slug("tm") + """
+                   as slug, tm.logo_url
                 from public.teams tm
                 where tm.id in (select team_id from counted where team_id is not null)
                 order by lower(tm.name) collate "C", tm.name collate "C", tm.id

@@ -2,6 +2,7 @@
 
 import { DetailBackLink, DetailFrame } from "@/components/stats/detail/detail-frame";
 import { DetailGames } from "@/components/stats/detail/detail-games";
+import { DetailTournaments } from "@/components/stats/detail/detail-tournaments";
 import type { DetailInitial } from "@/components/stats/detail/detail-load";
 import {
   DetailSection,
@@ -31,7 +32,7 @@ import {
   recordText,
   type DetailPositionRow
 } from "@/lib/public-detail-model";
-import { playerDetailApiPath, type DetailScope } from "@/lib/public-detail-scope";
+import { hasDetailScope, playerDetailApiPath, type DetailScope } from "@/lib/public-detail-scope";
 import { SMALL_SAMPLE_GAMES, isSmallSample } from "@/lib/public-stats-table";
 
 // HeroIcon's styles live with the analytics page, TeamLogo's with /stats.
@@ -103,10 +104,22 @@ function heroColumns(scope: DetailScope): DetailColumn<PlayerDetailHero>[] {
 function PlayerBody({ detail, scope }: Readonly<{ detail: PlayerDetail; scope: DetailScope }>) {
   const name = detail.player.name ?? "This player";
   const { row } = detail;
+  const tournaments = <DetailTournaments entries={detail.tournaments} kind="player" name={name} scope={scope} />;
 
   if (!row) {
+    // A player on a registered roster has a page before their first imported game (38. Javne strani).
     return (
-      <EmptyState detail="Pick another tournament or patch, or choose All games." title={`${name} has no games in this scope.`} />
+      <>
+        {hasDetailScope(scope) ? (
+          <EmptyState detail="Pick another tournament or patch, or choose All games." title={`${name} has no games in this scope.`} />
+        ) : (
+          <EmptyState
+            detail="Stats show up here once the player's tournament games are imported."
+            title={`${name} has no imported games yet.`}
+          />
+        )}
+        {tournaments}
+      </>
     );
   }
 
@@ -189,6 +202,8 @@ function PlayerBody({ detail, scope }: Readonly<{ detail: PlayerDetail; scope: D
           <EmptyNote>No hero in this scope.</EmptyNote>
         )}
       </DetailSection>
+
+      {tournaments}
     </>
   );
 }

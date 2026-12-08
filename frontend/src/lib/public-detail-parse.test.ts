@@ -162,6 +162,26 @@ describe("mapPlayerDetail", () => {
     assert.equal(detail.noTeamGames, 0);
   });
 
+  it("maps the player's tournaments with a disbanded team as text", () => {
+    const json = playerDetailJson();
+    json.tournaments = [
+      {
+        id: "cccccccc-0000-4000-8000-000000000003",
+        role: "mid",
+        slug: "autumn-cup",
+        status: "finished",
+        team: { id: TEAM_FALCONS, name: "Gone", slug: null },
+        title: "Autumn Cup"
+      }
+    ];
+
+    const [entry] = mapPlayerDetail(json).tournaments;
+    assert.equal(entry?.role, "mid");
+    assert.equal(entry?.seedNumber, null);
+    assert.equal(entry?.team?.name, "Gone");
+    assert.equal(entry?.team?.slug, null);
+  });
+
   it("rejects an answer without a player", () => {
     assert.throws(() => mapPlayerDetail({ player: null }), /player response/);
     assert.throws(() => mapPlayerDetail("x"), /player response/);
@@ -197,6 +217,32 @@ describe("mapTeamDetail", () => {
     json.players = [{ games: 2, inLatestLineup: "yes", player: { name: "X", profileId: PROFILE_AME } }];
 
     assert.equal(mapTeamDetail(json).players[0]?.inLatestLineup, null);
+  });
+
+  it("maps the team's tournaments and leaves out broken entries", () => {
+    const json = teamDetailJson();
+    json.row = null;
+    json.tournaments = [
+      { id: "AAAAAAAA-0000-4000-8000-000000000001", seedNumber: 2, slug: "winter-cup", startsAt: "2026-12-01T18:00:00Z", status: "live", title: "Winter Cup" },
+      { id: "bbbbbbbb-0000-4000-8000-000000000002", title: "  " },
+      { title: "No id" }
+    ];
+
+    const detail = mapTeamDetail(json);
+    assert.equal(detail.row, null);
+    assert.deepEqual(detail.tournaments, [
+      {
+        id: "aaaaaaaa-0000-4000-8000-000000000001",
+        role: null,
+        seedNumber: 2,
+        slug: "winter-cup",
+        startsAt: "2026-12-01T18:00:00Z",
+        status: "live",
+        team: null,
+        title: "Winter Cup"
+      }
+    ]);
+    assert.deepEqual(mapTeamDetail(teamDetailJson()).tournaments, []);
   });
 
   it("rejects an answer without a team", () => {

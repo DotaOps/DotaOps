@@ -18,6 +18,8 @@ import si.um.feri.dotaops.backend.tournament.domain.MatchSlotSourceType;
 import si.um.feri.dotaops.backend.tournament.domain.MatchStatus;
 import si.um.feri.dotaops.backend.tournament.domain.PublicGroupStanding;
 import si.um.feri.dotaops.backend.tournament.domain.PublicManualPlayer;
+import si.um.feri.dotaops.backend.tournament.domain.PublicRosterMember;
+import si.um.feri.dotaops.backend.tournament.domain.PublicTeamVisibility;
 import si.um.feri.dotaops.backend.tournament.domain.PublicTournamentGroup;
 import si.um.feri.dotaops.backend.tournament.domain.PublicTournamentListItem;
 import si.um.feri.dotaops.backend.tournament.domain.PublicTournamentMatch;
@@ -151,7 +153,8 @@ public class PublicTournamentRepository {
                   tm.id,
                   tm.name,
                   tm.tag,
-                  tm.slug,
+                  """ + PublicTeamVisibility.slug("tm") + """
+                   as slug,
                   tm.logo_url,
                   tm.banner_url,
                   tr.seed_number
@@ -166,6 +169,43 @@ public class PublicTournamentRepository {
                 .stream()
                 .map(this::withManualPlayers)
                 .toList();
+    }
+
+    /**
+     * The approved roster snapshots of the tournament's teams, by team, starters first, then by role and name. Only
+     * the public name is read from the profile; a player without an account has its snapshot name and no profile id,
+     * and the captain's note stays internal.
+     */
+    public Map<UUID, List<PublicRosterMember>> findApprovedRosters(UUID tournamentId) {
+        return jdbcTemplate.query(
+                """
+                select
+                  tr.team_id,
+                  p.id as profile_id,
+                  coalesce(
+                    nullif(btrim(p.display_name), ''),
+                    p.nickname,
+                    nullif(btrim(trm.manual_display_name), ''),
+                    trm.manual_nickname) as name,
+                  trm.member_role::text as role,
+                  trm.is_starter
+                from public.tournament_registration_members trm
+                join public.tournament_registrations tr on tr.id = trm.registration_id
+                left join public.profiles p on p.id = trm.profile_id
+                where tr.tournament_id = ?
+                  and tr.status = 'approved'
+                order by tr.team_id, trm.is_starter desc, trm.member_role nulls last, lower(coalesce(p.nickname,
+                  trm.manual_nickname, trm.manual_display_name)), trm.id
+                """,
+                (resultSet, rowNumber) -> new PublicRosterMember(
+                        resultSet.getObject("team_id", UUID.class),
+                        resultSet.getObject("profile_id", UUID.class),
+                        resultSet.getString("name"),
+                        resultSet.getString("role"),
+                        resultSet.getBoolean("is_starter")),
+                tournamentId)
+                .stream()
+                .collect(Collectors.groupingBy(PublicRosterMember::teamId, LinkedHashMap::new, Collectors.toList()));
     }
 
     public List<PublicTournamentGroup> findGroups(UUID tournamentId) {
@@ -242,14 +282,16 @@ public class PublicTournamentRepository {
                   m.team_a_id,
                   ta.name as team_a_name,
                   ta.tag as team_a_tag,
-                  ta.slug as team_a_slug,
+                  """ + PublicTeamVisibility.slug("ta") + """
+                   as team_a_slug,
                   ta.logo_url as team_a_logo_url,
                   ta.banner_url as team_a_banner_url,
                   tra.seed_number as team_a_seed_number,
                   m.team_b_id,
                   tb.name as team_b_name,
                   tb.tag as team_b_tag,
-                  tb.slug as team_b_slug,
+                  """ + PublicTeamVisibility.slug("tb") + """
+                   as team_b_slug,
                   tb.logo_url as team_b_logo_url,
                   tb.banner_url as team_b_banner_url,
                   trb.seed_number as team_b_seed_number,
@@ -258,7 +300,8 @@ public class PublicTournamentRepository {
                   m.winner_team_id,
                   tw.name as winner_team_name,
                   tw.tag as winner_team_tag,
-                  tw.slug as winner_team_slug,
+                  """ + PublicTeamVisibility.slug("tw") + """
+                   as winner_team_slug,
                   tw.logo_url as winner_team_logo_url,
                   tw.banner_url as winner_team_banner_url,
                   trw.seed_number as winner_team_seed_number,
@@ -425,7 +468,8 @@ public class PublicTournamentRepository {
                   tm.id,
                   tm.name,
                   tm.tag,
-                  tm.slug,
+                  """ + PublicTeamVisibility.slug("tm") + """
+                   as slug,
                   tm.logo_url,
                   tm.banner_url,
                   tgt.seed_number
@@ -452,7 +496,8 @@ public class PublicTournamentRepository {
                   ms.team_id,
                   tm.name as team_name,
                   tm.tag as team_tag,
-                  tm.slug as team_slug,
+                  """ + PublicTeamVisibility.slug("tm") + """
+                   as team_slug,
                   tm.logo_url as team_logo_url,
                   tm.banner_url as team_banner_url,
                   ms.seed_number,

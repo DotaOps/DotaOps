@@ -5354,6 +5354,12 @@
             },
             "type" : "array"
           },
+          "tournaments" : {
+            "items" : {
+              "$ref" : "#/components/schemas/PublicTournamentEntry"
+            },
+            "type" : "array"
+          },
           "unassignedGames" : {
             "format" : "int32",
             "type" : "integer"
@@ -5475,6 +5481,24 @@
           "updatedAt" : {
             "format" : "date-time",
             "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "PublicRosterMemberResponse" : {
+        "properties" : {
+          "name" : {
+            "type" : "string"
+          },
+          "profileId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "role" : {
+            "type" : "string"
+          },
+          "starter" : {
+            "type" : "boolean"
           }
         },
         "type" : "object"
@@ -5656,6 +5680,12 @@
           },
           "team" : {
             "$ref" : "#/components/schemas/TeamRef"
+          },
+          "tournaments" : {
+            "items" : {
+              "$ref" : "#/components/schemas/PublicTournamentEntry"
+            },
+            "type" : "array"
           }
         },
         "type" : "object"
@@ -5680,6 +5710,12 @@
           },
           "name" : {
             "type" : "string"
+          },
+          "roster" : {
+            "items" : {
+              "$ref" : "#/components/schemas/PublicRosterMemberResponse"
+            },
+            "type" : "array"
           },
           "seedNumber" : {
             "format" : "int32",
@@ -5768,6 +5804,38 @@
           "wins" : {
             "format" : "int32",
             "type" : "integer"
+          }
+        },
+        "type" : "object"
+      },
+      "PublicTournamentEntry" : {
+        "properties" : {
+          "id" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "role" : {
+            "type" : "string"
+          },
+          "seedNumber" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "slug" : {
+            "type" : "string"
+          },
+          "startsAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "status" : {
+            "type" : "string"
+          },
+          "team" : {
+            "$ref" : "#/components/schemas/TeamRef"
+          },
+          "title" : {
+            "type" : "string"
           }
         },
         "type" : "object"

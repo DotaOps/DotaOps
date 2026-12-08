@@ -66,7 +66,7 @@ export function EmptyNote({ children }: Readonly<{ children: ReactNode }>) {
   return <p className="ui-muted dt-empty-note">{children}</p>;
 }
 
-function NameLink({
+export function NameLink({
   children,
   href,
   icon,
