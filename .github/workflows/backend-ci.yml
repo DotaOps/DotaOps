@@ -15,21 +15,6 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
 
-    services:
-      postgres:
-        image: postgres:16
-        env:
-          POSTGRES_DB: dotaops_ci
-          POSTGRES_USER: postgres
-          POSTGRES_PASSWORD: postgres
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U postgres -d dotaops_ci"
-          --health-interval 10s
-          --health-timeout 5s
-          --health-retries 5
-
     steps:
       - uses: actions/checkout@v4
 
@@ -104,9 +89,28 @@ jobs:
       - name: Install PostgreSQL client
         run: sudo apt-get update && sudo apt-get install --yes postgresql-client
 
+      - name: Start PostgreSQL for integration tests
+        id: postgres
+        run: |
+          export POSTGRES_PASSWORD
+          POSTGRES_PASSWORD="$(openssl rand -hex 32)"
+          echo "::add-mask::$POSTGRES_PASSWORD"
+          printf 'password=%s\n' "$POSTGRES_PASSWORD" >> "$GITHUB_OUTPUT"
+
+          docker run --detach --rm --name dotaops-ci-postgres \
+            --publish 127.0.0.1:5432:5432 \
+            --env POSTGRES_DB=dotaops_ci \
+            --env POSTGRES_USER=postgres \
+            --env POSTGRES_PASSWORD \
+            postgres:16
+          if ! timeout 60s bash -c 'until pg_isready -q -h 127.0.0.1 -p 5432 -U postgres -d dotaops_ci; do sleep 1; done'; then
+            docker logs dotaops-ci-postgres
+            exit 1
+          fi
+
       - name: Bootstrap Supabase-compatible local auth and storage schemas
         env:
-          PGPASSWORD: postgres
+          PGPASSWORD: ${{ steps.postgres.outputs.password }}
         run: |
           psql \
             --host 127.0.0.1 \
@@ -202,7 +206,7 @@ jobs:
         env: &integration-env
           SUPABASE_DB_URL: jdbc:postgresql://127.0.0.1:5432/dotaops_ci
           SUPABASE_DB_USER: postgres
-          SUPABASE_DB_PASSWORD: postgres
+          SUPABASE_DB_PASSWORD: ${{ steps.postgres.outputs.password }}
           SUPABASE_JWT_SECRET: 01234567890123456789012345678901
           SUPABASE_JWT_ISSUER: https://ci.supabase.local/auth/v1
           SUPABASE_JWT_AUDIENCE: authenticated
@@ -239,3 +243,7 @@ jobs:
             backend/target/query-budget-report.json
             backend/target/query-budget-load.json
           if-no-files-found: ignore
+
+      - name: Stop integration database
+        if: always() && steps.postgres.outcome != 'skipped'
+        run: docker rm --force dotaops-ci-postgres >/dev/null 2>&1 || true

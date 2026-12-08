@@ -36,8 +36,8 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return Boolean(value) && typeof value === "object" && !Array.isArray(value);
 }
 
-function text(value: unknown, fallback = "") {
-  return typeof value === "string" ? value : fallback;
+function text(value: unknown) {
+  return typeof value === "string" ? value : "";
 }
 
 function nullableText(value: unknown) {
@@ -75,21 +75,15 @@ function arrayPayload(value: unknown) {
   return [];
 }
 
-function fallbackId(prefix: string) {
-  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
-    return crypto.randomUUID();
-  }
+function mapEvent(value: unknown, index: number): MatchImportEvent {
+  const fallbackId = `import-event-${index}`;
 
-  return `${prefix}-${Math.random().toString(36).slice(2)}`;
-}
-
-function mapEvent(value: unknown): MatchImportEvent {
   if (!isRecord(value)) {
     return {
       createdAt: null,
       errorCode: null,
       eventType: "error",
-      id: fallbackId("import-event"),
+      id: fallbackId,
       message: "Invalid import event response."
     };
   }
@@ -98,7 +92,7 @@ function mapEvent(value: unknown): MatchImportEvent {
     createdAt: nullableText(value.createdAt),
     errorCode: nullableText(value.errorCode),
     eventType: status(value.eventType ?? value.status),
-    id: text(value.id, fallbackId("import-event")),
+    id: nullableText(value.id) ?? fallbackId,
     message: nullableText(value.message)
   };
 }
