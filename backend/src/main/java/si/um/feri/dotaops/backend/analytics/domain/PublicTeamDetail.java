@@ -19,7 +19,8 @@ public record PublicTeamDetail(
         List<Player> players,
         List<Hero> heroes,
         List<Hero> opponentPicks,
-        List<Ban> opponentBans
+        List<Ban> opponentBans,
+        List<PublicTournamentEntry> tournaments
 ) {
 
     /** A player of the team's rows; {@code inLatestLineup} marks the lineup of the team's latest game in scope. */

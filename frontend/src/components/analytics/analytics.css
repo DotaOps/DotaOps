@@ -961,3 +961,28 @@
 .an-hero-mastery-anchor {
   scroll-margin-top: 88px;
 }
+
+/*
+ * Hero Analytics V2: every number shows its sample. A sample under the minimum is marked "too few" in the secondary
+ * colour and its value is dimmed, so it reads as a hint rather than a result.
+ */
+.an-sample.is-few,
+.an-few-label {
+  color: var(--ops-secondary);
+}
+
+.ui-table td.an-few {
+  color: var(--ops-muted-strong);
+}
+
+.an-hero-status {
+  font-size: 0.6875rem;
+}
+
+.an-hero-picker {
+  min-width: 200px;
+}
+
+.an-stat-small {
+  font-size: 1rem;
+}

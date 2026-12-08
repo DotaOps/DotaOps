@@ -73,6 +73,11 @@
   gap: 4px;
 }
 
+/* A connection's status and button stay on one line; a long description wraps beside them. */
+.profile-connection + .ui-row {
+  flex-shrink: 0;
+}
+
 .profile-signout {
   padding-top: 8px;
 }

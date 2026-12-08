@@ -33,17 +33,20 @@ Organizers move a tournament through its lifecycle with `publish`, `start`, `fin
 | Use case | Route | DTO | Frontend consumer |
 | --- | --- | --- | --- |
 | Tournament list | `GET /public/tournaments?search&page&size` | `PageResponse<PublicTournamentListItemResponse>` | `tournament-data.getPublicTournaments` (tournament list, home page, player analytics filter) |
-| Tournament detail | `GET /public/tournaments/{idOrSlug}` | `PublicTournamentOverviewResponse` | `tournament-data.getPublicTournamentPageBySlug` (`/turnirji/[slug]`, which also reads the embedded groups and schedule from it) |
-| Approved teams | `GET /public/tournaments/{id}/teams` | `List<PublicTeamResponse>` | — (also embedded in the detail) |
+| Tournament detail | `GET /public/tournaments/{idOrSlug}` | `PublicTournamentOverviewResponse` | `tournament-data.getPublicTournamentPageBySlug` (`/turnirji/[slug]`, which also reads the embedded groups, schedule and teams with their rosters from it) |
+| Approved teams | `GET /public/tournaments/{id}/teams` | `List<PublicTeamResponse>` with `roster`, the approved roster snapshot | — (also embedded in the detail) |
 | Groups with teams | `GET /public/tournaments/{id}/groups` | `List<PublicTournamentGroupResponse>` | � (the page uses the copy embedded in the detail, #168) |
 | Standings, all groups | `GET /public/tournaments/{id}/standings` | `List<PublicGroupStandingResponse>` | `tournament-group-data.getPublicTournamentStandings` |
 | Standings, one group | `GET /public/tournament-groups/{groupId}/standings` | `List<GroupStandingResponse>` | — |
 | Schedule and results | `GET /public/tournaments/{id}/matches` | `List<PublicTournamentMatchResponse>` | � (the page uses the copy embedded in the detail, #168) |
 | Bracket | `GET /public/tournaments/{id}/bracket?stageName` | `PublicBracketResponse` (rounds of matches with slots; `bracketType` `double_elimination` with a round per `bracketSection` and round number, V54) | `tournament-bracket-data.getPublicTournamentBracket` |
 | Tournament metrics | `GET /public/tournaments/{id}/metrics` | `PublicTournamentMetricsResponse` | — (embedded in the detail) |
+| Tournament analytics | `GET /public/tournaments/{id}/analytics?stage&groupId&teamId&heroId&from&to` | `PublicTournamentAnalytics`: series, coverage, overview, sides, team records, hero meta and stage splits (`docs/public-analytics-api.md` section 22) | `public-tournament-analytics-data.getTournamentAnalytics` (the Analytics tab of `/turnirji/[slug]`) |
 | **One match (series)** | `GET /public/matches/{matchId}` | `PublicMatchDetailResponse`: `match` (the same shape as in the schedule), `tournament` (`id`, `slug`, `title`, `status`), `links` | — (#173 and #177 build on it) |
 | The games of a match | `GET /public/games?seriesId={matchId}` | `PublicGamesListResponse` | `public-games-data` |
 | One game | `GET /public/games/{dotaMatchId}` | `PublicGameDetail` | `public-game-data` (`/stats/matches/[dotaMatchId]`) |
+
+A team's `roster` (38. Javne strani) is its approved registration's snapshot (`tournament_registration_members`), starters first, then by role and name: `profileId` (null for a player without an account), the public `name`, `role` and `starter`. No email, Steam id or captain's note. Match teams carry an empty `roster`. A disbanded team keeps its name but has a `null` `slug` in every public tournament response, so the page does not link it.
 
 The public path of a match is `/public/matches/{matchId}`, with the match id as a UUID. A game keeps its Dota match id (`/public/games/{dotaMatchId}`) because that id is public and stable.
 

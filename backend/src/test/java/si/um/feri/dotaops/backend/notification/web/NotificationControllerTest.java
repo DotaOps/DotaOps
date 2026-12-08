@@ -25,13 +25,16 @@ import si.um.feri.dotaops.backend.auth.domain.AuthenticatedProfile;
 import si.um.feri.dotaops.backend.auth.domain.ProfileRole;
 import si.um.feri.dotaops.backend.auth.repository.AuthenticatedProfileRepository;
 import si.um.feri.dotaops.backend.auth.service.SupabaseJwtTestSupport;
+import si.um.feri.dotaops.backend.common.pagination.PageMeta;
 import si.um.feri.dotaops.backend.notification.domain.NotificationChannel;
 import si.um.feri.dotaops.backend.notification.domain.NotificationStatus;
 import si.um.feri.dotaops.backend.notification.domain.NotificationType;
 import si.um.feri.dotaops.backend.notification.service.NotificationOutboxProcessor;
+import si.um.feri.dotaops.backend.notification.service.NotificationOutboxService;
 import si.um.feri.dotaops.backend.notification.service.NotificationService;
 
 import static org.mockito.ArgumentMatchers.isNull;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -69,11 +72,15 @@ class NotificationControllerTest {
     private NotificationOutboxProcessor notificationOutboxProcessor;
 
     @Autowired
+    private NotificationOutboxService notificationOutboxService;
+
+    @Autowired
     private AuthenticatedProfileRepository authenticatedProfileRepository;
 
     @BeforeEach
     void setUp() {
-        Mockito.reset(notificationService, notificationOutboxProcessor, authenticatedProfileRepository);
+        Mockito.reset(notificationService, notificationOutboxProcessor, notificationOutboxService,
+                authenticatedProfileRepository);
         when(authenticatedProfileRepository.findByAuthUserId(AUTH_USER_ID))
                 .thenReturn(Optional.of(profile(ProfileRole.PLAYER)));
     }
@@ -96,6 +103,62 @@ class NotificationControllerTest {
                 .andExpect(jsonPath("$.data[0].type").value("team_application_approved"))
                 .andExpect(jsonPath("$.data[0].channel").value("in_app"))
                 .andExpect(jsonPath("$.data[0].title").value("Ekipa odobrena"));
+    }
+
+    @Test
+    void theInboxReturnsAPageAndTheUnreadCount() throws Exception {
+        when(notificationService.inbox(1, 10)).thenReturn(new NotificationInboxResponse(
+                List.of(inboxItem()),
+                new PageMeta(1, 10, 11, 2, false, true),
+                3));
+
+        mockMvc.perform(get("/api/me/notifications/inbox")
+                        .param("page", "1")
+                        .param("size", "10")
+                        .header("Authorization", bearerToken()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.items[0].id").value(NOTIFICATION_ID.toString()))
+                .andExpect(jsonPath("$.data.items[0].type").value("team_application_approved"))
+                .andExpect(jsonPath("$.data.items[0].target.tournamentSlug").value("winter-cup"))
+                .andExpect(jsonPath("$.data.items[0].payload").doesNotExist())
+                .andExpect(jsonPath("$.data.items[0].channel").doesNotExist())
+                .andExpect(jsonPath("$.data.page.totalElements").value(11))
+                .andExpect(jsonPath("$.data.page.hasPrevious").value(true))
+                .andExpect(jsonPath("$.data.unreadCount").value(3));
+    }
+
+    @Test
+    void theInboxDefaultsToTheFirstPageOfTwenty() throws Exception {
+        when(notificationService.inbox(0, 20)).thenReturn(new NotificationInboxResponse(
+                List.of(), new PageMeta(0, 20, 0, 0, false, false), 0));
+
+        mockMvc.perform(get("/api/me/notifications/inbox").header("Authorization", bearerToken()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.items").isEmpty())
+                .andExpect(jsonPath("$.data.unreadCount").value(0));
+    }
+
+    @Test
+    void theInboxRejectsAPageOutOfRange() throws Exception {
+        mockMvc.perform(get("/api/me/notifications/inbox").param("page", "-1").header("Authorization", bearerToken()))
+                .andExpect(status().isBadRequest());
+        mockMvc.perform(get("/api/me/notifications/inbox").param("size", "51").header("Authorization", bearerToken()))
+                .andExpect(status().isBadRequest());
+        mockMvc.perform(get("/api/me/notifications/inbox").param("size", "x").header("Authorization", bearerToken()))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void theUnreadCountNeedsASignedInUser() throws Exception {
+        mockMvc.perform(get("/api/me/notifications/unread-count"))
+                .andExpect(status().isUnauthorized());
+        mockMvc.perform(get("/api/me/notifications/inbox"))
+                .andExpect(status().isUnauthorized());
+
+        when(notificationService.unreadCount()).thenReturn(new NotificationUnreadCountResponse(4));
+        mockMvc.perform(get("/api/me/notifications/unread-count").header("Authorization", bearerToken()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.unreadCount").value(4));
     }
 
     @Test
@@ -146,6 +209,33 @@ class NotificationControllerTest {
                 .andExpect(jsonPath("$.data.failedCount").value(1));
     }
 
+    /** #176: only an admin may queue a test notification, and it goes to that admin alone. */
+    @Test
+    void theTestNotificationIsForAdminsOnly() throws Exception {
+        mockMvc.perform(post("/api/admin/notifications/test"))
+                .andExpect(status().isUnauthorized());
+        mockMvc.perform(post("/api/admin/notifications/test")
+                        .header("Authorization", bearerToken()))
+                .andExpect(status().isForbidden());
+
+        verifyNoInteractions(notificationOutboxService);
+    }
+
+    @Test
+    void anAdminQueuesATestNotificationForThemselvesAndSeesItsChannels() throws Exception {
+        when(authenticatedProfileRepository.findByAuthUserId(AUTH_USER_ID))
+                .thenReturn(Optional.of(profile(ProfileRole.ADMIN)));
+        when(notificationOutboxService.createTestNotification(PROFILE_ID))
+                .thenReturn(List.of(NotificationChannel.IN_APP, NotificationChannel.DISCORD));
+
+        mockMvc.perform(post("/api/admin/notifications/test")
+                        .header("Authorization", bearerToken()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.channels.length()").value(2))
+                .andExpect(jsonPath("$.data.channels[0]").value("in_app"))
+                .andExpect(jsonPath("$.data.channels[1]").value("discord"));
+    }
+
     private static String bearerToken() throws Exception {
         return "Bearer " + SupabaseJwtTestSupport.token(AUTH_USER_ID, Instant.now());
     }
@@ -171,6 +261,17 @@ class NotificationControllerTest {
                 NOW.minusMinutes(5));
     }
 
+    private static NotificationInboxItem inboxItem() {
+        return new NotificationInboxItem(
+                NOTIFICATION_ID,
+                NotificationType.TEAM_APPLICATION_APPROVED,
+                "Ekipa odobrena",
+                "Tvoja ekipa je bila odobrena.",
+                null,
+                NOW.minusMinutes(5),
+                new NotificationInboxItem.Target(null, "winter-cup", null));
+    }
+
     @TestConfiguration
     static class NotificationControllerTestConfig {
 
@@ -184,6 +285,12 @@ class NotificationControllerTest {
         @Primary
         NotificationOutboxProcessor notificationOutboxProcessor() {
             return Mockito.mock(NotificationOutboxProcessor.class);
+        }
+
+        @Bean
+        @Primary
+        NotificationOutboxService notificationOutboxService() {
+            return Mockito.mock(NotificationOutboxService.class);
         }
 
         @Bean

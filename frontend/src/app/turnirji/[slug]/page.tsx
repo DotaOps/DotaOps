@@ -63,6 +63,7 @@ async function TournamentContent({ page }: Readonly<{ page: PublicTournamentPage
       initialBracket={bracket}
       initialGroups={groups}
       initialMatches={page.matches}
+      initialTeams={page.teams}
       initialRegistration={registrationResult.status === "fulfilled" ? registrationResult.value : undefined}
       loadErrors={loadErrors}
       referenceTime={tournamentReferenceTime()}

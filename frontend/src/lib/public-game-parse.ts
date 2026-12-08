@@ -503,3 +503,15 @@ export function mapPublicGame(value: unknown): PublicGame {
     winnerSide: side(value.winnerSide)
   };
 }
+
+/* Shared with the series panel's parser (public-series-parse.ts), which reads the same references. */
+export {
+  bool as parseBool,
+  hero as parseHeroRef,
+  isRecord as parseIsRecord,
+  num as parseNum,
+  playerRef as parsePlayerRef,
+  records as parseRecords,
+  team as parseTeamRef,
+  text as parseText
+};

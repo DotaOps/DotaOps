@@ -21,7 +21,6 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 
-import si.um.feri.dotaops.backend.analytics.domain.PublicGameDetail;
 import si.um.feri.dotaops.backend.analytics.domain.PublicGameDetail.Build;
 import si.um.feri.dotaops.backend.analytics.domain.PublicGameDetail.DraftEntry;
 import si.um.feri.dotaops.backend.analytics.domain.PublicGameDetail.Items;
@@ -36,6 +35,7 @@ import si.um.feri.dotaops.backend.analytics.domain.PublicGameDetail.SkillUpgrade
 import si.um.feri.dotaops.backend.analytics.domain.PublicGameDetail.Teamfight;
 import si.um.feri.dotaops.backend.analytics.domain.PublicGameDetail.Timeline;
 import si.um.feri.dotaops.backend.analytics.domain.PublicGameDetail.Vision;
+import si.um.feri.dotaops.backend.analytics.domain.PublicGameDetail;
 import si.um.feri.dotaops.backend.analytics.domain.PublicGameLaning;
 import si.um.feri.dotaops.backend.analytics.domain.PublicGamePage;
 import si.um.feri.dotaops.backend.analytics.domain.PublicGameQuery;
@@ -49,6 +49,7 @@ import si.um.feri.dotaops.backend.analytics.domain.PublicGameRefs.TeamRef;
 import si.um.feri.dotaops.backend.analytics.domain.PublicGameRefs.TournamentRef;
 import si.um.feri.dotaops.backend.analytics.domain.PublicGameSummary;
 import si.um.feri.dotaops.backend.analytics.repository.PublicStatsRepository.Sql;
+import si.um.feri.dotaops.backend.tournament.domain.PublicTeamVisibility;
 
 /**
  * The public games list and game page of the public analytics plan, phase 3 ({@code docs/public-analytics-api.md}
@@ -95,12 +96,14 @@ public class PublicGamesRepository {
               rt.id as radiant_team_id,
               rt.name as radiant_team_name,
               rt.tag as radiant_team_tag,
-              rt.slug as radiant_team_slug,
+              """ + PublicTeamVisibility.slug("rt") + """
+                   as radiant_team_slug,
               rt.logo_url as radiant_team_logo_url,
               dt.id as dire_team_id,
               dt.name as dire_team_name,
               dt.tag as dire_team_tag,
-              dt.slug as dire_team_slug,
+              """ + PublicTeamVisibility.slug("dt") + """
+                   as dire_team_slug,
               dt.logo_url as dire_team_logo_url,
               mg.radiant_score,
               mg.dire_score,
@@ -118,7 +121,7 @@ public class PublicGamesRepository {
             """;
 
     /** A player row's hero ({@code h}) and linked profile ({@code pr}); read by {@link #mapHero} and {@link #mapPlayerRef}. */
-    private static final String HERO_AND_PROFILE_COLUMNS = """
+    static final String HERO_AND_PROFILE_COLUMNS = """
               h.id as hero_id,
               h.dota_hero_id as hero_dota_id,
               coalesce(h.localized_name, h.name) as hero_name,
@@ -809,7 +812,7 @@ public class PublicGamesRepository {
     /**
      * The winner's side of game {@code alias}: the stored side, else the side whose team is the winner, else null.
      */
-    private static String winnerSide(String alias) {
+    static String winnerSide(String alias) {
         return """
                 coalesce(%1$s.winner_side, case
                     when %1$s.winner_team_id is null then null
@@ -859,7 +862,7 @@ public class PublicGamesRepository {
                 resultSet.getString(prefix + "logo_url"));
     }
 
-    private static HeroRef mapHero(ResultSet resultSet) throws SQLException {
+    static HeroRef mapHero(ResultSet resultSet) throws SQLException {
         UUID id = resultSet.getObject("hero_id", UUID.class);
         if (id == null) {
             return null;
@@ -873,7 +876,7 @@ public class PublicGamesRepository {
                 resultSet.getString("hero_image_url"));
     }
 
-    private static PlayerRef mapPlayerRef(ResultSet resultSet) throws SQLException {
+    static PlayerRef mapPlayerRef(ResultSet resultSet) throws SQLException {
         UUID id = resultSet.getObject("profile_id", UUID.class);
         return id == null ? null : new PlayerRef(id, resultSet.getString("player_name"));
     }

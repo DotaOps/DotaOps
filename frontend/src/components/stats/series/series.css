@@ -1,0 +1,57 @@
+/* The series panel (34. Implementiraj Match Analytics V1). Sections, tables and pills come from game.css and ui.css. */
+
+.sr-panel {
+  display: grid;
+  gap: 28px;
+}
+
+.sr-coverage {
+  display: block;
+}
+
+.sr-coverage.is-complete {
+  border-color: rgba(132, 189, 144, 0.42);
+}
+
+.sr-heroes {
+  display: inline-flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 3px;
+  vertical-align: middle;
+}
+
+.sr-hero-games {
+  position: relative;
+  display: inline-flex;
+}
+
+.sr-hero-count {
+  position: absolute;
+  right: -3px;
+  bottom: -4px;
+  min-width: 13px;
+  padding: 0 2px;
+  border-radius: 2px;
+  background: var(--ops-surface);
+  color: var(--ops-text);
+  font-size: 0.625rem;
+  font-variant-numeric: tabular-nums;
+  line-height: 13px;
+  text-align: center;
+}
+
+.sr-side-team {
+  display: block;
+  margin-bottom: 3px;
+  color: var(--ops-muted);
+  font-size: 0.75rem;
+}
+
+.sr-incomplete {
+  font-size: 0.75rem;
+}
+
+.sr-empty {
+  margin: 0;
+}

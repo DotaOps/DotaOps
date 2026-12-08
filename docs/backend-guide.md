@@ -74,6 +74,7 @@ Uporabi [backend-demo-seed.md](backend-demo-seed.md), ker vsebuje:
 - Za backend testne ukaze poglej `Testi` odsek v specializiranem dokumentu.
 - Za splosni testni pregled poglej [project-current-state-overview.md](project-current-state-overview.md), odsek `Testi in kakovost`.
 - Za SonarQube in CI quality gate poglej [sonarqube.md](sonarqube.md).
+- Za security, concurrency in recovery teste ter to, kaj backend CI blokira, poglej [backend-reliability-tests.md](backend-reliability-tests.md).
 
 ## Backend domene in glavni viri
 

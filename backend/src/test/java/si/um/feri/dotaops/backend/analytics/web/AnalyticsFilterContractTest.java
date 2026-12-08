@@ -67,6 +67,7 @@ class AnalyticsFilterContractTest {
             Map.entry("/api/me/analytics/snapshot", PLAYER_AUTH),
             Map.entry("/api/me/analytics/form", PLAYER_AUTH),
             Map.entry("/api/me/analytics/heroes/" + ID + "/mastery", PLAYER_AUTH),
+            Map.entry("/api/me/analytics/heroes/v2", PLAYER_AUTH),
             Map.entry("/api/teams/" + ID + "/analytics", PLAYER_AUTH),
             Map.entry("/api/analytics/compare/teams?teamAId=" + ID + "&teamBId=" + OTHER_ID, PLAYER_AUTH),
             Map.entry("/api/analytics/compare/players?profileAId=" + ID + "&profileBId=" + OTHER_ID, PLAYER_AUTH),
@@ -145,7 +146,8 @@ class AnalyticsFilterContractTest {
 
     @Test
     void personalAnalyticsRefuseAnotherProfileWithoutData() throws Exception {
-        for (String route : List.of("/api/me/analytics/snapshot", "/api/me/analytics/form", "/api/me/analytics")) {
+        for (String route : List.of("/api/me/analytics/snapshot", "/api/me/analytics/form", "/api/me/analytics",
+                "/api/me/analytics/heroes/v2")) {
             MockHttpServletResponse response = perform(route + "?profileId=" + UUID.randomUUID(), PLAYER_AUTH);
             JsonNode body = JSON.readTree(response.getContentAsString());
 

@@ -1,0 +1,114 @@
+/* Insight feed (docs/insights.md). */
+
+.ins-population {
+  margin: 0 0 12px;
+}
+
+.ins-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ins-card {
+  gap: 12px;
+  padding: 18px 20px;
+  border-left: 3px solid var(--ops-secondary);
+}
+
+.ins-card[data-level="HIGH"] {
+  border-left-color: var(--ops-green);
+}
+
+.ins-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.ins-statement {
+  margin: 0;
+  color: var(--ops-text);
+  font-size: 0.9375rem;
+  line-height: 1.5;
+}
+
+.ins-evidence {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 8px 16px;
+  margin: 0;
+}
+
+.ins-evidence dt {
+  color: var(--ops-muted);
+  font-size: 0.75rem;
+}
+
+.ins-evidence dd {
+  margin: 2px 0 0;
+  color: var(--ops-text);
+}
+
+.ins-baseline {
+  margin: 0;
+  font-size: 0.8125rem;
+}
+
+.ins-details summary {
+  width: fit-content;
+  color: var(--ops-muted);
+  font-size: 0.8125rem;
+  cursor: pointer;
+}
+
+.ins-details summary:hover {
+  color: var(--ops-text);
+}
+
+.ins-details[open] summary {
+  margin-bottom: 8px;
+}
+
+.ins-facts,
+.ins-withheld ul,
+.ins-skipped ul {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding-left: 18px;
+  color: var(--ops-muted);
+  font-size: 0.8125rem;
+  line-height: 1.5;
+}
+
+.ins-link {
+  width: fit-content;
+  font-size: 0.8125rem;
+}
+
+.ins-skipped {
+  display: grid;
+  gap: 6px;
+  margin-top: 16px;
+}
+
+.ins-withheld {
+  margin-top: 16px;
+}
+
+.ins-method {
+  margin: 16px 0 0;
+  color: var(--ops-muted);
+  font-size: 0.75rem;
+}
+
+@media (max-width: 720px) {
+  .ins-list {
+    grid-template-columns: 1fr;
+  }
+}

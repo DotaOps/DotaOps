@@ -149,6 +149,31 @@ class NotificationOutboxIntegrationTest extends PostgresIntegrationTestSupport {
         assertThat(rowsForRecipientWithStatus("delivered")).isOne();
     }
 
+    /**
+     * #176: a run that is close to the end of its lease gives back the rows it did not reach. Such a row is due at
+     * once and has used no attempt, and only the claim that holds it can give it back.
+     */
+    @Test
+    void aReleasedClaimGoesBackToTheQueueWithoutCountingAnAttempt() {
+        UUID id = asBackend(() -> writer.enqueue(command("release", NotificationChannel.IN_APP))).orElseThrow().id();
+        UUID token = claimMine(id);
+
+        assertThat(repository.releaseClaim(id, UUID.randomUUID())).as("another claim's token").isFalse();
+        assertThat(statusOf(id)).isEqualTo("processing");
+        assertThat(repository.releaseClaim(id, token)).isTrue();
+
+        assertThat(statusOf(id)).isEqualTo("queued");
+        assertThat(jdbcTemplate.queryForObject(
+                "select attempt_count from public.notification_outbox where id = ?", Integer.class, id)).isZero();
+        assertThat(repository.releaseClaim(id, token)).as("a claim is released once").isFalse();
+        assertThat(repository.completeClaim(id, token)).as("a released claim cannot finish the row").isFalse();
+
+        UUID secondToken = claimMine(id);
+        assertThat(secondToken).isNotEqualTo(token);
+        assertThat(repository.completeClaim(id, secondToken)).isTrue();
+        assertThat(statusOf(id)).isEqualTo("delivered");
+    }
+
     @Test
     void aLiveClaimIsNotTakenByAnotherWorker() {
         UUID id = asBackend(() -> writer.enqueue(command("live-lease", NotificationChannel.IN_APP))).orElseThrow().id();

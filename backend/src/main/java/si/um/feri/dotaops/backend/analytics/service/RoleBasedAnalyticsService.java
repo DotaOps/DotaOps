@@ -1016,7 +1016,7 @@ public class RoleBasedAnalyticsService {
                 .filter(candidate -> candidate.delta().compareTo(HERO_KDA_THRESHOLD) >= 0)
                 .max(Comparator.comparing(HeroInsightCandidate::delta))
                 .ifPresent(candidate -> insights.add(new PlayerInsightResponse(
-                        "You perform better with " + heroName(candidate.hero()),
+                        "Higher KDA on " + heroName(candidate.hero()),
                         "Your average KDA on " + heroName(candidate.hero()) + " is "
                                 + formatDecimal(candidate.hero().avgKda()) + ", above your filtered average of "
                                 + formatDecimal(playerAverageKda.get()) + ".",

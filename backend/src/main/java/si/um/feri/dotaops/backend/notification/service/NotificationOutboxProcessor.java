@@ -1,5 +1,8 @@
 package si.um.feri.dotaops.backend.notification.service;
 
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.EnumMap;
@@ -8,6 +11,7 @@ import java.util.Map;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import si.um.feri.dotaops.backend.config.properties.NotificationWorkerProperties;
@@ -20,6 +24,10 @@ import si.um.feri.dotaops.backend.notification.web.NotificationOutboxProcessResp
 /**
  * Delivers due outbox rows (#156). Each row is claimed first, and only the current claim may finish it, so two workers
  * never deliver the same row, and a worker that dies leaves its rows to be reclaimed when the lease ends.
+ *
+ * <p>Email and Discord deliveries are network calls (#176), so a batch can outlast its lease. A run therefore stops
+ * sending once three quarters of the lease are gone and puts the rows it did not reach back in the queue, before
+ * another worker could reclaim them and send them a second time.
  */
 @Service
 public class NotificationOutboxProcessor {
@@ -29,14 +37,26 @@ public class NotificationOutboxProcessor {
     private final NotificationOutboxRepository notificationOutboxRepository;
     private final Map<NotificationChannel, NotificationDeliveryProvider> providers;
     private final NotificationWorkerProperties properties;
+    private final Clock clock;
 
+    @Autowired
     public NotificationOutboxProcessor(
             NotificationOutboxRepository notificationOutboxRepository,
             List<NotificationDeliveryProvider> providers,
             NotificationWorkerProperties properties
     ) {
+        this(notificationOutboxRepository, providers, properties, Clock.systemUTC());
+    }
+
+    NotificationOutboxProcessor(
+            NotificationOutboxRepository notificationOutboxRepository,
+            List<NotificationDeliveryProvider> providers,
+            NotificationWorkerProperties properties,
+            Clock clock
+    ) {
         this.notificationOutboxRepository = notificationOutboxRepository;
         this.properties = properties;
+        this.clock = clock;
         this.providers = new EnumMap<>(NotificationChannel.class);
         for (NotificationDeliveryProvider provider : providers) {
             this.providers.put(provider.channel(), provider);
@@ -48,21 +68,27 @@ public class NotificationOutboxProcessor {
     }
 
     public NotificationOutboxProcessResponse processQueued(int limit) {
+        Instant stopSendingAt = clock.instant().plus(properties.lease().multipliedBy(3).dividedBy(4));
         List<ClaimedNotification> claims = notificationOutboxRepository.claimDue(
                 Math.max(1, Math.min(limit, properties.batchSize())),
                 properties.lease());
 
         int delivered = 0;
         int failed = 0;
-        for (ClaimedNotification claim : claims) {
-            if (deliver(claim)) {
+        int deferred = 0;
+        for (int index = 0; index < claims.size(); index++) {
+            if (!clock.instant().isBefore(stopSendingAt)) {
+                deferred = release(claims.subList(index, claims.size()));
+                break;
+            }
+            if (deliver(claims.get(index))) {
                 delivered++;
             } else {
                 failed++;
             }
         }
 
-        return new NotificationOutboxProcessResponse(claims.size(), delivered, failed);
+        return new NotificationOutboxProcessResponse(claims.size(), delivered, failed, deferred);
     }
 
     private boolean deliver(ClaimedNotification claim) {
@@ -81,24 +107,54 @@ public class NotificationOutboxProcessor {
         return true;
     }
 
+    private int release(List<ClaimedNotification> unreached) {
+        LOGGER.warn("The notification run is close to the end of its lease; {} claimed rows go back to the queue.",
+                unreached.size());
+        for (ClaimedNotification claim : unreached) {
+            try {
+                notificationOutboxRepository.releaseClaim(claim.notification().id(), claim.claimToken());
+            } catch (RuntimeException exception) {
+                // The lease runs out and another poll reclaims the row.
+                LOGGER.warn("Notification {} could not be put back in the queue.", claim.notification().id(),
+                        exception);
+            }
+        }
+        return unreached.size();
+    }
+
     private void recordFailure(ClaimedNotification claim, RuntimeException exception) {
         NotificationOutbox notification = claim.notification();
-        boolean permanent = exception instanceof NotificationDeliveryException delivery && delivery.permanent();
+        NotificationDeliveryException delivery =
+                exception instanceof NotificationDeliveryException known ? known : null;
+        boolean permanent = delivery != null && delivery.permanent();
         int attemptsSoFar = notification.attemptCount() + 1;
-        LOGGER.warn("Notification {} delivery failed (attempt {}, {}): {}", notification.id(), attemptsSoFar,
-                permanent ? "permanent" : "will retry", safeError(exception));
+        String error = safeError(exception);
+        if (delivery == null) {
+            LOGGER.warn("Notification {} delivery failed unexpectedly (attempt {}, will retry).", notification.id(),
+                    attemptsSoFar, exception);
+        } else {
+            LOGGER.warn("Notification {} delivery failed (attempt {}, {}): {}", notification.id(), attemptsSoFar,
+                    permanent ? "permanent" : "will retry", error);
+        }
         try {
             notificationOutboxRepository.failClaim(
                     notification.id(),
                     claim.claimToken(),
-                    safeError(exception),
+                    error,
                     permanent,
-                    now().plus(properties.retryDelay(attemptsSoFar)),
+                    OffsetDateTime.ofInstant(clock.instant(), ZoneOffset.UTC).plus(retryDelay(delivery, attemptsSoFar)),
                     properties.maxAttempts());
         } catch (RuntimeException repositoryException) {
             // The lease runs out and another poll retries the row.
             LOGGER.warn("Notification {} failure could not be recorded.", notification.id(), repositoryException);
         }
+    }
+
+    /** The backoff for this attempt, or the provider's own wait when that is longer (a rate limit). */
+    private Duration retryDelay(NotificationDeliveryException delivery, int attemptsSoFar) {
+        Duration backoff = properties.retryDelay(attemptsSoFar);
+        Duration asked = delivery == null ? null : delivery.retryAfter();
+        return asked != null && asked.compareTo(backoff) > 0 ? asked : backoff;
     }
 
     private NotificationDeliveryProvider providerFor(NotificationOutbox notification) {
@@ -110,16 +166,15 @@ public class NotificationOutboxProcessor {
         return provider;
     }
 
+    /**
+     * What goes into {@code last_error}: a delivery failure's own message, which the providers write themselves. Any
+     * other exception is recorded by its type only, because its message may quote an address or a provider's answer.
+     */
     private String safeError(RuntimeException exception) {
-        String message = exception.getMessage();
-        if (message == null || message.isBlank()) {
-            return exception.getClass().getSimpleName();
+        if (exception instanceof NotificationDeliveryException) {
+            return exception.getMessage();
         }
 
-        return message;
-    }
-
-    private OffsetDateTime now() {
-        return OffsetDateTime.now(ZoneOffset.UTC);
+        return "Unexpected delivery error (" + exception.getClass().getSimpleName() + ").";
     }
 }

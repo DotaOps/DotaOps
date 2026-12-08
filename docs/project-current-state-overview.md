@@ -164,6 +164,7 @@ Service razredi ponovno preverjajo lastnistvo in pravice. To je pomembno, ker so
 | Hero sync | `HeroSyncController` | `HeroSyncService` | `heroes` |
 | Dashboard | `DashboardController` | `DashboardService` | profili, ekipe, invitations, registrations, turnirji, match games, imports |
 | Analitika | `PublicAnalyticsController`, `AdminAnalyticsController`, `MeAnalyticsController`, `OrganizerAnalyticsController` | `AnalyticsQueryService`, `AnalyticsRefreshService`, `RoleBasedAnalyticsService` | normalizirane match tabele, analytics view-i in materialized view-i |
+| Insight feed | `InsightController` | `InsightFeedService`, pravila v `analytics/insight` ([insights.md](insights.md)) | iste igre kot osebna, Team, Tournament in Series analitika; nic ni shranjeno |
 | Audit | `AdminAuditLogController` | `AdminAuditLogService` | `audit_log` |
 | Obvestila | `NotificationController`, `AdminNotificationOutboxController` | `NotificationService`, `NotificationOutboxProcessor` | `notification_outbox` |
 
@@ -219,7 +220,7 @@ Obstajajo tudi starejsi ali delno prekrivajoci adapterji: `data.ts`, `organizer-
 - organizer generiranje bracketa;
 - organizer upravljanje urnika in rezultatov;
 - organizer OpenDota match import;
-- analitika;
+- analitika, z insight feedom z zaupanjem (zavihek Insights, Team Analytics, zavihek Analytics turnirja, stran serije);
 - ekipe, rosterji, manual players in invitations;
 - profil, avatar upload in Steam link;
 - admin audit pregled.
@@ -408,7 +409,7 @@ Hero sync je locen admin tok prek `POST /api/admin/heroes/sync`. `HeroSyncServic
 
 ### Notification outbox
 
-Outbox je trajen DB zapis. Trenutni dogodki so submission, approval, rejection in match schedule. `IN_APP` provider je implementiran kot obstoj vrstice. Email in Discord providerja sta placeholderja. Obdelava queued zapisov se trenutno rocno sprozi prek admin endpointa.
+Outbox je trajen DB zapis. Trenutni dogodki so submission, approval, rejection in match schedule. `IN_APP` provider je implementiran kot obstoj vrstice. Email (Resend HTTP API) in Discord (direktna sporocila bota povezanim racunom) sta implementirana in privzeto izklopljena; glej [notifications.md](notifications.md). Queued zapise obdeluje `NotificationOutboxWorker`; admin endpoint ostaja rocni sprozilec.
 
 ## 8. Backend <-> frontend povezave
 
@@ -446,6 +447,7 @@ Outbox je trajen DB zapis. Trenutni dogodki so submission, approval, rejection i
 | Skupine | javni group teams in standings |
 | Tekme | `GET /api/matches/{id}`, `GET /api/tournaments/{id}/matches` |
 | Analitika | `GET /api/public/analytics/players`, `/teams`, `/heroes`, `/tournaments`, `/tournaments/{id}` |
+| Insighti | `GET /api/public/tournaments/{id}/insights`, `GET /api/public/matches/{id}/insights` |
 
 ### Prijavljen uporabnik
 
@@ -456,9 +458,9 @@ Outbox je trajen DB zapis. Trenutni dogodki so submission, approval, rejection i
 | Ekipe | create/update/image endpointi, signed logo/banner upload-url + confirm endpointi, roster write endpointi, invitations, join requests, `/api/me/team`, `POST /api/teams/{teamId}/transfer-ownership` |
 | Prijave | `POST /api/tournaments/{id}/registrations`, check-in, team registration pregled |
 | Import pregled | `GET /api/match-imports/{id}`, `/by-match/{id}`, `/{id}/events` |
-| Obvestila | `GET /api/me/notifications`, mark-read, read-all |
+| Obvestila | `GET /api/me/notifications/inbox` (strani, unread count), `GET /api/me/notifications/unread-count`, mark-read, read-all; stran `/obvestila` ([notifications.md](notifications.md)) |
 | Dashboard | `GET /api/me/dashboard` |
-| Zascitena player analitika | `GET /api/me/analytics`, `GET /api/me/team/analytics` |
+| Zascitena player analitika | `GET /api/me/analytics`, `GET /api/me/team/analytics`, insight feed `GET /api/me/analytics/insights/v2` in `GET /api/teams/{teamId}/insights` |
 
 ### Organizer in admin
 
@@ -536,6 +538,8 @@ Najpomembnejsi regresijski testi za prihodnje spremembe:
 - `MatchImportRepositoryIntegrationTest`;
 - `ApiFlowIntegrationTest`;
 - service testi za registrations, bracket, advancement, team roster in join requests.
+
+Security, concurrency in recovery teste ter to, kar backend CI blokira (preskoceni testi, dodatni krogi race testov, Flyway validacija, Supabase Storage v CI), opisuje [backend-reliability-tests.md](backend-reliability-tests.md).
 
 ### Frontend testi
 
@@ -737,7 +741,6 @@ Trenutno iz repozitorija ni razvidno, da bi bilo dokoncanje naslednjih delov imp
 - frontend in-app notification UI in adapter;
 - frontend klic backend Steam logout endpointa;
 - frontend rocni OpenDota profile sync;
-- dejanski email in Discord transport;
 - samodejni scheduler ali worker za outbox;
 - trajen queue za asinhroni profile bootstrap in analytics refresh;
 - frontend unit/component/E2E testi;
@@ -755,7 +758,7 @@ Trenutno iz repozitorija ni razvidno, da bi bilo dokoncanje naslednjih delov imp
 1. Outbox nima samodejnega workerja. `POST /api/admin/notifications/outbox/process` je rocni sprozilec.
 2. Outbox `processing` zapis nima vidne recovery logike za crash med obdelavo. Tak zapis lahko ostane obvisel.
 3. `NotificationOutboxWriter` uporablja `REQUIRES_NEW`. To izolira napako, vendar ni klasicna atomarna transactional-outbox vez z outer poslovno transakcijo; ob kasnejsem rollbacku outer transakcije lahko ostane obvestilo.
-4. Email in Discord providerja sta no-op placeholderja. Ce bi se zaceli ustvarjati taki zapisi, bi jih trenutni processor oznacil kot delivered brez dejanske dostave.
+4. Email in Discord dostava je preverjena samo proti laznima API-jema v testih; posiljanje z resnicnimi kljuci se ni bilo preizkuseno ([notifications.md](notifications.md)).
 5. CSRF model za cookie-auth mutacije zahteva produkcijsko odlocitev in test.
 6. In-memory rate limiter ni primeren kot edina zascita pri multi-instance deploymentu.
 7. Trust-proxy meja za forwarded IP headere ni eksplicitna.
