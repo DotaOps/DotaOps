@@ -42,7 +42,7 @@ export async function generateMetadata({ params }: SeriesRouteProps): Promise<Me
  * A public series (34. Implementiraj Match Analytics V1), no login needed. A series that is missing or not public is a
  * 404 (the API does not tell them apart); any other failure is loaded again in the browser, which shows the error.
  */
-export default async function SeriesRoute({ params }: SeriesRouteProps) {
+export default async function SeriesRoute({ params }: Readonly<SeriesRouteProps>) {
   const { matchId } = await params;
   const loaded = await loadSeries(matchId);
 

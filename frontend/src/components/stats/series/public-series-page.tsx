@@ -55,6 +55,21 @@ function SeriesTeamBlock({
   );
 }
 
+/** The tournament's title, a link to its page when it has a slug. */
+function TournamentEyebrow({ tournament }: Readonly<{ tournament: PublicSeries["tournament"] }>) {
+  if (!tournament?.title) {
+    return <span>Public series</span>;
+  }
+  if (!tournament.slug) {
+    return <span>{tournament.title}</span>;
+  }
+  return (
+    <Link className="gm-eyebrow-link" href={`/turnirji/${encodeURIComponent(tournament.slug)}`}>
+      {tournament.title}
+    </Link>
+  );
+}
+
 /** Tournament, round, both teams and the series score as the tournament records it. */
 export function SeriesHeader({ data }: Readonly<{ data: PublicSeries }>) {
   const { series, tournament } = data;
@@ -70,17 +85,7 @@ export function SeriesHeader({ data }: Readonly<{ data: PublicSeries }>) {
     <header className="gm-header">
       <div className="gm-header-top">
         <p className="gm-eyebrow">
-          {tournament?.title ? (
-            tournament.slug ? (
-              <Link className="gm-eyebrow-link" href={`/turnirji/${encodeURIComponent(tournament.slug)}`}>
-                {tournament.title}
-              </Link>
-            ) : (
-              <span>{tournament.title}</span>
-            )
-          ) : (
-            <span>Public series</span>
-          )}
+          <TournamentEyebrow tournament={tournament} />
           {round ? <span>{round}</span> : null}
         </p>
         <h1 className="ui-page-title gm-title">

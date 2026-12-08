@@ -152,6 +152,14 @@ function HeroPicker({
   );
 }
 
+function pendingImportsText(count: number) {
+  if (count <= 0) {
+    return null;
+  }
+  const subject = count === 1 ? "import is" : "imports are";
+  return `${count} ${subject} still running; their games appear when they finish.`;
+}
+
 function CoverageNotes({ analytics }: Readonly<{ analytics: HeroAnalytics }>) {
   const { coverage } = analytics;
   const unknown = unknownHeroesText(analytics.unknownHeroes);
@@ -159,9 +167,7 @@ function CoverageNotes({ analytics }: Readonly<{ analytics: HeroAnalytics }>) {
     coverage.unknownOutcomeGames > 0 ? `${coverage.unknownOutcomeGames} without a result` : null,
     coverage.missingPlayedAtGames > 0 ? `${coverage.missingPlayedAtGames} without a played time` : null
   ].filter(Boolean);
-  const imports = coverage.pendingImports > 0
-    ? `${coverage.pendingImports} ${coverage.pendingImports === 1 ? "import is" : "imports are"} still running; their games appear when they finish.`
-    : null;
+  const imports = pendingImportsText(coverage.pendingImports);
 
   if (!unknown && skipped.length === 0 && !imports) {
     return null;
@@ -200,6 +206,8 @@ export function HeroesTab({
   const detailRef = useRef<HTMLDivElement | null>(null);
   const scrolledTo = useRef<string | null>(null);
   const tableLoaded = analytics !== null;
+  const games = analytics?.coverage.games ?? 0;
+  const gamesLabel = games === 1 ? "1 game" : `${games} games`;
 
   // A picked hero scrolls to its detail, once per pick. It waits for the table above, which moves it down.
   useEffect(() => {
@@ -247,8 +255,8 @@ export function HeroesTab({
       <Section
         action={<HeroPicker catalog={catalog} onSelectHero={onSelectHero} selectedHeroId={selectedHeroId} />}
         description={
-          analytics && analytics.coverage.games > 0
-            ? `${analytics.coverage.games} ${analytics.coverage.games === 1 ? "game" : "games"} in these filters, tournament games and your own imports. Pick a hero to see how you play it.`
+          games > 0
+            ? `${gamesLabel} in these filters, tournament games and your own imports. Pick a hero to see how you play it.`
             : "Your tournament games and your own imports. Pick a hero to see how you play it."
         }
         title="Heroes"

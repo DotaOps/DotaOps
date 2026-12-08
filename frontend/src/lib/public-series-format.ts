@@ -28,7 +28,7 @@ export function seriesRoundLabel(series: SeriesInfo) {
   const stage = series.stageName && series.stageName.toLowerCase() !== "main" ? humanize(series.stageName) : null;
   const round = series.roundName ?? (series.roundNumber !== null ? `Round ${series.roundNumber}` : null);
   // "Playoffs, day 4" already names its stage.
-  const repeated = stage !== null && round !== null && round.toLowerCase().includes(stage.toLowerCase());
+  const repeated = stage !== null && round?.toLowerCase().includes(stage.toLowerCase()) === true;
   return [repeated ? null : stage, round].filter(Boolean).join(" · ") || null;
 }
 
@@ -70,11 +70,19 @@ export function coverageLabel(coverage: SeriesCoverage) {
   return gamesImported >= played ? `All ${played} ${noun} imported` : `${gamesImported} of ${played} ${noun} imported`;
 }
 
+/** "1 import pending", "2 imports failed", or `null` for none. */
+function importCount(count: number, state: string) {
+  if (count <= 0) {
+    return null;
+  }
+  return `${count} ${count === 1 ? "import" : "imports"} ${state}`;
+}
+
 /** The games that are not in the numbers yet, for example "1 import pending · 1 import failed". */
 export function coverageGaps(coverage: SeriesCoverage) {
   const parts = [
-    coverage.gamesPending > 0 ? `${coverage.gamesPending} import${coverage.gamesPending === 1 ? "" : "s"} pending` : null,
-    coverage.gamesFailed > 0 ? `${coverage.gamesFailed} import${coverage.gamesFailed === 1 ? "" : "s"} failed` : null,
+    importCount(coverage.gamesPending, "pending"),
+    importCount(coverage.gamesFailed, "failed"),
     coverage.gamesNotImported > 0 ? `${coverage.gamesNotImported} not imported` : null
   ].filter((part): part is string => part !== null);
 
@@ -124,8 +132,7 @@ export function winLossLabel(wins: number, games: number) {
 
 /** The page title: "Team A vs Team B · Final · DotaOps". */
 export function seriesPageTitle(data: Pick<PublicSeries, "series">) {
-  const round = seriesRoundLabel(data.series);
-  return `${seriesMatchup(data.series)}${round ? ` · ${round}` : ""} · DotaOps`;
+  return [seriesMatchup(data.series), seriesRoundLabel(data.series), "DotaOps"].filter(Boolean).join(" · ");
 }
 
 /** The page description for link previews: tournament, best-of, score and coverage. */

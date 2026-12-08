@@ -697,11 +697,16 @@ a.td-bteam:focus-visible {
   min-width: 0;
 }
 
+/* A fieldset: without its default border, padding and min-content width. */
 .td-an-filters {
   display: flex;
   flex-wrap: wrap;
   align-items: flex-end;
   gap: 12px 16px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
 }
 
 .td-an-filters .ui-field {
@@ -725,7 +730,9 @@ a.td-bteam:focus-visible {
   opacity: 0.6;
 }
 
+/* An <output>, which is inline by default. */
 .td-an-coverage {
+  display: block;
   margin: 0;
   padding: 12px 16px;
   border: 1px solid var(--ops-line-soft);

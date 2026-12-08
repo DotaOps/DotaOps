@@ -68,9 +68,9 @@ export function NotificationInbox() {
         setUnreadCount(loaded.unreadCount);
         setIsLoading(false);
       })
-      .catch((caught: unknown) => {
+      .catch((error_: unknown) => {
         if (!controller.signal.aborted) {
-          setLoadError(errorMessage(caught, "Notifications could not be loaded."));
+          setLoadError(errorMessage(error_, "Notifications could not be loaded."));
           setIsLoading(false);
         }
       });
@@ -100,8 +100,8 @@ export function NotificationInbox() {
         unreadCount
       });
       setUnreadCount(unreadCount);
-    } catch (caught) {
-      setActionError(errorMessage(caught, "The notification could not be marked read. Try again."));
+    } catch (error_) {
+      setActionError(errorMessage(error_, "The notification could not be marked read. Try again."));
     } finally {
       setBusyId(null);
     }
@@ -115,8 +115,8 @@ export function NotificationInbox() {
       await markAllNotificationsRead();
       setUnreadCount(0);
       setReloadToken((value) => value + 1);
-    } catch (caught) {
-      setActionError(errorMessage(caught, "The notifications could not be marked read. Try again."));
+    } catch (error_) {
+      setActionError(errorMessage(error_, "The notifications could not be marked read. Try again."));
     } finally {
       setIsMarkingAll(false);
     }
@@ -158,7 +158,7 @@ export function NotificationInbox() {
 
       {!inbox && isLoading ? <InboxSkeleton /> : null}
 
-      {inbox && inbox.items.length === 0 && !loadError ? (
+      {inbox?.items.length === 0 && !loadError ? (
         <EmptyState
           detail="Notifications about your team applications and scheduled matches will appear here."
           title="No notifications yet"

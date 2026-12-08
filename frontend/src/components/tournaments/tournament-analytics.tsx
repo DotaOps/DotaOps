@@ -86,12 +86,20 @@ function Tile({ detail, label, value }: Readonly<{ detail?: React.ReactNode; lab
   );
 }
 
+/** The game's page, or its series' page when the game has no Dota match id. */
+function gameHref(game: TournamentGameRef) {
+  if (game.dotaMatchId) {
+    return publicGamePath(game.dotaMatchId);
+  }
+  return game.matchId ? publicSeriesPath(game.matchId) : null;
+}
+
 function GameLink({ game }: Readonly<{ game: TournamentGameRef | null }>) {
   if (!game) {
     return <>—</>;
   }
   const label = `${game.radiantTeam?.name ?? "Radiant"} vs ${game.direTeam?.name ?? "Dire"}`;
-  const href = game.dotaMatchId ? publicGamePath(game.dotaMatchId) : game.matchId ? publicSeriesPath(game.matchId) : null;
+  const href = gameHref(game);
 
   return href ? (
     <Link className="td-team-link" href={href} prefetch={false}>{label}</Link>
@@ -113,7 +121,7 @@ function Filters({
   const scopes = options ? scopeOptions(options.stages, options.groups) : [];
 
   return (
-    <div aria-label="Analytics filters" className="td-an-filters" role="group">
+    <fieldset aria-label="Analytics filters" className="td-an-filters">
       {scopes.length > 0 ? (
         <label className="ui-field">
           <span>Stage</span>
@@ -156,7 +164,7 @@ function Filters({
           Clear filters
         </button>
       ) : null}
-    </div>
+    </fieldset>
   );
 }
 
@@ -165,7 +173,7 @@ function CoverageNote({ data, heroFiltered }: Readonly<{ data: TournamentAnalyti
   const missing = coverageMissing(coverage);
 
   return (
-    <p className={classNames("td-an-coverage", coverage.partial && "is-partial")} role={coverage.partial ? "status" : undefined}>
+    <output className={classNames("td-an-coverage", coverage.partial && "is-partial")}>
       <strong>{coverageSummary(coverage)}</strong>
       {coverage.gamesPlayed > 0 ? ` (${formatRatePct(coverage.importedPercent)})` : null}
       {missing ? `: ${missing}.` : "."}{" "}
@@ -174,7 +182,7 @@ function CoverageNote({ data, heroFiltered }: Readonly<{ data: TournamentAnalyti
         ? `${coverage.gamesWithDraft} of ${coverage.gamesImported} imported games have a draft, so bans count only those.`
         : null}
       {heroFiltered ? " With a hero picked, only imported games where it was picked count." : null}
-    </p>
+    </output>
   );
 }
 
@@ -398,24 +406,45 @@ export function TournamentAnalyticsView({ tournamentId }: Readonly<{ tournamentI
       ) : null}
 
       {data ? (
-        <div className={classNames("td-an-body", loading && "is-busy")}>
-          <CoverageNote data={data} heroFiltered={filters.heroId !== null} />
-          {data.series.total === 0 && data.coverage.gamesPlayed === 0 ? (
-            <EmptyState
-              detail={hasTournamentAnalyticsFilters(filters) ? "Change or clear the filters." : "Analytics show up once the tournament's series are played."}
-              title="No series in this scope."
-            />
-          ) : (
-            <>
-              <Overview data={data} />
-              <Teams data={data} />
-              <Heroes data={data} />
-              <Stages data={data} />
-              {backwards ? null : <TournamentInsightsPanel filters={filters} tournamentId={tournamentId} />}
-            </>
-          )}
-        </div>
+        <AnalyticsBody backwards={backwards} data={data} filters={filters} loading={loading} tournamentId={tournamentId} />
       ) : null}
+    </div>
+  );
+}
+
+/** The loaded analytics; dimmed while the next answer loads. */
+function AnalyticsBody({
+  backwards,
+  data,
+  filters,
+  loading,
+  tournamentId
+}: Readonly<{
+  backwards: boolean;
+  data: TournamentAnalytics;
+  filters: TournamentAnalyticsFilters;
+  loading: boolean;
+  tournamentId: string;
+}>) {
+  const empty = data.series.total === 0 && data.coverage.gamesPlayed === 0;
+
+  return (
+    <div className={classNames("td-an-body", loading && "is-busy")}>
+      <CoverageNote data={data} heroFiltered={filters.heroId !== null} />
+      {empty ? (
+        <EmptyState
+          detail={hasTournamentAnalyticsFilters(filters) ? "Change or clear the filters." : "Analytics show up once the tournament's series are played."}
+          title="No series in this scope."
+        />
+      ) : (
+        <>
+          <Overview data={data} />
+          <Teams data={data} />
+          <Heroes data={data} />
+          <Stages data={data} />
+          {backwards ? null : <TournamentInsightsPanel filters={filters} tournamentId={tournamentId} />}
+        </>
+      )}
     </div>
   );
 }
