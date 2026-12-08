@@ -8,9 +8,7 @@ on:
     branches: [ main, development ]
   workflow_dispatch:
 
-permissions:
-  contents: read
-  pull-requests: read
+permissions: {}
 
 jobs:
   config:
@@ -36,6 +34,9 @@ jobs:
     name: SonarQube Server scan
     needs: config
     if: needs.config.outputs.configured == 'true'
+    permissions:
+      contents: read
+      pull-requests: read
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
