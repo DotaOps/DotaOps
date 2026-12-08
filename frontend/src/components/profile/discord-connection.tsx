@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 
 import { discordLinkPill, discordLinkSummary, type DiscordLink } from "@/lib/discord-link";
 import { getDiscordLink, startDiscordLink, unlinkDiscord } from "@/lib/discord-link-data";
@@ -13,10 +13,10 @@ import { getDiscordLink, startDiscordLink, unlinkDiscord } from "@/lib/discord-l
 export function DiscordConnection({
   onError,
   onNotice
-}: {
+}: Readonly<{
   onError: (message: string | null) => void;
   onNotice: (message: string | null) => void;
-}) {
+}>) {
   const [link, setLink] = useState<DiscordLink | null>(null);
   const [loadFailed, setLoadFailed] = useState(false);
   const [busy, setBusy] = useState<"connect" | "disconnect" | null>(null);
@@ -47,8 +47,8 @@ export function DiscordConnection({
 
     try {
       window.location.assign(await startDiscordLink());
-    } catch (caught) {
-      onError(caught instanceof Error ? caught.message : "Discord connection could not be started.");
+    } catch (error_) {
+      onError(error_ instanceof Error ? error_.message : "Discord connection could not be started.");
       setBusy(null);
     }
   }
@@ -61,14 +61,40 @@ export function DiscordConnection({
     try {
       setLink(await unlinkDiscord());
       onNotice("Discord account disconnected.");
-    } catch (caught) {
-      onError(caught instanceof Error ? caught.message : "Discord account could not be disconnected.");
+    } catch (error_) {
+      onError(error_ instanceof Error ? error_.message : "Discord account could not be disconnected.");
     } finally {
       setBusy(null);
     }
   }
 
   const pill = loadFailed ? { label: "Unknown", ok: false } : discordLinkPill(link);
+
+  // Disconnect for a linked account, Connect where the backend can link one, and nothing otherwise.
+  let action: ReactNode = null;
+  if (link?.linked) {
+    action = (
+      <button
+        className="ui-button ui-button-ghost ui-button-sm"
+        disabled={busy !== null}
+        onClick={disconnect}
+        type="button"
+      >
+        {busy === "disconnect" ? "Disconnecting…" : "Disconnect"}
+      </button>
+    );
+  } else if (link?.available) {
+    action = (
+      <button
+        className="ui-button ui-button-primary ui-button-sm"
+        disabled={busy !== null}
+        onClick={connect}
+        type="button"
+      >
+        {busy === "connect" ? "Redirecting…" : "Connect Discord"}
+      </button>
+    );
+  }
 
   return (
     <li>
@@ -80,25 +106,7 @@ export function DiscordConnection({
       </div>
       <div className="ui-row">
         <span className={pill.ok ? "ui-pill ui-pill-ok" : "ui-pill"}>{pill.label}</span>
-        {link?.linked ? (
-          <button
-            className="ui-button ui-button-ghost ui-button-sm"
-            disabled={busy !== null}
-            onClick={disconnect}
-            type="button"
-          >
-            {busy === "disconnect" ? "Disconnecting…" : "Disconnect"}
-          </button>
-        ) : link?.available ? (
-          <button
-            className="ui-button ui-button-primary ui-button-sm"
-            disabled={busy !== null}
-            onClick={connect}
-            type="button"
-          >
-            {busy === "connect" ? "Redirecting…" : "Connect Discord"}
-          </button>
-        ) : null}
+        {action}
       </div>
     </li>
   );

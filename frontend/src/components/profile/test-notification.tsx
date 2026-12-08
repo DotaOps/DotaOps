@@ -12,10 +12,10 @@ import { testNotificationSummary } from "@/lib/notification-model";
 export function TestNotification({
   onError,
   onNotice
-}: {
+}: Readonly<{
   onError: (message: string | null) => void;
   onNotice: (message: string | null) => void;
-}) {
+}>) {
   const [busy, setBusy] = useState(false);
 
   async function send() {
@@ -25,8 +25,8 @@ export function TestNotification({
 
     try {
       onNotice(testNotificationSummary(await sendTestNotification()));
-    } catch (caught) {
-      onError(caught instanceof Error ? caught.message : "The test notification could not be queued.");
+    } catch (error_) {
+      onError(error_ instanceof Error ? error_.message : "The test notification could not be queued.");
     } finally {
       setBusy(false);
     }

@@ -49,7 +49,7 @@ export function DiscordCallback() {
 
     completeDiscordLink(callback.code, callback.state)
       .then(() => router.replace(DISCORD_CONNECTED_HREF))
-      .catch((caught) => setProblem(problemOf(caught)));
+      .catch((error_) => setProblem(problemOf(error_)));
   }, [router]);
 
   return (
@@ -68,7 +68,7 @@ export function DiscordCallback() {
           </div>
         </>
       ) : (
-        <p className="ui-muted" role="status">This takes a moment.</p>
+        <output className="ui-muted">This takes a moment.</output>
       )}
     </div>
   );

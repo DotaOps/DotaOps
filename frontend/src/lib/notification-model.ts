@@ -74,15 +74,14 @@ export function testNotificationSummary(channels: readonly NotificationChannelNa
   }
 
   const places = channels.map((channel) => CHANNEL_PLACES[channel]);
-  const queued = places.length === 1 ? places[0] : `${places.slice(0, -1).join(", ")} and ${places[places.length - 1]}`;
+  const queued = places.length === 1 ? places[0] : `${places.slice(0, -1).join(", ")} and ${places.at(-1)}`;
   const missing = [
     channels.includes("email") ? null : "Email",
     channels.includes("discord") ? null : "Discord"
   ].filter((name): name is string => name !== null);
   const sent = channels.some((channel) => channel !== "in_app") ? " It is sent within a minute." : "";
-  const left = missing.length === 0
-    ? ""
-    : ` ${missing.join(" and ")} ${missing.length === 1 ? "is" : "are"} off or cannot reach your account.`;
+  const verb = missing.length === 1 ? "is" : "are";
+  const left = missing.length === 0 ? "" : ` ${missing.join(" and ")} ${verb} off or cannot reach your account.`;
 
   return `Test notification queued ${queued}.${sent}${left}`;
 }
