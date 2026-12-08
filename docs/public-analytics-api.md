@@ -610,3 +610,65 @@ One series (a `matches` row) as a whole, for the page `/stats/series/{matchId}` 
 - **Unlinked players.** A row without a profile has `player: null`. Its games are kept together by the account id,
   which the response never contains.
 - **Queries.** Three statements whatever the series' size (budget in `backend/src/test/resources/query-budget.json`).
+
+## 22. `GET /api/public/tournaments/{tournamentId}/analytics` (Tournament Analytics V1)
+
+One public tournament as a whole, for the Analytics tab of `/turnirji/{slug}` (32. Implementiraj Tournament
+Analytics V1). It answers `404` when the tournament does not exist or is not public (the visibility rule of the public
+tournament list, `PublicTournamentVisibility`), and `400` for an id or filter id that is not a UUID, a `from` after
+`to`, or a `stage` over 80 characters.
+
+Filters, all optional: `stage` (a `matches.stage_name`), `groupId`, `teamId`, `heroId`, `from` and `to` (ISO-8601
+instants, inclusive).
+
+```json
+{
+  "tournament": {"id": "…", "slug": "blast-slam-ix", "title": "BLAST Slam IX", "status": "finished"},
+  "filters": {"stage": null, "groupId": null, "teamId": null, "heroId": null, "from": null, "to": null},
+  "options": {"stages": ["groups", "playoffs"], "groups": [{"id": "…", "name": "Group A", "stage": "groups"}],
+              "teams": [TeamRef], "heroes": [HeroRef]},
+  "series": {"total": 20, "finished": 18, "live": 1, "scheduled": 1, "cancelled": 0},
+  "coverage": {"gamesPlayed": 50, "gamesImported": 46, "gamesParsed": 44, "gamesWithDraft": 44, "gamesPending": 1,
+               "gamesFailed": 1, "gamesNotImported": 2, "importedPercent": 92.00, "partial": true},
+  "overview": {"games": 46, "avgDurationSeconds": 2140, "totalKills": 2530, "avgKillsPerGame": 55.00,
+               "shortest": GameRef, "longest": GameRef},
+  "sides": {"games": 46, "radiantWins": 25, "direWins": 21, "radiantWinRate": 54.35},
+  "teams": [{"team": TeamRef, "series": 6, "seriesWins": 5, "seriesLosses": 1, "games": 15, "wins": 11,
+             "losses": 4, "winRate": 73.33, "importedGames": 14, "avgDurationSeconds": 2080}],
+  "heroes": [{"hero": HeroRef, "picks": 20, "wins": 12, "losses": 8, "winRate": 60.00, "pickRate": 43.48,
+              "bans": 15, "banRate": 34.09, "contestRate": 79.55}],
+  "stages": [{"stage": "groups", "groupId": "…", "groupName": "Group A", "series": 6, "seriesFinished": 6,
+              "gamesPlayed": 14, "gamesImported": 13, "radiantWins": 7, "direWins": 6, "avgDurationSeconds": 2200}]
+}
+```
+
+`GameRef` is `{"dotaMatchId", "matchId", "durationSeconds", "radiantTeam", "direTeam", "winnerSide"}`.
+
+- **Scope.** Only the tournament's own series (`matches` rows) and their games; standalone games ("Import my recent
+  matches") and other tournaments never count. `stage`, `groupId` and `teamId` (team A or B) pick the series, and so
+  does the time range by the series' start, else its scheduled time. The games are those series' games that are not
+  cancelled, in a series that is not cancelled, and played: with a winner, a Dota match id or counted player rows. The
+  time range also applies to a game by its own start, else its series' start. `heroId` keeps only the imported games
+  where the hero was picked; the series counts ignore it.
+- **Options** come from the whole tournament, whatever the filters: its stages and groups in bracket order, the teams
+  of its series and the heroes picked in its imported games, by name.
+- **Series.** Counted by status as the tournament records them; `scheduled` is scheduled or ready.
+- **Coverage.** Each played game has the state of section 21 (`IMPORTED`, `PENDING`, `FAILED`, `NOT_IMPORTED`).
+  `gamesImported` is the sample; `gamesParsed` and `gamesWithDraft` count the sample's games with a parsed replay and
+  with draft rows. `importedPercent` is imported over played; `partial` is true when some played game is not imported.
+- **Results count every played game; the rest counts the sample.** Series W–L comes from finished series with a
+  winner. A team's game W–L comes from every played game: its teams are the game's sides when known, else its series'
+  teams, and the winner is the recorded winning team, else the team on the winning side. Durations, sides, kills and
+  heroes come from the imported games only. `importedGames` and `avgDurationSeconds` of a team are its imported games.
+- **Heroes.** Picks, wins and losses come from the counted player rows of the sample (section 1). Bans come from
+  `match_game_draft` rows that are not picks, only in sample games with a draft; `banRate` and `contestRate` (picked or
+  banned) are over the games with a draft, `pickRate` over the sample. Ordered by picks plus bans, then picks, then
+  name. Every hero is listed; the tab shows the first 15 and "Show all".
+- **Stages.** One entry per stage and group of the series in scope, in bracket order. `series` and `seriesFinished`
+  leave cancelled series out.
+- **Missing is not zero.** A rate without a whole and an average without a value are `null`. Rates are percents
+  rounded half up to two decimals; average durations are whole seconds, half up. `avgKillsPerGame` is over the sample
+  games with kills.
+- **Queries.** Five statements whatever the tournament's size or filters: the tournament, its series, its games with
+  their latest import, the counted player rows and the bans. The filters are applied in the service (budget 6 with
+  the rate limit, `query-budget.json`). The answer may be cached for 60 seconds.
