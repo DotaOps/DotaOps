@@ -156,9 +156,11 @@ jobs:
           grant all on storage.buckets, storage.objects to anon, authenticated, service_role;
           SQL
 
+      # The settings of the CI database above. The repeat step below reuses them through the anchor, so they are
+      # written once.
       - name: Run Postgres integration tests
         working-directory: backend
-        env:
+        env: &integration-env
           SUPABASE_DB_URL: jdbc:postgresql://127.0.0.1:5432/dotaops_ci
           SUPABASE_DB_USER: postgres
           SUPABASE_DB_PASSWORD: postgres
@@ -179,19 +181,12 @@ jobs:
       # again on the same, now busier database, so a rare interleaving gets more chances to show up.
       - name: Repeat the concurrency and recovery tests
         working-directory: backend
-        env:
-          SUPABASE_DB_URL: jdbc:postgresql://127.0.0.1:5432/dotaops_ci
-          SUPABASE_DB_USER: postgres
-          SUPABASE_DB_PASSWORD: postgres
-          SUPABASE_JWT_SECRET: 01234567890123456789012345678901
-          SUPABASE_JWT_ISSUER: https://ci.supabase.local/auth/v1
-          SUPABASE_JWT_AUDIENCE: authenticated
-          SPRING_FLYWAY_ENABLED: "true"
-          RACE_TESTS: "*ConcurrencyIntegrationTest,OneActiveTeamIntegrationTest,NotificationOutboxIntegrationTest,MatchImportRepositoryIntegrationTest,WorkerRecoveryIntegrationTest"
+        env: *integration-env
         run: |
+          race_tests="*ConcurrencyIntegrationTest,OneActiveTeamIntegrationTest,NotificationOutboxIntegrationTest,MatchImportRepositoryIntegrationTest,WorkerRecoveryIntegrationTest"
           for round in 1 2 3 4 5; do
             echo "::group::Round $round"
-            ./mvnw -B "-Dtest=$RACE_TESTS" test -Dspring.profiles.active=integration
+            ./mvnw -B "-Dtest=$race_tests" test -Dspring.profiles.active=integration
             python3 ../.github/scripts/check_integration_reports.py target/surefire-reports src/test/java
             echo "::endgroup::"
           done
