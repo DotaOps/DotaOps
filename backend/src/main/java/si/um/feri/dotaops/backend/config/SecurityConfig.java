@@ -99,6 +99,7 @@ public class SecurityConfig {
                                 "/api/me/analytics",
                                 "/api/me/analytics/heroes",
                                 "/api/me/analytics/heroes/*/mastery",
+                                "/api/me/analytics/heroes/v2",
                                 "/api/me/analytics/insights",
                                 "/api/me/analytics/progress",
                                 "/api/me/analytics/snapshot",

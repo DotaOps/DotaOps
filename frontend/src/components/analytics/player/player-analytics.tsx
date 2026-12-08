@@ -18,7 +18,6 @@ import { PageHeader, Section } from "@/components/ui/ui";
 import { useAnalyticsResource } from "@/hooks/use-analytics-resource";
 import { useOwnMatchImports } from "@/hooks/use-own-match-imports";
 import {
-  getMyPlayerHeroPerformance,
   getMyTeamAnalytics,
   getMyTeamLookups,
   type PlayerAnalyticsMetric
@@ -29,13 +28,13 @@ import {
   hasActiveFilters,
   parseAnalyticsUrl,
   recheckFilters,
-  recheckSelectedHero,
   replaceAnalyticsUrl,
   playerTabFrom,
   resolveAnalyticsFilters,
   type AnalyticsUrlFilters,
   type PlayerAnalyticsTab
 } from "@/lib/analytics-url-state";
+import { getHeroCatalog, getMyHeroAnalytics } from "@/lib/hero-analytics-data";
 import {
   getPersonalAnalyticsSnapshot,
   getPersonalRecentForm,
@@ -151,11 +150,25 @@ export function PlayerAnalytics({
     key: filtersKey,
     load: (signal) => getPersonalRecentForm(resolveFilters(), signal)
   });
-  const heroes = useAnalyticsResource({
+  // Hero Analytics V2: the table is one request per filter set; the picked hero's detail is another, so picking a
+  // hero leaves the table (and its filters) as it is.
+  const heroTable = useAnalyticsResource({
     enabled: tab === "heroes",
     errorMessage: analyticsErrorMessage,
     key: filtersKey,
-    load: (signal) => getMyPlayerHeroPerformance({ ...resolveFilters(), limit: 100 }, signal)
+    load: (signal) => getMyHeroAnalytics(resolveFilters(), null, signal)
+  });
+  const heroDetail = useAnalyticsResource({
+    enabled: tab === "heroes" && selectedHeroId !== null,
+    errorMessage: analyticsErrorMessage,
+    key: `${filtersKey}|${selectedHeroId ?? ""}`,
+    load: (signal) => getMyHeroAnalytics(resolveFilters(), selectedHeroId, signal)
+  });
+  const heroCatalog = useAnalyticsResource({
+    enabled: tab === "heroes",
+    errorMessage: analyticsErrorMessage,
+    key: "hero-catalog",
+    load: (signal) => getHeroCatalog(signal)
   });
   const team = useAnalyticsResource({
     enabled: tab === "team" || tab === "compare",
@@ -174,12 +187,14 @@ export function PlayerAnalytics({
     onImportsSettled: () => {
       snapshot.reload();
       form.reload();
+      heroTable.reload();
+      heroDetail.reload();
       setRefreshVersion((version) => version + 1);
     }
   });
 
-  // Dependent picks: a team or tournament the viewer cannot choose is dropped, and a selected hero with no games
-  // under the current filters is cleared (22. Uskladi analytics filtre, URL in authorization).
+  // Dependent picks: a team or tournament the viewer cannot choose is dropped (22. Uskladi analytics filtre, URL in
+  // authorization). A selected hero is kept even without games in the filters: its detail says so (Hero Analytics V2).
   const checkedFilters = useMemo(
     () =>
       lookups.data
@@ -190,16 +205,12 @@ export function PlayerAnalytics({
         : filters,
     [filters, lookups.data]
   );
-  const checkedHeroId = recheckSelectedHero(
-    selectedHeroId,
-    tab === "heroes" && heroes.status === "success" && heroes.data ? heroes.data.map((hero) => hero.heroId) : null
-  );
 
   useEffect(() => {
-    if (checkedFilters !== filters || checkedHeroId !== selectedHeroId) {
-      navigate({ filters: checkedFilters, selectedHeroId: checkedHeroId });
+    if (checkedFilters !== filters) {
+      navigate({ filters: checkedFilters });
     }
-  }, [checkedFilters, checkedHeroId, filters, navigate, selectedHeroId]);
+  }, [checkedFilters, filters, navigate]);
 
   function refresh() {
     switch (tab) {
@@ -210,8 +221,8 @@ export function PlayerAnalytics({
         void imports.reload();
         break;
       case "heroes":
-        heroes.reload();
-        setRefreshVersion((version) => version + 1);
+        heroTable.reload();
+        heroDetail.reload();
         break;
       case "team":
         team.reload();
@@ -289,11 +300,12 @@ export function PlayerAnalytics({
         ) : null}
         {tab === "heroes" ? (
           <HeroesTab
-            filters={resolvedFilters}
+            catalog={heroCatalog}
+            detail={heroDetail}
+            filtered={hasActiveFilters(filters)}
             onSelectHero={(nextHeroId) => navigate({ selectedHeroId: nextHeroId })}
-            refreshVersion={refreshVersion}
-            resource={heroes}
             selectedHeroId={selectedHeroId}
+            table={heroTable}
           />
         ) : null}
         {tab === "team" ? <TeamTab filters={resolvedFilters} resource={team} /> : null}
