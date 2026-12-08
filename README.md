@@ -365,7 +365,7 @@ Vsi javni analytics queryji filtrirajo samo turnirje z `tournaments.is_public = 
 
 ### Notification outbox
 
-Backend uporablja `notification_outbox` kot durable outbox za in-app obvestila in kot izolirano pripravo za poznejsi email/Discord transport. Tournament in match servisi v outbox zapisujejo samo poslovne dogodke; dejanska dostava je locena prek `NotificationDeliveryProvider` implementacij.
+Backend uporablja `notification_outbox` kot durable outbox za in-app obvestila ter za email in Discord. Tournament in match servisi v outbox zapisujejo samo poslovne dogodke; dejanska dostava je locena prek `NotificationDeliveryProvider` implementacij. Podrobnosti so v [docs/notifications.md](docs/notifications.md).
 
 Outbox zapis trenutno nastane za:
 
@@ -388,7 +388,15 @@ Admin lahko rocno sprozi procesiranje queued outbox zapisov:
 POST /api/admin/notifications/outbox/process
 ```
 
-Endpoint je pod `/api/admin/**` in zahteva backend admin vlogo. `IN_APP` provider queued zapis oznaci kot delivered, ker je obvestilo ze shranjeno v bazi. `EMAIL` in `DISCORD` providerja sta locena placeholderja; pozneje se zamenjata z dejanskim transportom brez sprememb tournament/team servisov. Retry logika uporablja `attempt_count`, `last_error`, `next_attempt_at` in po treh neuspesnih poskusih status nastavi na `failed`.
+Endpoint je pod `/api/admin/**` in zahteva backend admin vlogo. Queued zapise sicer sam obdeluje `NotificationOutboxWorker`. `IN_APP` provider queued zapis oznaci kot delivered, ker je obvestilo ze shranjeno v bazi.
+
+`EMAIL` provider poslje sporocilo prek Resend HTTP API, `DISCORD` provider pa kot direktno sporocilo DotaOps bota uporabniku, ki je na profilu povezal svoj Discord racun (`/api/me/discord`). Kanala sta privzeto izklopljena; vklopita se z `DOTAOPS_NOTIFICATION_EMAIL_ENABLED` in `DOTAOPS_NOTIFICATION_DISCORD_ENABLED` ter kljuci iz okolja (`.env.example`). Izklopljen ali napacno nastavljen kanal zapisa nikoli ne oznaci kot delivered. Prehodne napake (rate limit, 5xx, timeout) se ponovijo z backoffom, trajne (nedosegljiv prejemnik, zavrnjeno sporocilo) zapis takoj koncajo; po petih neuspesnih poskusih je status `failed`. Retry logika uporablja `attempt_count`, `last_error` in `next_attempt_at`; v `last_error` in logih ni naslovov, kljucev ali odgovorov ponudnika.
+
+Admin si lahko poslje testno obvestilo na vse kanale, ki ga dosezejo:
+
+```http
+POST /api/admin/notifications/test
+```
 
 ## Zagon Backenda
 

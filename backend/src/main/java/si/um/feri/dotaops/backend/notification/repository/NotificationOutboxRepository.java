@@ -300,6 +300,29 @@ public class NotificationOutboxRepository {
                 claimToken) == 1;
     }
 
+    /**
+     * Puts a claimed row back in the queue as it was: no attempt is counted and it is due at once. For rows a run
+     * claimed but could not reach before its lease ran short. Returns false when the claim is no longer the current
+     * one.
+     */
+    @Transactional
+    public boolean releaseClaim(UUID notificationId, UUID claimToken) {
+        return jdbcTemplate.update(
+                """
+                update public.notification_outbox
+                set
+                  status = 'queued',
+                  claim_token = null,
+                  lease_expires_at = null,
+                  updated_at = now()
+                where id = ?
+                  and claim_token = ?
+                  and status = 'processing'
+                """,
+                notificationId,
+                claimToken) == 1;
+    }
+
     private String selectSql() {
         return """
                 select
