@@ -1,5 +1,7 @@
 export type RouteAccess = "admin" | "auth" | "organizer" | "public" | "public-content" | "transition";
 
+const REDIRECT_ORIGIN = "https://dotaops.invalid";
+
 export function routeAccessForPath(pathname: string): RouteAccess {
   if (pathname === "/" || pathname === "/login" || pathname === "/register") {
     return "public";
@@ -52,9 +54,9 @@ export function safeLocalRedirectPath(value: string | null | undefined, fallback
   }
 
   try {
-    const url = new URL(trimmed, "http://dotaops.local");
+    const url = new URL(trimmed, REDIRECT_ORIGIN);
 
-    if (url.origin !== "http://dotaops.local") {
+    if (url.origin !== REDIRECT_ORIGIN) {
       return fallback;
     }
 
