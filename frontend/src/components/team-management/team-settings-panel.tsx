@@ -49,6 +49,70 @@ const IMAGE_SLOTS = {
   }
 } as const;
 
+const IMAGE_HINTS: Record<ImageSlot, string> = {
+  banner: "PNG, JPEG or WebP, up to 5 MB. Wide images work best.",
+  logo: "PNG, JPEG or WebP, up to 2 MB. Square works best."
+};
+
+/** The upload and remove buttons of one image, its status line and its hidden file input. */
+function ImageSlotControls({
+  busy,
+  hasImage,
+  notice,
+  onPick,
+  onRemove,
+  slot
+}: Readonly<{
+  busy: Busy;
+  hasImage: boolean;
+  notice: string | null;
+  onPick: (file: File | undefined) => void;
+  onRemove: () => void;
+  slot: ImageSlot;
+}>) {
+  const fileRef = useRef<HTMLInputElement>(null);
+  const label = IMAGE_SLOTS[slot].label.toLowerCase();
+  let pickText = hasImage ? `Change ${label}` : `Upload ${label}`;
+  if (busy === slot) {
+    pickText = "Uploading…";
+  }
+
+  return (
+    <>
+      <div className="ui-row">
+        <button
+          className="ui-button ui-button-ghost ui-button-sm"
+          disabled={Boolean(busy)}
+          onClick={() => fileRef.current?.click()}
+          type="button"
+        >
+          <ImageUp aria-hidden="true" size={14} />
+          {pickText}
+        </button>
+        {hasImage ? (
+          <button className="ui-button ui-button-quiet ui-button-sm" disabled={Boolean(busy)} onClick={onRemove} type="button">
+            <Trash2 aria-hidden="true" size={14} />
+            {busy === `remove-${slot}` ? "Removing…" : "Remove"}
+          </button>
+        ) : null}
+      </div>
+      <output className="ui-muted mt-sub">{notice ?? IMAGE_HINTS[slot]}</output>
+      <input
+        accept={TEAM_LOGO_TYPES.join(",")}
+        aria-label={`Team ${label} file`}
+        hidden
+        onChange={(event) => {
+          const file = event.target.files?.[0];
+          event.target.value = "";
+          onPick(file);
+        }}
+        ref={fileRef}
+        type="file"
+      />
+    </>
+  );
+}
+
 /**
  * The owner's side panel for the team's logo, banner, name, tag, slug and description. An image saves as soon as it is
  * picked; the text fields save together. `onChanged` reloads the page's data and says what changed.
@@ -57,19 +121,17 @@ export function TeamSettingsPanel({
   onChanged,
   onClose,
   team
-}: {
+}: Readonly<{
   onChanged: (message: string) => Promise<void>;
   onClose: () => void;
   team: TeamSummary;
-}) {
+}>) {
   const [input, setInput] = useState<TeamSettingsInput>(() => teamSettingsFrom(team));
   const [errors, setErrors] = useState<TeamSettingsErrors>({});
   const [error, setError] = useState<string | null>(null);
   const [imageNotice, setImageNotice] = useState<{ slot: ImageSlot; text: string } | null>(null);
   const [busy, setBusy] = useState<Busy>(null);
   const [preview, setPreview] = useState<{ slot: ImageSlot; url: string } | null>(null);
-  const fileRef = useRef<HTMLInputElement>(null);
-  const bannerFileRef = useRef<HTMLInputElement>(null);
   const patch = useMemo(() => changedTeamSettings(team, input), [input, team]);
   const hasChanges = Object.keys(patch).length > 0;
 
@@ -92,8 +154,6 @@ export function TeamSettingsPanel({
   }
 
   async function pickImage(slot: ImageSlot, file: File | undefined) {
-    const input = slot === "logo" ? fileRef.current : bannerFileRef.current;
-    if (input) input.value = "";
     if (!file) return;
 
     const { fileError, label, upload } = IMAGE_SLOTS[slot];
@@ -165,6 +225,8 @@ export function TeamSettingsPanel({
   const bannerUrl = preview?.slot === "banner" ? preview.url : team.bannerUrl;
   const noticeFor = (slot: ImageSlot) => (imageNotice?.slot === slot ? imageNotice.text : null);
   const slugChanged = input.slug.trim() !== team.slug;
+  const suggestedSlug = input.name.trim() ? slugify(input.name) : "";
+  const showSlugSuggestion = suggestedSlug !== "" && suggestedSlug !== input.slug.trim();
 
   return (
     <div
@@ -196,36 +258,13 @@ export function TeamSettingsPanel({
           <div className="mt-logo-edit">
             <TeamLogo logoUrl={logoUrl} name={input.name || team.name} size={72} />
             <div className="ui-stack mt-logo-actions">
-              <div className="ui-row">
-                <button
-                  className="ui-button ui-button-ghost ui-button-sm"
-                  disabled={Boolean(busy)}
-                  onClick={() => fileRef.current?.click()}
-                  type="button"
-                >
-                  <ImageUp aria-hidden="true" size={14} />
-                  {busy === "logo" ? "Uploading…" : team.logoUrl ? "Change logo" : "Upload logo"}
-                </button>
-                {team.logoUrl ? (
-                  <button
-                    className="ui-button ui-button-quiet ui-button-sm"
-                    disabled={Boolean(busy)}
-                    onClick={() => void removeImage("logo")}
-                    type="button"
-                  >
-                    <Trash2 aria-hidden="true" size={14} />
-                    {busy === "remove-logo" ? "Removing…" : "Remove"}
-                  </button>
-                ) : null}
-              </div>
-              <span className="ui-muted mt-sub" role="status">{noticeFor("logo") ?? "PNG, JPEG or WebP, up to 2 MB. Square works best."}</span>
-              <input
-                accept={TEAM_LOGO_TYPES.join(",")}
-                aria-label="Team logo file"
-                hidden
-                onChange={(event) => void pickImage("logo", event.target.files?.[0])}
-                ref={fileRef}
-                type="file"
+              <ImageSlotControls
+                busy={busy}
+                hasImage={Boolean(team.logoUrl)}
+                notice={noticeFor("logo")}
+                onPick={(file) => void pickImage("logo", file)}
+                onRemove={() => void removeImage("logo")}
+                slot="logo"
               />
             </div>
           </div>
@@ -242,38 +281,13 @@ export function TeamSettingsPanel({
                 style={{ backgroundImage: `url(${bannerUrl})` }}
               />
             ) : null}
-            <div className="ui-row">
-              <button
-                className="ui-button ui-button-ghost ui-button-sm"
-                disabled={Boolean(busy)}
-                onClick={() => bannerFileRef.current?.click()}
-                type="button"
-              >
-                <ImageUp aria-hidden="true" size={14} />
-                {busy === "banner" ? "Uploading…" : team.bannerUrl ? "Change banner" : "Upload banner"}
-              </button>
-              {team.bannerUrl ? (
-                <button
-                  className="ui-button ui-button-quiet ui-button-sm"
-                  disabled={Boolean(busy)}
-                  onClick={() => void removeImage("banner")}
-                  type="button"
-                >
-                  <Trash2 aria-hidden="true" size={14} />
-                  {busy === "remove-banner" ? "Removing…" : "Remove"}
-                </button>
-              ) : null}
-            </div>
-            <span className="ui-muted mt-sub" role="status">
-              {noticeFor("banner") ?? "PNG, JPEG or WebP, up to 5 MB. Wide images work best."}
-            </span>
-            <input
-              accept={TEAM_LOGO_TYPES.join(",")}
-              aria-label="Team banner file"
-              hidden
-              onChange={(event) => void pickImage("banner", event.target.files?.[0])}
-              ref={bannerFileRef}
-              type="file"
+            <ImageSlotControls
+              busy={busy}
+              hasImage={Boolean(team.bannerUrl)}
+              notice={noticeFor("banner")}
+              onPick={(file) => void pickImage("banner", file)}
+              onRemove={() => void removeImage("banner")}
+              slot="banner"
             />
           </div>
         </section>
@@ -324,11 +338,11 @@ export function TeamSettingsPanel({
           <p className="ui-muted mt-sub" id="mt-settings-slug-help">
             The slug is the team&apos;s name in links, in lowercase with hyphens.
             {slugChanged ? " Links with the old slug stop working." : null}
-            {input.name.trim() && slugify(input.name) && slugify(input.name) !== input.slug.trim() ? (
+            {showSlugSuggestion ? (
               <>
                 {" "}
-                <button className="mt-inline-button" onClick={() => setField("slug", slugify(input.name))} type="button">
-                  Use {slugify(input.name)}
+                <button className="mt-inline-button" onClick={() => setField("slug", suggestedSlug)} type="button">
+                  Use {suggestedSlug}
                 </button>
               </>
             ) : null}

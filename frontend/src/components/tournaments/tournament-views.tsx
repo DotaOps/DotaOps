@@ -201,7 +201,7 @@ function rowTop(row: number) {
   return HEADER_HEIGHT + row * ROW_HEIGHT;
 }
 
-function BracketMatchCard({ match }: { match: BracketMatch }) {
+function BracketMatchCard({ match }: Readonly<{ match: BracketMatch }>) {
   return (
     <>
       {match.slots.slice(0, 2).map((slot, index) => {
@@ -226,11 +226,17 @@ function BracketMatchCard({ match }: { match: BracketMatch }) {
   );
 }
 
+function bracketMatchLabel(match: BracketMatch) {
+  const round = match.roundName ?? `Round ${match.roundNumber}`;
+  const teams = match.slots.slice(0, 2).map((slot) => slot.label).join(" vs ");
+  return `${round}: ${teams}`;
+}
+
 /**
  * The bracket as bracket pages draw it: the upper (or only) bracket on top, the lower bracket under it and the grand
  * final to their right, with lines from each match to the one its winner plays next (layout in bracket-layout.ts).
  */
-export function BracketView({ bracket }: { bracket: TournamentBracket }) {
+export function BracketView({ bracket }: Readonly<{ bracket: TournamentBracket }>) {
   const layout = layoutBracket(bracket.matches);
   const nodes = new Map(layout.nodes.map((node) => [node.match.matchId, node]));
   const width = Math.max(COLUMN_WIDTH, columnLeft(layout.columns - 1) + COLUMN_WIDTH);
@@ -248,15 +254,15 @@ export function BracketView({ bracket }: { bracket: TournamentBracket }) {
     const endY = rowTop(to.row) + SLOT_HEIGHT / 2 + edge.slotIndex * SLOT_HEIGHT;
     const bendX = endX - COLUMN_GAP / 2;
 
-    return [`M ${startX} ${startY} H ${bendX} V ${endY} H ${endX}`];
+    return [{ d: `M ${startX} ${startY} H ${bendX} V ${endY} H ${endX}`, key: `${edge.from}:${edge.to}:${edge.slotIndex}` }];
   });
 
   return (
     <div className="td-bracket">
-      <div aria-label="Bracket" className="td-bracket-canvas" role="list" style={{ height, width }}>
+      <section aria-label="Bracket" className="td-bracket-canvas" style={{ height, width }}>
         <svg aria-hidden="true" className="td-bracket-lines" height={height} width={width}>
-          {lines.map((path, index) => (
-            <path d={path} key={index} />
+          {lines.map((line) => (
+            <path d={line.d} key={line.key} />
           ))}
         </svg>
         {layout.headers.map((header) => (
@@ -270,19 +276,15 @@ export function BracketView({ bracket }: { bracket: TournamentBracket }) {
         ))}
         {layout.nodes.map((node) => (
           <article
-            aria-label={`${node.match.roundName ?? `Round ${node.match.roundNumber}`}: ${node.match.slots
-              .slice(0, 2)
-              .map((slot) => slot.label)
-              .join(" vs ")}`}
+            aria-label={bracketMatchLabel(node.match)}
             className="td-bmatch"
             key={node.match.matchId}
-            role="listitem"
             style={{ left: columnLeft(node.column), top: rowTop(node.row), width: COLUMN_WIDTH }}
           >
             <BracketMatchCard match={node.match} />
           </article>
         ))}
-      </div>
+      </section>
     </div>
   );
 }

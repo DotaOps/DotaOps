@@ -114,41 +114,57 @@ def merge_split_series(series_list: list[dict], problems: list[str]) -> list[dic
     for index, first in enumerate(ordered):
         if first["key"] in absorbed or len(first["team_ids"]) != 2:
             continue
-        for second in ordered[index + 1:]:
-            if second["key"] in absorbed or sorted(second["team_ids"]) != sorted(first["team_ids"]):
-                continue
-            if not (first.get("incomplete") and second.get("incomplete")) or first["best_of"] != second["best_of"]:
-                break
-            last = first["games"][-1]
-            ends = datetime.fromisoformat(last["start_time"]).timestamp() + (last.get("duration") or 0)
-            if datetime.fromisoformat(second["starts_at"]).timestamp() - ends > ORPHAN_WINDOW_SECONDS:
-                break
-            games = sorted(first["games"] + second["games"], key=lambda g: (g["start_time"], g["match_id"]))
-            majority = (first["best_of"] + 1) // 2
-            wins = {team: 0 for team in first["team_ids"]}
-            decided_after = None
-            for number, game in enumerate(games, start=1):
-                if game_winner(game) in wins:
-                    wins[game_winner(game)] += 1
-                if decided_after is None and max(wins.values()) >= majority:
-                    decided_after = number
-            if decided_after != len(games):
-                break  # not one series: undecided together, or games played after it was decided
-
-            winner = max(wins, key=wins.get)
-            first["games"] = [dict(game, game_number=number) for number, game in enumerate(games, start=1)]
-            first["score"] = {str(team): count for team, count in wins.items()}
-            first["winner_team_id"] = winner
-            first["draw"] = False
-            first["incomplete"] = False
-            first["merged_series"] = first.get("merged_series", []) + [second["key"]]
-            absorbed.add(second["key"])
-            problems[:] = [p for p in problems
-                           if not any(p.startswith(f"series {key} is incomplete") for key in (first["key"], second["key"]))]
-            problems.append(f"series {second['key']} continues series {first['key']} (OpenDota split it under two "
-                            f"series ids); merged, {wins[winner]}-{min(wins.values())} for {winner}")
-            break
+        teams = sorted(first["team_ids"])
+        second = next((s for s in ordered[index + 1:] if s["key"] not in absorbed and sorted(s["team_ids"]) == teams),
+                      None)
+        if second is None or not continues_series(first, second):
+            continue
+        games = sorted(first["games"] + second["games"], key=lambda g: (g["start_time"], g["match_id"]))
+        wins = single_series_wins(first["team_ids"], games, first["best_of"])
+        if wins is None:
+            continue  # not one series: undecided together, or games played after it was decided
+        absorb_series(first, second, games, wins, problems)
+        absorbed.add(second["key"])
     return [series for series in series_list if series["key"] not in absorbed]
+
+
+def continues_series(first: dict, second: dict) -> bool:
+    """Whether ``second`` may be the rest of ``first``: both undecided, the same best-of, and ``second`` starting within
+    ORPHAN_WINDOW_SECONDS of the end of ``first``'s last game."""
+    if not (first.get("incomplete") and second.get("incomplete")) or first["best_of"] != second["best_of"]:
+        return False
+    last = first["games"][-1]
+    ends = datetime.fromisoformat(last["start_time"]).timestamp() + (last.get("duration") or 0)
+    return datetime.fromisoformat(second["starts_at"]).timestamp() - ends <= ORPHAN_WINDOW_SECONDS
+
+
+def single_series_wins(team_ids: list, games: list[dict], best_of: int) -> dict | None:
+    """Each team's wins when ``games`` make one series (decided by the last game, none after it), else None."""
+    majority = (best_of + 1) // 2
+    wins = dict.fromkeys(team_ids, 0)
+    decided_after = None
+    for number, game in enumerate(games, start=1):
+        winner = game_winner(game)
+        if winner in wins:
+            wins[winner] += 1
+        if decided_after is None and max(wins.values()) >= majority:
+            decided_after = number
+    return wins if decided_after == len(games) else None
+
+
+def absorb_series(first: dict, second: dict, games: list[dict], wins: dict, problems: list[str]) -> None:
+    """Makes ``first`` the whole series made of both parts' ``games``; ``second`` is to be dropped."""
+    winner = max(wins, key=wins.get)
+    first["games"] = [dict(game, game_number=number) for number, game in enumerate(games, start=1)]
+    first["score"] = {str(team): count for team, count in wins.items()}
+    first["winner_team_id"] = winner
+    first["draw"] = False
+    first["incomplete"] = False
+    first["merged_series"] = first.get("merged_series", []) + [second["key"]]
+    problems[:] = [p for p in problems
+                   if not any(p.startswith(f"series {key} is incomplete") for key in (first["key"], second["key"]))]
+    problems.append(f"series {second['key']} continues series {first['key']} (OpenDota split it under two "
+                    f"series ids); merged, {wins[winner]}-{min(wins.values())} for {winner}")
 
 
 def build_event(api: OpenDota, event: dict) -> dict:

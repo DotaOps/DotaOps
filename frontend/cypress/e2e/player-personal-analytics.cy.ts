@@ -430,7 +430,8 @@ describe("player personal analytics", () => {
     cy.contains(TABS, /^Heroes$/).should("have.attr", "aria-selected", "true");
     cy.get('[data-testid="analytics-filter-bar"]').contains("label", "Time").find("select")
       .find("option:selected").should("have.text", "Last 30 days");
-    cy.wait(1_000);
+    // The hero list has rendered with the hero still selected, so the page has had its chance to rewrite the URL.
+    cy.get("tr.an-row-selected").should("contain", "Test Hero");
     cy.location("search").should("eq", search);
   });
 
