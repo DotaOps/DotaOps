@@ -121,7 +121,7 @@ function mapJob(value: unknown): MatchImportJob {
     dotaMatchId: text(value.dotaMatchId),
     errorCode: nullableText(value.errorCode),
     errorMessage: nullableText(value.errorMessage),
-    events: arrayPayload(value.events).map(mapEvent),
+    events: arrayPayload(value.events).map((event, index) => mapEvent(event, index)),
     id: text(value.id),
     matchGameId: nullableText(value.matchGameId),
     matchId: nullableText(value.matchId),
@@ -154,7 +154,7 @@ export async function getMatchImportByDotaMatchId(dotaMatchId: string) {
 export async function getMatchImportEvents(id: string) {
   return arrayPayload(
     await getApiAuthenticated<unknown>(`/match-imports/${id}/events`)
-  ).map(mapEvent);
+  ).map((event, index) => mapEvent(event, index));
 }
 
 export async function retryMatchImportJob(id: string) {
