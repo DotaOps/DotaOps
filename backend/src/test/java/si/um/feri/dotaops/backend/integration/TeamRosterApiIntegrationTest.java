@@ -1,6 +1,7 @@
 package si.um.feri.dotaops.backend.integration;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
@@ -17,12 +18,15 @@ import org.springframework.http.MediaType;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
 import si.um.feri.dotaops.backend.BackendApplication;
 import si.um.feri.dotaops.backend.auth.service.SupabaseJwtTestSupport;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -204,6 +208,118 @@ class TeamRosterApiIntegrationTest extends PostgresIntegrationTestSupport {
 
         assertThat(membershipInactive).isTrue();
         assertThat(auditActor).isEqualTo(inviteeProfileId);
+    }
+
+    /**
+     * 39. Team management UI: the captain adds, edits and removes a player without an account, and an ordinary member
+     * is refused every captain operation through the API, with nothing changed.
+     */
+    @Test
+    void captainManagesManualPlayersAndAMemberIsRefusedEveryCaptainOperation() throws Exception {
+        String suffix = uniqueSuffix();
+        UUID teamId = extractDataId(mockMvc.perform(post("/api/teams")
+                        .header("Authorization", bearerToken(captainAuthUserId))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                { "name": "Captain Gate %s", "slug": "captain-gate-%s", "region": "EU" }
+                                """.formatted(suffix, suffix)))
+                .andExpect(status().isCreated())
+                .andReturn());
+        acceptInvitation(createInvitation(teamId, "mid"));
+        UUID captainMemberId = activeMembershipId(teamId, captainProfileId);
+        UUID outsiderAuthUserId = UUID.randomUUID();
+        UUID outsiderProfileId = upsertProfile(outsiderAuthUserId, "player");
+        UUID joinRequestId = extractDataId(mockMvc.perform(post("/api/teams/" + teamId + "/join-requests")
+                        .header("Authorization", bearerToken(outsiderAuthUserId))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{}"))
+                .andExpect(status().isCreated())
+                .andReturn());
+
+        UUID manualPlayerId = extractDataId(mockMvc.perform(post("/api/teams/" + teamId + "/manual-players")
+                        .header("Authorization", bearerToken(captainAuthUserId))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                { "displayName": "Ana Novak", "nickname": "Ana", "note": "Subs on weekends" }
+                                """))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.data.displayName").value("Ana Novak"))
+                .andReturn());
+        mockMvc.perform(patch("/api/teams/" + teamId + "/manual-players/" + manualPlayerId)
+                        .header("Authorization", bearerToken(captainAuthUserId))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{ \"nickname\": null, \"note\": \"Plays support\" }"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.nickname").doesNotExist())
+                .andExpect(jsonPath("$.data.note").value("Plays support"));
+
+        mockMvc.perform(get("/api/me/team")
+                        .header("Authorization", bearerToken(inviteeAuthUserId)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.canManageTeam").value(false))
+                .andExpect(jsonPath("$.data.canManageRoster").value(false))
+                .andExpect(jsonPath("$.data.canInvitePlayers").value(false))
+                .andExpect(jsonPath("$.data.canDisbandTeam").value(false));
+
+        String captainRoleBefore = jdbcTemplate.queryForObject(
+                "select member_role::text from public.team_members where id = ?", String.class, captainMemberId);
+        String newRole = "support".equals(captainRoleBefore) ? "carry" : "support";
+        String member = bearerToken(inviteeAuthUserId);
+        String image = "{ \"fileName\": \"a.png\", \"contentType\": \"image/png\", \"fileSizeBytes\": 10 }";
+        List<MockHttpServletRequestBuilder> captainOnly = List.of(
+                patch("/api/teams/" + teamId).content("{ \"description\": \"hijacked\" }"),
+                post("/api/teams/" + teamId + "/manual-players").content("{ \"displayName\": \"Intruder\" }"),
+                patch("/api/teams/" + teamId + "/manual-players/" + manualPlayerId).content("{ \"note\": \"x\" }"),
+                delete("/api/teams/" + teamId + "/manual-players/" + manualPlayerId),
+                post("/api/teams/" + teamId + "/logo/upload-url").content(image),
+                post("/api/teams/" + teamId + "/banner/upload-url").content(image),
+                delete("/api/teams/" + teamId + "/logo"),
+                post("/api/teams/" + teamId + "/invitations")
+                        .content("{ \"inviteeProfileId\": \"%s\", \"proposedRole\": \"carry\" }".formatted(outsiderProfileId)),
+                patch("/api/teams/" + teamId + "/members/" + captainMemberId).content("{ \"role\": \"%s\" }".formatted(newRole)),
+                delete("/api/teams/" + teamId + "/members/" + captainMemberId),
+                post("/api/team-join-requests/" + joinRequestId + "/accept"),
+                post("/api/teams/" + teamId + "/transfer-ownership")
+                        .content("{ \"newOwnerProfileId\": \"%s\" }".formatted(inviteeProfileId)),
+                post("/api/teams/" + teamId + "/disband"));
+
+        for (MockHttpServletRequestBuilder request : captainOnly) {
+            assertRefused(request, member);
+        }
+        assertThat(jdbcTemplate.queryForObject(
+                "select count(*) from public.team_invitations where team_id = ? and invitee_profile_id = ?",
+                Integer.class, teamId, outsiderProfileId)).isZero();
+
+        Map<String, Object> teamRow = jdbcTemplate.queryForMap(
+                "select description, captain_profile_id, disbanded_at from public.teams where id = ?", teamId);
+        assertThat(teamRow.get("description")).isNull();
+        assertThat(teamRow.get("captain_profile_id")).isEqualTo(captainProfileId);
+        assertThat(teamRow.get("disbanded_at")).isNull();
+        assertThat(jdbcTemplate.queryForList(
+                "select display_name from public.team_manual_players where team_id = ?", String.class, teamId))
+                .containsExactly("Ana Novak");
+        assertThat(jdbcTemplate.queryForObject(
+                "select member_role::text from public.team_members where id = ? and is_active", String.class,
+                captainMemberId)).isEqualTo(captainRoleBefore);
+        assertThat(jdbcTemplate.queryForObject(
+                "select status::text from public.team_join_requests where id = ?", String.class, joinRequestId))
+                .isEqualTo("pending");
+
+        mockMvc.perform(delete("/api/teams/" + teamId + "/manual-players/" + manualPlayerId)
+                        .header("Authorization", bearerToken(captainAuthUserId)))
+                .andExpect(status().isOk());
+        assertThat(jdbcTemplate.queryForObject(
+                "select count(*) from public.team_manual_players where team_id = ?", Integer.class, teamId)).isZero();
+    }
+
+    private void assertRefused(MockHttpServletRequestBuilder request, String authorization) throws Exception {
+        MvcResult result = mockMvc.perform(request
+                        .header("Authorization", authorization)
+                        .contentType(MediaType.APPLICATION_JSON))
+                .andReturn();
+        assertThat(result.getResponse().getStatus())
+                .as(result.getRequest().getMethod() + " " + result.getRequest().getRequestURI())
+                .isEqualTo(403);
     }
 
     @Test
