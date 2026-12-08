@@ -1,14 +1,13 @@
-import { DraftSimulationPage, type DraftHeroesResponse } from "@/components/draft-simulation-page";
-import { getDraftModelMetadata, listDraftHeroes } from "@/lib/draft-prediction";
+import { DraftSimulationPage } from "@/components/draft-simulation-page";
+import { getDraftHeroes, type DraftHeroesResponse } from "@/lib/draft-heroes";
 
-export default function DraftSimulationRoute() {
-  return <DraftSimulationPage initialData={loadInitialData()} />;
+export default async function DraftSimulationRoute() {
+  return <DraftSimulationPage initialData={await loadInitialData()} />;
 }
 
-/** The model and hero list are local files cached in memory, so they render with the page. */
-function loadInitialData(): DraftHeroesResponse | null {
+async function loadInitialData(): Promise<DraftHeroesResponse | null> {
   try {
-    return { heroes: listDraftHeroes(), model: getDraftModelMetadata() };
+    return await getDraftHeroes();
   } catch {
     // The client shows the error and a retry via the API route.
     return null;

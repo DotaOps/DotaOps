@@ -125,7 +125,7 @@ describe("labels", () => {
     assert.equal(stageLabel({ ...game.series!, stageName: "main" }), null);
     assert.equal(roundLabel(game.series), "Grand final");
     assert.equal(roundLabel({ ...game.series!, roundName: null }), "Round 5");
-    assert.equal(gameOfSeriesLabel(game), "Game 2 of 3");
+    assert.equal(gameOfSeriesLabel(game), "Game 2 · BO3");
     assert.equal(gameOfSeriesLabel({ gameNumber: 1, series: { ...game.series!, bestOf: 1 } }), "Game 1");
     assert.equal(gameOfSeriesLabel({ gameNumber: null, series: game.series }), null);
   });
@@ -149,7 +149,7 @@ describe("page title and description", () => {
     const game = mapPublicGame(fullGameJson());
     assert.equal(
       gamePageDescription(game),
-      "The International 2026 · Game 2 of 3 · Kill score 41–29 · Team Radiant won in 41:05."
+      "The International 2026 · Game 2 · BO3 · Kill score 41–29 · Team Radiant won in 41:05."
     );
   });
 });
