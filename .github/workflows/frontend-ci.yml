@@ -28,7 +28,7 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
       - name: Install deps
         working-directory: frontend
-        run: npm ci
+        run: npm ci --ignore-scripts
       - name: Audit production dependencies
         working-directory: frontend
         run: npm audit --omit=dev --audit-level=high
@@ -44,6 +44,9 @@ jobs:
       - name: Build
         working-directory: frontend
         run: npm run build
+      - name: Install Cypress binary
+        working-directory: frontend
+        run: ./node_modules/.bin/cypress install
       - name: Public Cypress smoke
         uses: cypress-io/github-action@0ed14f5d30c4ad6e5e8ffb6f57dbb69150137a3f # v7.4.10
         with:
@@ -86,7 +89,10 @@ jobs:
           fi
       - name: Install deps
         working-directory: frontend
-        run: npm ci
+        run: npm ci --ignore-scripts
+      - name: Install Cypress binary
+        working-directory: frontend
+        run: ./node_modules/.bin/cypress install
       - name: Sign in with the hosted test accounts
         working-directory: frontend
         env:
