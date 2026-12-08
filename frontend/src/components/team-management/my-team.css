@@ -3,6 +3,11 @@
   gap: 12px;
 }
 
+/* The tag and logo center on the name, not on the name plus its accent rule (16px margin + 3px rule). */
+.mt-title-row > :not(.ui-page-title) {
+  margin-bottom: 19px;
+}
+
 .mt-identity {
   display: flex;
   align-items: center;
