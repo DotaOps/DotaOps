@@ -576,6 +576,15 @@
         },
         "type" : "object"
       },
+      "ApiResponseInsightFeed" : {
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/InsightFeed"
+          },
+          "meta" : { }
+        },
+        "type" : "object"
+      },
       "ApiResponseInteger" : {
         "properties" : {
           "data" : {
@@ -3434,6 +3443,412 @@
           "updatedAt" : {
             "format" : "date-time",
             "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "Insight" : {
+        "properties" : {
+          "baseline" : {
+            "$ref" : "#/components/schemas/InsightBaseline"
+          },
+          "confidence" : {
+            "$ref" : "#/components/schemas/InsightConfidence"
+          },
+          "coverage" : {
+            "$ref" : "#/components/schemas/InsightCoverage"
+          },
+          "delta" : {
+            "type" : "number"
+          },
+          "direction" : {
+            "enum" : [ "HIGHER", "LOWER" ],
+            "type" : "string"
+          },
+          "id" : {
+            "type" : "string"
+          },
+          "link" : {
+            "$ref" : "#/components/schemas/InsightLink"
+          },
+          "metric" : {
+            "$ref" : "#/components/schemas/InsightMetric"
+          },
+          "rule" : {
+            "$ref" : "#/components/schemas/InsightRule"
+          },
+          "sample" : {
+            "$ref" : "#/components/schemas/InsightSample"
+          },
+          "statement" : {
+            "type" : "string"
+          },
+          "subject" : {
+            "$ref" : "#/components/schemas/InsightSubject"
+          },
+          "value" : {
+            "type" : "number"
+          },
+          "window" : {
+            "$ref" : "#/components/schemas/InsightWindow"
+          }
+        },
+        "type" : "object"
+      },
+      "InsightBaseline" : {
+        "properties" : {
+          "from" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "games" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "label" : {
+            "type" : "string"
+          },
+          "to" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "value" : {
+            "type" : "number"
+          }
+        },
+        "type" : "object"
+      },
+      "InsightConfidence" : {
+        "properties" : {
+          "comparisons" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "completenessFactor" : {
+            "type" : "number"
+          },
+          "level" : {
+            "enum" : [ "HIGH", "MEDIUM" ],
+            "type" : "string"
+          },
+          "requiredZ" : {
+            "type" : "number"
+          },
+          "sampleFactor" : {
+            "type" : "number"
+          },
+          "score" : {
+            "type" : "number"
+          },
+          "stabilityFactor" : {
+            "type" : "number"
+          },
+          "test" : {
+            "type" : "string"
+          },
+          "z" : {
+            "type" : "number"
+          }
+        },
+        "type" : "object"
+      },
+      "InsightCoverage" : {
+        "properties" : {
+          "gamesInScope" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "gamesWithValue" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "ratio" : {
+            "type" : "number"
+          }
+        },
+        "type" : "object"
+      },
+      "InsightFeed" : {
+        "properties" : {
+          "asOf" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "confidenceMethod" : {
+            "type" : "string"
+          },
+          "insights" : {
+            "items" : {
+              "$ref" : "#/components/schemas/Insight"
+            },
+            "type" : "array"
+          },
+          "notEvaluated" : {
+            "items" : {
+              "$ref" : "#/components/schemas/InsightNotEvaluated"
+            },
+            "type" : "array"
+          },
+          "population" : {
+            "$ref" : "#/components/schemas/InsightPopulation"
+          },
+          "ruleSet" : {
+            "type" : "string"
+          },
+          "scope" : {
+            "$ref" : "#/components/schemas/InsightScope"
+          },
+          "withheld" : {
+            "items" : {
+              "$ref" : "#/components/schemas/InsightWithheld"
+            },
+            "type" : "array"
+          }
+        },
+        "type" : "object"
+      },
+      "InsightFilters" : {
+        "properties" : {
+          "from" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "groupId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "heroId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "stage" : {
+            "type" : "string"
+          },
+          "teamId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "to" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "tournamentId" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "InsightLink" : {
+        "properties" : {
+          "id" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "slug" : {
+            "type" : "string"
+          },
+          "target" : {
+            "enum" : [ "PERSONAL_OVERVIEW", "PERSONAL_HERO", "TEAM_ANALYTICS", "TOURNAMENT_ANALYTICS", "HERO_PAGE", "SERIES" ],
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "InsightMetric" : {
+        "properties" : {
+          "key" : {
+            "type" : "string"
+          },
+          "label" : {
+            "type" : "string"
+          },
+          "unit" : {
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "InsightNotEvaluated" : {
+        "properties" : {
+          "detail" : {
+            "type" : "string"
+          },
+          "games" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "minimum" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "reason" : {
+            "enum" : [ "NOT_ENOUGH_GAMES", "NO_ELIGIBLE_SUBJECT" ],
+            "type" : "string"
+          },
+          "rule" : {
+            "$ref" : "#/components/schemas/InsightRule"
+          }
+        },
+        "type" : "object"
+      },
+      "InsightPopulation" : {
+        "properties" : {
+          "excludedGames" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "firstPlayedAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "games" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "lastPlayedAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "standaloneGames" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "type" : "object"
+      },
+      "InsightRule" : {
+        "properties" : {
+          "id" : {
+            "type" : "string"
+          },
+          "version" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "type" : "object"
+      },
+      "InsightSample" : {
+        "properties" : {
+          "baselineGames" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "full" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "games" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "minimum" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "standaloneGames" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "type" : "object"
+      },
+      "InsightScope" : {
+        "properties" : {
+          "access" : {
+            "type" : "string"
+          },
+          "filters" : {
+            "$ref" : "#/components/schemas/InsightFilters"
+          },
+          "id" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "linkage" : {
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "slug" : {
+            "type" : "string"
+          },
+          "type" : {
+            "enum" : [ "PERSONAL", "TEAM", "TOURNAMENT", "MATCH" ],
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "InsightSubject" : {
+        "properties" : {
+          "iconUrl" : {
+            "type" : "string"
+          },
+          "id" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "slug" : {
+            "type" : "string"
+          },
+          "type" : {
+            "enum" : [ "SELF", "TEAM", "HERO", "PLAYER", "SIDE" ],
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "InsightWindow" : {
+        "properties" : {
+          "from" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "to" : {
+            "format" : "date-time",
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "InsightWithheld" : {
+        "properties" : {
+          "coverage" : {
+            "$ref" : "#/components/schemas/InsightCoverage"
+          },
+          "id" : {
+            "type" : "string"
+          },
+          "metric" : {
+            "$ref" : "#/components/schemas/InsightMetric"
+          },
+          "reason" : {
+            "enum" : [ "SAMPLE_TOO_SMALL", "COVERAGE_TOO_LOW", "DIFFERENCE_NOT_STABLE", "LOW_CONFIDENCE" ],
+            "type" : "string"
+          },
+          "requiredZ" : {
+            "type" : "number"
+          },
+          "rule" : {
+            "$ref" : "#/components/schemas/InsightRule"
+          },
+          "sample" : {
+            "$ref" : "#/components/schemas/InsightSample"
+          },
+          "score" : {
+            "type" : "number"
+          },
+          "subject" : {
+            "$ref" : "#/components/schemas/InsightSubject"
+          },
+          "z" : {
+            "type" : "number"
           }
         },
         "type" : "object"
@@ -11345,6 +11760,88 @@
         "x-dotaops-roles" : [ "player" ]
       }
     },
+    "/api/me/analytics/insights/v2" : {
+      "get" : {
+        "operationId" : "insight_personal",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "teamId",
+          "required" : false,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "team_id",
+          "required" : false,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "tournamentId",
+          "required" : false,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "tournament_id",
+          "required" : false,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "from",
+          "required" : false,
+          "schema" : {
+            "format" : "date-time",
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "to",
+          "required" : false,
+          "schema" : {
+            "format" : "date-time",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseInsightFeed"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "$ref" : "#/components/responses/BadRequest"
+          },
+          "401" : {
+            "$ref" : "#/components/responses/Unauthorized"
+          },
+          "403" : {
+            "$ref" : "#/components/responses/Forbidden"
+          }
+        },
+        "security" : [ {
+          "supabaseBearer" : [ ]
+        }, {
+          "steamSessionCookie" : [ ]
+        } ],
+        "tags" : [ "me" ],
+        "x-dotaops-roles" : [ "player" ]
+      }
+    },
     "/api/me/analytics/progress" : {
       "get" : {
         "operationId" : "meAnalytics_currentPlayerProgress",
@@ -15614,6 +16111,42 @@
         "tags" : [ "public" ]
       }
     },
+    "/api/public/matches/{matchId}/insights" : {
+      "get" : {
+        "operationId" : "insight_match",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "matchId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseInsightFeed"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "$ref" : "#/components/responses/BadRequest"
+          },
+          "404" : {
+            "$ref" : "#/components/responses/NotFound"
+          },
+          "429" : {
+            "$ref" : "#/components/responses/TooManyRequests"
+          }
+        },
+        "tags" : [ "public" ]
+      }
+    },
     "/api/public/stats/filters" : {
       "get" : {
         "operationId" : "publicStats_filters",
@@ -16500,6 +17033,89 @@
               "*/*" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/ApiResponseListPublicTournamentGroupResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "$ref" : "#/components/responses/BadRequest"
+          },
+          "404" : {
+            "$ref" : "#/components/responses/NotFound"
+          },
+          "429" : {
+            "$ref" : "#/components/responses/TooManyRequests"
+          }
+        },
+        "tags" : [ "public" ]
+      }
+    },
+    "/api/public/tournaments/{tournamentId}/insights" : {
+      "get" : {
+        "operationId" : "insight_tournament",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "tournamentId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "stage",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "groupId",
+          "required" : false,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "teamId",
+          "required" : false,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "heroId",
+          "required" : false,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "from",
+          "required" : false,
+          "schema" : {
+            "format" : "date-time",
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "to",
+          "required" : false,
+          "schema" : {
+            "format" : "date-time",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseInsightFeed"
                 }
               }
             },
@@ -17609,6 +18225,83 @@
         } ],
         "tags" : [ "player" ],
         "x-dotaops-roles" : [ "player" ]
+      }
+    },
+    "/api/teams/{teamId}/insights" : {
+      "get" : {
+        "operationId" : "insight_team",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "teamId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "tournamentId",
+          "required" : false,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "tournament_id",
+          "required" : false,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "from",
+          "required" : false,
+          "schema" : {
+            "format" : "date-time",
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "to",
+          "required" : false,
+          "schema" : {
+            "format" : "date-time",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseInsightFeed"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "$ref" : "#/components/responses/BadRequest"
+          },
+          "401" : {
+            "$ref" : "#/components/responses/Unauthorized"
+          },
+          "403" : {
+            "$ref" : "#/components/responses/Forbidden"
+          },
+          "404" : {
+            "$ref" : "#/components/responses/NotFound"
+          }
+        },
+        "security" : [ {
+          "supabaseBearer" : [ ]
+        }, {
+          "steamSessionCookie" : [ ]
+        } ],
+        "tags" : [ "player" ],
+        "x-dotaops-roles" : [ "player", "admin" ]
       }
     },
     "/api/teams/{teamId}/invitations" : {

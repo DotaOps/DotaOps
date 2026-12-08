@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 
+import { SeriesInsightsPanel } from "@/components/insights/insight-feed";
 import { GameLoadingSkeleton } from "@/components/stats/game/game-loading-skeleton";
 import { SrOnly } from "@/components/stats/game/game-parts";
 import { isSeriesNotFound, seriesErrorMessage } from "@/components/stats/series/series-errors";
@@ -167,6 +168,7 @@ export function PublicSeriesPage({ initial, matchId }: Readonly<{ initial: Publi
       <div className="ui-page ui-page-wide gm-page">
         <SeriesHeader data={resource.data} />
         <SeriesPanel data={resource.data} />
+        <SeriesInsightsPanel matchId={matchId} />
       </div>
     );
   }

@@ -687,7 +687,7 @@ class RoleBasedAnalyticsServiceTest {
                 .findFirst()
                 .orElseThrow();
         assertThat(insight.category()).isEqualTo(PlayerInsightCategory.POSITIVE);
-        assertThat(insight.title()).isEqualTo("You perform better with Anti-Mage");
+        assertThat(insight.title()).isEqualTo("Higher KDA on Anti-Mage");
         assertThat(insight.currentValue()).isEqualByComparingTo("5.00");
         assertThat(insight.comparisonValue()).isEqualByComparingTo("3.00");
         assertThat(insight.sampleSize()).isEqualTo(3);

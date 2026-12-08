@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 
 import { HeroIcon } from "@/components/analytics/hero-icon";
+import { TournamentInsightsPanel } from "@/components/insights/insight-feed";
 import { TeamLogo } from "@/components/stats/team-logo";
 import { EmptyState } from "@/components/ui/ui";
 import type { GameHeroRef, GameTeamRef } from "@/lib/public-game-data";
@@ -181,7 +182,7 @@ function Overview({ data }: Readonly<{ data: TournamentAnalytics }>) {
   const { overview, series, sides } = data;
 
   return (
-    <div className="ui-card td-an-tiles">
+    <div className="ui-card td-an-tiles" id="td-an-overview">
       <Tile
         detail={[
           `${series.finished} finished`,
@@ -410,6 +411,7 @@ export function TournamentAnalyticsView({ tournamentId }: Readonly<{ tournamentI
               <Teams data={data} />
               <Heroes data={data} />
               <Stages data={data} />
+              {backwards ? null : <TournamentInsightsPanel filters={filters} tournamentId={tournamentId} />}
             </>
           )}
         </div>

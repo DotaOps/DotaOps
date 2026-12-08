@@ -121,6 +121,7 @@ describe("invalid parameters are normalized, not sent", () => {
   it("maps old tab names", () => {
     assert.equal(playerTabFrom("personal", null), "heroes");
     assert.equal(playerTabFrom("overview", null), "me");
+    assert.equal(playerTabFrom("insights", null), "insights");
     assert.equal(parse("analyticsTab=team").rawTab, "team");
   });
 });

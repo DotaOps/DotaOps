@@ -574,7 +574,7 @@ Context Insights so:
 - opremljeni z eligible sample size, minimum sample pragom in omejitvami;
 - brez primerjave scope-ov z različnimi linkage/visibility pravili, razen če je razlika eksplicitno del razlage.
 
-Context weighting lahko spremeni prioriteto oziroma interpretacijo insighta, ne sme pa prepisati raw statistike. Napredna confidence kalibracija pripada **tasku 35 / #174**.
+Context weighting lahko spremeni prioriteto oziroma interpretacijo insighta, ne sme pa prepisati raw statistike. Confidence metodo (`confidence-v1`), verzionirana pravila in feed za Personal, Team, Tournament in Match opisuje [insights.md](insights.md) (task 35 / #174).
 
 ### 20.2 Benchmarks
 
@@ -626,7 +626,7 @@ Trenutni Java API uporablja live SQL. Konkretni tournament hero N+1 in širši q
 | En `limit` pomeni recent window, hero rows, leaderboard size in druge stvari | API client ne more nedvoumno izraziti namena; pagination ni stabilna | tasks 22, 24–34 / [#161](https://github.com/DotaOps/DotaOps/issues/161), [#163](https://github.com/DotaOps/DotaOps/issues/163)–[#173](https://github.com/DotaOps/DotaOps/issues/173) |
 | Tournament analytics izvaja N+1 za hero metrike; legacy MV refresh še obstaja brez API potrebe | connection-pool/latency tveganje brez meritvene odločitve | task 29 / [#168](https://github.com/DotaOps/DotaOps/issues/168) |
 | Team, Tournament, Organizer in Match analytics še nimajo celotne ciljne metric/status pogodbe v API-ju in UI-ju | področni scope, partial state in drilldown ostajajo neenotni | tasks 30–34 / [#169](https://github.com/DotaOps/DotaOps/issues/169)–[#173](https://github.com/DotaOps/DotaOps/issues/173) |
-| Benchmarks in confidence-aware insighti nimajo versioniranega cohort/confidence modela | interpretacije niso primerljive ali dovolj kalibrirane | tasks 26, 35 / [#165](https://github.com/DotaOps/DotaOps/issues/165), [#174](https://github.com/DotaOps/DotaOps/issues/174) |
+| ~~Benchmarks in confidence-aware insighti nimajo versioniranega cohort/confidence modela~~ — odpravljeno: benchmarki 6. 12. 2026 ([analytics-benchmarks.md](analytics-benchmarks.md)), insight feed z metodo `confidence-v1` 8. 12. 2026 ([insights.md](insights.md)) | — | tasks 26, 35 / [#165](https://github.com/DotaOps/DotaOps/issues/165), [#174](https://github.com/DotaOps/DotaOps/issues/174) |
 | Stari analytics API dokument vsebuje drift glede trenutnih response-ov | implementation inventory lahko zamenjamo za semantic contract | task 48 / [#32](https://github.com/DotaOps/DotaOps/issues/32) |
 
 Known gap ne spremeni pogodbe in ne dovoljuje lokalnega workarounda, ki bi razširil source ali visibility. Implementacijska naloga mora navesti, kateri del tega contracta izpolni in kako ga validira.

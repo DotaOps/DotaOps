@@ -1,0 +1,281 @@
+"use client";
+
+import Link from "next/link";
+
+import { PanelError, PanelLoading } from "@/components/analytics/personal/personal-panel-states";
+import { EmptyState, Section } from "@/components/ui/ui";
+import { useAnalyticsResource, type AnalyticsResource } from "@/hooks/use-analytics-resource";
+import { ApiRequestError } from "@/lib/api";
+import {
+  getMyInsights,
+  getSeriesInsights,
+  getTeamInsights,
+  getTournamentInsights,
+  type Insight,
+  type InsightFeed
+} from "@/lib/insight-data";
+import {
+  confidenceLabel,
+  coverageText,
+  insightDeltaText,
+  insightHref,
+  insightValueText,
+  notEvaluatedReasonText,
+  personalInsightsPath,
+  populationText,
+  ruleLabel,
+  sampleText,
+  scoreText,
+  stabilityText,
+  teamInsightsPath,
+  tournamentInsightsPath,
+  windowText,
+  withheldText,
+  type PersonalInsightFilters
+} from "@/lib/insight-model";
+import type { TournamentAnalyticsFilters } from "@/lib/public-tournament-analytics-model";
+import type { TeamAnalyticsFilters } from "@/lib/team-analytics-data";
+
+import "./insights.css";
+
+/*
+ * The insight feed (35. Implementiraj confidence-aware Insight Feed, docs/insights.md): what passed the confidence
+ * check, with its evidence and a link to the numbers; what was held back and why; and the rules that could not run.
+ */
+
+const DESCRIPTION = "Comparisons that passed the confidence check. They describe what differs, not why.";
+
+type Messages = Partial<Record<400 | 401 | 403 | 404, string>>;
+
+function errorMessage(messages: Messages) {
+  return (error: unknown) => {
+    const fallback = "Insights couldn't be loaded. Try again in a moment.";
+    if (error instanceof ApiRequestError) {
+      return messages[error.status as keyof Messages] ?? fallback;
+    }
+    return fallback;
+  };
+}
+
+const personalMessages = errorMessage({
+  400: "These filters can't be used. Check that the start date is before the end date.",
+  401: "Your session expired. Sign in again.",
+  403: "Insights are only available to player accounts."
+});
+
+const teamMessages = errorMessage({
+  400: "These filters can't be used. Check the dates, and pick a tournament first.",
+  401: "Your session expired. Sign in again.",
+  403: "You can only see insights for your own team.",
+  404: "This team no longer exists."
+});
+
+const publicMessages = errorMessage({
+  400: "These filters can't be used.",
+  404: "Insights aren't available here."
+});
+
+function EvidenceLink({ insight }: Readonly<{ insight: Insight }>) {
+  const target = insightHref(insight.link, insight.rule.id);
+  if (!target) {
+    return null;
+  }
+  return target.href.startsWith("#") ? (
+    <a className="ui-link ins-link" href={target.href}>
+      {target.label} →
+    </a>
+  ) : (
+    <Link className="ui-link ins-link" href={target.href}>
+      {target.label} →
+    </Link>
+  );
+}
+
+function InsightCard({ insight }: Readonly<{ insight: Insight }>) {
+  const { baseline, confidence, metric } = insight;
+  const period = windowText(insight.window);
+  const baselinePeriod = windowText(baseline);
+  const score = scoreText(confidence);
+  const stability = stabilityText(confidence);
+
+  return (
+    <li className="ui-card ins-card" data-level={confidence.level} data-testid="insight">
+      <div className="ins-card-head">
+        <span className="ui-label">{ruleLabel(insight.rule.id)}</span>
+        <span className={confidence.level === "HIGH" ? "ui-pill ui-pill-ok" : "ui-pill ui-pill-warn"}>
+          {confidenceLabel(confidence.level)}
+        </span>
+      </div>
+      <p className="ins-statement">{insight.statement}</p>
+      <dl className="ins-evidence">
+        <div>
+          <dt>{metric.label}</dt>
+          <dd className="ui-mono">
+            {insightValueText(insight.value, metric.unit)}
+            <span className="ui-muted"> against {insightValueText(baseline.value, metric.unit)}</span>
+          </dd>
+        </div>
+        <div>
+          <dt>Difference</dt>
+          <dd className="ui-mono">{insightDeltaText(insight.delta, metric.unit)}</dd>
+        </div>
+        <div>
+          <dt>Sample</dt>
+          <dd className="ui-mono">{sampleText(insight)}</dd>
+        </div>
+        {period ? (
+          <div>
+            <dt>Period</dt>
+            <dd className="ui-mono">{period}</dd>
+          </div>
+        ) : null}
+      </dl>
+      <p className="ui-muted ins-baseline">
+        Compared with: {baseline.label ?? "the rest of the games"}
+        {baselinePeriod ? ` (${baselinePeriod})` : null}.
+        {insight.sample.standaloneGames ? ` ${insight.sample.standaloneGames} of the games have no tournament context.` : null}
+      </p>
+      <details className="ins-details">
+        <summary>How sure is this?</summary>
+        <ul className="ins-facts">
+          {score ? <li>Confidence score {score}.</li> : null}
+          {stability ? <li>{stability}.</li> : null}
+          <li>{coverageText(insight.coverage)}.</li>
+          {insight.sample.minimum !== null && insight.sample.full !== null ? (
+            <li>
+              At least {insight.sample.minimum} games are needed; the sample counts fully from {insight.sample.full}.
+            </li>
+          ) : null}
+        </ul>
+      </details>
+      <EvidenceLink insight={insight} />
+    </li>
+  );
+}
+
+function InsightFeedBody({ feed }: Readonly<{ feed: InsightFeed }>) {
+  return (
+    <>
+      <p className="ui-muted ins-population" data-testid="insight-population">
+        {populationText(feed)}
+      </p>
+      {feed.insights.length === 0 ? (
+        <div data-testid="insight-empty">
+          <EmptyState
+            detail="Differences that are small, rest on few games or might be chance are held back."
+            title="No insight passed the confidence check."
+          />
+        </div>
+      ) : (
+        <ul className="ins-list">
+          {feed.insights.map((insight) => (
+            <InsightCard insight={insight} key={insight.id} />
+          ))}
+        </ul>
+      )}
+      {feed.notEvaluated.length > 0 ? (
+        <div className="ins-skipped" data-testid="insight-not-evaluated">
+          <span className="ui-label">Not checked yet</span>
+          <ul>
+            {feed.notEvaluated.map((entry) => (
+              <li key={entry.rule.id}>
+                <strong>{ruleLabel(entry.rule.id)}</strong>: {notEvaluatedReasonText(entry.reason)}. {entry.detail}
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
+      {feed.withheld.length > 0 ? (
+        <details className="ins-details ins-withheld" data-testid="insight-withheld">
+          <summary>Held back ({feed.withheld.length})</summary>
+          <ul>
+            {feed.withheld.map((entry) => (
+              <li key={entry.id}>
+                <span className="ui-label">{ruleLabel(entry.rule.id)}</span> · {withheldText(entry)}
+              </li>
+            ))}
+          </ul>
+        </details>
+      ) : null}
+      {feed.ruleSet || feed.confidenceMethod ? (
+        <p className="ui-mono ins-method">
+          Rules {feed.ruleSet ?? "unknown"} · {feed.confidenceMethod ?? "unknown"}
+        </p>
+      ) : null}
+    </>
+  );
+}
+
+function InsightFeedSection({
+  id,
+  resource,
+  title = "Insights"
+}: Readonly<{ id?: string; resource: AnalyticsResource<InsightFeed>; title?: string }>) {
+  return (
+    <div data-testid="insight-feed" id={id}>
+      <Section className="ins-section" description={DESCRIPTION} title={title}>
+        {resource.status === "error" ? (
+          <PanelError message={resource.error ?? "Insights couldn't be loaded."} onRetry={resource.reload} />
+        ) : resource.data ? (
+          <InsightFeedBody feed={resource.data} />
+        ) : (
+          <PanelLoading label="Loading insights" />
+        )}
+      </Section>
+    </div>
+  );
+}
+
+/** The signed-in player's feed on /analitika. */
+export function PersonalInsightsPanel({
+  enabled = true,
+  filters
+}: Readonly<{ enabled?: boolean; filters: PersonalInsightFilters }>) {
+  const resource = useAnalyticsResource({
+    enabled,
+    errorMessage: personalMessages,
+    key: personalInsightsPath(filters),
+    load: (signal) => getMyInsights(filters, signal)
+  });
+  return <InsightFeedSection resource={resource} />;
+}
+
+/** A team's feed under Team Analytics; the hero filter does not narrow it. */
+export function TeamInsightsPanel({
+  enabled = true,
+  filters,
+  teamId
+}: Readonly<{ enabled?: boolean; filters: TeamAnalyticsFilters; teamId: string }>) {
+  const resource = useAnalyticsResource({
+    enabled,
+    errorMessage: teamMessages,
+    key: teamInsightsPath(teamId, filters),
+    load: (signal) => getTeamInsights(teamId, filters, signal)
+  });
+  return <InsightFeedSection resource={resource} />;
+}
+
+/** A public tournament's feed under the Analytics tab's filters. */
+export function TournamentInsightsPanel({
+  filters,
+  tournamentId
+}: Readonly<{ filters: TournamentAnalyticsFilters; tournamentId: string }>) {
+  const resource = useAnalyticsResource({
+    enabled: true,
+    errorMessage: publicMessages,
+    key: tournamentInsightsPath(tournamentId, filters),
+    load: (signal) => getTournamentInsights(tournamentId, filters, signal)
+  });
+  return <InsightFeedSection resource={resource} />;
+}
+
+/** A public series' feed. */
+export function SeriesInsightsPanel({ matchId }: Readonly<{ matchId: string }>) {
+  const resource = useAnalyticsResource({
+    enabled: true,
+    errorMessage: publicMessages,
+    key: `series-insights-${matchId}`,
+    load: (signal) => getSeriesInsights(matchId, signal)
+  });
+  return <InsightFeedSection id="insights" resource={resource} />;
+}

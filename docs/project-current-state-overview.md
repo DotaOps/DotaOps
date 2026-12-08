@@ -164,6 +164,7 @@ Service razredi ponovno preverjajo lastnistvo in pravice. To je pomembno, ker so
 | Hero sync | `HeroSyncController` | `HeroSyncService` | `heroes` |
 | Dashboard | `DashboardController` | `DashboardService` | profili, ekipe, invitations, registrations, turnirji, match games, imports |
 | Analitika | `PublicAnalyticsController`, `AdminAnalyticsController`, `MeAnalyticsController`, `OrganizerAnalyticsController` | `AnalyticsQueryService`, `AnalyticsRefreshService`, `RoleBasedAnalyticsService` | normalizirane match tabele, analytics view-i in materialized view-i |
+| Insight feed | `InsightController` | `InsightFeedService`, pravila v `analytics/insight` ([insights.md](insights.md)) | iste igre kot osebna, Team, Tournament in Series analitika; nic ni shranjeno |
 | Audit | `AdminAuditLogController` | `AdminAuditLogService` | `audit_log` |
 | Obvestila | `NotificationController`, `AdminNotificationOutboxController` | `NotificationService`, `NotificationOutboxProcessor` | `notification_outbox` |
 
@@ -219,7 +220,7 @@ Obstajajo tudi starejsi ali delno prekrivajoci adapterji: `data.ts`, `organizer-
 - organizer generiranje bracketa;
 - organizer upravljanje urnika in rezultatov;
 - organizer OpenDota match import;
-- analitika;
+- analitika, z insight feedom z zaupanjem (zavihek Insights, Team Analytics, zavihek Analytics turnirja, stran serije);
 - ekipe, rosterji, manual players in invitations;
 - profil, avatar upload in Steam link;
 - admin audit pregled.
@@ -446,6 +447,7 @@ Outbox je trajen DB zapis. Trenutni dogodki so submission, approval, rejection i
 | Skupine | javni group teams in standings |
 | Tekme | `GET /api/matches/{id}`, `GET /api/tournaments/{id}/matches` |
 | Analitika | `GET /api/public/analytics/players`, `/teams`, `/heroes`, `/tournaments`, `/tournaments/{id}` |
+| Insighti | `GET /api/public/tournaments/{id}/insights`, `GET /api/public/matches/{id}/insights` |
 
 ### Prijavljen uporabnik
 
@@ -458,7 +460,7 @@ Outbox je trajen DB zapis. Trenutni dogodki so submission, approval, rejection i
 | Import pregled | `GET /api/match-imports/{id}`, `/by-match/{id}`, `/{id}/events` |
 | Obvestila | `GET /api/me/notifications/inbox` (strani, unread count), `GET /api/me/notifications/unread-count`, mark-read, read-all; stran `/obvestila` ([notifications.md](notifications.md)) |
 | Dashboard | `GET /api/me/dashboard` |
-| Zascitena player analitika | `GET /api/me/analytics`, `GET /api/me/team/analytics` |
+| Zascitena player analitika | `GET /api/me/analytics`, `GET /api/me/team/analytics`, insight feed `GET /api/me/analytics/insights/v2` in `GET /api/teams/{teamId}/insights` |
 
 ### Organizer in admin
 

@@ -598,7 +598,9 @@ Done on 8 December; details in [notifications.md](notifications.md). `GET /api/m
 
 **Left out:** the admin half: outbox diagnostics and requeue.
 
-### #174 (35) Insight feed with confidence · M–L
+### #174 (35) Insight feed with confidence · M–L · done
+
+Done on 8 December: [insights.md](insights.md). Eight versioned rules (`insights-v1`): personal recent form and hero against the rest, team recent form and long against short games, tournament side balance and hero win rates, series economy gap and player standout. Each insight carries its rule and version, scope, time window, metric, value, baseline, difference, sample, coverage and confidence. The method `confidence-v1` (in the metric dictionary) gates on the sample, a coverage of 0.6 and a Bonferroni-corrected z, then scores sample × completeness × stability into `HIGH` or `MEDIUM`; the rest is listed as held back with its reason, without values. Four routes use the access code of the analytics they come from: `/api/me/analytics/insights/v2` (own games, standalone ones only without a team or tournament filter), `/api/teams/{teamId}/insights` (Team Analytics rules), and the public `/api/public/tournaments/{id}/insights` and `/api/public/matches/{id}/insights` (`404` for a tournament that is not public). The frontend shows the feed on a new Insights tab of `/analitika`, above Team Analytics, on the tournament Analytics tab and on the series page, each card with its evidence, "How sure is this?" and a link to the numbers. Tests cover the thresholds and gates, missing data, each rule's signals, access and non-causal wording (`InsightFixtures.CAUSAL`); the one causal V1 sentence ("You perform better with …") was reworded.
 
 **Already there:** `GET /api/me/analytics/insights` returns rule-based player insights (`PlayerInsightResponse`). Each has a title, metric, current and comparison value, sample size and evidence. They have no confidence, coverage, time window or rule version, and exist only for players.
 
