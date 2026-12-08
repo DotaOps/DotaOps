@@ -1,13 +1,21 @@
 package si.um.feri.dotaops.backend.notification.service;
 
+import java.time.Clock;
 import java.time.Duration;
+import java.time.Instant;
 import java.time.OffsetDateTime;
+import java.time.ZoneId;
+import java.time.ZoneOffset;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.function.Consumer;
 
 import org.junit.jupiter.api.Test;
+import org.springframework.web.client.RestClient;
 
+import si.um.feri.dotaops.backend.config.properties.NotificationChannelProperties;
 import si.um.feri.dotaops.backend.config.properties.NotificationWorkerProperties;
 import si.um.feri.dotaops.backend.notification.domain.NotificationChannel;
 import si.um.feri.dotaops.backend.notification.domain.NotificationOutbox;
@@ -15,6 +23,7 @@ import si.um.feri.dotaops.backend.notification.domain.NotificationStatus;
 import si.um.feri.dotaops.backend.notification.domain.NotificationType;
 import si.um.feri.dotaops.backend.notification.repository.ClaimedNotification;
 import si.um.feri.dotaops.backend.notification.repository.NotificationOutboxRepository;
+import si.um.feri.dotaops.backend.notification.repository.NotificationRecipientRepository;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -59,17 +68,95 @@ class NotificationOutboxProcessorTest {
         when(repository.claimDue(anyInt(), any(Duration.class)))
                 .thenReturn(List.of(claim(NOTIFICATION_ID, CLAIM, NotificationChannel.IN_APP, 1)));
 
-        var response = processor(failingProvider()).processQueued();
+        var response = processor(failingWith(
+                NotificationDeliveryException.retryable("The provider failed (HTTP 503).")))
+                .processQueued();
 
         assertThat(response.failedCount()).isEqualTo(1);
         verify(repository).failClaim(
+                NOTIFICATION_ID,
+                CLAIM,
+                "The provider failed (HTTP 503).",
+                false,
+                NOW.plus(properties.retryDelay(2)),
+                properties.maxAttempts());
+        verify(repository, never()).completeClaim(any(), any());
+    }
+
+    /** #176: a rate limit names its own wait; the row is not retried before it. */
+    @Test
+    void aProvidersOwnWaitIsKeptWhenItIsLongerThanTheBackoff() {
+        when(repository.claimDue(anyInt(), any(Duration.class)))
+                .thenReturn(List.of(claim(NOTIFICATION_ID, CLAIM, NotificationChannel.IN_APP, 0)));
+
+        processor(failingWith(NotificationDeliveryException.retryable("Rate limited.", Duration.ofMinutes(30))))
+                .processQueued();
+
+        verify(repository).failClaim(
+                NOTIFICATION_ID, CLAIM, "Rate limited.", false, NOW.plusMinutes(30), properties.maxAttempts());
+    }
+
+    @Test
+    void aProvidersShorterWaitDoesNotCutTheBackoff() {
+        when(repository.claimDue(anyInt(), any(Duration.class)))
+                .thenReturn(List.of(claim(NOTIFICATION_ID, CLAIM, NotificationChannel.IN_APP, 0)));
+
+        processor(failingWith(NotificationDeliveryException.retryable("Rate limited.", Duration.ofSeconds(2))))
+                .processQueued();
+
+        verify(repository).failClaim(
+                NOTIFICATION_ID, CLAIM, "Rate limited.", false, NOW.plus(properties.retryDelay(1)),
+                properties.maxAttempts());
+    }
+
+    /**
+     * #176 redaction: only a message the providers wrote themselves is stored. Any other exception could quote an
+     * address or a provider's answer, so it is recorded by its type.
+     */
+    @Test
+    void anUnexpectedErrorIsRecordedWithoutItsMessage() {
+        when(repository.claimDue(anyInt(), any(Duration.class)))
+                .thenReturn(List.of(claim(NOTIFICATION_ID, CLAIM, NotificationChannel.IN_APP, 0)));
+
+        processor(failingWith(new IllegalStateException("550 no mailbox for captain@example.test")))
+                .processQueued();
+
+        verify(repository).failClaim(
                 eq(NOTIFICATION_ID),
                 eq(CLAIM),
-                eq("delivery unavailable"),
+                eq("Unexpected delivery error (IllegalStateException)."),
                 eq(false),
                 any(OffsetDateTime.class),
                 eq(properties.maxAttempts()));
-        verify(repository, never()).completeClaim(any(), any());
+    }
+
+    /**
+     * #176: sending is a network call, so a batch can outlast its lease. The run stops before that and gives the rows
+     * it did not reach back, instead of sending them while another worker may already own them.
+     */
+    @Test
+    void aRunCloseToTheEndOfItsLeasePutsTheRestBack() {
+        MovingClock clock = new MovingClock(NOW.toInstant());
+        when(repository.claimDue(anyInt(), any(Duration.class))).thenReturn(List.of(
+                claim(NOTIFICATION_ID, CLAIM, NotificationChannel.IN_APP, 0),
+                claim(SECOND_NOTIFICATION_ID, SECOND_CLAIM, NotificationChannel.IN_APP, 0)));
+        when(repository.completeClaim(NOTIFICATION_ID, CLAIM)).thenReturn(true);
+        List<UUID> sent = new ArrayList<>();
+        NotificationDeliveryProvider slow = provider(notification -> {
+            sent.add(notification.id());
+            clock.advance(properties.lease());
+        });
+
+        var response = new NotificationOutboxProcessor(repository, List.of(slow), properties, clock).processQueued();
+
+        assertThat(sent).containsExactly(NOTIFICATION_ID);
+        assertThat(response.processedCount()).isEqualTo(2);
+        assertThat(response.deliveredCount()).isEqualTo(1);
+        assertThat(response.failedCount()).isZero();
+        assertThat(response.deferredCount()).isEqualTo(1);
+        verify(repository).releaseClaim(SECOND_NOTIFICATION_ID, SECOND_CLAIM);
+        verify(repository, never()).completeClaim(SECOND_NOTIFICATION_ID, SECOND_CLAIM);
+        verify(repository, never()).failClaim(any(), any(), anyString(), anyBoolean(), any(), anyInt());
     }
 
     /** #156 step 5: a channel with no working provider never passes as delivered. */
@@ -78,7 +165,12 @@ class NotificationOutboxProcessorTest {
         when(repository.claimDue(anyInt(), any(Duration.class)))
                 .thenReturn(List.of(claim(NOTIFICATION_ID, CLAIM, NotificationChannel.EMAIL, 0)));
 
-        var response = processor(new EmailNotificationDeliveryProvider()).processQueued();
+        NotificationChannelProperties channelsOff = NotificationChannelProperties.defaults();
+        var response = processor(new EmailNotificationDeliveryProvider(
+                channelsOff,
+                mock(NotificationRecipientRepository.class),
+                new NotificationMessageComposer(channelsOff),
+                RestClient.builder())).processQueued();
 
         assertThat(response.deliveredCount()).isZero();
         verify(repository).failClaim(
@@ -124,7 +216,7 @@ class NotificationOutboxProcessorTest {
         when(repository.failClaim(any(), any(), anyString(), anyBoolean(), any(), anyInt()))
                 .thenThrow(new IllegalStateException("database unavailable"));
 
-        var response = processor(failingProvider()).processQueued();
+        var response = processor(failingWith(new IllegalStateException("delivery unavailable"))).processQueued();
 
         assertThat(response.failedCount()).isEqualTo(1);
     }
@@ -141,37 +233,30 @@ class NotificationOutboxProcessorTest {
     }
 
     private NotificationOutboxProcessor processor(NotificationDeliveryProvider provider) {
-        return new NotificationOutboxProcessor(repository, List.of(provider), properties);
+        return new NotificationOutboxProcessor(
+                repository, List.of(provider), properties, Clock.fixed(NOW.toInstant(), ZoneOffset.UTC));
     }
 
     private static NotificationDeliveryProvider successfulProvider() {
-        return new NotificationDeliveryProvider() {
-            @Override
-            public NotificationChannel channel() {
-                return NotificationChannel.IN_APP;
-            }
-
-            @Override
-            public void deliver(NotificationOutbox notification) {
-            }
-        };
+        return provider(notification -> {
+        });
     }
 
-    private static NotificationDeliveryProvider failingProvider() {
-        return new NotificationDeliveryProvider() {
-            @Override
-            public NotificationChannel channel() {
-                return NotificationChannel.IN_APP;
-            }
-
-            @Override
-            public void deliver(NotificationOutbox notification) {
-                throw new IllegalStateException("delivery unavailable");
-            }
-        };
+    private static NotificationDeliveryProvider failingWith(RuntimeException failure) {
+        return provider(notification -> {
+            throw failure;
+        });
     }
 
     private static NotificationDeliveryProvider providerFailingOnlyFirst() {
+        return provider(notification -> {
+            if (NOTIFICATION_ID.equals(notification.id())) {
+                throw new IllegalStateException("delivery unavailable");
+            }
+        });
+    }
+
+    private static NotificationDeliveryProvider provider(Consumer<NotificationOutbox> delivery) {
         return new NotificationDeliveryProvider() {
             @Override
             public NotificationChannel channel() {
@@ -180,11 +265,38 @@ class NotificationOutboxProcessorTest {
 
             @Override
             public void deliver(NotificationOutbox notification) {
-                if (NOTIFICATION_ID.equals(notification.id())) {
-                    throw new IllegalStateException("delivery unavailable");
-                }
+                delivery.accept(notification);
             }
         };
+    }
+
+    /** A clock the test moves, to stand in for a slow provider. */
+    private static final class MovingClock extends Clock {
+
+        private Instant now;
+
+        private MovingClock(Instant start) {
+            this.now = start;
+        }
+
+        private void advance(Duration duration) {
+            now = now.plus(duration);
+        }
+
+        @Override
+        public Instant instant() {
+            return now;
+        }
+
+        @Override
+        public ZoneId getZone() {
+            return ZoneOffset.UTC;
+        }
+
+        @Override
+        public Clock withZone(ZoneId zone) {
+            return this;
+        }
     }
 
     private static ClaimedNotification claim(UUID id, UUID token, NotificationChannel channel, int attemptCount) {

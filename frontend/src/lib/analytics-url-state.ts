@@ -11,7 +11,7 @@
  * them and the client converts them and rewrites the URL.
  */
 
-export type PlayerAnalyticsTab = "me" | "heroes" | "team" | "compare";
+export type PlayerAnalyticsTab = "me" | "heroes" | "team" | "compare" | "insights";
 export type StaffAnalyticsTab = "overview" | "drilldown" | "compare" | "public";
 export type AnalyticsRange = "all" | "30d" | "90d" | "custom";
 
@@ -134,6 +134,7 @@ export function playerTabFrom(rawTab: string | null, selectedHeroId: string | nu
     case "heroes":
     case "team":
     case "compare":
+    case "insights":
       return rawTab;
     case "personal":
       return "heroes";
@@ -258,18 +259,6 @@ export function recheckFilters(
       : filters.tournamentId;
 
   return teamId === filters.teamId && tournamentId === filters.tournamentId ? filters : { ...filters, teamId, tournamentId };
-}
-
-/**
- * The selected hero after the data filters changed: kept while the hero still has games in the new scope, cleared
- * otherwise. `heroIds` is the hero list loaded for the current filters, or `null` while it is not loaded.
- */
-export function recheckSelectedHero(selectedHeroId: string | null, heroIds: readonly (string | null)[] | null) {
-  if (!selectedHeroId || !heroIds) {
-    return selectedHeroId;
-  }
-
-  return heroIds.includes(selectedHeroId) ? selectedHeroId : null;
 }
 
 export function hasActiveFilters(filters: AnalyticsUrlFilters) {

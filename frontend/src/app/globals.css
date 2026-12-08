@@ -256,6 +256,15 @@ p {
   content: "";
 }
 
+/* The dashboard: a button beside the profile, as on the landing page. It heads the folded list on narrow screens. */
+.app-header .app-nav-dashboard {
+  display: none;
+}
+
+.app-header .app-dashboard-button.is-active {
+  border-color: var(--pb-bone);
+}
+
 .app-menu-button {
   display: none;
   align-items: center;
@@ -329,6 +338,10 @@ p {
     min-height: 48px;
     padding: 0;
     font-size: 0.9375rem;
+  }
+
+  .app-header.has-menu .app-dashboard-button {
+    display: none;
   }
 
   .app-header.has-menu .pb-nav a + a {
@@ -4024,6 +4037,8 @@ select option {
   position: absolute;
   inset: 50% auto auto 50%;
   z-index: 6;
+  /* The bloom grows over the top bar; clicks still reach the Skip button. */
+  pointer-events: none;
   width: min(34vw, 330px);
   aspect-ratio: 1;
   border-radius: 50%;

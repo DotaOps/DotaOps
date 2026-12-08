@@ -1,0 +1,157 @@
+# Insight feed (35. Implementiraj confidence-aware Insight Feed)
+
+An insight is a short sentence about one difference in the numbers, for example "You won 11 of your last 15 games
+(73%), compared with 40% in the 15 games before them." The feed shows only differences that pass the confidence check
+below. It says what differs, never why. Every insight carries the evidence behind it: the metric, the value and its
+baseline, the difference, the time window, the sample, the coverage, the scope and the confidence.
+
+The principles are in [analytics-source-and-scope.md](analytics-source-and-scope.md) §20.1. The confidence method is
+summarised in [analytics-metric-dictionary.md](analytics-metric-dictionary.md) ("Insight confidence"). This file is
+the full contract.
+
+## 1. Routes and access
+
+| Route | Who | Games | Filters |
+| --- | --- | --- | --- |
+| `GET /api/me/analytics/insights/v2` | `PLAYER` | The player's own games, as in Hero Analytics V2: tournament games and standalone games from "Import my recent matches" (profile-linked) | `from`, `to`, `teamId`, `tournamentId` (snake case also accepted). A team or tournament filter drops the standalone games |
+| `GET /api/teams/{teamId}/insights` | `PLAYER`, `ADMIN` | Tournament games of the team (application-linked), the same as Team Analytics V1 | `from`, `to`, `tournamentId` |
+| `GET /api/public/tournaments/{tournamentId}/insights` | public | Imported games of a public tournament, the same sample as the tournament's Analytics tab | `stage`, `groupId`, `teamId`, `heroId`, `from`, `to` |
+| `GET /api/public/matches/{matchId}/insights` | public | Imported games of one series of a public tournament | none |
+
+Access is the same as the analytics each feed comes from, and uses the same code:
+
+- **Personal**: only the signed-in player's own rows. Another role gets `403`.
+- **Team**: `TeamAnalyticsService.authorize`. A member of the team sees all its tournament games. An admin must pick
+  a tournament and sees the team only there. Anyone else gets `403`. An unknown team is `404`.
+- **Tournament and series**: public tournaments only. A draft or private tournament, or a series in one, is `404`,
+  the same answer as for one that does not exist, so the feed does not reveal that it exists. Both send
+  `Cache-Control: public, max-age=60`.
+
+Application-scoped feeds (team, tournament, series) count only games linked to a tournament match. Standalone games
+count only in the personal feed, and the feed says how many there are (`population.standaloneGames`,
+`sample.standaloneGames`).
+
+## 2. Response
+
+```json
+{
+  "asOf": "2026-12-08T12:00:00Z",
+  "ruleSet": "insights-v1",
+  "confidenceMethod": "confidence-v1",
+  "scope": { "type": "PERSONAL", "id": "…", "name": "…", "access": "self", "linkage": "profile-linked", "filters": { … } },
+  "population": { "games": 42, "standaloneGames": 3, "excludedGames": 2, "firstPlayedAt": "…", "lastPlayedAt": "…" },
+  "insights": [ … ],
+  "withheld": [ … ],
+  "notEvaluated": [ … ]
+}
+```
+
+- `population` is the games the rules read. `excludedGames` were in scope but left out: no result or no played time
+  (personal), no result or fewer than ten player rows (team), not imported (tournament and series).
+- `insights[]`, at most 10 in all and 3 per rule:
+  - `rule {id, version}`, `statement`, `direction` (`HIGHER`, `LOWER`), `subject {type, id, name, slug, iconUrl}`;
+  - `metric {key, label, unit}`, `value`, `baseline {label, value, games, from, to}`, `delta`;
+  - `window {from, to}`, `sample {games, baselineGames, minimum, full, standaloneGames}`,
+    `coverage {gamesWithValue, gamesInScope, ratio}`;
+  - `confidence {level, score, sampleFactor, completenessFactor, stabilityFactor, z, requiredZ, comparisons, test}`;
+  - `link {target, id, slug}`: where the numbers are (section 6).
+  - Win rates are in percent (`unit: percent`, `delta` in percentage points).
+- `withheld[]`, at most 20: comparisons that showed a difference but failed a gate. Each has the rule, subject,
+  metric, `reason`, sample, coverage, `|z|`, the required z and the score. It has no values and no direction, so a
+  held-back comparison cannot be read as a weaker claim.
+- `notEvaluated[]`: rules that could not run, with `reason` (`NOT_ENOUGH_GAMES`, `NO_ELIGIBLE_SUBJECT`), a sentence,
+  the games there were and the minimum.
+
+The same games and the same rule set give the same feed: no randomness, a fixed order (level, score, metric
+priority, `|z|`, id) and values rounded half-up (score and factors to 3 decimals, z to 2).
+
+## 3. Rules (`insights-v1`)
+
+Each rule has an id and a version. A change to a rule's games, metrics or thresholds gets a new version, and a change
+to the gates or factors gets a new confidence method.
+
+| Rule | Compares | Metrics and minimum difference | Sample (minimum, full) | Comparisons k |
+| --- | --- | --- | --- | --- |
+| `personal.recent-form` v1 | The last w games against the w before them, w = min(15, half the games), at least 5 | win rate 15 pp, KDA 0.5, GPM 40, XPM 40, deaths 1.0 | 5, 15 | 5 |
+| `personal.hero-vs-rest` v1 | One hero against the player's other heroes; heroes with 5+ games and 5+ games on others | win rate 15 pp, KDA 1.0 | 5, 15 | 2 × eligible heroes |
+| `team.recent-form` v1 | The team's last w games against the w before them, as above | win rate 15 pp, team kills and team deaths per game 4 | 5, 15 | 3 |
+| `team.duration-split` v1 | Games of 40 minutes or longer against shorter games, 5 of each | win rate 15 pp | 5, 15 | 1 |
+| `tournament.side-balance` v1 | The leading side's win rate against an even 50% | win rate 8 pp | 10, 40 | 1 |
+| `tournament.hero-win-rate` v1 | Each hero picked in 5+ decided games against an even 50% | win rate 20 pp | 5, 20 | eligible heroes |
+| `match.economy-gap` v1 | The two teams' combined GPM in the same games (paired) | 300 GPM | 3, 5 | 1 |
+| `match.player-standout` v1 | A linked player's KDA against the other players in the same games; 3+ games | KDA 2.0, higher only | 3, 5 | eligible players |
+
+A difference smaller than the rule's minimum produces nothing, not even a held-back entry.
+
+## 4. Confidence method (`confidence-v1`)
+
+Each comparison passes four gates in order. The first one it fails becomes its `reason` in `withheld`.
+
+1. **Sample**: the smaller side has fewer games than the rule's minimum → `SAMPLE_TOO_SMALL`.
+2. **Completeness**: coverage = games with the value / games in scope. Below 0.6 → `COVERAGE_TOO_LOW`.
+3. **Stability**: |z| below the required z → `DIFFERENCE_NOT_STABLE`. The required z is Bonferroni-corrected for the
+   k comparisons the rule makes on the same games: z = Φ⁻¹(1 − 0.10 / 2k), so the whole rule has at most a 10% chance
+   of one false alarm. k = 1 needs 1.64, k = 5 needs 2.33, 70 heroes need 3.2.
+4. **Score**: score = sample factor × completeness × stability factor, where
+   - sample factor = min(1, games / full);
+   - completeness = coverage;
+   - stability factor = clamp(0.5 + 0.5 × (|z| − required z), 0, 1): 0.5 at the required z, 1 one unit above.
+
+   Score ≥ 0.75 is `HIGH`, ≥ 0.45 is `MEDIUM`, lower is `LOW_CONFIDENCE` and held back.
+
+The z comes from the test that fits the metric (`confidence.test`):
+
+| Test | Used for |
+| --- | --- |
+| `two-proportion` | win rates of two groups (pooled normal approximation) |
+| `one-proportion` | a win rate against 50% |
+| `welch` | means of two groups (KDA, GPM, XPM, deaths, team kills and deaths) |
+| `paired-mean` | the economy gap, the same games for both teams |
+
+t statistics are turned into the z with the same two-sided p-value (Student's t through the regularized incomplete
+beta), so a small sample needs a larger t. |z| is capped at 10.
+
+A small or incomplete sample therefore never gives a confident sentence: it is held back or not evaluated, and the
+feed says which.
+
+## 5. Wording
+
+Statements say what was measured and in which games: "won", "averaged", "earned", "compared with". They never say
+"because", "due to", "led to", "helps", "better", "worse", "should" or similar. `InsightFixtures.CAUSAL` holds the
+list, and every rule test checks each statement and each "not checked" sentence against it. The V1 personal insights
+(`/api/me/analytics/insights`) also lost their one causal phrase ("You perform better with …" became "Higher KDA on
+…").
+
+## 6. Frontend
+
+`components/insights/insight-feed.tsx` renders one feed in four places:
+
+| Place | Panel | The insight's link |
+| --- | --- | --- |
+| `/analitika?tab=insights` | `PersonalInsightsPanel`, with the page's range, team and tournament filters | `/analitika` or the hero in the Heroes tab |
+| Team Analytics (Team tab, organizer view) | `TeamInsightsPanel`, above the team numbers | `#team-analytics` |
+| Tournament Analytics tab | `TournamentInsightsPanel`, with the tab's filters | `#td-an-overview` or the public hero page |
+| `/stats/series/{matchId}` | `SeriesInsightsPanel` | `#teams` or `#players` |
+
+Each card shows the rule, the confidence level, the statement, the value against the baseline, the difference, the
+sample and the period, and opens "How sure is this?" with the score and its factors, |z| against the required z,
+the test and the coverage. Below the cards are the rules not checked yet and a closed "Held back" list. The paths,
+texts and parsing are in `lib/insight-model.ts`, `lib/insight-parse.ts` and `lib/insight-data.ts`, tested in
+`lib/insights.test.ts`.
+
+## 7. What the 2026 replay shows
+
+On the replayed pro season the method is strict on purpose. With about 70 heroes per tournament the hero rule needs
+|z| ≈ 3.2, which few heroes reach in 5–30 picks, so tournament feeds are mostly empty with the hero comparisons held
+back. Series feeds have at most a few player standouts, and the economy gap rarely passes with 3–5 games. Personal
+and team feeds depend on how many games a player or team has.
+
+## 8. Tests
+
+- `InsightStatisticsTest`: the tests against known values, the t-to-z conversion and the caps.
+- `InsightEngineTest`: each gate and threshold, the levels, the caps and order, and that the same input gives the
+  same feed.
+- `PersonalInsightRulesTest`, `ScopeInsightRulesTest`: signals, missing data, small samples and wording per rule.
+- `InsightFeedServiceTest`: roles, scope and the populations.
+- `InsightFeedIntegrationTest`: the four routes on Postgres: standalone games and a tournament filter, member,
+  outsider and admin on a team, a public tournament with its cache header, and `404` for a private one.

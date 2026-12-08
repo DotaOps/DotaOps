@@ -6,6 +6,7 @@ import type {
   DetailRecord,
   DetailScopeCounts,
   DetailTeamRef,
+  DetailTournamentEntry,
   HeroDetail,
   HeroDetailPlayer,
   HeroDetailRow,
@@ -274,6 +275,31 @@ export function mapHeroDetail(value: unknown): HeroDetail {
   };
 }
 
+/** The page's public tournaments; an entry without an id or a title is left out. */
+function tournaments(value: unknown): DetailTournamentEntry[] {
+  return records(value).flatMap((entry): DetailTournamentEntry[] => {
+    const tournamentId = id(entry.id);
+    const title = text(entry.title);
+
+    if (!tournamentId || !title) {
+      return [];
+    }
+
+    return [
+      {
+        id: tournamentId,
+        role: text(entry.role),
+        seedNumber: num(entry.seedNumber),
+        slug: text(entry.slug),
+        startsAt: text(entry.startsAt),
+        status: text(entry.status),
+        team: mapDetailTeamRef(entry.team),
+        title
+      }
+    ];
+  });
+}
+
 export function mapPlayerDetail(value: unknown): PlayerDetail {
   if (!isRecord(value)) {
     invalidResponse("player");
@@ -309,6 +335,7 @@ export function mapPlayerDetail(value: unknown): PlayerDetail {
         team: mapDetailTeamRef(entry.team)
       })
     ),
+    tournaments: tournaments(value.tournaments),
     unassignedGames: num(value.unassignedGames)
   };
 }
@@ -347,6 +374,7 @@ export function mapTeamDetail(value: unknown): TeamDetail {
     ),
     row: teamRow(value.row),
     scope: scope(value.scope),
-    team
+    team,
+    tournaments: tournaments(value.tournaments)
   };
 }

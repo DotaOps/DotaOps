@@ -25,9 +25,12 @@ import si.um.feri.dotaops.backend.analytics.domain.PublicPlayerStats;
 import si.um.feri.dotaops.backend.analytics.domain.PublicStatsQuery;
 import si.um.feri.dotaops.backend.analytics.domain.PublicTeamDetail;
 import si.um.feri.dotaops.backend.analytics.domain.PublicTeamStats;
+import si.um.feri.dotaops.backend.analytics.domain.PublicTournamentEntry;
 import si.um.feri.dotaops.backend.analytics.domain.TeamGameFact;
 import si.um.feri.dotaops.backend.analytics.repository.PublicStatsRepository.ScopedRow;
 import si.um.feri.dotaops.backend.analytics.repository.PublicStatsRepository.Sql;
+import si.um.feri.dotaops.backend.tournament.domain.PublicTeamVisibility;
+import si.um.feri.dotaops.backend.tournament.domain.PublicTournamentVisibility;
 
 /**
  * The public hero, player and team pages of the public analytics plan, phase 4 ({@code docs/public-analytics-api.md}
@@ -68,7 +71,8 @@ public class PublicDetailRepository {
 
     /** The team columns read by {@link #mapTeamRef}, from {@code teams tm}. */
     private static final String TEAM_COLUMNS = """
-              tm.id as team_id, tm.name as team_name, tm.tag as team_tag, tm.slug as team_slug,
+              tm.id as team_id, tm.name as team_name, tm.tag as team_tag, """ + PublicTeamVisibility.slug("tm") + """
+                   as team_slug,
               tm.logo_url as team_logo_url
             """;
 
@@ -122,29 +126,102 @@ public class PublicDetailRepository {
         return heroes.stream().findFirst();
     }
 
-    /** The profile's public name, if it has a counted row (any filters aside). */
+    /**
+     * The profile's public name, if it has a counted row (any filters aside) or is in the approved roster snapshot of
+     * a public tournament (38. Javne strani).
+     */
     public Optional<PlayerRef> findPublicPlayer(UUID profileId) {
         return jdbcTemplate.query("""
                 select p.id,""" + " " + PLAYER_NAME + """
                  as name
                 from public.profiles p
                 where p.id = ?
-                  and exists (select 1""" + " " + PublicStatsRepository.PUBLIC_ROWS + """
-                    and mp.profile_id = p.id)
+                  and (
+                    exists (select 1""" + " " + PublicStatsRepository.PUBLIC_ROWS + """
+                      and mp.profile_id = p.id)
+                    or exists (
+                      select 1
+                      from public.tournament_registration_members trm
+                      join public.tournament_registrations tr on tr.id = trm.registration_id
+                      join public.tournaments t on t.id = tr.tournament_id
+                      where trm.profile_id = p.id
+                        and tr.status = 'approved'
+                        and""" + " " + PublicTournamentVisibility.sqlCondition("t") + """
+                    )
+                  )
                 """, (resultSet, rowNumber) -> new PlayerRef(
                 resultSet.getObject("id", UUID.class),
                 resultSet.getString("name")), profileId).stream().findFirst();
     }
 
-    /** The team with this slug, if it has a counted row (any filters aside). */
+    /**
+     * The team with this slug, if it is not disbanded and has a counted row (any filters aside) or an approved
+     * registration in a public tournament (38. Javne strani: a registered team has a page before its first game).
+     */
     public Optional<TeamRef> findPublicTeam(String slug) {
         return jdbcTemplate.query("""
                 select""" + " " + TEAM_COLUMNS + """
                 from public.teams tm
                 where tm.slug = ?
-                  and exists (select 1""" + " " + PublicStatsRepository.PUBLIC_ROWS + """
-                    and mp.team_id = tm.id)
+                  and""" + " " + PublicTeamVisibility.activeCondition("tm") + """
+                  and (
+                    exists (select 1""" + " " + PublicStatsRepository.PUBLIC_ROWS + """
+                      and mp.team_id = tm.id)
+                    or exists (
+                      select 1
+                      from public.tournament_registrations tr
+                      join public.tournaments t on t.id = tr.tournament_id
+                      where tr.team_id = tm.id
+                        and tr.status = 'approved'
+                        and""" + " " + PublicTournamentVisibility.sqlCondition("t") + """
+                    )
+                  )
                 """, (resultSet, rowNumber) -> mapTeamRef(resultSet), slug).stream().findFirst();
+    }
+
+    /** The public tournaments the team has an approved registration in, newest first. */
+    private List<PublicTournamentEntry> teamTournaments(UUID teamId) {
+        return jdbcTemplate.query("""
+                select t.id, t.slug, t.title, t.status::text as status, t.starts_at, tr.seed_number
+                from public.tournament_registrations tr
+                join public.tournaments t on t.id = tr.tournament_id
+                where tr.team_id = ?
+                  and tr.status = 'approved'
+                  and""" + " " + PublicTournamentVisibility.sqlCondition("t") + """
+                order by t.starts_at desc, t.id
+                """, (resultSet, rowNumber) -> new PublicTournamentEntry(
+                resultSet.getObject("id", UUID.class),
+                resultSet.getString("slug"),
+                resultSet.getString("title"),
+                resultSet.getString("status"),
+                resultSet.getObject("starts_at", OffsetDateTime.class),
+                (Integer) resultSet.getObject("seed_number"),
+                null,
+                null), teamId);
+    }
+
+    /** The public tournaments whose approved roster snapshot lists the player, with the team, newest first. */
+    private List<PublicTournamentEntry> playerTournaments(UUID profileId) {
+        return jdbcTemplate.query("""
+                select t.id, t.slug, t.title, t.status::text as status, t.starts_at, trm.member_role::text as role,
+                """ + TEAM_COLUMNS + """
+                from public.tournament_registration_members trm
+                join public.tournament_registrations tr on tr.id = trm.registration_id
+                join public.tournaments t on t.id = tr.tournament_id
+                join public.teams tm on tm.id = tr.team_id
+                where trm.profile_id = ?
+                  and tr.status = 'approved'
+                  and""" + " " + PublicTournamentVisibility.sqlCondition("t") + """
+                order by t.starts_at desc, t.id
+                """, (resultSet, rowNumber) -> new PublicTournamentEntry(
+                resultSet.getObject("id", UUID.class),
+                resultSet.getString("slug"),
+                resultSet.getString("title"),
+                resultSet.getString("status"),
+                resultSet.getObject("starts_at", OffsetDateTime.class),
+                null,
+                mapTeamRef(resultSet),
+                resultSet.getString("role")), profileId);
     }
 
     public PublicHeroDetail findHeroDetail(PublicHeroDetail.Hero hero, PublicStatsQuery query) {
@@ -257,7 +334,8 @@ public class PublicDetailRepository {
                 noTeamGames,
                 heroRows,
                 List.copyOf(positions),
-                unassignedGames);
+                unassignedGames,
+                playerTournaments(profileId));
     }
 
     /** {@code query} must carry the team as {@code teamId}, so the scope is the team's games. */
@@ -369,7 +447,8 @@ public class PublicDetailRepository {
                 players,
                 heroes,
                 opponentPicks,
-                opponentBans);
+                opponentBans,
+                teamTournaments(teamId));
     }
 
     /**

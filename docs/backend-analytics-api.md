@@ -14,9 +14,11 @@ Stanje 4. 12. 2026 (benchmarki dodani 6. 12. 2026), preverjeno proti kontrolerje
 | --- | --- | --- | --- |
 | `/api/me/analytics` | `PLAYER` | `MeAnalyticsController` | Metrike in hero agregati trenutnega igralca |
 | `/api/me/analytics/progress` | `PLAYER` | `MeAnalyticsController` | Surove match-level vrednosti |
-| `/api/me/analytics/heroes` | `PLAYER` | `MeAnalyticsController` | Hero pool trenutnega igralca (`limit` privzeto 25) |
-| `/api/me/analytics/heroes/{heroId}/mastery` | `PLAYER` | `MeAnalyticsController` | Hero mastery porocilo |
-| `/api/me/analytics/insights` | `PLAYER` | `MeAnalyticsController` | Deterministicni insighti |
+| `/api/me/analytics/heroes` | `PLAYER` | `MeAnalyticsController` | Hero pool trenutnega igralca (`limit` privzeto 25); V1, frontend ga ne uporablja vec |
+| `/api/me/analytics/heroes/{heroId}/mastery` | `PLAYER` | `MeAnalyticsController` | Hero mastery porocilo; V1, frontend ga ne uporablja vec |
+| `/api/me/analytics/heroes/v2` | `PLAYER` | `MePersonalAnalyticsController` | Hero Analytics V2: tabela herojev, izbran heroj, forma, primerjava s povprecjem in mastery ([hero-analytics-v2.md](hero-analytics-v2.md)) |
+| `/api/me/analytics/insights` | `PLAYER` | `MeAnalyticsController` | Deterministicni insighti; V1, frontend ga ne uporablja vec |
+| `/api/me/analytics/insights/v2` | `PLAYER` | `InsightController` | Insight feed z zaupanjem: osebne igre, tudi samostojne ([insights.md](insights.md)) |
 | `/api/me/analytics/snapshot` | `PLAYER` | `MePersonalAnalyticsController` | Osebni posnetek (#163) |
 | `/api/me/analytics/form` | `PLAYER` | `MePersonalAnalyticsController` | Zadnja forma 5/10/20 (#164) |
 | `/api/me/analytics/benchmarks` | `PLAYER` | `MePersonalAnalyticsController` | Osebni benchmarki, OpenDota percentili (#165) |
@@ -25,6 +27,7 @@ Stanje 4. 12. 2026 (benchmarki dodani 6. 12. 2026), preverjeno proti kontrolerje
 | `/api/me/match-imports` | `PLAYER` | `MeMatchImportController` | Seznam igralcevih lastnih importov |
 | `/api/teams/{teamId}/analytics` | `PLAYER`, `ADMIN` | `TeamAnalyticsController` | Team Analytics V1 (#169) |
 | `/api/teams/{teamId}/benchmarks` | `PLAYER`, `ADMIN` | `TeamAnalyticsController` | Benchmarki po poziciji (#165) |
+| `/api/teams/{teamId}/insights` | `PLAYER`, `ADMIN` | `InsightController` | Insight feed ekipe, pravila dostopa kot Team Analytics V1 ([insights.md](insights.md)) |
 | `/api/organizer/analytics` | `ADMIN` | `OrganizerAnalyticsController` | Pregled turnirjev |
 | `/api/organizer/tournaments/{tournamentId}/analytics` | `ADMIN` | `OrganizerAnalyticsController` | Analitika enega turnirja |
 | `/api/analytics/compare/teams` | `PLAYER`, `ADMIN` | `AnalyticsComparisonController` | Compare V2, ekipa proti ekipi (#167) |
@@ -44,6 +47,8 @@ Stanje 4. 12. 2026 (benchmarki dodani 6. 12. 2026), preverjeno proti kontrolerje
 | `/api/public/stats/teams/{slug}` | javno | `PublicStatsController` | Javna stran ekipe `/stats/teams/{slug}`; ekipa brez javne igre vrne `404` |
 | `/api/public/games` | javno | `PublicGamesController` | Javni seznam iger, zavihek Matches na `/stats` in povezave s strani turnirja |
 | `/api/public/games/{dotaMatchId}` | javno | `PublicGamesController` | Javna stran igre `/stats/matches/{dotaMatchId}`; nejavna igra vrne `404` |
+| `/api/public/tournaments/{tournamentId}/insights` | javno | `InsightController` | Insight feed javnega turnirja s filtri zavihka Analytics; nejavni turnir vrne `404` ([insights.md](insights.md)) |
+| `/api/public/matches/{matchId}/insights` | javno | `InsightController` | Insight feed javne serije; nejavna serija vrne `404` ([insights.md](insights.md)) |
 | `/api/organizer/lookups/tournaments` | `ORGANIZER`, `ADMIN` | `AnalyticsLookupController` | Upravljani turnirji |
 | `/api/me/lookups/teams` | `PLAYER` (service) | `AnalyticsLookupController` | Igralceve aktivne ekipe |
 | `/api/teams/{teamId}/lookups/players` | prijavljen | `AnalyticsLookupController` | Igralci ekipe |
@@ -124,13 +129,15 @@ Odgovori na napake, nikoli z delnimi podatki (`data` manjka):
 `/analitika`: `tab`, `range` (`all`, `30d`, `90d`, `custom`), `from`, `to`, `teamId`, `tournamentId` in
 `selectedHeroId`.
 
-- `selectedHeroId` je samo izbira heroja za podrobnosti na zavihku Heroes. Ni podatkovni filter in se ne poslje
-  backendu; stari parameter `heroId` v URL-ju se prebere kot `selectedHeroId`.
+- `selectedHeroId` je samo izbira heroja za podrobnosti na zavihku Heroes. Ni podatkovni filter: backend ga dobi le
+  kot `selectedHeroId` na `/api/me/analytics/heroes/v2` (za podrobnosti), nikoli kot `heroId` ali `heroFilterId`;
+  stari parameter `heroId` v URL-ju se prebere kot `selectedHeroId`.
 - Neveljavne vrednosti (napacen UUID, neznan `range`) se ob branju zavrzejo, zato jih frontend nikoli ne poslje.
-- Ko se seznami nalozijo, stran preveri odvisne izbire: ekipa ali turnir, ki ju ni v filtru, se odstrani; izbran
-  heroj brez iger pod novimi filtri se pocisti. Ce se seznam ne nalozi, izbira ostane.
+- Ko se seznami nalozijo, stran preveri odvisne izbire: ekipa ali turnir, ki ju ni v filtru, se odstrani. Ce se seznam
+  ne nalozi, izbira ostane. Izbran heroj ostane izbran tudi brez iger pod filtri; podrobnosti pokazejo prazno stanje
+  brez verdikta (Hero Analytics V2, 8. 12. 2026).
 - Testi: `analytics-url-state.test.ts` (round trip), Cypress `player-personal-analytics.cy.ts` (reload ohrani
-  filtre, zavihek in heroja) in backend `AnalyticsFilterContractTest` (400/403 na 14 analytics endpointih).
+  filtre, zavihek in heroja) in backend `AnalyticsFilterContractTest` (400/403 na 15 analytics endpointih).
 
 ## Role-based analytics
 
@@ -153,8 +160,8 @@ Response:
 igralca. Te vrednosti se ne utezujejo in ostanejo enake podatkom iz normaliziranega
 `match_players` vira.
 
-`GET /api/me/analytics/insights` vraca determinicne interpretacije za trenutnega
-igralca. Trend insighti lahko uporabijo context-aware utezi za zelo slabe ali stomp
+`GET /api/me/analytics/insights` (V1) vraca determinicne interpretacije za trenutnega
+igralca. Nadomesca ga insight feed z zaupanjem (`/api/me/analytics/insights/v2`, [insights.md](insights.md)). Trend insighti lahko uporabijo context-aware utezi za zelo slabe ali stomp
 igre, vendar samo pri interpretaciji dolgorocnih povprecij. Surovi progress in match
 history podatki se ne spremenijo.
 
@@ -595,9 +602,10 @@ import filtre in active roster lookup:
 - Podatki so odvisni od normaliziranih `match_players`, `match_games`, `matches` in
   `match_imports` vrstic. Ce import ni zakljucen ali igralci niso povezani s profili,
   agregati ostanejo prazni/default.
-- `/api/me/analytics/heroes` in hero mastery berejo samo turnirske igre (inner join na `matches` in
+- `/api/me/analytics/heroes` in hero mastery (V1) berejo samo turnirske igre (inner join na `matches` in
   `tournaments`), zato standalone importi tam manjkajo, in manjkajoce K/D/A spremenijo v `0`
-  (`coalesce(mp.kills, 0)`). Snapshot in forma (#163, #164) tega problema nimata.
+  (`coalesce(mp.kills, 0)`). Snapshot, forma (#163, #164) in Hero Analytics V2 (`/heroes/v2`, ki ga od 8. 12. 2026
+  uporablja zavihek Heroes) tega problema nimajo.
 - Napredne metrike (#170: pozicije, laning, vision, objektivi, draft) so v bazi, vendar jih noben analytics
   endpoint se ne vraca. Snapshot uporabi samo `match_games.opendota_parse_version` za stetje parsanih iger.
 

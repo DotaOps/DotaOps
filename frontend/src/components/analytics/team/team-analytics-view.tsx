@@ -18,6 +18,7 @@ import {
   StateBadge,
   StateNote
 } from "@/components/analytics/personal/personal-panel-states";
+import { TeamInsightsPanel } from "@/components/insights/insight-feed";
 import { SeriesGameLinks, usePublicSeriesGames, type SeriesGamesById } from "@/components/tournaments/series-game-links";
 import { EmptyState, Section } from "@/components/ui/ui";
 import { useAnalyticsResource } from "@/hooks/use-analytics-resource";
@@ -392,12 +393,15 @@ export function TeamAnalyticsView({
     return <PanelLoading label="Loading team analytics" />;
   }
 
+  const empty = resource.data.state === "EMPTY";
   return (
     <>
-      <TeamAnalyticsContent analytics={resource.data} seriesGames={seriesGames} title={title} />
-      {resource.data.state === "EMPTY" ? null : (
-        <TeamBenchmarksPanel enabled={enabled} filters={filters} teamId={teamId} />
-      )}
+      {empty ? null : <TeamInsightsPanel enabled={enabled} filters={filters} teamId={teamId} />}
+      {/* The team insights link here. */}
+      <div id="team-analytics">
+        <TeamAnalyticsContent analytics={resource.data} seriesGames={seriesGames} title={title} />
+      </div>
+      {empty ? null : <TeamBenchmarksPanel enabled={enabled} filters={filters} teamId={teamId} />}
     </>
   );
 }

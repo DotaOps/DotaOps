@@ -192,6 +192,26 @@ Inputs, training, validation and limits (trained on pro games only) are in
 [public-analytics-api.md](public-analytics-api.md) section 20. `tools/replay/recompute_games.py` recomputes every
 value from the raw cache and the model file.
 
+## Insight confidence (`confidence-v1`, 35. Implementiraj confidence-aware Insight Feed)
+
+The insight feeds ([insights.md](insights.md)) compare a metric between two groups of games, or against an even 50%,
+and show the sentence only when the comparison passes four gates. The inputs are the columns above and the game
+results; nothing is stored.
+
+| Value | Rule |
+| --- | --- |
+| Minimum difference | per rule and metric (for example 15 pp of win rate, 0.5 KDA, 40 GPM); a smaller difference gives nothing |
+| `sample.games`, `sample.baselineGames` | games on each side; the smaller one below the rule's `minimum` holds the insight back (`SAMPLE_TOO_SMALL`) |
+| `sampleFactor` | min(1, games / `full`) |
+| `coverage.ratio`, `completenessFactor` | games with the value / games in scope; below 0.6 holds it back (`COVERAGE_TOO_LOW`). Missing values are skipped, never read as 0 |
+| `z` | from the test that fits the metric: two-proportion or one-proportion (win rates), Welch (means), paired (the same games); t is turned into the z with the same two-sided p; capped at 10 |
+| `requiredZ` | Φ⁻¹(1 − 0.10 / 2k), k = the rule's `comparisons` on the same games (Bonferroni, at most a 10% chance of one false alarm per rule); \|z\| below it holds it back (`DIFFERENCE_NOT_STABLE`) |
+| `stabilityFactor` | clamp(0.5 + 0.5 × (\|z\| − `requiredZ`), 0, 1) |
+| `score` | `sampleFactor` × `completenessFactor` × `stabilityFactor`; ≥ 0.75 `HIGH`, ≥ 0.45 `MEDIUM`, lower held back (`LOW_CONFIDENCE`) |
+
+Score and factors are rounded half-up to 3 decimals, z to 2. A new gate, factor or threshold here is a new method
+version; a rule change is a new rule version.
+
 ## Access
 
 The new tables have the same read rule as `match_games` (`private.can_read_match`). Browsers cannot write them

@@ -32,7 +32,7 @@ Made on 7 December 2026 from the 37 open issues in [DotaOps/DotaOps](https://git
 | | 20 | [#177](https://github.com/DotaOps/DotaOps/issues/177) | Public team, player and match pages | M | #154, #173 |
 | | 21 | [#171](https://github.com/DotaOps/DotaOps/issues/171) | Tournament analytics | M | #168 |
 | | 22 | [#166](https://github.com/DotaOps/DotaOps/issues/166) | Hero analytics V2 | M | #158, #161 |
-| | 23 | [#176](https://github.com/DotaOps/DotaOps/issues/176) | Email and Discord delivery | M | #156 |
+| | 23 | [#176](https://github.com/DotaOps/DotaOps/issues/176) | Email and Discord delivery (Discord as direct messages) | L | #156 |
 | | 24 | [#175](https://github.com/DotaOps/DotaOps/issues/175) | Notification inbox, player half | S–M | #156 |
 | | 25 | [#174](https://github.com/DotaOps/DotaOps/issues/174) | Insight feed with confidence | M–L | #166, #171, #173 |
 | | 26 | [#181](https://github.com/DotaOps/DotaOps/issues/181) | UX, accessibility, no fake values | M–L | – |
@@ -493,7 +493,9 @@ Done on 8 December, with the agreed scope: manual players get add, inline edit a
 6. Replace the made-up statistics the issue mentions, such as the win rate, with real data or "unavailable".
 7. Cypress: the captain flow, and a member who is refused.
 
-### #173 (34) Match (series) analytics · M
+### #173 (34) Match (series) analytics · M · done
+
+Done on 8 December: `GET /api/public/matches/{matchId}/analytics` (`docs/public-analytics-api.md` section 21) returns the series as the tournament records it, coverage ("2 of 4 games imported", with pending, failed and not imported games), each game with its state, sides, winner, duration and heroes, and team and player totals over the imported games only. Advanced values come only from parsed games and are `null` without them; unlinked players stay together without their account id. Three statements per request (query budget 4 with the rate limit). The page `/stats/series/{matchId}` shows it with a reusable `SeriesPanel` for 38, and each game page links to its series. `PublicSeriesAnalyticsIntegrationTest` covers best of 3, a partial best of 5 (pending, failed and cancelled games, a missing player row, a standalone game left out), a single game, an empty series, an unlinked player and private, draft and unknown series (404); `public-series.test.ts` covers the parser and texts. Checked in the browser on a real BLAST series.
 
 **Already there:** a page for each game, with draft, objectives, gold and XP curves and the win probability line (public analytics phases 1–5), and the null rules for unparsed games (V39, V42). Nothing shows a best-of series as a whole.
 
@@ -507,7 +509,9 @@ Done on 8 December, with the agreed scope: manual players get add, inline edit a
 
 **Left out:** the organizer and admin view.
 
-### #177 (38) Public team, player and match pages · M
+### #177 (38) Public team, player and match pages · M · done
+
+Done on 8 December. The tournament page links team names in the schedule, standings, bracket and the new Teams tab to the team pages, each match row and bracket card to the series page from #173 (`/stats/series/{matchId}`), and roster players to their player pages. The Teams tab lists each approved team's roster snapshot (`tournament_registration_members`, starters, then the bench; players without an account as text), from the same detail request (one more statement, budget 13). A team with an approved registration in a public tournament and a player on such a roster now have a page before their first imported game, with an empty-stats state and a Tournaments section (`tournaments` in sections 15, 17 and 18 of `docs/public-analytics-api.md`). A disbanded team answers 404 and has a `null` slug in every public answer, so it shows as plain text. The privacy pass found nothing else to remove: the roster returns only the profile id, public name, role and starter flag (no email, Steam id or captain's note), the series shows import state but no error text, and `settings` holds only format rules. `PublicPagesIntegrationTest` covers rosters without private fields, pages before the first game, pending, private and draft registrations (404) and the disbanded team; `public-tournament-pages.cy.ts` opens the team, player and series pages from a tournament and checks a phone's width.
 
 **Already there**
 
@@ -523,7 +527,10 @@ Done on 8 December, with the agreed scope: manual players get add, inline edit a
 4. Loading, error, metadata and mobile states on the new page.
 5. Tests: extend the public Cypress specs, and add API tests that private fields never appear.
 
-### #171 (32) Tournament analytics · M
+### #171 (32) Tournament analytics · M · done
+
+Done on 8 December, public only (the organizer view already exists): `GET /api/public/tournaments/{id}/analytics` (`docs/public-analytics-api.md` section 22) returns series by status, coverage (played, imported, parsed, with a draft, pending, failed and not imported games, and a `partial` flag), the sample's durations with the shortest and longest game, kills and side balance, team records (series and game W–L from every played game, durations from the imported ones), hero meta (picks, wins, bans, pick, ban and contest rates; bans only over games with a draft) and a split per stage and group. Filters for stage or group, team, time and hero; the options come from the whole tournament. The visibility rule is the public tournament list's. Five statements whatever the filters (budget 6 with the rate limit). The tournament page has an Analytics tab with the filters, the coverage note and the tables. `PublicTournamentAnalyticsIntegrationTest` covers the whole tournament (other tournaments and standalone games left out), the filters, a private tournament (404) and an empty one; `public-tournament-analytics.test.ts` covers the query, the stage select, the texts and the parser; `public-tournament-analytics.cy.ts` covers the coverage note, a team filter, a backwards range and a phone's width.
+
 
 **Already there:** `GET /api/public/analytics/tournaments/{id}`, which the tournament page uses, and a `tournamentId` filter on `/stats`.
 
@@ -537,7 +544,9 @@ Done on 8 December, with the agreed scope: manual players get add, inline edit a
 
 **Left out:** the organizer and admin scope.
 
-### #166 (27) Hero analytics V2 · M
+### #166 (27) Hero analytics V2 · M · done
+
+Done on 8 December: `GET /api/me/analytics/heroes/v2` ([hero-analytics-v2.md](hero-analytics-v2.md)) returns in one answer the hero table (games, W–L, share of the player's games, win rate, KDA, GPM, XPM, hero damage), the player's baseline over every hero, the unknown hero references by Dota id, and for `selectedHeroId` the detail: 14 metrics against the baseline, recent form (5 against the 5 before, the newest 20 games) and the mastery verdict. Every metric carries its games, coverage, time window and whether the sample is enough (5). It reads the snapshot's population, so standalone imports count and a missing value stays `null`. `heroFilterId` (or `heroId`) filters the data, `selectedHeroId` only picks the detail and never changes the table, the coverage or the baseline. A hero without games is an empty detail without a verdict, a hero that is not current is marked, an id the catalog doesn't know is `UNKNOWN`. Three statements, four when the selected hero has no games (catalog lookup). The Heroes tab uses it: the table with sample and "too few" marks, an "Open a hero" picker over the whole catalog, the detail with the verdict, the comparison, form strip, windows and trend lines, and recent games; a selected hero is no longer cleared when it has no games. The V1 hero mastery components are gone; the V1 routes stay. `HeroAnalyticsServiceTest`, `HeroAnalyticsIntegrationTest`, `hero-analytics.test.ts` and three new Cypress tests in `player-personal-analytics.cy.ts` cover it. Checked in the browser on local data (table, a played hero, a never-played hero from the picker: one table request, one detail request per pick). The Cypress spec needs the seeded demo player and was not run here.
 
 **Already there:** public hero pages (`/stats/heroes/[slug]`) and personal hero mastery (`/api/me/analytics/heroes/{heroId}/mastery`). Both hero ids exist in the UI.
 
@@ -550,23 +559,38 @@ Done on 8 December, with the agreed scope: manual players get add, inline edit a
 5. Use the full catalog (#158), and handle unknown, inactive and never-played heroes.
 6. Update the hero table, detail and trend. Test both parameters, recent form, the baseline and the empty states.
 
-### #176 (37) Email and Discord delivery · M
+### #176 (37) Email and Discord delivery · L · done
 
-**Already there:** the email and Discord providers are empty placeholders, so a row on those channels can be marked delivered with nothing sent.
+Done on 8 December; details in [notifications.md](notifications.md). Each event also queues an `email` row (the recipient's auth user has an address) and a `discord` row (the recipient linked a Discord account) when the channel is on; the address and the Discord id are read when sending and never stored in the row. Email goes through Resend's HTTP API with the row's id as `Idempotency-Key`; Discord is a direct message from the bot, an embed with the row's id as `nonce` and `enforce_nonce`. Rate limits, 5xx, timeouts and a rejected key are retried, a rate limit not before the provider's wait; a recipient who cannot be reached and any other 4xx end the row; a channel that is off never marks a row delivered. `last_error` and the log hold only sentences the code writes. A run stops sending after three quarters of its lease and puts the rest back without counting an attempt. Users link Discord under `/api/me/discord` and on the profile page (OAuth with `identify` and `guilds.join`, the user is added to the DotaOps server, no user token is kept). `POST /api/admin/notifications/test`, Send test on an admin's profile page, queues a test notification for that admin on every channel. `NotificationDeliveryIntegrationTest` and `DiscordLinkIntegrationTest` run in the CI's Postgres job against fakes of both providers (JDK `HttpServer`).
+
+Two things differ from the steps below. There is no migration: the OAuth state is signed (HMAC, bound to the profile, 10 minutes) and not stored. The startup check reports a switch that is on without its keys but does not call the providers, so a wrong key shows up as retried rows with "rejected the API key" or "rejected the bot token". Still open, and yours: one send with the real keys (notifications.md, "First check with real keys"); no test calls the real Resend or Discord.
+
+**Already there:** since #156 the email and Discord providers fail every row for good (`NotificationDeliveryException.notConfigured`), so no row is marked delivered with nothing sent. Nothing queues email or Discord rows yet: `NotificationOutboxService` writes only `in_app`. `profile_external_accounts` already allows the provider `discord`.
+
+**Decided on 8 December:** Discord notifications are direct messages from a DotaOps bot to users who linked their Discord account, not posts through a channel webhook. One outbox row is one message to one person: both captains of a match get their own, nothing from a private tournament reaches a shared channel, and linking is the opt-in. It also reaches Steam-only profiles, which have no email.
 
 **Steps**
 
-1. Right away, before the real providers exist: a channel without a working provider never marks a row delivered.
-2. Email over SMTP (Spring's mail starter, a new dependency) or a mail provider's API.
-3. Discord through a webhook, with the built-in HTTP client.
-4. Templates for registration, approval or rejection, and the match schedule.
-5. Transient errors retry; permanent ones end in the final status from #156. The outbox event key is the idempotency key for the provider.
-6. A switch and settings per channel from the environment, never in code. No secrets or full payloads in logs.
-7. Tests against a fake SMTP server and a fake webhook.
+1. Fan-out: `NotificationOutboxService` also queues `email` and `discord` rows for each event, only when the channel is on and the recipient can be reached (an auth user with an email; a linked Discord account). Look up the address or Discord id when sending, never put it in `payload`: users read the payload, and the audit log copies the row.
+2. Email through Resend's HTTP API with `RestClient`, not SMTP: Render's free plan blocks the SMTP ports 25, 465 and 587. The notification id is the request's `Idempotency-Key`. Until a domain is verified, the sender is Resend's test address `onboarding@resend.dev`, which delivers only to the Resend account's own address.
+3. Discord linking, built like the Steam link flow: a start endpoint with a state value (a migration for the link state, at the next free number), Discord OAuth with the scopes `identify` and `guilds.join`, and a callback that reads `/users/@me`, adds the user to the DotaOps server and saves the Discord id in `profile_external_accounts`. Keep no user access token. An unlink endpoint, and Connect and Disconnect on the profile page.
+4. Discord provider: open the DM channel (`POST /users/@me/channels`), then post an embed with `allowed_mentions: {parse: []}`, and the notification id (22 characters in base64url) as `nonce` with `enforce_nonce`, so a resend within a few minutes returns the first message instead of a second one.
+5. Templates for registration submitted, approval or rejection, and match scheduled: email subject with a text and HTML body, and a Discord embed, with links from a new frontend base URL setting. Escape user text such as team names: HTML in the email, CR/LF in the subject, markdown and mentions in Discord.
+6. Errors. Discord 50007 (DMs closed or the bot blocked), 50278 (no mutual server), 10013 (unknown user) and other 4xx end the row; 429 and 40003 (opening DMs too fast) retry after Discord's `retry_after`, so the exception carries a retry time and the processor uses it; 5xx and timeouts retry with backoff. Mail API 4xx other than 429 end the row; 5xx and timeouts retry. A bad API key or bot token is caught at startup, as `SteamSessionSettingsCheck` does, instead of failing the queue row by row.
+7. Processor: provider timeouts and the batch size keep a batch inside the claim lease, so another backend on the same database cannot reclaim a row mid-batch and send it again.
+8. Redaction: providers throw only messages we write. No recipient address, API key, bot token, OAuth secret or provider response in `last_error` or the logs.
+9. Settings per channel from the environment (`RESEND_API_KEY`, `DOTAOPS_NOTIFICATION_EMAIL_*`, `DISCORD_*`, `DOTAOPS_NOTIFICATION_DISCORD_ENABLED`; the names are already in `.env.example`, and the OAuth redirect URL joins them with the callback): enabled, API key or bot token, OAuth client, server id, sender, timeouts. Document them in [hosted-demo.md](hosted-demo.md).
+10. Tests: unit tests for the error classes, and `*IntegrationTest` classes with a fake mail API and a fake Discord API (JDK `HttpServer`, no new dependency) for delivery, retry, the final failure, the nonce and the link flow, so the CI's Postgres job runs them.
 
-**Needs from you:** an email sender and a Discord destination.
+**Proof:** a test notification arrives by email and as a Discord direct message; a disabled or misconfigured channel never marks a row delivered; a retry after an unknown outcome sends no second Discord message within the nonce window.
 
-### #175 (36) Notification inbox, player half · S–M
+**Limits:** exactly-once delivery is not possible. If the provider accepts a message and the database write then fails, a resend after Discord's nonce window, or after Resend's idempotency key has expired, is a second message. With the test sender, email reaches only the Resend account's own address; other users need a verified domain. A user who leaves the DotaOps server or closes DMs from server members cannot be reached; those rows fail for good. Discord's docs ask that DMs be started by a user action and limit bots that open many quickly: linking is that action, and the volume is small. When the bot is set up, check once that it can send without having connected to the Gateway.
+
+**Needs from you:** a Resend account and a sending-only API key in `RESEND_API_KEY` (decided on 8 December: the test sender, no domain of our own); a Discord application with a bot and an OAuth client, and a DotaOps Discord server with the bot in it (the bot needs the Create Invite permission).
+
+### #175 (36) Notification inbox, player half · S–M · done
+
+Done on 8 December; details in [notifications.md](notifications.md). `GET /api/me/notifications/inbox` returns one page of the caller's in-app notifications, newest first, with the project's `PageMeta` and the unread count of all pages, read in one snapshot; `GET /api/me/notifications/unread-count` feeds the header. Inbox items carry the title, message, read marker and a target (tournament id and slug, match id) read from the payload, never the payload itself (security model §11.2). The header has a bell with the unread count beside the profile, read on mount, on navigation and on tab focus at most every 30 seconds, without polling; `/obvestila` lists 20 a page with Previous and Next, loading, empty and error states, Mark read and Mark all read, and links to the tournament or the organizer's registrations. `NotificationInboxIntegrationTest` covers own-only rows, paging, the unread count after read and read-all, a foreign id (404, left unread) and the email rows left out; Cypress `player-notifications.cy.ts` covers the badge, paging, read markers across a reload and the empty and error states (it needs the seeded demo player, so it was not run locally). No migration: the existing indexes on the recipient serve both queries. The admin half stays open.
 
 **Already there:** `GET /api/me/notifications`, `POST /api/me/notifications/{id}/read` and `POST /api/me/notifications/read-all`. The UI has no inbox; notifications appear only in `lib/mock-data.ts`.
 
@@ -578,7 +602,9 @@ Done on 8 December, with the agreed scope: manual players get add, inline edit a
 
 **Left out:** the admin half: outbox diagnostics and requeue.
 
-### #174 (35) Insight feed with confidence · M–L
+### #174 (35) Insight feed with confidence · M–L · done
+
+Done on 8 December: [insights.md](insights.md). Eight versioned rules (`insights-v1`): personal recent form and hero against the rest, team recent form and long against short games, tournament side balance and hero win rates, series economy gap and player standout. Each insight carries its rule and version, scope, time window, metric, value, baseline, difference, sample, coverage and confidence. The method `confidence-v1` (in the metric dictionary) gates on the sample, a coverage of 0.6 and a Bonferroni-corrected z, then scores sample × completeness × stability into `HIGH` or `MEDIUM`; the rest is listed as held back with its reason, without values. Four routes use the access code of the analytics they come from: `/api/me/analytics/insights/v2` (own games, standalone ones only without a team or tournament filter), `/api/teams/{teamId}/insights` (Team Analytics rules), and the public `/api/public/tournaments/{id}/insights` and `/api/public/matches/{id}/insights` (`404` for a tournament that is not public). The frontend shows the feed on a new Insights tab of `/analitika`, above Team Analytics, on the tournament Analytics tab and on the series page, each card with its evidence, "How sure is this?" and a link to the numbers. Tests cover the thresholds and gates, missing data, each rule's signals, access and non-causal wording (`InsightFixtures.CAUSAL`); the one causal V1 sentence ("You perform better with …") was reworded.
 
 **Already there:** `GET /api/me/analytics/insights` returns rule-based player insights (`PlayerInsightResponse`). Each has a title, metric, current and comparison value, sample size and evidence. They have no confidence, coverage, time window or rule version, and exist only for players.
 
@@ -636,6 +662,8 @@ Done on 8 December, with the agreed scope: manual players get add, inline edit a
 4. Audit actor tests (#155), and storage ownership, content and policy tests (#180).
 5. The final RLS denial tests, together with #149.
 6. One clean Flyway run for the whole suite (`MigrationIntegrationTest`), and no waiting with sleeps.
+
+Done on 8 December; details in [backend-reliability-tests.md](backend-reliability-tests.md). Most of it was already in place from #149–#156 and #180: the role matrix, the RLS denial tests, the four race suites, the outbox and import lease tests and the audit actor tests. `WorkerRecoveryIntegrationTest` adds the real import and outbox workers surviving a worker that dies after its claim, a worker that throws inside the job and an import that keeps crashing its worker until the attempt cap (it fails with `PROCESSING_ABANDONED`). It also follows a committed and a rolled-back change to the recipient's inbox and checks the import worker's audit actor. The API matrix now covers reading and retrying a match import for every role. CI now bootstraps a minimal Supabase Storage, so the storage migrations run and a test shows a browser session can neither upload, list nor delete objects; that test used to return early in CI. `MigrationIntegrationTest` also runs Flyway validation and checks that nothing is pending. `TestSuiteHygieneTest` rejects sleeps, disabled tests, assumptions and database tests that are not named `*IntegrationTest`. A CI step fails when an integration test was skipped or a class has no report, and the race and recovery classes run five more rounds. The job is a required check on `main`. The new tests found no bug in the application.
 
 ### #184 (46) Observability · M
 
@@ -745,8 +773,8 @@ Done on 8 December, with the agreed scope: manual players get add, inline edit a
 
 ## Decisions for you
 
-- **New dependencies** (AGENTS.md rule 3): springdoc-openapi (#182), Micrometer's Prometheus registry (#184) and Spring's mail starter (#176). Test-only: datasource-proxy (#168), a fake SMTP server (#176), axe for Cypress (#181), and maybe Vitest with Testing Library (#28).
-- **Outside accounts and services:** an email sender and a Discord webhook (#176); monitoring and alerts (#184); the staging project and service, GHCR and backup storage (#30).
+- **New dependencies** (AGENTS.md rule 3): springdoc-openapi (#182) and Micrometer's Prometheus registry (#184). #176 needs none: email and Discord go through `RestClient`, and its fakes use the JDK's `HttpServer`. Test-only: datasource-proxy (#168), axe for Cypress (#181), and maybe Vitest with Testing Library (#28).
+- **Outside accounts and services:** a Resend account with a sending-only key, and a Discord application with a bot and a DotaOps server (#176); monitoring and alerts (#184); the staging project and service, GHCR and backup storage (#30).
 - **CI tools:** a backend CVE scanner (#148), an OpenAPI linter (#182) and a link checker (#32).
 - **GitHub settings only you can change:** required checks (#149, #28), and Environments with approvals (#30).
 

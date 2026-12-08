@@ -549,6 +549,33 @@
         },
         "type" : "object"
       },
+      "ApiResponseDiscordLinkStartResponse" : {
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/DiscordLinkStartResponse"
+          },
+          "meta" : { }
+        },
+        "type" : "object"
+      },
+      "ApiResponseDiscordLinkStatusResponse" : {
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/DiscordLinkStatusResponse"
+          },
+          "meta" : { }
+        },
+        "type" : "object"
+      },
+      "ApiResponseHeroAnalyticsResponse" : {
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/HeroAnalyticsResponse"
+          },
+          "meta" : { }
+        },
+        "type" : "object"
+      },
       "ApiResponseHeroMasteryResponse" : {
         "properties" : {
           "data" : {
@@ -562,6 +589,15 @@
         "properties" : {
           "data" : {
             "$ref" : "#/components/schemas/HeroSyncResponse"
+          },
+          "meta" : { }
+        },
+        "type" : "object"
+      },
+      "ApiResponseInsightFeed" : {
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/InsightFeed"
           },
           "meta" : { }
         },
@@ -961,6 +997,15 @@
         },
         "type" : "object"
       },
+      "ApiResponseNotificationInboxResponse" : {
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/NotificationInboxResponse"
+          },
+          "meta" : { }
+        },
+        "type" : "object"
+      },
       "ApiResponseNotificationOutboxProcessResponse" : {
         "properties" : {
           "data" : {
@@ -974,6 +1019,24 @@
         "properties" : {
           "data" : {
             "$ref" : "#/components/schemas/NotificationResponse"
+          },
+          "meta" : { }
+        },
+        "type" : "object"
+      },
+      "ApiResponseNotificationTestResponse" : {
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/NotificationTestResponse"
+          },
+          "meta" : { }
+        },
+        "type" : "object"
+      },
+      "ApiResponseNotificationUnreadCountResponse" : {
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/NotificationUnreadCountResponse"
           },
           "meta" : { }
         },
@@ -1186,6 +1249,15 @@
         },
         "type" : "object"
       },
+      "ApiResponsePublicSeriesAnalytics" : {
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/PublicSeriesAnalytics"
+          },
+          "meta" : { }
+        },
+        "type" : "object"
+      },
       "ApiResponsePublicStatsFilterOptions" : {
         "properties" : {
           "data" : {
@@ -1226,6 +1298,15 @@
         "properties" : {
           "data" : {
             "$ref" : "#/components/schemas/PublicTeamDetail"
+          },
+          "meta" : { }
+        },
+        "type" : "object"
+      },
+      "ApiResponsePublicTournamentAnalytics" : {
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/PublicTournamentAnalytics"
           },
           "meta" : { }
         },
@@ -1660,6 +1741,22 @@
             "type" : "string"
           }
         },
+        "type" : "object"
+      },
+      "CompleteDiscordLinkRequest" : {
+        "properties" : {
+          "code" : {
+            "maxLength" : 512,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "state" : {
+            "maxLength" : 512,
+            "minLength" : 0,
+            "type" : "string"
+          }
+        },
+        "required" : [ "code", "state" ],
         "type" : "object"
       },
       "ConfirmStorageUploadRequest" : {
@@ -2137,6 +2234,32 @@
         },
         "type" : "object"
       },
+      "DiscordLinkStartResponse" : {
+        "properties" : {
+          "authorizationUrl" : {
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "DiscordLinkStatusResponse" : {
+        "properties" : {
+          "available" : {
+            "type" : "boolean"
+          },
+          "displayName" : {
+            "type" : "string"
+          },
+          "linked" : {
+            "type" : "boolean"
+          },
+          "linkedAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
       "DraftEntry" : {
         "properties" : {
           "dotaHeroId" : {
@@ -2181,6 +2304,68 @@
           "wins" : {
             "format" : "int32",
             "type" : "integer"
+          }
+        },
+        "type" : "object"
+      },
+      "Game" : {
+        "properties" : {
+          "complete" : {
+            "type" : "boolean"
+          },
+          "direHeroes" : {
+            "items" : {
+              "$ref" : "#/components/schemas/HeroRef"
+            },
+            "type" : "array"
+          },
+          "direScore" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "direTeam" : {
+            "$ref" : "#/components/schemas/TeamRef"
+          },
+          "dotaMatchId" : {
+            "type" : "string"
+          },
+          "durationSeconds" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "gameNumber" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "parsed" : {
+            "type" : "boolean"
+          },
+          "radiantHeroes" : {
+            "items" : {
+              "$ref" : "#/components/schemas/HeroRef"
+            },
+            "type" : "array"
+          },
+          "radiantScore" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "radiantTeam" : {
+            "$ref" : "#/components/schemas/TeamRef"
+          },
+          "startedAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "state" : {
+            "type" : "string"
+          },
+          "winnerSide" : {
+            "type" : "string"
+          },
+          "winnerTeamId" : {
+            "format" : "uuid",
+            "type" : "string"
           }
         },
         "type" : "object"
@@ -2291,6 +2476,522 @@
           "wins" : {
             "format" : "int32",
             "type" : "integer"
+          }
+        },
+        "type" : "object"
+      },
+      "HeroAnalyticsBaseline" : {
+        "properties" : {
+          "games" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "metrics" : {
+            "items" : {
+              "$ref" : "#/components/schemas/HeroAnalyticsMetric"
+            },
+            "type" : "array"
+          }
+        },
+        "type" : "object"
+      },
+      "HeroAnalyticsComparison" : {
+        "properties" : {
+          "baseline" : {
+            "$ref" : "#/components/schemas/HeroAnalyticsMetric"
+          },
+          "delta" : {
+            "type" : "number"
+          },
+          "direction" : {
+            "enum" : [ "BETTER", "WORSE", "SIMILAR" ],
+            "type" : "string"
+          },
+          "hero" : {
+            "$ref" : "#/components/schemas/HeroAnalyticsMetric"
+          },
+          "higherIsBetter" : {
+            "type" : "boolean"
+          },
+          "key" : {
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "HeroAnalyticsCoverage" : {
+        "properties" : {
+          "applicationLinkedGames" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "failedImports" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "games" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "missingPlayedAtGames" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "parsedGames" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "pendingImports" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "standaloneGames" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "unknownHeroGames" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "unknownOutcomeGames" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "type" : "object"
+      },
+      "HeroAnalyticsFormChange" : {
+        "properties" : {
+          "current" : {
+            "type" : "number"
+          },
+          "delta" : {
+            "type" : "number"
+          },
+          "direction" : {
+            "enum" : [ "BETTER", "WORSE", "SIMILAR" ],
+            "type" : "string"
+          },
+          "key" : {
+            "type" : "string"
+          },
+          "previous" : {
+            "type" : "number"
+          }
+        },
+        "type" : "object"
+      },
+      "HeroAnalyticsFormWindow" : {
+        "properties" : {
+          "avgDeaths" : {
+            "type" : "number"
+          },
+          "avgGpm" : {
+            "type" : "number"
+          },
+          "avgHeroDamage" : {
+            "type" : "number"
+          },
+          "avgXpm" : {
+            "type" : "number"
+          },
+          "firstPlayedAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "games" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "kda" : {
+            "type" : "number"
+          },
+          "lastPlayedAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "losses" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "results" : {
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          },
+          "winRate" : {
+            "type" : "number"
+          },
+          "wins" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "type" : "object"
+      },
+      "HeroAnalyticsHero" : {
+        "properties" : {
+          "dotaHeroId" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "iconUrl" : {
+            "type" : "string"
+          },
+          "id" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "slug" : {
+            "type" : "string"
+          },
+          "status" : {
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "HeroAnalyticsHeroRow" : {
+        "properties" : {
+          "firstPlayedAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "games" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "hero" : {
+            "$ref" : "#/components/schemas/HeroAnalyticsHero"
+          },
+          "lastPlayedAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "losses" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "metrics" : {
+            "items" : {
+              "$ref" : "#/components/schemas/HeroAnalyticsMetric"
+            },
+            "type" : "array"
+          },
+          "sufficient" : {
+            "type" : "boolean"
+          },
+          "usagePct" : {
+            "type" : "number"
+          },
+          "wins" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "type" : "object"
+      },
+      "HeroAnalyticsMastery" : {
+        "properties" : {
+          "basis" : {
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          },
+          "better" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "reason" : {
+            "type" : "string"
+          },
+          "verdict" : {
+            "enum" : [ "STRONG", "STABLE", "NEEDS_WORK", "INSUFFICIENT_DATA" ],
+            "type" : "string"
+          },
+          "worse" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "type" : "object"
+      },
+      "HeroAnalyticsMetric" : {
+        "properties" : {
+          "coveragePct" : {
+            "type" : "number"
+          },
+          "firstPlayedAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "games" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "key" : {
+            "type" : "string"
+          },
+          "lastPlayedAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "sufficient" : {
+            "type" : "boolean"
+          },
+          "value" : {
+            "type" : "number"
+          }
+        },
+        "type" : "object"
+      },
+      "HeroAnalyticsRecentForm" : {
+        "properties" : {
+          "changes" : {
+            "items" : {
+              "$ref" : "#/components/schemas/HeroAnalyticsFormChange"
+            },
+            "type" : "array"
+          },
+          "comparable" : {
+            "type" : "boolean"
+          },
+          "current" : {
+            "$ref" : "#/components/schemas/HeroAnalyticsFormWindow"
+          },
+          "games" : {
+            "items" : {
+              "$ref" : "#/components/schemas/HeroAnalyticsRecentGame"
+            },
+            "type" : "array"
+          },
+          "previous" : {
+            "$ref" : "#/components/schemas/HeroAnalyticsFormWindow"
+          },
+          "windowSize" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "type" : "object"
+      },
+      "HeroAnalyticsRecentGame" : {
+        "properties" : {
+          "assists" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "context" : {
+            "type" : "string"
+          },
+          "deaths" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "dotaMatchId" : {
+            "type" : "string"
+          },
+          "durationSeconds" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "experiencePerMinute" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "goldPerMinute" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "heroDamage" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "kda" : {
+            "type" : "number"
+          },
+          "kills" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "matchGameId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "parsed" : {
+            "type" : "boolean"
+          },
+          "playedAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "tournamentName" : {
+            "type" : "string"
+          },
+          "won" : {
+            "type" : "boolean"
+          }
+        },
+        "type" : "object"
+      },
+      "HeroAnalyticsResponse" : {
+        "properties" : {
+          "asOf" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "baseline" : {
+            "$ref" : "#/components/schemas/HeroAnalyticsBaseline"
+          },
+          "coverage" : {
+            "$ref" : "#/components/schemas/HeroAnalyticsCoverage"
+          },
+          "heroes" : {
+            "items" : {
+              "$ref" : "#/components/schemas/HeroAnalyticsHeroRow"
+            },
+            "type" : "array"
+          },
+          "minimumSample" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "scope" : {
+            "$ref" : "#/components/schemas/HeroAnalyticsScope"
+          },
+          "selected" : {
+            "$ref" : "#/components/schemas/HeroAnalyticsSelected"
+          },
+          "state" : {
+            "enum" : [ "EMPTY", "INSUFFICIENT_DATA", "PARTIAL", "OK" ],
+            "type" : "string"
+          },
+          "unknownHeroes" : {
+            "items" : {
+              "$ref" : "#/components/schemas/HeroAnalyticsUnknownHero"
+            },
+            "type" : "array"
+          },
+          "window" : {
+            "$ref" : "#/components/schemas/HeroAnalyticsWindow"
+          }
+        },
+        "type" : "object"
+      },
+      "HeroAnalyticsScope" : {
+        "properties" : {
+          "from" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "heroFilterId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "selectedHeroId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "teamId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "to" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "tournamentId" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "HeroAnalyticsSelected" : {
+        "properties" : {
+          "firstPlayedAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "games" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "hero" : {
+            "$ref" : "#/components/schemas/HeroAnalyticsHero"
+          },
+          "lastPlayedAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "losses" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "mastery" : {
+            "$ref" : "#/components/schemas/HeroAnalyticsMastery"
+          },
+          "metrics" : {
+            "items" : {
+              "$ref" : "#/components/schemas/HeroAnalyticsComparison"
+            },
+            "type" : "array"
+          },
+          "outsideHeroFilter" : {
+            "type" : "boolean"
+          },
+          "recentForm" : {
+            "$ref" : "#/components/schemas/HeroAnalyticsRecentForm"
+          },
+          "state" : {
+            "enum" : [ "EMPTY", "INSUFFICIENT_DATA", "PARTIAL", "OK" ],
+            "type" : "string"
+          },
+          "usagePct" : {
+            "type" : "number"
+          },
+          "wins" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "type" : "object"
+      },
+      "HeroAnalyticsUnknownHero" : {
+        "properties" : {
+          "dotaHeroId" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "games" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "type" : "object"
+      },
+      "HeroAnalyticsWindow" : {
+        "properties" : {
+          "firstPlayedAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "from" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "lastPlayedAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "to" : {
+            "format" : "date-time",
+            "type" : "string"
           }
         },
         "type" : "object"
@@ -2815,6 +3516,412 @@
         },
         "type" : "object"
       },
+      "Insight" : {
+        "properties" : {
+          "baseline" : {
+            "$ref" : "#/components/schemas/InsightBaseline"
+          },
+          "confidence" : {
+            "$ref" : "#/components/schemas/InsightConfidence"
+          },
+          "coverage" : {
+            "$ref" : "#/components/schemas/InsightCoverage"
+          },
+          "delta" : {
+            "type" : "number"
+          },
+          "direction" : {
+            "enum" : [ "HIGHER", "LOWER" ],
+            "type" : "string"
+          },
+          "id" : {
+            "type" : "string"
+          },
+          "link" : {
+            "$ref" : "#/components/schemas/InsightLink"
+          },
+          "metric" : {
+            "$ref" : "#/components/schemas/InsightMetric"
+          },
+          "rule" : {
+            "$ref" : "#/components/schemas/InsightRule"
+          },
+          "sample" : {
+            "$ref" : "#/components/schemas/InsightSample"
+          },
+          "statement" : {
+            "type" : "string"
+          },
+          "subject" : {
+            "$ref" : "#/components/schemas/InsightSubject"
+          },
+          "value" : {
+            "type" : "number"
+          },
+          "window" : {
+            "$ref" : "#/components/schemas/InsightWindow"
+          }
+        },
+        "type" : "object"
+      },
+      "InsightBaseline" : {
+        "properties" : {
+          "from" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "games" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "label" : {
+            "type" : "string"
+          },
+          "to" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "value" : {
+            "type" : "number"
+          }
+        },
+        "type" : "object"
+      },
+      "InsightConfidence" : {
+        "properties" : {
+          "comparisons" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "completenessFactor" : {
+            "type" : "number"
+          },
+          "level" : {
+            "enum" : [ "HIGH", "MEDIUM" ],
+            "type" : "string"
+          },
+          "requiredZ" : {
+            "type" : "number"
+          },
+          "sampleFactor" : {
+            "type" : "number"
+          },
+          "score" : {
+            "type" : "number"
+          },
+          "stabilityFactor" : {
+            "type" : "number"
+          },
+          "test" : {
+            "type" : "string"
+          },
+          "z" : {
+            "type" : "number"
+          }
+        },
+        "type" : "object"
+      },
+      "InsightCoverage" : {
+        "properties" : {
+          "gamesInScope" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "gamesWithValue" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "ratio" : {
+            "type" : "number"
+          }
+        },
+        "type" : "object"
+      },
+      "InsightFeed" : {
+        "properties" : {
+          "asOf" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "confidenceMethod" : {
+            "type" : "string"
+          },
+          "insights" : {
+            "items" : {
+              "$ref" : "#/components/schemas/Insight"
+            },
+            "type" : "array"
+          },
+          "notEvaluated" : {
+            "items" : {
+              "$ref" : "#/components/schemas/InsightNotEvaluated"
+            },
+            "type" : "array"
+          },
+          "population" : {
+            "$ref" : "#/components/schemas/InsightPopulation"
+          },
+          "ruleSet" : {
+            "type" : "string"
+          },
+          "scope" : {
+            "$ref" : "#/components/schemas/InsightScope"
+          },
+          "withheld" : {
+            "items" : {
+              "$ref" : "#/components/schemas/InsightWithheld"
+            },
+            "type" : "array"
+          }
+        },
+        "type" : "object"
+      },
+      "InsightFilters" : {
+        "properties" : {
+          "from" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "groupId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "heroId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "stage" : {
+            "type" : "string"
+          },
+          "teamId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "to" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "tournamentId" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "InsightLink" : {
+        "properties" : {
+          "id" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "slug" : {
+            "type" : "string"
+          },
+          "target" : {
+            "enum" : [ "PERSONAL_OVERVIEW", "PERSONAL_HERO", "TEAM_ANALYTICS", "TOURNAMENT_ANALYTICS", "HERO_PAGE", "SERIES" ],
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "InsightMetric" : {
+        "properties" : {
+          "key" : {
+            "type" : "string"
+          },
+          "label" : {
+            "type" : "string"
+          },
+          "unit" : {
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "InsightNotEvaluated" : {
+        "properties" : {
+          "detail" : {
+            "type" : "string"
+          },
+          "games" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "minimum" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "reason" : {
+            "enum" : [ "NOT_ENOUGH_GAMES", "NO_ELIGIBLE_SUBJECT" ],
+            "type" : "string"
+          },
+          "rule" : {
+            "$ref" : "#/components/schemas/InsightRule"
+          }
+        },
+        "type" : "object"
+      },
+      "InsightPopulation" : {
+        "properties" : {
+          "excludedGames" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "firstPlayedAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "games" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "lastPlayedAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "standaloneGames" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "type" : "object"
+      },
+      "InsightRule" : {
+        "properties" : {
+          "id" : {
+            "type" : "string"
+          },
+          "version" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "type" : "object"
+      },
+      "InsightSample" : {
+        "properties" : {
+          "baselineGames" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "full" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "games" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "minimum" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "standaloneGames" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "type" : "object"
+      },
+      "InsightScope" : {
+        "properties" : {
+          "access" : {
+            "type" : "string"
+          },
+          "filters" : {
+            "$ref" : "#/components/schemas/InsightFilters"
+          },
+          "id" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "linkage" : {
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "slug" : {
+            "type" : "string"
+          },
+          "type" : {
+            "enum" : [ "PERSONAL", "TEAM", "TOURNAMENT", "MATCH" ],
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "InsightSubject" : {
+        "properties" : {
+          "iconUrl" : {
+            "type" : "string"
+          },
+          "id" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "slug" : {
+            "type" : "string"
+          },
+          "type" : {
+            "enum" : [ "SELF", "TEAM", "HERO", "PLAYER", "SIDE" ],
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "InsightWindow" : {
+        "properties" : {
+          "from" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "to" : {
+            "format" : "date-time",
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "InsightWithheld" : {
+        "properties" : {
+          "coverage" : {
+            "$ref" : "#/components/schemas/InsightCoverage"
+          },
+          "id" : {
+            "type" : "string"
+          },
+          "metric" : {
+            "$ref" : "#/components/schemas/InsightMetric"
+          },
+          "reason" : {
+            "enum" : [ "SAMPLE_TOO_SMALL", "COVERAGE_TOO_LOW", "DIFFERENCE_NOT_STABLE", "LOW_CONFIDENCE" ],
+            "type" : "string"
+          },
+          "requiredZ" : {
+            "type" : "number"
+          },
+          "rule" : {
+            "$ref" : "#/components/schemas/InsightRule"
+          },
+          "sample" : {
+            "$ref" : "#/components/schemas/InsightSample"
+          },
+          "score" : {
+            "type" : "number"
+          },
+          "subject" : {
+            "$ref" : "#/components/schemas/InsightSubject"
+          },
+          "z" : {
+            "type" : "number"
+          }
+        },
+        "type" : "object"
+      },
       "Kill" : {
         "properties" : {
           "killerSlot" : {
@@ -3282,8 +4389,76 @@
         },
         "type" : "object"
       },
+      "NotificationInboxItem" : {
+        "properties" : {
+          "createdAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "id" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "readAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "target" : {
+            "$ref" : "#/components/schemas/NotificationInboxTarget"
+          },
+          "title" : {
+            "type" : "string"
+          },
+          "type" : {
+            "enum" : [ "system", "team_application_submitted", "team_application_approved", "team_application_rejected", "match_scheduled" ],
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "NotificationInboxResponse" : {
+        "properties" : {
+          "items" : {
+            "items" : {
+              "$ref" : "#/components/schemas/NotificationInboxItem"
+            },
+            "type" : "array"
+          },
+          "page" : {
+            "$ref" : "#/components/schemas/PageMeta"
+          },
+          "unreadCount" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        },
+        "type" : "object"
+      },
+      "NotificationInboxTarget" : {
+        "properties" : {
+          "matchId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "tournamentId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "tournamentSlug" : {
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
       "NotificationOutboxProcessResponse" : {
         "properties" : {
+          "deferredCount" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
           "deliveredCount" : {
             "format" : "int32",
             "type" : "integer"
@@ -3334,6 +4509,27 @@
           "type" : {
             "enum" : [ "system", "team_application_submitted", "team_application_approved", "team_application_rejected", "match_scheduled" ],
             "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "NotificationTestResponse" : {
+        "properties" : {
+          "channels" : {
+            "items" : {
+              "enum" : [ "in_app", "email", "discord" ],
+              "type" : "string"
+            },
+            "type" : "array"
+          }
+        },
+        "type" : "object"
+      },
+      "NotificationUnreadCountResponse" : {
+        "properties" : {
+          "unreadCount" : {
+            "format" : "int64",
+            "type" : "integer"
           }
         },
         "type" : "object"
@@ -5283,6 +6479,12 @@
             },
             "type" : "array"
           },
+          "tournaments" : {
+            "items" : {
+              "$ref" : "#/components/schemas/PublicTournamentEntry"
+            },
+            "type" : "array"
+          },
           "unassignedGames" : {
             "format" : "int32",
             "type" : "integer"
@@ -5404,6 +6606,56 @@
           "updatedAt" : {
             "format" : "date-time",
             "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "PublicRosterMemberResponse" : {
+        "properties" : {
+          "name" : {
+            "type" : "string"
+          },
+          "profileId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "role" : {
+            "type" : "string"
+          },
+          "starter" : {
+            "type" : "boolean"
+          }
+        },
+        "type" : "object"
+      },
+      "PublicSeriesAnalytics" : {
+        "properties" : {
+          "coverage" : {
+            "$ref" : "#/components/schemas/Coverage"
+          },
+          "games" : {
+            "items" : {
+              "$ref" : "#/components/schemas/Game"
+            },
+            "type" : "array"
+          },
+          "players" : {
+            "items" : {
+              "$ref" : "#/components/schemas/Player"
+            },
+            "type" : "array"
+          },
+          "series" : {
+            "$ref" : "#/components/schemas/Series"
+          },
+          "teams" : {
+            "items" : {
+              "$ref" : "#/components/schemas/Team"
+            },
+            "type" : "array"
+          },
+          "tournament" : {
+            "$ref" : "#/components/schemas/TournamentRef"
           }
         },
         "type" : "object"
@@ -5553,6 +6805,12 @@
           },
           "team" : {
             "$ref" : "#/components/schemas/TeamRef"
+          },
+          "tournaments" : {
+            "items" : {
+              "$ref" : "#/components/schemas/PublicTournamentEntry"
+            },
+            "type" : "array"
           }
         },
         "type" : "object"
@@ -5577,6 +6835,12 @@
           },
           "name" : {
             "type" : "string"
+          },
+          "roster" : {
+            "items" : {
+              "$ref" : "#/components/schemas/PublicRosterMemberResponse"
+            },
+            "type" : "array"
           },
           "seedNumber" : {
             "format" : "int32",
@@ -5665,6 +6929,82 @@
           "wins" : {
             "format" : "int32",
             "type" : "integer"
+          }
+        },
+        "type" : "object"
+      },
+      "PublicTournamentAnalytics" : {
+        "properties" : {
+          "coverage" : {
+            "$ref" : "#/components/schemas/TournamentAnalyticsCoverage"
+          },
+          "filters" : {
+            "$ref" : "#/components/schemas/TournamentAnalyticsFilters"
+          },
+          "heroes" : {
+            "items" : {
+              "$ref" : "#/components/schemas/TournamentAnalyticsHero"
+            },
+            "type" : "array"
+          },
+          "options" : {
+            "$ref" : "#/components/schemas/TournamentAnalyticsOptions"
+          },
+          "overview" : {
+            "$ref" : "#/components/schemas/TournamentAnalyticsOverview"
+          },
+          "series" : {
+            "$ref" : "#/components/schemas/TournamentAnalyticsSeriesCounts"
+          },
+          "sides" : {
+            "$ref" : "#/components/schemas/TournamentAnalyticsSides"
+          },
+          "stages" : {
+            "items" : {
+              "$ref" : "#/components/schemas/TournamentAnalyticsStage"
+            },
+            "type" : "array"
+          },
+          "teams" : {
+            "items" : {
+              "$ref" : "#/components/schemas/TournamentAnalyticsTeam"
+            },
+            "type" : "array"
+          },
+          "tournament" : {
+            "$ref" : "#/components/schemas/TournamentAnalyticsTournament"
+          }
+        },
+        "type" : "object"
+      },
+      "PublicTournamentEntry" : {
+        "properties" : {
+          "id" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "role" : {
+            "type" : "string"
+          },
+          "seedNumber" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "slug" : {
+            "type" : "string"
+          },
+          "startsAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "status" : {
+            "type" : "string"
+          },
+          "team" : {
+            "$ref" : "#/components/schemas/TeamRef"
+          },
+          "title" : {
+            "type" : "string"
           }
         },
         "type" : "object"
@@ -7424,6 +8764,353 @@
         },
         "type" : "object"
       },
+      "TournamentAnalyticsCoverage" : {
+        "properties" : {
+          "gamesFailed" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "gamesImported" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "gamesNotImported" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "gamesParsed" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "gamesPending" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "gamesPlayed" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "gamesWithDraft" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "importedPercent" : {
+            "type" : "number"
+          },
+          "partial" : {
+            "type" : "boolean"
+          }
+        },
+        "type" : "object"
+      },
+      "TournamentAnalyticsFilters" : {
+        "properties" : {
+          "from" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "groupId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "heroId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "stage" : {
+            "type" : "string"
+          },
+          "teamId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "to" : {
+            "format" : "date-time",
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "TournamentAnalyticsGameRef" : {
+        "properties" : {
+          "direTeam" : {
+            "$ref" : "#/components/schemas/TeamRef"
+          },
+          "dotaMatchId" : {
+            "type" : "string"
+          },
+          "durationSeconds" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "matchId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "radiantTeam" : {
+            "$ref" : "#/components/schemas/TeamRef"
+          },
+          "winnerSide" : {
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "TournamentAnalyticsGroup" : {
+        "properties" : {
+          "id" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "stage" : {
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "TournamentAnalyticsHero" : {
+        "properties" : {
+          "banRate" : {
+            "type" : "number"
+          },
+          "bans" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "contestRate" : {
+            "type" : "number"
+          },
+          "hero" : {
+            "$ref" : "#/components/schemas/HeroRef"
+          },
+          "losses" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "pickRate" : {
+            "type" : "number"
+          },
+          "picks" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "winRate" : {
+            "type" : "number"
+          },
+          "wins" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "type" : "object"
+      },
+      "TournamentAnalyticsOptions" : {
+        "properties" : {
+          "groups" : {
+            "items" : {
+              "$ref" : "#/components/schemas/TournamentAnalyticsGroup"
+            },
+            "type" : "array"
+          },
+          "heroes" : {
+            "items" : {
+              "$ref" : "#/components/schemas/HeroRef"
+            },
+            "type" : "array"
+          },
+          "stages" : {
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          },
+          "teams" : {
+            "items" : {
+              "$ref" : "#/components/schemas/TeamRef"
+            },
+            "type" : "array"
+          }
+        },
+        "type" : "object"
+      },
+      "TournamentAnalyticsOverview" : {
+        "properties" : {
+          "avgDurationSeconds" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "avgKillsPerGame" : {
+            "type" : "number"
+          },
+          "games" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "longest" : {
+            "$ref" : "#/components/schemas/TournamentAnalyticsGameRef"
+          },
+          "shortest" : {
+            "$ref" : "#/components/schemas/TournamentAnalyticsGameRef"
+          },
+          "totalKills" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "type" : "object"
+      },
+      "TournamentAnalyticsSeriesCounts" : {
+        "properties" : {
+          "cancelled" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "finished" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "live" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "scheduled" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "total" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "type" : "object"
+      },
+      "TournamentAnalyticsSides" : {
+        "properties" : {
+          "direWins" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "games" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "radiantWinRate" : {
+            "type" : "number"
+          },
+          "radiantWins" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "type" : "object"
+      },
+      "TournamentAnalyticsStage" : {
+        "properties" : {
+          "avgDurationSeconds" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "direWins" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "gamesImported" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "gamesPlayed" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "groupId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "groupName" : {
+            "type" : "string"
+          },
+          "radiantWins" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "series" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "seriesFinished" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "stage" : {
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "TournamentAnalyticsTeam" : {
+        "properties" : {
+          "avgDurationSeconds" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "games" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "importedGames" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "losses" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "series" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "seriesLosses" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "seriesWins" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "team" : {
+            "$ref" : "#/components/schemas/TeamRef"
+          },
+          "winRate" : {
+            "type" : "number"
+          },
+          "wins" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "type" : "object"
+      },
+      "TournamentAnalyticsTournament" : {
+        "properties" : {
+          "id" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "slug" : {
+            "type" : "string"
+          },
+          "status" : {
+            "type" : "string"
+          },
+          "title" : {
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
       "TournamentDetailResponse" : {
         "properties" : {
           "checkInClosesAt" : {
@@ -8512,6 +10199,39 @@
               "*/*" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/ApiResponseNotificationOutboxProcessResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "401" : {
+            "$ref" : "#/components/responses/Unauthorized"
+          },
+          "403" : {
+            "$ref" : "#/components/responses/Forbidden"
+          },
+          "409" : {
+            "$ref" : "#/components/responses/Conflict"
+          }
+        },
+        "security" : [ {
+          "supabaseBearer" : [ ]
+        }, {
+          "steamSessionCookie" : [ ]
+        } ],
+        "tags" : [ "admin" ],
+        "x-dotaops-roles" : [ "admin" ]
+      }
+    },
+    "/api/admin/notifications/test" : {
+      "post" : {
+        "operationId" : "adminNotificationOutbox_sendTestNotification",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseNotificationTestResponse"
                 }
               }
             },
@@ -9767,6 +11487,136 @@
         "x-dotaops-roles" : [ "player" ]
       }
     },
+    "/api/me/analytics/heroes/v2" : {
+      "get" : {
+        "operationId" : "mePersonalAnalytics_heroesV2",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "tournamentId",
+          "required" : false,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "tournament_id",
+          "required" : false,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "teamId",
+          "required" : false,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "team_id",
+          "required" : false,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "profileId",
+          "required" : false,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "profile_id",
+          "required" : false,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "heroFilterId",
+          "required" : false,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "heroId",
+          "required" : false,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "hero_id",
+          "required" : false,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "selectedHeroId",
+          "required" : false,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "from",
+          "required" : false,
+          "schema" : {
+            "format" : "date-time",
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "to",
+          "required" : false,
+          "schema" : {
+            "format" : "date-time",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseHeroAnalyticsResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "$ref" : "#/components/responses/BadRequest"
+          },
+          "401" : {
+            "$ref" : "#/components/responses/Unauthorized"
+          },
+          "403" : {
+            "$ref" : "#/components/responses/Forbidden"
+          }
+        },
+        "security" : [ {
+          "supabaseBearer" : [ ]
+        }, {
+          "steamSessionCookie" : [ ]
+        } ],
+        "tags" : [ "me" ],
+        "x-dotaops-roles" : [ "player" ]
+      }
+    },
     "/api/me/analytics/heroes/{heroId}/mastery" : {
       "get" : {
         "operationId" : "meAnalytics_currentPlayerHeroMastery",
@@ -10004,6 +11854,88 @@
               "*/*" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/ApiResponseListPlayerInsightResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "$ref" : "#/components/responses/BadRequest"
+          },
+          "401" : {
+            "$ref" : "#/components/responses/Unauthorized"
+          },
+          "403" : {
+            "$ref" : "#/components/responses/Forbidden"
+          }
+        },
+        "security" : [ {
+          "supabaseBearer" : [ ]
+        }, {
+          "steamSessionCookie" : [ ]
+        } ],
+        "tags" : [ "me" ],
+        "x-dotaops-roles" : [ "player" ]
+      }
+    },
+    "/api/me/analytics/insights/v2" : {
+      "get" : {
+        "operationId" : "insight_personal",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "teamId",
+          "required" : false,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "team_id",
+          "required" : false,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "tournamentId",
+          "required" : false,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "tournament_id",
+          "required" : false,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "from",
+          "required" : false,
+          "schema" : {
+            "format" : "date-time",
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "to",
+          "required" : false,
+          "schema" : {
+            "format" : "date-time",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseInsightFeed"
                 }
               }
             },
@@ -10389,6 +12321,146 @@
         "x-dotaops-roles" : [ "visitor", "player", "organizer", "admin" ]
       }
     },
+    "/api/me/discord" : {
+      "delete" : {
+        "operationId" : "discordLink_unlinkDiscord",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseDiscordLinkStatusResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "401" : {
+            "$ref" : "#/components/responses/Unauthorized"
+          },
+          "403" : {
+            "$ref" : "#/components/responses/Forbidden"
+          },
+          "409" : {
+            "$ref" : "#/components/responses/Conflict"
+          }
+        },
+        "security" : [ {
+          "supabaseBearer" : [ ]
+        }, {
+          "steamSessionCookie" : [ ]
+        } ],
+        "tags" : [ "me" ],
+        "x-dotaops-roles" : [ "visitor", "player", "organizer", "admin" ]
+      },
+      "get" : {
+        "operationId" : "discordLink_discordLink",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseDiscordLinkStatusResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "401" : {
+            "$ref" : "#/components/responses/Unauthorized"
+          },
+          "403" : {
+            "$ref" : "#/components/responses/Forbidden"
+          }
+        },
+        "security" : [ {
+          "supabaseBearer" : [ ]
+        }, {
+          "steamSessionCookie" : [ ]
+        } ],
+        "tags" : [ "me" ],
+        "x-dotaops-roles" : [ "visitor", "player", "organizer", "admin" ]
+      }
+    },
+    "/api/me/discord/link" : {
+      "post" : {
+        "operationId" : "discordLink_startDiscordLink",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseDiscordLinkStartResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "401" : {
+            "$ref" : "#/components/responses/Unauthorized"
+          },
+          "403" : {
+            "$ref" : "#/components/responses/Forbidden"
+          },
+          "409" : {
+            "$ref" : "#/components/responses/Conflict"
+          }
+        },
+        "security" : [ {
+          "supabaseBearer" : [ ]
+        }, {
+          "steamSessionCookie" : [ ]
+        } ],
+        "tags" : [ "me" ],
+        "x-dotaops-roles" : [ "visitor", "player", "organizer", "admin" ]
+      }
+    },
+    "/api/me/discord/link/complete" : {
+      "post" : {
+        "operationId" : "discordLink_completeDiscordLink",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CompleteDiscordLinkRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseDiscordLinkStatusResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "$ref" : "#/components/responses/BadRequest"
+          },
+          "401" : {
+            "$ref" : "#/components/responses/Unauthorized"
+          },
+          "403" : {
+            "$ref" : "#/components/responses/Forbidden"
+          },
+          "409" : {
+            "$ref" : "#/components/responses/Conflict"
+          }
+        },
+        "security" : [ {
+          "supabaseBearer" : [ ]
+        }, {
+          "steamSessionCookie" : [ ]
+        } ],
+        "tags" : [ "me" ],
+        "x-dotaops-roles" : [ "visitor", "player", "organizer", "admin" ]
+      }
+    },
     "/api/me/lookups/teams" : {
       "get" : {
         "operationId" : "analyticsLookup_currentPlayerTeams",
@@ -10539,6 +12611,61 @@
         "x-dotaops-roles" : [ "visitor", "player", "organizer", "admin" ]
       }
     },
+    "/api/me/notifications/inbox" : {
+      "get" : {
+        "operationId" : "notification_inbox",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "page",
+          "required" : false,
+          "schema" : {
+            "default" : 0,
+            "format" : "int32",
+            "minimum" : 0,
+            "type" : "integer"
+          }
+        }, {
+          "in" : "query",
+          "name" : "size",
+          "required" : false,
+          "schema" : {
+            "default" : 20,
+            "format" : "int32",
+            "maximum" : 50,
+            "minimum" : 1,
+            "type" : "integer"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseNotificationInboxResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "$ref" : "#/components/responses/BadRequest"
+          },
+          "401" : {
+            "$ref" : "#/components/responses/Unauthorized"
+          },
+          "403" : {
+            "$ref" : "#/components/responses/Forbidden"
+          }
+        },
+        "security" : [ {
+          "supabaseBearer" : [ ]
+        }, {
+          "steamSessionCookie" : [ ]
+        } ],
+        "tags" : [ "me" ],
+        "x-dotaops-roles" : [ "visitor", "player", "organizer", "admin" ]
+      }
+    },
     "/api/me/notifications/read-all" : {
       "post" : {
         "operationId" : "notification_markAllRead",
@@ -10561,6 +12688,36 @@
           },
           "409" : {
             "$ref" : "#/components/responses/Conflict"
+          }
+        },
+        "security" : [ {
+          "supabaseBearer" : [ ]
+        }, {
+          "steamSessionCookie" : [ ]
+        } ],
+        "tags" : [ "me" ],
+        "x-dotaops-roles" : [ "visitor", "player", "organizer", "admin" ]
+      }
+    },
+    "/api/me/notifications/unread-count" : {
+      "get" : {
+        "operationId" : "notification_unreadCount",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseNotificationUnreadCountResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "401" : {
+            "$ref" : "#/components/responses/Unauthorized"
+          },
+          "403" : {
+            "$ref" : "#/components/responses/Forbidden"
           }
         },
         "security" : [ {
@@ -14176,6 +16333,78 @@
         "tags" : [ "public" ]
       }
     },
+    "/api/public/matches/{matchId}/analytics" : {
+      "get" : {
+        "operationId" : "publicSeries_analytics",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "matchId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponsePublicSeriesAnalytics"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "$ref" : "#/components/responses/BadRequest"
+          },
+          "404" : {
+            "$ref" : "#/components/responses/NotFound"
+          },
+          "429" : {
+            "$ref" : "#/components/responses/TooManyRequests"
+          }
+        },
+        "tags" : [ "public" ]
+      }
+    },
+    "/api/public/matches/{matchId}/insights" : {
+      "get" : {
+        "operationId" : "insight_match",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "matchId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseInsightFeed"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "$ref" : "#/components/responses/BadRequest"
+          },
+          "404" : {
+            "$ref" : "#/components/responses/NotFound"
+          },
+          "429" : {
+            "$ref" : "#/components/responses/TooManyRequests"
+          }
+        },
+        "tags" : [ "public" ]
+      }
+    },
     "/api/public/stats/filters" : {
       "get" : {
         "operationId" : "publicStats_filters",
@@ -14918,6 +17147,89 @@
         "tags" : [ "public" ]
       }
     },
+    "/api/public/tournaments/{tournamentId}/analytics" : {
+      "get" : {
+        "operationId" : "publicTournamentAnalytics_analytics",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "tournamentId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "stage",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "groupId",
+          "required" : false,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "teamId",
+          "required" : false,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "heroId",
+          "required" : false,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "from",
+          "required" : false,
+          "schema" : {
+            "format" : "date-time",
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "to",
+          "required" : false,
+          "schema" : {
+            "format" : "date-time",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponsePublicTournamentAnalytics"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "$ref" : "#/components/responses/BadRequest"
+          },
+          "404" : {
+            "$ref" : "#/components/responses/NotFound"
+          },
+          "429" : {
+            "$ref" : "#/components/responses/TooManyRequests"
+          }
+        },
+        "tags" : [ "public" ]
+      }
+    },
     "/api/public/tournaments/{tournamentId}/bracket" : {
       "get" : {
         "operationId" : "publicTournament_getBracket",
@@ -14979,6 +17291,89 @@
               "*/*" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/ApiResponseListPublicTournamentGroupResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "$ref" : "#/components/responses/BadRequest"
+          },
+          "404" : {
+            "$ref" : "#/components/responses/NotFound"
+          },
+          "429" : {
+            "$ref" : "#/components/responses/TooManyRequests"
+          }
+        },
+        "tags" : [ "public" ]
+      }
+    },
+    "/api/public/tournaments/{tournamentId}/insights" : {
+      "get" : {
+        "operationId" : "insight_tournament",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "tournamentId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "stage",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "groupId",
+          "required" : false,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "teamId",
+          "required" : false,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "heroId",
+          "required" : false,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "from",
+          "required" : false,
+          "schema" : {
+            "format" : "date-time",
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "to",
+          "required" : false,
+          "schema" : {
+            "format" : "date-time",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseInsightFeed"
                 }
               }
             },
@@ -16088,6 +18483,83 @@
         } ],
         "tags" : [ "player" ],
         "x-dotaops-roles" : [ "player" ]
+      }
+    },
+    "/api/teams/{teamId}/insights" : {
+      "get" : {
+        "operationId" : "insight_team",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "teamId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "tournamentId",
+          "required" : false,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "tournament_id",
+          "required" : false,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "from",
+          "required" : false,
+          "schema" : {
+            "format" : "date-time",
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "to",
+          "required" : false,
+          "schema" : {
+            "format" : "date-time",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseInsightFeed"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "$ref" : "#/components/responses/BadRequest"
+          },
+          "401" : {
+            "$ref" : "#/components/responses/Unauthorized"
+          },
+          "403" : {
+            "$ref" : "#/components/responses/Forbidden"
+          },
+          "404" : {
+            "$ref" : "#/components/responses/NotFound"
+          }
+        },
+        "security" : [ {
+          "supabaseBearer" : [ ]
+        }, {
+          "steamSessionCookie" : [ ]
+        } ],
+        "tags" : [ "player" ],
+        "x-dotaops-roles" : [ "player", "admin" ]
       }
     },
     "/api/teams/{teamId}/invitations" : {

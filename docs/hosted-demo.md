@@ -340,6 +340,14 @@ Rate-limit counters live in the database (`private.rate_limit_counters`, V49), s
 
 The Next.js Steam routes keep the session cookie on the frontend's origin, including when Render and Vercel use different domains. Keep the cookie name at its default, or set the same `STEAM_SESSION_COOKIE_NAME` on both services. For email sign-ups, add the frontend origin plus `/auth/confirm` to the Supabase Auth redirect allowlist.
 
+Email and Discord notifications ([notifications.md](notifications.md)) are optional and off by default. To switch them on, the backend needs:
+
+- `DOTAOPS_FRONTEND_BASE_URL` set to the frontend origin, for the links in the messages;
+- email: `RESEND_API_KEY` (a sending-only key), `DOTAOPS_NOTIFICATION_EMAIL_FROM` and `DOTAOPS_NOTIFICATION_EMAIL_ENABLED=true`. With Resend's test sender only the Resend account's own address gets mail;
+- Discord: `DISCORD_BOT_TOKEN`, `DISCORD_OAUTH_CLIENT_ID`, `DISCORD_OAUTH_CLIENT_SECRET`, `DISCORD_GUILD_ID`, `DOTAOPS_NOTIFICATION_DISCORD_ENABLED=true`, and `DISCORD_OAUTH_REDIRECT_URL` set to the frontend origin plus `/auth/discord/callback`. Add the same URL under OAuth2 > Redirects in the Discord application. The bot must be in the DotaOps server with the Create Invite permission.
+
+The startup log names the state of both channels in one line. A switch that is on without its keys is logged as a warning and sends nothing.
+
   Personal analytics need public Dota games on the account. Phase 2 noted that the author's account had none, so play and import a few games in the week before the defense (plan section 9).
 
 ## 6. What needs your approval

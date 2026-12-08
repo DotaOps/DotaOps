@@ -184,7 +184,8 @@ public class PersonalAnalyticsService {
         return actor;
     }
 
-    private static AnalyticsFilters ownFilters(AnalyticsFilters requested, UUID profileId) {
+    /** The requested filters bound to the actor's own profile; another profile is 403, a backwards range 400. */
+    static AnalyticsFilters ownFilters(AnalyticsFilters requested, UUID profileId) {
         if (requested.profileId() != null && !requested.profileId().equals(profileId)) {
             throw new AccessDeniedException("Players can only view their own private analytics.");
         }

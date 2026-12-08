@@ -44,7 +44,7 @@ const MISSING = [
     path: "/stats/players/00000000-0000-4000-8000-00000000c0de",
     table: "Player stats",
     tableHref: "/stats?tab=players",
-    text: "This player has no public games.",
+    text: "This player has no public page.",
     title: "Player not found · DotaOps"
   },
   {
@@ -52,7 +52,7 @@ const MISSING = [
     path: "/stats/teams/cypress-no-such-team",
     table: "Team stats",
     tableHref: "/stats?tab=teams",
-    text: "This team has no public games.",
+    text: "This team has no public page.",
     title: "Team not found · DotaOps"
   }
 ] as const;

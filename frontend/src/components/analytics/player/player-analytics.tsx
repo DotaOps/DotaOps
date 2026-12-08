@@ -13,12 +13,12 @@ import { PersonalBenchmarksPanel } from "@/components/analytics/benchmarks/bench
 import { PersonalFormPanel } from "@/components/analytics/personal/personal-form-panel";
 import { SnapshotLists, SnapshotSummary } from "@/components/analytics/personal/personal-snapshot-panel";
 import { HeroesTab } from "@/components/analytics/player/heroes-tab";
+import { PersonalInsightsPanel } from "@/components/insights/insight-feed";
 import { TeamTab } from "@/components/analytics/player/team-tab";
 import { PageHeader, Section } from "@/components/ui/ui";
 import { useAnalyticsResource } from "@/hooks/use-analytics-resource";
 import { useOwnMatchImports } from "@/hooks/use-own-match-imports";
 import {
-  getMyPlayerHeroPerformance,
   getMyTeamAnalytics,
   getMyTeamLookups,
   type PlayerAnalyticsMetric
@@ -29,13 +29,13 @@ import {
   hasActiveFilters,
   parseAnalyticsUrl,
   recheckFilters,
-  recheckSelectedHero,
   replaceAnalyticsUrl,
   playerTabFrom,
   resolveAnalyticsFilters,
   type AnalyticsUrlFilters,
   type PlayerAnalyticsTab
 } from "@/lib/analytics-url-state";
+import { getHeroCatalog, getMyHeroAnalytics } from "@/lib/hero-analytics-data";
 import {
   getPersonalAnalyticsSnapshot,
   getPersonalRecentForm,
@@ -58,7 +58,8 @@ const PLAYER_TABS: readonly AnalyticsTabItem<PlayerAnalyticsTab>[] = [
   { id: "me", label: "Me" },
   { id: "heroes", label: "Heroes" },
   { id: "team", label: "Team" },
-  { id: "compare", label: "Compare" }
+  { id: "compare", label: "Compare" },
+  { id: "insights", label: "Insights" }
 ];
 
 interface FilterLookups {
@@ -151,11 +152,25 @@ export function PlayerAnalytics({
     key: filtersKey,
     load: (signal) => getPersonalRecentForm(resolveFilters(), signal)
   });
-  const heroes = useAnalyticsResource({
+  // Hero Analytics V2: the table is one request per filter set; the picked hero's detail is another, so picking a
+  // hero leaves the table (and its filters) as it is.
+  const heroTable = useAnalyticsResource({
     enabled: tab === "heroes",
     errorMessage: analyticsErrorMessage,
     key: filtersKey,
-    load: (signal) => getMyPlayerHeroPerformance({ ...resolveFilters(), limit: 100 }, signal)
+    load: (signal) => getMyHeroAnalytics(resolveFilters(), null, signal)
+  });
+  const heroDetail = useAnalyticsResource({
+    enabled: tab === "heroes" && selectedHeroId !== null,
+    errorMessage: analyticsErrorMessage,
+    key: `${filtersKey}|${selectedHeroId ?? ""}`,
+    load: (signal) => getMyHeroAnalytics(resolveFilters(), selectedHeroId, signal)
+  });
+  const heroCatalog = useAnalyticsResource({
+    enabled: tab === "heroes",
+    errorMessage: analyticsErrorMessage,
+    key: "hero-catalog",
+    load: (signal) => getHeroCatalog(signal)
   });
   const team = useAnalyticsResource({
     enabled: tab === "team" || tab === "compare",
@@ -164,7 +179,7 @@ export function PlayerAnalytics({
     load: () => getMyTeamAnalytics()
   });
   const lookups = useAnalyticsResource({
-    enabled: tab === "me" || tab === "heroes" || tab === "team",
+    enabled: tab === "me" || tab === "heroes" || tab === "team" || tab === "insights",
     errorMessage: () => "",
     key: "filter-lookups",
     load: loadFilterLookups
@@ -174,12 +189,14 @@ export function PlayerAnalytics({
     onImportsSettled: () => {
       snapshot.reload();
       form.reload();
+      heroTable.reload();
+      heroDetail.reload();
       setRefreshVersion((version) => version + 1);
     }
   });
 
-  // Dependent picks: a team or tournament the viewer cannot choose is dropped, and a selected hero with no games
-  // under the current filters is cleared (22. Uskladi analytics filtre, URL in authorization).
+  // Dependent picks: a team or tournament the viewer cannot choose is dropped (22. Uskladi analytics filtre, URL in
+  // authorization). A selected hero is kept even without games in the filters: its detail says so (Hero Analytics V2).
   const checkedFilters = useMemo(
     () =>
       lookups.data
@@ -190,16 +207,12 @@ export function PlayerAnalytics({
         : filters,
     [filters, lookups.data]
   );
-  const checkedHeroId = recheckSelectedHero(
-    selectedHeroId,
-    tab === "heroes" && heroes.status === "success" && heroes.data ? heroes.data.map((hero) => hero.heroId) : null
-  );
 
   useEffect(() => {
-    if (checkedFilters !== filters || checkedHeroId !== selectedHeroId) {
-      navigate({ filters: checkedFilters, selectedHeroId: checkedHeroId });
+    if (checkedFilters !== filters) {
+      navigate({ filters: checkedFilters });
     }
-  }, [checkedFilters, checkedHeroId, filters, navigate, selectedHeroId]);
+  }, [checkedFilters, filters, navigate]);
 
   function refresh() {
     switch (tab) {
@@ -210,14 +223,17 @@ export function PlayerAnalytics({
         void imports.reload();
         break;
       case "heroes":
-        heroes.reload();
-        setRefreshVersion((version) => version + 1);
+        heroTable.reload();
+        heroDetail.reload();
         break;
       case "team":
         team.reload();
         break;
       case "compare":
         team.reload();
+        setRefreshVersion((version) => version + 1);
+        break;
+      case "insights":
         setRefreshVersion((version) => version + 1);
         break;
     }
@@ -255,7 +271,7 @@ export function PlayerAnalytics({
 
       <div className="an-toolbar">
         <AnalyticsTabs active={tab} onChange={(next) => navigate({ tab: next })} tabs={PLAYER_TABS} />
-        {tab === "heroes" ? filterBar : null}
+        {tab === "heroes" || tab === "insights" ? filterBar : null}
         {tab === "team" ? (
           <AnalyticsFilterBar
             filters={filters}
@@ -289,11 +305,12 @@ export function PlayerAnalytics({
         ) : null}
         {tab === "heroes" ? (
           <HeroesTab
-            filters={resolvedFilters}
+            catalog={heroCatalog}
+            detail={heroDetail}
+            filtered={hasActiveFilters(filters)}
             onSelectHero={(nextHeroId) => navigate({ selectedHeroId: nextHeroId })}
-            refreshVersion={refreshVersion}
-            resource={heroes}
             selectedHeroId={selectedHeroId}
+            table={heroTable}
           />
         ) : null}
         {tab === "team" ? <TeamTab filters={resolvedFilters} resource={team} /> : null}
@@ -306,6 +323,7 @@ export function PlayerAnalytics({
             refreshVersion={refreshVersion}
           />
         ) : null}
+        {tab === "insights" ? <PersonalInsightsPanel filters={resolvedFilters} key={refreshVersion} /> : null}
       </div>
     </div>
   );

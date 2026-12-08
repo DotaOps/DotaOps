@@ -2,6 +2,7 @@ package si.um.feri.dotaops.backend.tournament.service;
 
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 import org.springframework.data.domain.PageImpl;
@@ -11,6 +12,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import si.um.feri.dotaops.backend.common.error.ResourceNotFoundException;
 import si.um.feri.dotaops.backend.common.pagination.PageResponse;
+import si.um.feri.dotaops.backend.tournament.domain.PublicRosterMember;
 import si.um.feri.dotaops.backend.tournament.domain.PublicTournamentMatch;
 import si.um.feri.dotaops.backend.tournament.domain.Tournament;
 import si.um.feri.dotaops.backend.tournament.dto.PublicBracketResponse;
@@ -159,9 +161,10 @@ public class PublicTournamentService {
     }
 
     private List<PublicTeamResponse> listTeamsForPublicTournament(UUID tournamentId) {
+        Map<UUID, List<PublicRosterMember>> rosters = publicTournamentRepository.findApprovedRosters(tournamentId);
         return publicTournamentRepository.findApprovedTeams(tournamentId)
                 .stream()
-                .map(PublicTeamResponse::from)
+                .map(team -> PublicTeamResponse.from(team, rosters.getOrDefault(team.id(), List.of())))
                 .toList();
     }
 

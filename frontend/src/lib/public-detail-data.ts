@@ -38,6 +38,21 @@ export interface DetailTeamRef {
   tag: string | null;
 }
 
+/**
+ * A public tournament the team has an approved registration in, or whose approved roster lists the player (38. Javne
+ * strani), newest first. `seedNumber` is the team's seed; `team` and `role` are the player's team and roster role.
+ */
+export interface DetailTournamentEntry {
+  id: string;
+  role: string | null;
+  seedNumber: number | null;
+  slug: string | null;
+  startsAt: string | null;
+  status: string | null;
+  team: DetailTeamRef | null;
+  title: string;
+}
+
 export interface DetailScopeCounts {
   /** Games in scope: for heroes and players all games, for a team that team's games. */
   games: number | null;
@@ -178,6 +193,7 @@ export interface PlayerDetail {
   row: PlayerDetailRow | null;
   scope: DetailScopeCounts;
   teams: PlayerDetailTeam[];
+  tournaments: DetailTournamentEntry[];
   unassignedGames: number | null;
 }
 
@@ -210,6 +226,7 @@ export interface TeamDetail {
   row: TeamDetailRow | null;
   scope: DetailScopeCounts;
   team: DetailTeamRef;
+  tournaments: DetailTournamentEntry[];
 }
 
 export async function getHeroDetail(slug: string, scope: DetailScope, signal?: AbortSignal): Promise<HeroDetail> {

@@ -8,7 +8,6 @@ import {
   parseAnalyticsUrl,
   playerTabFrom,
   recheckFilters,
-  recheckSelectedHero,
   resolveAnalyticsFilters,
   staffTabFrom,
   type AnalyticsUrlFilters
@@ -122,6 +121,7 @@ describe("invalid parameters are normalized, not sent", () => {
   it("maps old tab names", () => {
     assert.equal(playerTabFrom("personal", null), "heroes");
     assert.equal(playerTabFrom("overview", null), "me");
+    assert.equal(playerTabFrom("insights", null), "insights");
     assert.equal(parse("analyticsTab=team").rawTab, "team");
   });
 });
@@ -142,10 +142,16 @@ describe("dependent picks", () => {
     assert.equal(recheckFilters(filters, { teamIds: null, tournamentIds: null }), filters);
   });
 
-  it("clears the selected hero when it has no games under the new filters", () => {
-    assert.equal(recheckSelectedHero(HERO, [OTHER]), null);
-    assert.equal(recheckSelectedHero(HERO, [OTHER, HERO]), HERO);
-    assert.equal(recheckSelectedHero(HERO, null), HERO, "not loaded yet: kept");
-    assert.equal(recheckSelectedHero(null, [OTHER]), null);
+  it("keeps the selected hero apart from the data filters (Hero Analytics V2)", () => {
+    const params = new URLSearchParams(`tab=heroes&teamId=${TEAM}&selectedHeroId=${HERO}`);
+    const url = parseAnalyticsUrl(params, true);
+
+    assert.equal(url.selectedHeroId, HERO);
+    assert.deepEqual(resolveAnalyticsFilters(url.filters, 0, { includeTeamAndTournament: true }), { teamId: TEAM });
+    assert.equal(
+      analyticsUrlQuery({ defaultTab: "me", filters: url.filters, selectedHeroId: OTHER, tab: "heroes" }),
+      `tab=heroes&teamId=${TEAM}&selectedHeroId=${OTHER}`,
+      "picking another hero changes only selectedHeroId"
+    );
   });
 });

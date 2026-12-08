@@ -14,6 +14,7 @@ import {
   teamLabel
 } from "@/lib/public-game-format";
 import { sideWon } from "@/lib/public-game-scoreboard";
+import { publicSeriesPath } from "@/lib/public-series-format";
 import { classNames } from "@/lib/utils";
 
 /** A side's logo, name (a link to the team page when the team has one), side and winner mark. */
@@ -49,14 +50,20 @@ function TeamBlock({ game, side }: Readonly<{ game: PublicGame; side: GameSide }
 function SeriesStrip({ game }: Readonly<{ game: PublicGame }>) {
   const games = game.series?.games ?? [];
   const label = gameOfSeriesLabel(game);
+  const seriesId = game.series?.id ?? null;
 
-  if (games.length <= 1 && !label) {
+  if (games.length <= 1 && !label && !seriesId) {
     return null;
   }
 
   return (
     <nav aria-label="Games of the series" className="gm-series">
       {label ? <span className="gm-series-label">{label}</span> : null}
+      {seriesId ? (
+        <Link className="gm-series-game gm-series-overview" href={publicSeriesPath(seriesId)} prefetch={false}>
+          Series overview
+        </Link>
+      ) : null}
       {games.length > 1 ? (
         <ol className="gm-series-games">
           {games.map((entry, index) => {

@@ -1,0 +1,173 @@
+/* Notifications (36. Implementiraj Notification Inbox in admin diagnostiko): the header bell and the inbox page. */
+
+/* Header bell, beside the profile: the same height and outline as the profile link. */
+.app-notifications-link {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--pb-line);
+  border-radius: 3px;
+  background: rgba(0, 0, 0, 0.4);
+  color: var(--pb-ash);
+  transition: border-color 120ms ease, color 120ms ease;
+}
+
+.app-notifications-link:hover,
+.app-notifications-link.is-active {
+  border-color: var(--pb-bone);
+  color: var(--pb-bone);
+}
+
+.app-notifications-link:focus-visible {
+  outline: 2px solid var(--pb-bone);
+  outline-offset: 3px;
+}
+
+.app-notifications-badge {
+  position: absolute;
+  top: -7px;
+  right: -7px;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  border-radius: 10px;
+  background: var(--pb-ember);
+  color: #fff;
+  font-size: 0.6875rem;
+  font-weight: 700;
+  line-height: 20px;
+  text-align: center;
+}
+
+/* Inbox */
+.notif-page {
+  gap: 24px;
+}
+
+.notif-error {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.notif-loading {
+  opacity: 0.6;
+}
+
+.notif-list > li.notif-item {
+  align-items: flex-start;
+  justify-content: flex-start;
+}
+
+.notif-dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  margin-top: 8px;
+  border-radius: 50%;
+}
+
+.notif-item.is-unread .notif-dot {
+  background: var(--pb-ember);
+}
+
+.notif-body {
+  display: grid;
+  flex: 1;
+  gap: 6px;
+  min-width: 0;
+}
+
+.notif-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  color: var(--ops-muted);
+  font-size: 0.8125rem;
+}
+
+.notif-unread-label {
+  color: var(--pb-ember);
+  font-weight: 700;
+}
+
+.notif-title {
+  color: var(--ops-muted);
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+
+.notif-item.is-unread .notif-title {
+  color: var(--ops-text);
+  font-weight: 700;
+}
+
+.notif-message {
+  margin: 0;
+  color: var(--ops-muted);
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+
+.notif-link {
+  justify-self: start;
+  color: var(--ops-text);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.notif-read {
+  flex: none;
+}
+
+.notif-pager {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.notif-bone-meta {
+  width: 160px;
+  height: 14px;
+}
+
+.notif-bone-title {
+  width: min(360px, 80%);
+  height: 18px;
+}
+
+.notif-bone-text {
+  width: min(520px, 95%);
+  height: 14px;
+}
+
+.notif-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@media (max-width: 640px) {
+  .notif-list > li.notif-item {
+    flex-wrap: wrap;
+  }
+
+  .notif-read {
+    margin-left: 24px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app-notifications-link {
+    transition: none;
+  }
+}

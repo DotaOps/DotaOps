@@ -63,15 +63,34 @@ All endpoints at scale 8 and at scale 80 after the fixes: the same statement cou
 | Endpoint | Statements | DB ms at 8 / 80 |
 | --- | --- | --- |
 | `GET /public/tournaments?size=100` | 3 | 1 / 2 |
-| `GET /public/tournaments/{idOrSlug}` | 12 | 3 / 3 |
+| `GET /public/tournaments/{idOrSlug}` | 13 | 3 / 4 |
 | `GET /public/tournaments/{id}/matches`, `/bracket` | 4 | 2–3 |
 | `GET /public/stats/heroes`, `/players`, `/teams` | 2 | 2 / 5–6 |
-| `GET /public/stats/teams/{slug}` | 7 | 6 / 22 |
+| `GET /public/stats/teams/{slug}` | 8 | 7 / 30 |
 | `GET /public/analytics/tournaments` | 3 | 4 / 7 |
+| `GET /public/tournaments/{id}/analytics` (all filters or none) | 6 | 2 / 9 |
 | `GET /me/analytics/snapshot`, `/form` | 3 | 1–2 / 2 |
+| `GET /me/analytics/heroes/v2` (with or without `selectedHeroId`) | 3 | 1–3 / 1–2 |
 | `GET /analytics/compare/teams` | 8 | 10 / 42 |
 | `GET /analytics/compare/players` | 12 | 13 / 38 |
 | `GET /organizer/tournaments/{id}/analytics` | 8 | 5 / 12 |
+| `GET /me/analytics/insights/v2` | 2 | 0 / 1 |
+| `GET /teams/{id}/insights` | 4 | 1 / 7 |
+| `GET /public/tournaments/{id}/insights` | 5 | 0 / 3 |
+| `GET /public/matches/{id}/insights` | 4 | 0 / 1 |
+
+The overview, the team list, the team page and the player page gained one statement each with 38. Javne strani: the roster
+snapshots of the tournament's teams and the team's or player's public tournaments, one query each at any scale.
+
+Tournament Analytics V1 (32) reads the tournament, its series, games, counted player rows and bans in five
+statements and filters them in the service, so a filter never adds a query.
+
+The insight feeds (35) read the same games as the analytics they come from, once, and run every rule over them in
+the service, so a rule or a filter never adds a query.
+
+Hero Analytics V2 (27) reads the player's games in one query and builds the table, the baseline and the selected
+hero's detail from it, so picking a hero adds no query. Only a selected hero without games adds one catalog lookup
+(budget 4 for `?selectedHeroId={hero}`).
 
 The full list is in `query-budget.json`. With ten times the data, no endpoint's database time grew by more than
 4.2×, so nothing grows with the square of the data.

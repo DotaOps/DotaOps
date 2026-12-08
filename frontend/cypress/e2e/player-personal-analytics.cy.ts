@@ -1,7 +1,8 @@
 /// <reference types="cypress" />
 
 /**
- * The player's Analytics page: the Me tab (phase 3: #162, #163, #164), tab links and the filter bar.
+ * The player's Analytics page: the Me tab (phase 3: #162, #163, #164), the Heroes tab (Hero Analytics V2, 27. Nadgradi
+ * Hero Analytics na različico V2, docs/hero-analytics-v2.md), tab links and the filter bar.
  * `/me/analytics/snapshot` and `/me/analytics/form` are stubbed to the contract in docs/personal-analytics-snapshot-api.md,
  * so most tests run without imported games. Me is rendered on the server for a direct visit, where `cy.intercept` can't
  * reach, so the stubbed tests open Team first and switch to Me in the browser. Needs the seeded demo player.
@@ -13,7 +14,8 @@ const demoPlayerEmail = String(Cypress.env("DEMO_PLAYER_EMAIL"));
 const SNAPSHOT_URL = /\/api\/me\/analytics\/snapshot(\?|$)/;
 const FORM_URL = /\/api\/me\/analytics\/form(\?|$)/;
 const LEGACY_PERSONAL_URL = /\/api\/me\/analytics(\?|$)/;
-const HEROES_URL = /\/api\/me\/analytics\/heroes(\?|$)/;
+const HEROES_URL = /\/api\/me\/analytics\/heroes\/v2(\?|$)/;
+const HERO_CATALOG_URL = /\/api\/lookups\/heroes(\?|$)/;
 const TABS = '[aria-label="Analytics sections"] [role="tab"]';
 // The header subtitle carries the snapshot's game count ("42 games · as of …").
 const SUBTITLE = ".ui-page-subtitle";
@@ -23,9 +25,157 @@ type Json = Record<string, unknown>;
 
 const noFilters = { from: null, heroId: null, teamId: null, to: null, tournamentId: null };
 
-/** One row of the Heroes list, enough for the page to know the hero has games. */
-function heroRow(heroId: string): Json {
-  return { heroId, heroName: "Test Hero", losses: 1, matches: 3, winRate: 66.7, wins: 2 };
+const PLAYED = "00000000-0000-4000-8000-000000000001";
+const FEW = "00000000-0000-4000-8000-000000000002";
+const NEVER = "00000000-0000-4000-8000-000000000003";
+
+/** One Hero Analytics V2 metric with its sample. */
+function heroMetric(key: string, value: number | null, games: number, coveragePct = 100): Json {
+  return {
+    coveragePct: games === 0 ? null : coveragePct,
+    firstPlayedAt: games === 0 ? null : "2026-11-01T18:00:00Z",
+    games,
+    key,
+    lastPlayedAt: games === 0 ? null : "2026-11-20T18:00:00Z",
+    sufficient: games >= 5,
+    value
+  };
+}
+
+function heroRef(id: string, name: string): Json {
+  return { dotaHeroId: null, iconUrl: null, id, name, slug: null, status: "ACTIVE" };
+}
+
+function heroRowV2(id: string, name: string, games: number, heroDamageGames = games): Json {
+  return {
+    firstPlayedAt: "2026-11-01T18:00:00Z",
+    games,
+    hero: heroRef(id, name),
+    lastPlayedAt: "2026-11-20T18:00:00Z",
+    losses: games - Math.ceil(games / 2),
+    metrics: [
+      heroMetric("winRate", 60, games),
+      heroMetric("kda", 3.2, games),
+      heroMetric("gpm", 540, games),
+      heroMetric("xpm", 610, games),
+      heroMetric("heroDamage", heroDamageGames === 0 ? null : 18000, heroDamageGames, (heroDamageGames / games) * 100)
+    ],
+    sufficient: games >= 5,
+    usagePct: (games / 9) * 100,
+    wins: Math.ceil(games / 2)
+  };
+}
+
+function recentGame(index: number, won: boolean): Json {
+  return {
+    assists: 9,
+    context: index % 2 ? "standalone" : "application",
+    deaths: 3 + index,
+    dotaMatchId: String(8100000000 + index),
+    durationSeconds: 2100,
+    experiencePerMinute: 600 + index,
+    goldPerMinute: 520 + index * 10,
+    heroDamage: 15000 + index * 500,
+    kda: 3 + index / 10,
+    kills: 6,
+    matchGameId: `00000000-0000-4000-9000-00000000000${index}`,
+    parsed: true,
+    playedAt: `2026-11-${String(20 - index).padStart(2, "0")}T18:00:00Z`,
+    tournamentName: index % 2 ? null : "Winter Cup",
+    won
+  };
+}
+
+/** The detail of a played hero: a verdict, the comparison with the player's average and recent form. */
+function playedSelection(): Json {
+  const games = [true, false, true, true, false, true, true].map((won, index) => recentGame(index, won));
+  return {
+    firstPlayedAt: "2026-11-01T18:00:00Z",
+    games: 7,
+    hero: heroRef(PLAYED, "Test Hero"),
+    lastPlayedAt: "2026-11-20T18:00:00Z",
+    losses: 2,
+    mastery: { basis: ["winRate", "gpm"], better: 4, reason: "4 of 10 compared metrics better than your average, 0 worse.", verdict: "STRONG", worse: 0 },
+    metrics: [
+      { baseline: heroMetric("winRate", 55.56, 9), delta: 15.87, direction: "BETTER", hero: heroMetric("winRate", 71.43, 7), higherIsBetter: true, key: "winRate" },
+      { baseline: heroMetric("towerDamage", 1800, 3, 33.3), delta: null, direction: null, hero: heroMetric("towerDamage", null, 0), higherIsBetter: true, key: "towerDamage" }
+    ],
+    outsideHeroFilter: false,
+    recentForm: {
+      changes: [],
+      comparable: false,
+      current: {
+        avgDeaths: 5, avgGpm: 540, avgHeroDamage: 16000, avgXpm: 610, firstPlayedAt: "2026-11-16T18:00:00Z", games: 5, kda: 3.2,
+        lastPlayedAt: "2026-11-20T18:00:00Z", losses: 2, results: ["W", "L", "W", "W", "L"], winRate: 60, wins: 3
+      },
+      games,
+      previous: {
+        avgDeaths: 8, avgGpm: 600, avgHeroDamage: 18000, avgXpm: 640, firstPlayedAt: "2026-11-13T18:00:00Z", games: 2, kda: 3.6,
+        lastPlayedAt: "2026-11-14T18:00:00Z", losses: 0, results: ["W", "W"], winRate: 100, wins: 2
+      },
+      windowSize: 5
+    },
+    state: "OK",
+    usagePct: 77.78,
+    wins: 5
+  };
+}
+
+/** A hero with no games in the filters: an empty detail, no verdict. */
+function emptySelection(id: string, name: string): Json {
+  return {
+    firstPlayedAt: null,
+    games: 0,
+    hero: heroRef(id, name),
+    lastPlayedAt: null,
+    losses: 0,
+    mastery: null,
+    metrics: [],
+    outsideHeroFilter: false,
+    recentForm: { changes: [], comparable: false, current: null, games: [], previous: null, windowSize: 5 },
+    state: "EMPTY",
+    usagePct: null,
+    wins: 0
+  };
+}
+
+/** A Hero Analytics V2 answer: Test Hero (7 games) and Rare Hero (2 games), one game with an unknown hero. */
+function heroAnalytics(selected: Json | null = null, heroes: Json[] = [heroRowV2(PLAYED, "Test Hero", 7, 3), heroRowV2(FEW, "Rare Hero", 2)]): Json {
+  return {
+    asOf: "2026-12-08T10:00:00Z",
+    baseline: { games: 9, metrics: [heroMetric("winRate", 55.56, 9)] },
+    coverage: {
+      applicationLinkedGames: 6, failedImports: 0, games: heroes.length === 0 ? 0 : 10, missingPlayedAtGames: 0, parsedGames: 4,
+      pendingImports: 0, standaloneGames: 4, unknownHeroGames: heroes.length === 0 ? 0 : 1, unknownOutcomeGames: 0
+    },
+    heroes,
+    minimumSample: 5,
+    scope: { from: null, heroFilterId: null, selectedHeroId: selected ? (selected.hero as Json).id : null, teamId: null, to: null, tournamentId: null },
+    selected,
+    state: heroes.length === 0 ? "EMPTY" : "OK",
+    unknownHeroes: heroes.length === 0 ? [] : [{ dotaHeroId: 999123, games: 1 }],
+    window: { firstPlayedAt: null, from: null, lastPlayedAt: null, to: null }
+  };
+}
+
+/**
+ * Stubs Hero Analytics V2: the table request (no selectedHeroId) as `@heroes`, a detail request as `@heroDetail`
+ * answered by `detail` for the hero it asks about.
+ */
+function stubHeroes(detail: (heroId: string) => Json | null = () => playedSelection(), heroes?: Json[]) {
+  cy.intercept("GET", HERO_CATALOG_URL, {
+    body: {
+      data: [
+        { dotaHeroId: 2, heroId: NEVER, iconUrl: null, imageUrl: null, localizedName: "Never Played", name: "npc_dota_hero_never" },
+        { dotaHeroId: 1, heroId: PLAYED, iconUrl: null, imageUrl: null, localizedName: "Test Hero", name: "npc_dota_hero_test" }
+      ]
+    }
+  }).as("heroCatalog");
+  cy.intercept("GET", HEROES_URL, (request) => {
+    const selectedHeroId = new URL(request.url).searchParams.get("selectedHeroId");
+    request.alias = selectedHeroId ? "heroDetail" : "heroes";
+    request.reply({ data: heroAnalytics(selectedHeroId ? detail(selectedHeroId) : null, heroes) });
+  });
 }
 
 function snapshot(state: State, games: number, overrides: Json = {}): Json {
@@ -364,7 +514,7 @@ describe("player personal analytics", () => {
   it("maps old tab links to the new tabs and rewrites the URL", () => {
     cy.intercept("GET", SNAPSHOT_URL, { body: { data: snapshot("OK", 42) } });
     cy.intercept("GET", FORM_URL, { body: { data: form("OK", 42) } });
-    cy.intercept("GET", HEROES_URL, { body: { data: [] } }).as("heroes");
+    stubHeroes(undefined, []);
 
     cy.visit("/analitika?tab=overview");
     cy.contains(TABS, /^Me$/, { timeout: 30_000 }).should("have.attr", "aria-selected", "true");
@@ -373,7 +523,8 @@ describe("player personal analytics", () => {
     cy.visit("/analitika?tab=personal");
     cy.contains(TABS, /^Heroes$/, { timeout: 30_000 }).should("have.attr", "aria-selected", "true");
     cy.location("search").should("eq", "?tab=heroes");
-    cy.contains("tournament games only").should("be.visible");
+    cy.wait("@heroes", { timeout: 30_000 });
+    cy.contains("No analytics data yet.").should("be.visible");
 
     cy.visit("/analitika?tab=public");
     cy.contains(TABS, /^Me$/, { timeout: 30_000 }).should("have.attr", "aria-selected", "true");
@@ -381,11 +532,10 @@ describe("player personal analytics", () => {
   });
 
   it("opens Me from Heroes while a hero is selected, and keeps the hero for Heroes", () => {
-    const heroId = "00000000-0000-4000-8000-000000000001";
+    const heroId = PLAYED;
     cy.intercept("GET", SNAPSHOT_URL, { body: { data: snapshot("OK", 42) } }).as("snapshot");
     cy.intercept("GET", FORM_URL, { body: { data: form("OK", 42) } }).as("form");
-    // The selected hero must be in the hero list, or the page clears the selection as having no games.
-    cy.intercept("GET", HEROES_URL, { body: { data: [heroRow(heroId)] } }).as("heroes");
+    stubHeroes();
 
     cy.visit(`/analitika?tab=heroes&selectedHeroId=${heroId}`);
     // The heroes request comes from the browser, so the page is interactive once it has been sent.
@@ -403,21 +553,26 @@ describe("player personal analytics", () => {
   });
 
   it("reads the old heroId link as a hero selection", () => {
-    const heroId = "00000000-0000-4000-8000-000000000001";
-    cy.intercept("GET", HEROES_URL, { body: { data: [heroRow(heroId)] } }).as("heroes");
+    const heroId = PLAYED;
+    stubHeroes();
 
     cy.visit(`/analitika?heroId=${heroId}`);
     cy.wait("@heroes", { timeout: 30_000 }).then((call) => {
       expect(new URL(call.request.url).searchParams.has("heroId"), "the hero is not a data filter").to.eq(false);
+    });
+    cy.wait("@heroDetail").then((call) => {
+      const params = new URL(call.request.url).searchParams;
+      expect(params.get("selectedHeroId")).to.eq(heroId);
+      expect(params.has("heroId"), "the hero is not a data filter").to.eq(false);
     });
     cy.contains(TABS, /^Heroes$/).should("have.attr", "aria-selected", "true");
     cy.location("search").should("eq", `?tab=heroes&selectedHeroId=${heroId}`);
   });
 
   it("restores the same filters, tab and hero after a reload", () => {
-    const heroId = "00000000-0000-4000-8000-000000000001";
+    const heroId = PLAYED;
     const search = `?tab=heroes&range=30d&selectedHeroId=${heroId}`;
-    cy.intercept("GET", HEROES_URL, { body: { data: [heroRow(heroId)] } }).as("heroes");
+    stubHeroes();
 
     cy.visit(`/analitika${search}`);
     cy.wait("@heroes", { timeout: 30_000 });
@@ -485,5 +640,78 @@ describe("player personal analytics", () => {
       expect(new URL(call.request.url).searchParams.get("tournamentId")).to.eq(tournamentId);
     });
     cy.get('[data-testid="analytics-filter-bar"]').should("contain", "Own imports are hidden while a team or tournament is selected.");
+  });
+
+  it("shows every hero metric with its sample, marks too few games and names unknown heroes", () => {
+    stubHeroes();
+
+    cy.visit("/analitika?tab=heroes");
+    cy.wait("@heroes", { timeout: 30_000 });
+
+    cy.get('[data-testid="heroes-table"]').within(() => {
+      cy.contains("tr", "Test Hero").within(() => {
+        cy.get('td[data-label="Games"]').should("contain", "7").and("have.attr", "data-sufficient", "true");
+        cy.get('td[data-label="Win rate"]').should("contain", "60.0%").and("have.attr", "data-sample", "7");
+        // Hero damage has a value in 3 of the 7 games: its own sample, too few.
+        cy.get('td[data-label="Hero damage"]').should("have.attr", "data-sample", "3").and("contain", "3 games · too few");
+      });
+      cy.contains("tr", "Rare Hero").within(() => {
+        cy.get('td[data-label="Games"]').should("contain", "too few").and("have.attr", "data-sufficient", "false");
+        cy.get('td[data-label="KDA"]').should("have.attr", "data-sufficient", "false");
+      });
+    });
+    cy.get('[data-testid="heroes-unknown"]').should("contain", "Dota id 999123 (1 game)");
+  });
+
+  it("opens a hero's detail without touching the table request or the URL filters", () => {
+    stubHeroes();
+
+    cy.visit("/analitika?tab=heroes&range=30d");
+    cy.wait("@heroes", { timeout: 30_000 }).then((call) => {
+      expect(new URL(call.request.url).searchParams.has("selectedHeroId")).to.eq(false);
+    });
+    cy.get("@heroes.all").should("have.length", 1);
+
+    cy.contains('[data-testid="heroes-table"] button', "Test Hero").click();
+    cy.wait("@heroDetail").then((call) => {
+      const params = new URL(call.request.url).searchParams;
+      expect(params.get("selectedHeroId")).to.eq(PLAYED);
+      expect(params.get("from"), "the same 30-day filter").to.match(/^\d{4}-/);
+      expect(params.has("heroId") || params.has("heroFilterId"), "the selection is not a hero filter").to.eq(false);
+    });
+    cy.location("search").should("eq", `?tab=heroes&range=30d&selectedHeroId=${PLAYED}`);
+    cy.get("@heroes.all").should("have.length", 1);
+
+    cy.get('[data-testid="hero-detail"]').within(() => {
+      cy.get('[data-testid="hero-detail-name"]').should("have.text", "Test Hero");
+      cy.get('[data-testid="hero-verdict"] [data-verdict="STRONG"]').should("contain", "Strong hero");
+      cy.get('[data-testid="hero-baseline"] tr[data-metric="winRate"]').should("contain", "71.4%").and("contain", "7 games").and("contain", "Better");
+      // No value on this hero: no data, no direction, never a zero.
+      cy.get('[data-testid="hero-baseline"] tr[data-metric="towerDamage"]').should("contain", "no data").and("contain", "Too few")
+        .and("not.contain", "0.0");
+      cy.get('[data-testid="hero-form-strip"] li').should("have.length", 7);
+      cy.get('[data-testid="hero-form-table"]').should("have.attr", "data-comparable", "false");
+      cy.get('[data-testid="hero-form"]').should("contain", "Comparing your form needs 10 games on this hero; you have 7.");
+      cy.get('[data-testid="hero-games"] tbody tr').should("have.length", 7);
+    });
+  });
+
+  it("opens a never-played hero from the picker as an empty detail without a verdict, and keeps it selected", () => {
+    stubHeroes((heroId) => (heroId === NEVER ? emptySelection(NEVER, "Never Played") : playedSelection()));
+
+    cy.visit("/analitika?tab=heroes");
+    cy.wait(["@heroes", "@heroCatalog"], { timeout: 30_000 });
+    cy.get('[data-testid="hero-picker"]').select("Never Played");
+    cy.wait("@heroDetail").its("request.url").should("contain", `selectedHeroId=${NEVER}`);
+
+    cy.get('[data-testid="hero-detail"]').within(() => {
+      cy.get('[data-testid="hero-detail-name"]').should("have.text", "Never Played");
+      cy.get('[data-testid="hero-empty"]').should("contain", "No games on this hero yet.");
+      cy.get('[data-testid="hero-verdict"]').should("not.exist");
+    });
+    // Checks that nothing happens: a selection reset after the empty detail would come within this time.
+    cy.wait(500); // NOSONAR: an absence has no event to wait for.
+    cy.location("search").should("eq", `?tab=heroes&selectedHeroId=${NEVER}`);
+    cy.get("@heroes.all").should("have.length", 1);
   });
 });
