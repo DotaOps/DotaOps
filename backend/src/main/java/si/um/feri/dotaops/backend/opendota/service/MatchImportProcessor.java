@@ -2,6 +2,7 @@ package si.um.feri.dotaops.backend.opendota.service;
 
 import java.time.Duration;
 import java.util.HashSet;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
@@ -14,6 +15,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import si.um.feri.dotaops.backend.analytics.service.AnalyticsRefreshService;
+import si.um.feri.dotaops.backend.common.observability.CorrelationContext;
 import si.um.feri.dotaops.backend.config.properties.MatchImportWorkerProperties;
 import si.um.feri.dotaops.backend.opendota.domain.ClaimedMatchImport;
 import si.um.feri.dotaops.backend.opendota.domain.FetchedMatchPayload;
@@ -119,12 +121,17 @@ public class MatchImportProcessor {
             }
 
             processed++;
-            try {
-                process(claimed.orElseThrow());
-            } catch (RuntimeException exception) {
-                // The lease expires and the import is reclaimed, up to the attempt cap.
-                LOGGER.error("Match import {} failed unexpectedly.", claimed.orElseThrow().id(), exception);
-            }
+            ClaimedMatchImport claim = claimed.orElseThrow();
+            // The worker's log lines and audit rows carry the id of the request that queued the import (#184).
+            CorrelationContext.runWith(claim.correlationId(), Map.of("importId", claim.id().toString()), () -> {
+                try {
+                    process(claim);
+                } catch (RuntimeException exception) {
+                    // The lease expires and the import is reclaimed, up to the attempt cap.
+                    LOGGER.error("Match import {} failed unexpectedly.", claim.id(), exception);
+                }
+                return null;
+            });
         }
 
         return processed;

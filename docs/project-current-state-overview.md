@@ -438,7 +438,7 @@ Outbox je trajen DB zapis. Trenutni dogodki so submission, approval, rejection i
 
 | Podrocje | Endpointi |
 | --- | --- |
-| Health | `GET /api/health`, actuator health/info |
+| Health in observability | `GET /actuator/health/liveness`, `GET /actuator/health/readiness`, `GET /api/health` (alias readiness), `POST /api/client-errors`; `GET /actuator/prometheus` le z žetonom ([observability.md](observability.md)) |
 | Steam vstop | `GET /api/auth/steam/login`, `GET /api/auth/steam/callback` |
 | Profili | `GET /api/profiles`, `GET /api/profiles/{id}`, `GET /api/profiles/by-nickname/{nickname}` |
 | Ekipe | `GET /api/teams`, `GET /api/teams/{id}`, `GET /api/teams/by-slug/{slug}`, javni member/manual-player listi |

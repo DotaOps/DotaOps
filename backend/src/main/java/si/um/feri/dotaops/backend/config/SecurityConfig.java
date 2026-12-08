@@ -4,7 +4,10 @@ import java.util.List;
 
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.Ordered;
+import org.springframework.core.annotation.Order;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.http.HttpMethod;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
@@ -16,10 +19,12 @@ import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
 import si.um.feri.dotaops.backend.auth.web.SupabaseJwtAuthenticationFilter;
+import si.um.feri.dotaops.backend.common.observability.MetricsScrapeAuthorization;
 import si.um.feri.dotaops.backend.common.security.JsonAccessDeniedHandler;
 import si.um.feri.dotaops.backend.common.security.JsonAuthenticationEntryPoint;
 import si.um.feri.dotaops.backend.config.properties.ClientAddressProperties;
 import si.um.feri.dotaops.backend.config.properties.CorsProperties;
+import si.um.feri.dotaops.backend.config.properties.ObservabilityProperties;
 import si.um.feri.dotaops.backend.config.properties.SteamAuthProperties;
 import si.um.feri.dotaops.backend.config.properties.SteamSessionProperties;
 import si.um.feri.dotaops.backend.config.properties.SupabaseAuthProperties;
@@ -32,9 +37,49 @@ import si.um.feri.dotaops.backend.config.properties.SupabaseStorageProperties;
         SteamAuthProperties.class,
         SteamSessionProperties.class,
         CorsProperties.class,
-        ClientAddressProperties.class
+        ClientAddressProperties.class,
+        ObservabilityProperties.class
 })
 public class SecurityConfig {
+
+    /**
+     * The Prometheus scrape endpoint has its own chain (#184): a static bearer token from
+     * {@code DOTAOPS_METRICS_SCRAPE_TOKEN}, never a user's JWT, so the Supabase filter does not see the request.
+     */
+    @Bean
+    @Order(Ordered.HIGHEST_PRECEDENCE)
+    SecurityFilterChain metricsScrapeFilterChain(
+            HttpSecurity http,
+            ObservabilityProperties observabilityProperties,
+            JsonAuthenticationEntryPoint authenticationEntryPoint,
+            JsonAccessDeniedHandler accessDeniedHandler
+    ) throws Exception {
+        return http
+                .securityMatcher("/actuator/prometheus", "/actuator/prometheus/**")
+                .csrf(AbstractHttpConfigurer::disable)
+                .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+                .exceptionHandling(exceptions -> exceptions
+                        .authenticationEntryPoint(authenticationEntryPoint)
+                        .accessDeniedHandler(accessDeniedHandler))
+                .authorizeHttpRequests(auth -> auth
+                        .anyRequest().access(new MetricsScrapeAuthorization(observabilityProperties)))
+                .build();
+    }
+
+    /**
+     * The Supabase filter is a component, so Boot would also register it as a plain servlet filter for every address.
+     * It runs only inside {@link #securityFilterChain}; otherwise it would reject the scrape token on
+     * {@code /actuator/prometheus} as an invalid JWT (#184).
+     */
+    @Bean
+    FilterRegistrationBean<SupabaseJwtAuthenticationFilter> supabaseJwtAuthenticationFilterRegistration(
+            SupabaseJwtAuthenticationFilter supabaseJwtAuthenticationFilter
+    ) {
+        FilterRegistrationBean<SupabaseJwtAuthenticationFilter> registration =
+                new FilterRegistrationBean<>(supabaseJwtAuthenticationFilter);
+        registration.setEnabled(false);
+        return registration;
+    }
 
     @Bean
     SecurityFilterChain securityFilterChain(
@@ -53,11 +98,15 @@ public class SecurityConfig {
                 .addFilterBefore(supabaseJwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class)
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
-                        .requestMatchers("/actuator/health", "/actuator/info", "/api/health").permitAll()
+                        // Liveness and readiness probes are /actuator/health/liveness and /readiness (#184).
+                        .requestMatchers("/actuator/health", "/actuator/health/**", "/actuator/info", "/api/health")
+                        .permitAll()
                         // The OpenAPI document; the endpoint exists only when DOTAOPS_OPENAPI_ENABLED=true (#182).
                         .requestMatchers(HttpMethod.GET, "/v3/api-docs", "/v3/api-docs/**").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/auth/steam/**").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/auth/steam/logout").permitAll()
+                        // Frontend error reports, also from pages without a login (#184).
+                        .requestMatchers(HttpMethod.POST, "/api/client-errors").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/auth/steam/link").authenticated()
                         // Analytics are for players and admins; organizers run tournaments and get none (6 Dec 2026).
                         .requestMatchers(HttpMethod.GET, "/api/analytics/compare/**").hasAnyRole("PLAYER", "ADMIN")

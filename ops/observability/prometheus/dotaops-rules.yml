@@ -1,0 +1,185 @@
+# DotaOps service level indicators and alerts (46. Uvedi observability, health, metrics in SLO, #184).
+#
+# Every SLO, its source and its action threshold are described in docs/observability.md; each alert links to its
+# runbook section there. The backend exports these metrics at /actuator/prometheus (bearer token
+# DOTAOPS_METRICS_SCRAPE_TOKEN); the scrape job must be called "dotaops-backend". The unit tests next to this file
+# (dotaops-rules.test.yml) simulate an error spike, a stuck job, pool saturation and the other conditions with
+# `promtool test rules`.
+
+groups:
+  - name: dotaops-sli
+    interval: 1m
+    rules:
+      # API requests: everything the backend answers except the actuator (probes and scrapes).
+      - record: dotaops:api_requests:rate5m
+        expr: sum(rate(http_server_requests_seconds_count{application="dotaops-backend", uri!~"/actuator.*"}[5m]))
+      - record: dotaops:api_errors:rate5m
+        expr: sum(rate(http_server_requests_seconds_count{application="dotaops-backend", uri!~"/actuator.*", status=~"5.."}[5m]))
+      - record: dotaops:api_error_ratio:rate5m
+        expr: dotaops:api_errors:rate5m / dotaops:api_requests:rate5m
+      - record: dotaops:api_error_ratio:rate30m
+        expr: |
+          sum(rate(http_server_requests_seconds_count{application="dotaops-backend", uri!~"/actuator.*", status=~"5.."}[30m]))
+          / sum(rate(http_server_requests_seconds_count{application="dotaops-backend", uri!~"/actuator.*"}[30m]))
+      - record: dotaops:api_error_ratio:rate1h
+        expr: |
+          sum(rate(http_server_requests_seconds_count{application="dotaops-backend", uri!~"/actuator.*", status=~"5.."}[1h]))
+          / sum(rate(http_server_requests_seconds_count{application="dotaops-backend", uri!~"/actuator.*"}[1h]))
+      - record: dotaops:api_error_ratio:rate6h
+        expr: |
+          sum(rate(http_server_requests_seconds_count{application="dotaops-backend", uri!~"/actuator.*", status=~"5.."}[6h]))
+          / sum(rate(http_server_requests_seconds_count{application="dotaops-backend", uri!~"/actuator.*"}[6h]))
+      # Share of API requests slower than 1 s (the latency SLO's bad events).
+      - record: dotaops:api_slow_ratio:rate30m
+        expr: |
+          1 - (
+            sum(rate(http_server_requests_seconds_bucket{application="dotaops-backend", uri!~"/actuator.*", le="1.0"}[30m]))
+            / sum(rate(http_server_requests_seconds_count{application="dotaops-backend", uri!~"/actuator.*"}[30m]))
+          )
+
+  - name: dotaops-alerts
+    rules:
+      # --- Availability -------------------------------------------------------------------------------------------
+      - alert: DotaOpsBackendDown
+        expr: up{job="dotaops-backend"} == 0 or absent(up{job="dotaops-backend"})
+        for: 5m
+        labels:
+          severity: critical
+          slo: availability
+        annotations:
+          summary: The backend has not answered the metrics scrape for 5 minutes.
+          runbook: docs/observability.md#backend-down
+
+      # Error budget burn for the 99.5 % availability SLO (budget 0.5 % of requests in 30 days). Fast burn spends 2 % of
+      # the month's budget in an hour (14.4x), slow burn 5 % in six hours (6x). At least one request a minute must be
+      # flowing, so a single failed request on an idle demo does not page.
+      - alert: DotaOpsApiErrorBudgetFastBurn
+        expr: |
+          dotaops:api_error_ratio:rate1h > (14.4 * 0.005)
+          and dotaops:api_error_ratio:rate5m > (14.4 * 0.005)
+          and dotaops:api_requests:rate5m > (1 / 60)
+        for: 2m
+        labels:
+          severity: critical
+          slo: availability
+        annotations:
+          summary: Over 7.2 % of API requests fail with 5xx; the month's error budget would be gone in two days.
+          runbook: docs/observability.md#api-errors
+
+      - alert: DotaOpsApiErrorBudgetSlowBurn
+        expr: |
+          dotaops:api_error_ratio:rate6h > (6 * 0.005)
+          and dotaops:api_error_ratio:rate30m > (6 * 0.005)
+          and dotaops:api_requests:rate5m > (1 / 60)
+        for: 15m
+        labels:
+          severity: warning
+          slo: availability
+        annotations:
+          summary: Over 3 % of API requests fail with 5xx for hours; the month's error budget would be gone in five days.
+          runbook: docs/observability.md#api-errors
+
+      # --- Latency ------------------------------------------------------------------------------------------------
+      - alert: DotaOpsApiSlow
+        expr: dotaops:api_slow_ratio:rate30m > 0.10 and dotaops:api_requests:rate5m > (1 / 60)
+        for: 15m
+        labels:
+          severity: warning
+          slo: latency
+        annotations:
+          summary: Over 10 % of API requests take longer than 1 s (the SLO allows 5 %).
+          runbook: docs/observability.md#api-slow
+
+      # --- Database pool ------------------------------------------------------------------------------------------
+      - alert: DotaOpsDbPoolSaturated
+        expr: max(hikaricp_connections_pending{application="dotaops-backend"}) > 0
+        for: 5m
+        labels:
+          severity: warning
+          slo: availability
+        annotations:
+          summary: Requests have been waiting for a database connection for 5 minutes.
+          runbook: docs/observability.md#db-pool
+
+      - alert: DotaOpsDbPoolTimeouts
+        expr: sum(increase(hikaricp_connections_timeout_total{application="dotaops-backend"}[10m])) > 0
+        labels:
+          severity: critical
+          slo: availability
+        annotations:
+          summary: Requests failed because no database connection became free in time.
+          runbook: docs/observability.md#db-pool
+
+      # --- Imports ------------------------------------------------------------------------------------------------
+      - alert: DotaOpsImportStuck
+        expr: max(dotaops_imports_stuck{application="dotaops-backend"}) > 0
+        for: 5m
+        labels:
+          severity: critical
+          slo: import-freshness
+        annotations:
+          summary: An import is processing with an expired lease and no worker takes it back.
+          runbook: docs/observability.md#imports-stuck
+
+      - alert: DotaOpsImportQueueBehind
+        expr: max(dotaops_imports_oldest_due_age_seconds{application="dotaops-backend"}) > 600
+        for: 10m
+        labels:
+          severity: warning
+          slo: import-freshness
+        annotations:
+          summary: A due import has waited over 10 minutes for the worker.
+          runbook: docs/observability.md#imports-behind
+
+      - alert: DotaOpsImportFailureSpike
+        expr: |
+          sum(dotaops_imports_failed_recent{application="dotaops-backend"}) >= 5
+          and sum(dotaops_imports_failed_recent{application="dotaops-backend"})
+            > sum(dotaops_imports_ready_recent{application="dotaops-backend"})
+        for: 10m
+        labels:
+          severity: warning
+          slo: import-freshness
+        annotations:
+          summary: In the last hour more imports failed than succeeded.
+          runbook: docs/observability.md#imports-failing
+
+      # --- Notifications ------------------------------------------------------------------------------------------
+      - alert: DotaOpsNotificationStuck
+        expr: max(dotaops_notifications_stuck{application="dotaops-backend"}) > 0
+        for: 5m
+        labels:
+          severity: critical
+          slo: notification-delivery
+        annotations:
+          summary: A notification is processing with an expired lease and no worker takes it back.
+          runbook: docs/observability.md#notifications-stuck
+
+      - alert: DotaOpsNotificationQueueBehind
+        expr: max(dotaops_notifications_oldest_due_age_seconds{application="dotaops-backend"}) > 300
+        for: 10m
+        labels:
+          severity: warning
+          slo: notification-delivery
+        annotations:
+          summary: A due notification has waited over 5 minutes for the worker.
+          runbook: docs/observability.md#notifications-behind
+
+      - alert: DotaOpsNotificationDeadLetters
+        expr: sum by (channel) (dotaops_notifications_failed_recent{application="dotaops-backend"}) > 0
+        labels:
+          severity: warning
+          slo: notification-delivery
+        annotations:
+          summary: Notifications were given up on in the last hour.
+          runbook: docs/observability.md#notifications-failed
+
+      # --- Frontend -----------------------------------------------------------------------------------------------
+      - alert: DotaOpsFrontendErrorSpike
+        expr: sum(increase(dotaops_frontend_errors_total{application="dotaops-backend"}[10m])) > 20
+        labels:
+          severity: warning
+          slo: frontend
+        annotations:
+          summary: Browsers reported over 20 errors in 10 minutes.
+          runbook: docs/observability.md#frontend-errors

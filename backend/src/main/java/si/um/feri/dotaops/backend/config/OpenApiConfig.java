@@ -66,6 +66,7 @@ public class OpenApiConfig {
     private static final List<Map.Entry<String, String>> AREAS = List.of(
             Map.entry("/api/public/", "public"),
             Map.entry("/api/health", "public"),
+            Map.entry("/api/client-errors", "public"),
             Map.entry("/api/lookups/", "public"),
             Map.entry("/api/auth/", "auth"),
             Map.entry("/api/me/", "me"),
@@ -195,7 +196,7 @@ public class OpenApiConfig {
         if (writes) {
             responses.putIfAbsent("409", ref("Conflict"));
         }
-        if (path.startsWith("/api/public/")) {
+        if (path.startsWith("/api/public/") || path.equals("/api/client-errors")) {
             responses.putIfAbsent("429", ref("TooManyRequests"));
         }
     }

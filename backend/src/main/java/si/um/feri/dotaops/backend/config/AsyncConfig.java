@@ -7,6 +7,8 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.scheduling.annotation.EnableAsync;
 import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
 
+import si.um.feri.dotaops.backend.common.observability.LogContextTaskDecorator;
+
 @Configuration
 @EnableAsync
 public class AsyncConfig {
@@ -18,6 +20,7 @@ public class AsyncConfig {
         executor.setCorePoolSize(1);
         executor.setMaxPoolSize(4);
         executor.setQueueCapacity(100);
+        executor.setTaskDecorator(new LogContextTaskDecorator());
         executor.initialize();
         return executor;
     }
@@ -29,6 +32,7 @@ public class AsyncConfig {
         executor.setCorePoolSize(1);
         executor.setMaxPoolSize(2);
         executor.setQueueCapacity(20);
+        executor.setTaskDecorator(new LogContextTaskDecorator());
         executor.initialize();
         return executor;
     }

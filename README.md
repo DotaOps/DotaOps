@@ -419,6 +419,8 @@ Actuator health:
 http://localhost:8080/actuator/health
 ```
 
+Liveness je `/actuator/health/liveness`, readiness (s preverjanjem baze) `/actuator/health/readiness`, `/api/health` pa je alias za readiness. Metrike, logi, SLO in alarmi so opisani v [docs/observability.md](docs/observability.md).
+
 Ko se backend zazene, Flyway migracije iz `backend/src/main/resources/db/migration/` ustvarijo shemo v Supabase bazi, ce se se niso izvedle.
 
 ## Frontend dependencies / UI setup
