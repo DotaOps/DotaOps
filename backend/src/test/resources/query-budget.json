@@ -12,6 +12,7 @@
     { "path": "/api/public/tournaments/{tournament}/bracket", "auth": "anonymous", "max": 4 },
     { "path": "/api/public/tournaments/{tournament}/metrics", "auth": "anonymous", "max": 3 },
     { "path": "/api/public/matches/{match}", "auth": "anonymous", "max": 5 },
+    { "path": "/api/public/matches/{match}/analytics", "auth": "anonymous", "max": 4 },
     { "path": "/api/public/games?seriesId={match}", "auth": "anonymous", "max": 2 },
     { "path": "/api/public/games", "auth": "anonymous", "max": 2 },
     { "path": "/api/public/games/{dotaMatchId}", "auth": "anonymous", "max": 9 },

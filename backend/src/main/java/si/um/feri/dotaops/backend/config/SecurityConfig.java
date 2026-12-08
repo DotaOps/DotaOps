@@ -75,6 +75,7 @@ public class SecurityConfig {
                                 "/api/public/games/*",
                                 "/api/public/tournaments/**",
                                 "/api/public/matches/*",
+                                "/api/public/matches/*/analytics",
                                 "/api/tournament-groups/*/teams",
                                 "/api/tournament-groups/*/standings",
                                 "/api/public/tournament-groups/*/standings").permitAll()

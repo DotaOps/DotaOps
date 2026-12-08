@@ -493,7 +493,9 @@ Done on 8 December, with the agreed scope: manual players get add, inline edit a
 6. Replace the made-up statistics the issue mentions, such as the win rate, with real data or "unavailable".
 7. Cypress: the captain flow, and a member who is refused.
 
-### #173 (34) Match (series) analytics · M
+### #173 (34) Match (series) analytics · M · done
+
+Done on 8 December: `GET /api/public/matches/{matchId}/analytics` (`docs/public-analytics-api.md` section 21) returns the series as the tournament records it, coverage ("2 of 4 games imported", with pending, failed and not imported games), each game with its state, sides, winner, duration and heroes, and team and player totals over the imported games only. Advanced values come only from parsed games and are `null` without them; unlinked players stay together without their account id. Three statements per request (query budget 4 with the rate limit). The page `/stats/series/{matchId}` shows it with a reusable `SeriesPanel` for 38, and each game page links to its series. `PublicSeriesAnalyticsIntegrationTest` covers best of 3, a partial best of 5 (pending, failed and cancelled games, a missing player row, a standalone game left out), a single game, an empty series, an unlinked player and private, draft and unknown series (404); `public-series.test.ts` covers the parser and texts. Checked in the browser on a real BLAST series.
 
 **Already there:** a page for each game, with draft, objectives, gold and XP curves and the win probability line (public analytics phases 1–5), and the null rules for unparsed games (V39, V42). Nothing shows a best-of series as a whole.
 

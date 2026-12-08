@@ -118,7 +118,7 @@ public class PublicGamesRepository {
             """;
 
     /** A player row's hero ({@code h}) and linked profile ({@code pr}); read by {@link #mapHero} and {@link #mapPlayerRef}. */
-    private static final String HERO_AND_PROFILE_COLUMNS = """
+    static final String HERO_AND_PROFILE_COLUMNS = """
               h.id as hero_id,
               h.dota_hero_id as hero_dota_id,
               coalesce(h.localized_name, h.name) as hero_name,
@@ -809,7 +809,7 @@ public class PublicGamesRepository {
     /**
      * The winner's side of game {@code alias}: the stored side, else the side whose team is the winner, else null.
      */
-    private static String winnerSide(String alias) {
+    static String winnerSide(String alias) {
         return """
                 coalesce(%1$s.winner_side, case
                     when %1$s.winner_team_id is null then null
@@ -859,7 +859,7 @@ public class PublicGamesRepository {
                 resultSet.getString(prefix + "logo_url"));
     }
 
-    private static HeroRef mapHero(ResultSet resultSet) throws SQLException {
+    static HeroRef mapHero(ResultSet resultSet) throws SQLException {
         UUID id = resultSet.getObject("hero_id", UUID.class);
         if (id == null) {
             return null;
@@ -873,7 +873,7 @@ public class PublicGamesRepository {
                 resultSet.getString("hero_image_url"));
     }
 
-    private static PlayerRef mapPlayerRef(ResultSet resultSet) throws SQLException {
+    static PlayerRef mapPlayerRef(ResultSet resultSet) throws SQLException {
         UUID id = resultSet.getObject("profile_id", UUID.class);
         return id == null ? null : new PlayerRef(id, resultSet.getString("player_name"));
     }

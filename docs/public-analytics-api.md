@@ -11,7 +11,8 @@ All endpoints are `GET`, need no login, go through the public rate limit (600 re
 envelope with status `400`, and the game and detail endpoints also `404` (sections 12 and 15).
 
 Sections 1–9 are the stats tables (phase 2), sections 10–14 the games (phase 3), sections 15–19 the hero, player and
-team pages (phase 4).
+team pages (phase 4), section 20 the win probability (phase 5) and section 21 the series panel (34. Implementiraj Match
+Analytics V1).
 
 ## 1. Dataset
 
@@ -529,3 +530,66 @@ replayed season (method and validation in [analytics-win-probability.md](analyti
 - **Check.** `tools/replay/recompute_games.py` computes the same values from the raw cache and the model file; a value
   matches when it differs by at most `0.01` (the last decimal), because `exp` may differ in its last bit between
   Java and Python.
+
+## 21. `GET /api/public/matches/{matchId}/analytics` (series panel)
+
+One series (a `matches` row) as a whole, for the page `/stats/series/{matchId}` and for the match page of
+38. Javne strani. It answers `404` when the series does not exist or its tournament is not public (the same rule as
+`GET /api/public/matches/{matchId}`, so a private series is not revealed), and `400` for an id that is not a UUID.
+
+```json
+{
+  "series": {"id": "…", "status": "finished", "stageName": "playoffs", "roundName": "Final", "roundNumber": 3,
+             "seriesNumber": 1, "bestOf": 5, "scheduledAt": "…", "startedAt": "…", "finishedAt": "…",
+             "teamA": TeamRef, "teamB": TeamRef, "scoreA": 3, "scoreB": 1, "winnerTeamId": "…"},
+  "tournament": TournamentRef,
+  "coverage": {"bestOf": 5, "gamesPlayed": 4, "gamesImported": 2, "gamesParsed": 1, "gamesPending": 1,
+               "gamesFailed": 1, "gamesNotImported": 0},
+  "games": [{"gameNumber": 1, "state": "IMPORTED", "dotaMatchId": "8412345678", "startedAt": "…",
+             "durationSeconds": 2000, "parsed": true, "complete": true, "radiantTeam": TeamRef, "direTeam": TeamRef,
+             "radiantScore": 20, "direScore": 10, "winnerSide": "RADIANT", "winnerTeamId": "…",
+             "radiantHeroes": [HeroRef], "direHeroes": [HeroRef]}],
+  "teams": [{"team": TeamRef, "games": 2, "wins": 1, "parsedGames": 1, "kills": 45, "deaths": 30, "assists": 70,
+             "avgGpm": 500.0, "avgXpm": 450.0, "lastHits": 900, "denies": 40, "heroDamage": 150000,
+             "towerDamage": 20000, "healing": 8000, "observersPlaced": 12, "sentriesPlaced": 20, "stunSeconds": 85.5,
+             "towerKills": 6, "roshanKills": 1, "heroes": [{"hero": HeroRef, "games": 2, "wins": 1}]}],
+  "players": [{"player": PlayerRef, "teamId": "…", "games": 2, "wins": 1, "parsedGames": 1, "kills": 10,
+               "deaths": 6, "assists": 14, "kda": 4.0, "avgGpm": 500.0, "avgXpm": 450.0, "avgLastHits": 210.5,
+               "avgNetWorth": 18000.0, "heroDamage": 30000, "towerDamage": 4000, "healing": 0,
+               "observersPlaced": 3, "sentriesPlaced": 5, "stunSeconds": 12.5, "avgTeamfightParticipation": 0.5,
+               "heroes": [{"hero": HeroRef, "games": 2, "wins": 1}]}]
+}
+```
+
+- **Series.** `series` is the `matches` row: status, best-of, teams A and B (`team_a_id`, `team_b_id`), the series
+  score (`score_a`, `score_b`) and `winner_team_id`, exactly as the tournament records them. The panel never
+  recomputes the series score from games.
+- **Games.** Every `match_games` row of this series that is not cancelled, by game number; standalone games ("Import
+  my recent matches") and games of other series never appear. Sides, kill score, winner and duration follow section
+  10. `state`:
+
+  | State | Rule |
+  | --- | --- |
+  | `IMPORTED` | the game is public (section 10: a Dota match id and counted player rows) and the series is not cancelled |
+  | `PENDING` | otherwise, its latest `match_imports` row is `queued` or `processing` |
+  | `FAILED` | otherwise, its latest import is `error` |
+  | `NOT_IMPORTED` | anything else: no import, or an import without counted rows |
+
+  Only an `IMPORTED` game has `dotaMatchId` (its game page) and heroes (from its player rows, by slot). `complete` is
+  true when the game has all ten player rows. The state is the only import detail: no error code, message or payload.
+- **Coverage.** `gamesImported`, `gamesPending`, `gamesFailed` and `gamesNotImported` count the listed games by state;
+  `gamesParsed` the imported games with a parsed replay. `gamesPlayed` is the larger of `scoreA + scoreB` and the
+  number of games that are imported or have a winner, so a 3–1 series with two imported games reads "2 of 4 games
+  imported".
+- **Totals.** `teams` and `players` sum the counted rows (section 1) of the imported games only. A row without a team
+  takes the team of its side in that game. `teams` lists team A and team B (also with no imported game), then any
+  other team in the rows; `players` lists team A's players, then team B's, then others, each in the order they first
+  appear (game number, slot). `games` and `wins` count distinct games; a player's or team's `heroes` are ordered by
+  games, then wins, then name.
+- **Missing is not zero.** A sum or average without any value is `null`. Wards, stuns, teamfights, tower kills and
+  Roshan kills come only from parsed games (`parsedGames` counts them), so with no parsed game they are `null`.
+  Averages are per player row, rounded half away from zero to two decimals (`avgTeamfightParticipation` to four);
+  `kda` is `(kills + assists) / max(deaths, 1)`, as in the tables.
+- **Unlinked players.** A row without a profile has `player: null`. Its games are kept together by the account id,
+  which the response never contains.
+- **Queries.** Three statements whatever the series' size (budget in `backend/src/test/resources/query-budget.json`).
