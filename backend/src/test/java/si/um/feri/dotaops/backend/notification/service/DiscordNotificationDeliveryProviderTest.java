@@ -4,6 +4,8 @@ import java.time.Duration;
 import java.time.OffsetDateTime;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -286,15 +288,20 @@ class DiscordNotificationDeliveryProviderTest {
     @Test
     void discordThatDoesNotAnswerInTimeIsRetried() {
         recipientHasLinkedAccount();
+        CountDownLatch release = new CountDownLatch(1);
         discord.respond(request -> {
-            sleep(Duration.ofMillis(900));
+            holdUntil(release);
             return working(request);
         });
 
-        NotificationDeliveryException failure = failureOf(provider(true, BOT_TOKEN));
+        try {
+            NotificationDeliveryException failure = failureOf(provider(true, BOT_TOKEN));
 
-        assertThat(failure.permanent()).isFalse();
-        assertThat(failure).hasMessage("Discord could not be reached.");
+            assertThat(failure.permanent()).isFalse();
+            assertThat(failure).hasMessage("Discord could not be reached.");
+        } finally {
+            release.countDown();
+        }
     }
 
     /**
@@ -374,9 +381,10 @@ class DiscordNotificationDeliveryProviderTest {
                 NOW);
     }
 
-    private static void sleep(Duration duration) {
+    /** Holds the fake provider's answer until the test lets it go, so the client's read timeout always comes first. */
+    private static void holdUntil(CountDownLatch release) {
         try {
-            Thread.sleep(duration.toMillis());
+            release.await(10, TimeUnit.SECONDS);
         } catch (InterruptedException exception) {
             Thread.currentThread().interrupt();
         }

@@ -1,14 +1,20 @@
 package si.um.feri.dotaops.backend;
 
 import java.io.IOException;
+import java.lang.reflect.Modifier;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
+import org.junit.platform.commons.support.AnnotationSupport;
+import org.springframework.core.annotation.AnnotatedElementUtils;
+import org.springframework.test.context.ActiveProfiles;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -66,22 +72,37 @@ class TestSuiteHygieneTest {
         assertThat(misnamed).as("database tests that the -Dtest=*IntegrationTest step would never run").isEmpty();
     }
 
+    /** Read the way Spring and JUnit read them, so a profile inherited from a support class counts. */
     @Test
-    void everyIntegrationTestUsesTheIntegrationProfileAndTheDatabaseGuard() {
-        List<Path> integrationTests = testFiles.stream()
-                .filter(path -> path.getFileName().toString().endsWith("IntegrationTest.java"))
-                .toList();
-        List<String> incomplete = integrationTests.stream()
-                .filter(path -> {
-                    String source = source(path);
-                    return !source.contains("@ActiveProfiles(\"integration\")")
-                            || !source.contains("@EnabledIfEnvironmentVariable(named = \"SUPABASE_DB_URL\", matches = \".+\")");
-                })
-                .map(path -> path.getFileName().toString())
-                .toList();
+    void everyIntegrationTestUsesTheIntegrationProfileAndTheDatabaseGuard() throws ClassNotFoundException {
+        List<String> incomplete = new ArrayList<>();
+        int checked = 0;
+        for (Path path : testFiles) {
+            if (!path.getFileName().toString().endsWith("IntegrationTest.java")) {
+                continue;
+            }
+            Class<?> testClass = Class.forName(className(path));
+            if (Modifier.isAbstract(testClass.getModifiers())) {
+                continue;
+            }
+            checked++;
+            ActiveProfiles profiles = AnnotatedElementUtils.findMergedAnnotation(testClass, ActiveProfiles.class);
+            boolean integrationProfile = profiles != null && List.of(profiles.profiles()).contains("integration");
+            boolean databaseGuard = AnnotationSupport.findAnnotation(testClass, EnabledIfEnvironmentVariable.class)
+                    .filter(guard -> guard.named().equals("SUPABASE_DB_URL") && guard.matches().equals(".+"))
+                    .isPresent();
+            if (!integrationProfile || !databaseGuard) {
+                incomplete.add(testClass.getSimpleName());
+            }
+        }
 
-        assertThat(integrationTests).hasSizeGreaterThan(40);
+        assertThat(checked).isGreaterThan(40);
         assertThat(incomplete).as("integration tests without the integration profile or the database guard").isEmpty();
+    }
+
+    private static String className(Path path) {
+        String relative = TEST_SOURCES.relativize(path).toString();
+        return relative.substring(0, relative.length() - ".java".length()).replace(path.getFileSystem().getSeparator(), ".");
     }
 
     private static String source(Path path) {
