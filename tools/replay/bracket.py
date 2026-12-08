@@ -56,10 +56,7 @@ def derive(series_list: list[dict], bracket_format: str) -> list[str]:
 
     problems: list[str] = []
     ordered = sorted(series_list, key=lambda s: (s["starts_at"], s["key"]))
-    later: dict[int, list[int]] = {}  # team -> indexes of its series in ``ordered``
-    for index, series in enumerate(ordered):
-        for team in series["team_ids"]:
-            later.setdefault(team, []).append(index)
+    later = series_indexes(ordered)
 
     def plays_after(team: int, index: int) -> bool:
         return any(other > index for other in later.get(team, []))
@@ -75,26 +72,55 @@ def derive(series_list: list[dict], bracket_format: str) -> list[str]:
         if len(teams) != 2:
             continue
         advancing = advancing_team(series, index, plays_after, problems)
-        loser = None if advancing is None else next(team for team in teams if team != advancing)
+        loser = other_team(teams, advancing)
 
         if bracket_format == "single_elimination":
             section = single_elimination_section(teams, previous)
         else:
             section = double_elimination_section(series, index, state, loser, plays_after, grand_final_seen, problems)
-            grand_final_seen = grand_final_seen or section == GRAND_FINAL
+        grand_final_seen = grand_final_seen or section == GRAND_FINAL
 
         series["bracket_section"] = section
         series["round_number"] = next_round(teams, section, last_round)
         series["sources"] = slot_sources(teams, previous)
 
-        for team in teams:
-            previous[team] = (series["key"], None if advancing is None else team == advancing)
-        if bracket_format == "double_elimination" and loser is not None and section != GRAND_FINAL:
-            state[advancing] = section
-            state[loser] = LOWER if section == UPPER else "out"
+        record_outcome(series["key"], teams, advancing, previous)
+        if bracket_format == "double_elimination":
+            move_teams(advancing, loser, section, state)
 
     name_rounds(ordered)
     return problems
+
+
+def series_indexes(ordered: list[dict]) -> dict[int, list[int]]:
+    """Each team's series, as indexes in ``ordered``."""
+    indexes: dict[int, list[int]] = {}
+    for index, series in enumerate(ordered):
+        for team in series["team_ids"]:
+            indexes.setdefault(team, []).append(index)
+    return indexes
+
+
+def other_team(teams: list[int], advancing: int | None) -> int | None:
+    """The team that did not advance, or None when the data does not say which one did."""
+    if advancing is None:
+        return None
+    return next(team for team in teams if team != advancing)
+
+
+def record_outcome(key: str, teams: list[int], advancing: int | None,
+                   previous: dict[int, tuple[str, bool | None]]) -> None:
+    """Remembers each team's latest series and whether it advanced from it (None when the data does not say)."""
+    for team in teams:
+        previous[team] = (key, None if advancing is None else team == advancing)
+
+
+def move_teams(advancing: int | None, loser: int | None, section: str, state: dict[int, str]) -> None:
+    """Double elimination: the winner stays in its bracket; an upper-bracket loser drops down, a lower one is out."""
+    if loser is None or section == GRAND_FINAL:
+        return
+    state[advancing] = section
+    state[loser] = LOWER if section == UPPER else "out"
 
 
 def single_elimination_section(teams: list[int], previous: dict[int, tuple[str, bool | None]]) -> str | None:

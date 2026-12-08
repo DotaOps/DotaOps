@@ -1,7 +1,7 @@
 "use client";
 
 import { UserPlus } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 
 import { initials } from "@/components/ui/ui";
@@ -37,14 +37,14 @@ export function TeamManualPlayerRows({
   rosterFull,
   run,
   teamId
-}: {
+}: Readonly<{
   canManage: boolean;
   isMutating: boolean;
   players: TeamManualPlayer[];
   rosterFull: boolean;
   run: RunMutation;
   teamId: string;
-}) {
+}>) {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
@@ -199,16 +199,22 @@ function ManualPlayerForm({
   onCancel,
   onSubmit,
   submitLabel
-}: {
+}: Readonly<{
   initial: ManualPlayerInput;
   isMutating: boolean;
   label: string;
   onCancel: () => void;
   onSubmit: (input: ManualPlayerInput) => Promise<void>;
   submitLabel: string;
-}) {
+}>) {
   const [input, setInput] = useState(initial);
   const [errors, setErrors] = useState<ManualPlayerErrors>({});
+  const nameRef = useRef<HTMLInputElement>(null);
+
+  // The form opens in place of a row or under the roster; put the cursor in it, as the button that opened it is gone.
+  useEffect(() => {
+    nameRef.current?.focus();
+  }, []);
 
   function setField(field: keyof ManualPlayerInput, value: string) {
     setInput((current) => ({ ...current, [field]: value }));
@@ -231,11 +237,11 @@ function ManualPlayerForm({
           <span>Name</span>
           <input
             aria-invalid={Boolean(errors.displayName)}
-            autoFocus
             className="ui-input"
             disabled={isMutating}
             maxLength={MANUAL_PLAYER_NAME_MAX}
             onChange={(event) => setField("displayName", event.target.value)}
+            ref={nameRef}
             value={input.displayName}
           />
           {errors.displayName ? <span className="mt-field-error">{errors.displayName}</span> : null}

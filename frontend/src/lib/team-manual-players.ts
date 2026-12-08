@@ -74,6 +74,5 @@ export function manualPlayerPatch(player: ManualPlayerSource, input: ManualPlaye
 }
 
 function optional(value: string) {
-  const trimmed = value.trim();
-  return trimmed ? trimmed : null;
+  return value.trim() || null;
 }
