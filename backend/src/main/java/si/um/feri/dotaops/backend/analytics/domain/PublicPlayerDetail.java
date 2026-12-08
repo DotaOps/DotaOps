@@ -22,7 +22,8 @@ public record PublicPlayerDetail(
         int noTeamGames,
         List<Hero> heroes,
         List<Position> positions,
-        int unassignedGames
+        int unassignedGames,
+        List<PublicTournamentEntry> tournaments
 ) {
 
     /** A team the player has rows for, with the times of the first and the latest of those games. */

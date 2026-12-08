@@ -2,6 +2,7 @@
 
 import { DetailBackLink, DetailFrame } from "@/components/stats/detail/detail-frame";
 import { DetailGames } from "@/components/stats/detail/detail-games";
+import { DetailTournaments } from "@/components/stats/detail/detail-tournaments";
 import type { DetailInitial } from "@/components/stats/detail/detail-load";
 import {
   DetailSection,
@@ -34,7 +35,7 @@ import {
   teamPlayerGroups,
   teamStatGroups
 } from "@/lib/public-detail-model";
-import { teamDetailApiPath, type DetailScope } from "@/lib/public-detail-scope";
+import { hasDetailScope, teamDetailApiPath, type DetailScope } from "@/lib/public-detail-scope";
 import { SMALL_SAMPLE_GAMES, isSmallSample } from "@/lib/public-stats-table";
 
 // HeroIcon's styles live with the analytics page, TeamLogo's with /stats.
@@ -114,13 +115,25 @@ function banColumns(scope: DetailScope): DetailColumn<TeamDetailBan>[] {
 function TeamBody({ detail, scope }: Readonly<{ detail: TeamDetail; scope: DetailScope }>) {
   const name = detail.team.name ?? "This team";
   const { row } = detail;
+  const tournaments = <DetailTournaments entries={detail.tournaments} kind="team" name={name} scope={scope} />;
 
   if (!row) {
+    // A registered team has a page before its first imported game (38. Javne strani).
     return (
-      <EmptyState
-        detail="Only complete games count (all ten players imported). Pick another tournament or patch, or choose All games."
-        title={`${name} has no complete games in this scope.`}
-      />
+      <>
+        {hasDetailScope(scope) ? (
+          <EmptyState
+            detail="Only complete games count (all ten players imported). Pick another tournament or patch, or choose All games."
+            title={`${name} has no complete games in this scope.`}
+          />
+        ) : (
+          <EmptyState
+            detail="Stats show up here once the team's tournament games are imported. Only complete games count (all ten players imported)."
+            title={`${name} has no imported games yet.`}
+          />
+        )}
+        {tournaments}
+      </>
     );
   }
 
@@ -215,6 +228,8 @@ function TeamBody({ detail, scope }: Readonly<{ detail: TeamDetail; scope: Detai
           )}
         </DetailSection>
       </div>
+
+      {tournaments}
     </>
   );
 }

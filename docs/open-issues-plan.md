@@ -509,7 +509,9 @@ Done on 8 December: `GET /api/public/matches/{matchId}/analytics` (`docs/public-
 
 **Left out:** the organizer and admin view.
 
-### #177 (38) Public team, player and match pages · M
+### #177 (38) Public team, player and match pages · M · done
+
+Done on 8 December. The tournament page links team names in the schedule, standings, bracket and the new Teams tab to the team pages, each match row and bracket card to the series page from #173 (`/stats/series/{matchId}`), and roster players to their player pages. The Teams tab lists each approved team's roster snapshot (`tournament_registration_members`, starters, then the bench; players without an account as text), from the same detail request (one more statement, budget 13). A team with an approved registration in a public tournament and a player on such a roster now have a page before their first imported game, with an empty-stats state and a Tournaments section (`tournaments` in sections 15, 17 and 18 of `docs/public-analytics-api.md`). A disbanded team answers 404 and has a `null` slug in every public answer, so it shows as plain text. The privacy pass found nothing else to remove: the roster returns only the profile id, public name, role and starter flag (no email, Steam id or captain's note), the series shows import state but no error text, and `settings` holds only format rules. `PublicPagesIntegrationTest` covers rosters without private fields, pages before the first game, pending, private and draft registrations (404) and the disbanded team; `public-tournament-pages.cy.ts` opens the team, player and series pages from a tournament and checks a phone's width.
 
 **Already there**
 

@@ -2,7 +2,7 @@
 
 import { ArrowLeft, RefreshCw } from "lucide-react";
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { useCurrentUserProfile } from "@/components/current-user-profile-context";
 import { usePublicSeriesGames } from "@/components/tournaments/series-game-links";
@@ -12,7 +12,7 @@ import {
   registrationStatusLabel,
   registrationStatusPill
 } from "@/components/tournaments/tournament-registration";
-import { BracketView, MatchesView, StandingsView } from "@/components/tournaments/tournament-views";
+import { BracketView, MatchesView, StandingsView, TeamsView } from "@/components/tournaments/tournament-views";
 import {
   useTournamentRegistration,
   type TournamentRegistrationState
@@ -29,6 +29,7 @@ import { getPublicTournamentBracket, type TournamentBracket } from "@/lib/tourna
 import type { TournamentMatch } from "@/lib/tournament-match-data";
 import { getPublicTournamentPageBySlug } from "@/lib/tournament-data";
 import { publicGamesQuery } from "@/lib/public-games-data";
+import { teamSlugsById, type PublicTournamentTeam } from "@/lib/public-tournament-teams";
 import {
   formatTournamentFormat,
   hasAnnouncedPrize,
@@ -40,7 +41,7 @@ import { classNames, formatDateTime } from "@/lib/utils";
 
 import "./tournaments.css";
 
-type DetailTab = "matches" | "standings" | "bracket";
+type DetailTab = "matches" | "standings" | "bracket" | "teams";
 
 const PLACEHOLDER_DESCRIPTION = "No tournament description available.";
 
@@ -50,6 +51,8 @@ interface TournamentDetailProps {
   initialGroups: PublicGroupsStandingsData;
   initialMatches: TournamentMatch[];
   initialRegistration?: TournamentRegistrationContext | null;
+  /** The approved teams with their roster snapshots, from the same detail request as the schedule. */
+  initialTeams: PublicTournamentTeam[];
   loadErrors: string[];
   referenceTime: number;
   tournament: Tournament;
@@ -61,6 +64,7 @@ export function TournamentDetail({
   initialGroups,
   initialMatches,
   initialRegistration,
+  initialTeams,
   loadErrors,
   referenceTime,
   tournament: initialTournament
@@ -76,6 +80,8 @@ export function TournamentDetail({
   const [groups, setGroups] = useState(initialGroups);
   const [bracket, setBracket] = useState(initialBracket);
   const [matches, setMatches] = useState(initialMatches);
+  const [teams, setTeams] = useState(initialTeams);
+  const teamSlugs = useMemo(() => teamSlugsById(teams), [teams]);
   const [panelOpen, setPanelOpen] = useState(false);
   const [chosenTab, setChosenTab] = useState<DetailTab | null>(null);
   // Links to the game pages; loaded in the browser and left out when the request fails.
@@ -100,6 +106,7 @@ export function TournamentDetail({
     setLastRefreshAt(Date.now());
     setGamesRefresh((current) => current + 1);
     setMatches(page.matches);
+    setTeams(page.teams);
     const [standingsResult, bracketResult] = await Promise.allSettled([
       getPublicTournamentStandings(tournamentId),
       getPublicTournamentBracket(tournamentId),
@@ -133,7 +140,8 @@ export function TournamentDetail({
   const tabs: Array<{ count: number; id: DetailTab; label: string }> = [
     { count: matches.length, id: "matches" as const, label: "Matches" },
     { count: groups.groups.length, id: "standings" as const, label: "Standings" },
-    { count: bracket?.matches.length ?? 0, id: "bracket" as const, label: "Bracket" }
+    { count: bracket?.matches.length ?? 0, id: "bracket" as const, label: "Bracket" },
+    { count: teams.length, id: "teams" as const, label: "Teams" }
   ].filter((tab) => tab.count > 0);
   const defaultTab = tabs.find((tab) => tab.id === (phase === "live" ? "bracket" : "matches"))?.id ?? tabs[0]?.id ?? null;
   const activeTab = chosenTab && tabs.some((tab) => tab.id === chosenTab) ? chosenTab : defaultTab;
@@ -204,13 +212,14 @@ export function TournamentDetail({
           </div>
           <div role="tabpanel">
             {activeTab === "matches" ? <MatchesView gamesBySeries={gamesBySeries} matches={matches} /> : null}
-            {activeTab === "standings" ? <StandingsView groups={groups.groups} standings={groups.standings} /> : null}
+            {activeTab === "standings" ? <StandingsView groups={groups.groups} standings={groups.standings} teamSlugs={teamSlugs} /> : null}
             {activeTab === "bracket" && bracket ? <BracketView bracket={bracket} /> : null}
+            {activeTab === "teams" ? <TeamsView teams={teams} /> : null}
           </div>
         </section>
       ) : (
         <EmptyState
-          detail="Matches, standings and the bracket show up here once the organizer publishes them."
+          detail="Matches, standings, the bracket and the teams show up here once the organizer publishes them."
           title="Nothing to show yet."
         />
       )}

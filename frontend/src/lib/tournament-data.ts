@@ -1,6 +1,7 @@
 import { ApiRequestError, getApi } from "@/lib/api";
 import { mapPublicTournamentGroups, type PublicTournamentGroup } from "@/lib/tournament-group-data";
 import { mapPublicTournamentMatches, type TournamentMatch } from "@/lib/tournament-match-data";
+import { mapPublicTournamentTeams, type PublicTournamentTeam } from "@/lib/public-tournament-teams";
 import type { Tournament, TournamentStatus } from "@/lib/types";
 
 /*
@@ -157,6 +158,8 @@ export async function getPublicTournaments(): Promise<Tournament[]> {
 export interface PublicTournamentPage {
   groups: PublicTournamentGroup[];
   matches: TournamentMatch[];
+  /** The approved teams with their roster snapshots (38. Javne strani). */
+  teams: PublicTournamentTeam[];
   tournament: Tournament;
 }
 
@@ -176,6 +179,7 @@ export async function getPublicTournamentPageBySlug(slug: string): Promise<Publi
     return {
       groups: mapPublicTournamentGroups(payload.groups ?? []),
       matches: mapPublicTournamentMatches(payload.matches ?? []),
+      teams: mapPublicTournamentTeams(payload.teams ?? []),
       tournament
     };
   } catch (error) {

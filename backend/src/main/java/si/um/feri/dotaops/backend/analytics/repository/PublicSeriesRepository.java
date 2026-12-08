@@ -16,6 +16,7 @@ import si.um.feri.dotaops.backend.analytics.domain.PublicGameRefs.PlayerRef;
 import si.um.feri.dotaops.backend.analytics.domain.PublicGameRefs.TeamRef;
 import si.um.feri.dotaops.backend.analytics.domain.PublicGameRefs.TournamentRef;
 import si.um.feri.dotaops.backend.analytics.domain.PublicSeriesAnalytics.Series;
+import si.um.feri.dotaops.backend.tournament.domain.PublicTeamVisibility;
 import si.um.feri.dotaops.backend.tournament.domain.PublicTournamentVisibility;
 
 /**
@@ -56,8 +57,10 @@ public class PublicSeriesRepository {
                   t.id as tournament_id,
                   t.slug as tournament_slug,
                   t.title as tournament_title,
-                  ta.id as a_id, ta.name as a_name, ta.tag as a_tag, ta.slug as a_slug, ta.logo_url as a_logo_url,
-                  tb.id as b_id, tb.name as b_name, tb.tag as b_tag, tb.slug as b_slug, tb.logo_url as b_logo_url
+                  ta.id as a_id, ta.name as a_name, ta.tag as a_tag, """ + PublicTeamVisibility.slug("ta") + """
+                   as a_slug, ta.logo_url as a_logo_url,
+                  tb.id as b_id, tb.name as b_name, tb.tag as b_tag, """ + PublicTeamVisibility.slug("tb") + """
+                   as b_slug, tb.logo_url as b_logo_url
                 from public.matches m
                 join public.tournaments t on t.id = m.tournament_id
                 left join public.teams ta on ta.id = m.team_a_id
@@ -110,8 +113,10 @@ public class PublicSeriesRepository {
                 """ + PublicGamesRepository.winnerSide("mg") + """
                    as winner_side,
                   mg.winner_team_id,
-                  rt.id as r_id, rt.name as r_name, rt.tag as r_tag, rt.slug as r_slug, rt.logo_url as r_logo_url,
-                  dt.id as d_id, dt.name as d_name, dt.tag as d_tag, dt.slug as d_slug, dt.logo_url as d_logo_url,
+                  rt.id as r_id, rt.name as r_name, rt.tag as r_tag, """ + PublicTeamVisibility.slug("rt") + """
+                   as r_slug, rt.logo_url as r_logo_url,
+                  dt.id as d_id, dt.name as d_name, dt.tag as d_tag, """ + PublicTeamVisibility.slug("dt") + """
+                   as d_slug, dt.logo_url as d_logo_url,
                   (mg.dota_match_id is not null and m.status <> 'cancelled' and coalesce(game_rows.counted, 0) > 0) as counted,
                   coalesce(game_rows.total, 0) as player_rows,
                   imp.status::text as import_status

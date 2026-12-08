@@ -359,8 +359,15 @@ Phase 4 adds one endpoint per hero, player and team. The pages `/stats/heroes/{s
 - **Key format.** A slug must match `^[a-z0-9]+(?:-[a-z0-9]+)*$` and be at most 80 characters, a profile id must be a
   uuid; anything else is `400`.
 - **Public or `404`.** An entity has a page only when it has a public trace in the whole dataset, without filters: a
-  hero with a counted row or a draft row in a public game, a player or a team with a counted row (section 1). Anything
-  else, including an unknown key, answers `404 RESOURCE_NOT_FOUND`, so a private profile or team is never revealed.
+  hero with a counted row or a draft row in a public game, a player or a team with a counted row (section 1). Since
+  38. Javne strani a team also has a page with an `approved` registration in a public tournament, and a player when an
+  `approved` roster snapshot (`tournament_registration_members`) of a public tournament lists them, so both open before
+  their first imported game, with a `null` `row` and empty lists. A disbanded team (`teams.disbanded_at` set) has no
+  page. Anything else, including an unknown key, answers `404 RESOURCE_NOT_FOUND`, so a private profile or team is
+  never revealed.
+- **Disbanded teams have no slug.** Wherever a public answer carries a team (`TeamRef`, the tables, `/filters`, the
+  game and series pages, and the public tournament endpoints), a disbanded team keeps its id, name, tag and logo but its
+  `slug` is `null`, so no page links to it.
 - **Parameters.** `tournamentId`, `from`, `to` and `patchId`, with the rules of section 2. With filters that leave
   nothing, the answer is `200` with an empty `row` and empty lists.
 - **`scope`** is `{"games", "gamesWithDraft"}` as in section 3: for heroes and players all games in scope, for a team
@@ -374,6 +381,12 @@ Phase 4 adds one endpoint per hero, player and team. The pages `/stats/heroes/{s
   id. "Games" means counted rows of the entity.
 - **Positions** count only at `high` or `medium` confidence (section 1 of the plan, rule 5); rows without one are
   counted in `unassignedGames`.
+- **`tournaments`** (players and teams): the public tournaments behind the page, whatever the filters, by `startsAt`
+  descending, then the id. Each entry is `{"id", "slug", "title", "status", "startsAt", "seedNumber", "team",
+  "role"}`: for a team its `approved` registrations with the team's seed (`team` and `role` are `null`); for a player
+  the `approved` roster snapshots that list them, with the registered team (a `TeamRef`) and the roster role
+  (`seedNumber` is `null`), one entry per roster, so a player on two teams' rosters in one tournament has two. A team
+  or player with no such tournament has `[]`.
 
 The tables link here too: the teams table row gets `slug` and the players table row `teamSlug` (the slug of its
 `teamId`), and `/filters` lists each team's `slug`.
@@ -422,7 +435,9 @@ The tables link here too: the teams table row gets `slug` and the players table 
     "heroes": [{"hero": {"id": "uuid", "...": "HeroRef"}, "games": 12, "wins": 8, "losses": 4, "winRate": 66.67,
                 "kda": 4.8, "avgGpm": 650.2, "avgXpm": 701.9}],
     "positions": [{"position": 2, "games": 58, "wins": 34, "losses": 24, "winRate": 58.62}],
-    "unassignedGames": 2
+    "unassignedGames": 2,
+    "tournaments": [{"id": "uuid", "slug": "winter-cup", "title": "Winter Cup", "status": "live", "startsAt": "...",
+                     "seedNumber": null, "team": {"id": "uuid", "...": "TeamRef"}, "role": "mid"}]
   }
 }
 ```
@@ -452,7 +467,9 @@ player counts for the team of their own player row.
                  "kda": 4.4, "mostPlayedPosition": 2, "firstPlayedAt": "...", "lastPlayedAt": "...", "inLatestLineup": true}],
     "heroes": [{"hero": {"id": "uuid", "...": "HeroRef"}, "games": 14, "wins": 9, "losses": 5, "winRate": 64.29}],
     "opponentPicks": [{"hero": {"...": "HeroRef"}, "games": 11, "wins": 5, "losses": 6, "winRate": 45.45}],
-    "opponentBans": [{"hero": {"...": "HeroRef"}, "bans": 17}]
+    "opponentBans": [{"hero": {"...": "HeroRef"}, "bans": 17}],
+    "tournaments": [{"id": "uuid", "slug": "winter-cup", "title": "Winter Cup", "status": "live", "startsAt": "...",
+                     "seedNumber": 2, "team": null, "role": null}]
   }
 }
 ```
