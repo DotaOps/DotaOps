@@ -12,6 +12,7 @@ import org.springframework.web.bind.annotation.RestController;
 import si.um.feri.dotaops.backend.analytics.domain.AnalyticsFilters;
 import si.um.feri.dotaops.backend.analytics.domain.AnalyticsScopeRequest;
 import si.um.feri.dotaops.backend.analytics.service.BenchmarkService;
+import si.um.feri.dotaops.backend.analytics.service.HeroAnalyticsService;
 import si.um.feri.dotaops.backend.analytics.service.PersonalAnalyticsService;
 import si.um.feri.dotaops.backend.common.api.ApiResponse;
 
@@ -22,13 +23,16 @@ public class MePersonalAnalyticsController {
 
     private final PersonalAnalyticsService personalAnalyticsService;
     private final BenchmarkService benchmarkService;
+    private final HeroAnalyticsService heroAnalyticsService;
 
     public MePersonalAnalyticsController(
             PersonalAnalyticsService personalAnalyticsService,
-            BenchmarkService benchmarkService
+            BenchmarkService benchmarkService,
+            HeroAnalyticsService heroAnalyticsService
     ) {
         this.personalAnalyticsService = personalAnalyticsService;
         this.benchmarkService = benchmarkService;
+        this.heroAnalyticsService = heroAnalyticsService;
     }
 
     /** The player's own games against OpenDota's per-hero benchmarks (#165, docs/analytics-benchmarks.md). */
@@ -82,6 +86,35 @@ public class MePersonalAnalyticsController {
         return ApiResponse.of(personalAnalyticsService.form(filters(
                 tournamentId, tournamentIdSnake, teamId, teamIdSnake, profileId, profileIdSnake,
                 heroId, heroIdSnake, from, to)));
+    }
+
+    /**
+     * Hero Analytics V2 (docs/hero-analytics-v2.md): the hero table, the baseline and the detail of
+     * {@code selectedHeroId}. {@code heroFilterId} (also read as {@code heroId} or {@code hero_id}) narrows the data;
+     * {@code selectedHeroId} only picks the detail and never changes the scope.
+     */
+    @GetMapping("/heroes/v2")
+    ApiResponse<HeroAnalyticsResponse> heroesV2(
+            @RequestParam(required = false) UUID tournamentId,
+            @RequestParam(name = "tournament_id", required = false) UUID tournamentIdSnake,
+            @RequestParam(required = false) UUID teamId,
+            @RequestParam(name = "team_id", required = false) UUID teamIdSnake,
+            @RequestParam(required = false) UUID profileId,
+            @RequestParam(name = "profile_id", required = false) UUID profileIdSnake,
+            @RequestParam(required = false) UUID heroFilterId,
+            @RequestParam(required = false) UUID heroId,
+            @RequestParam(name = "hero_id", required = false) UUID heroIdSnake,
+            @RequestParam(required = false) UUID selectedHeroId,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME)
+            OffsetDateTime from,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME)
+            OffsetDateTime to
+    ) {
+        UUID heroFilter = AnalyticsScopeRequest.alias("heroFilterId", heroFilterId,
+                AnalyticsScopeRequest.alias("heroId", heroId, heroIdSnake));
+        return ApiResponse.of(heroAnalyticsService.analytics(filters(
+                tournamentId, tournamentIdSnake, teamId, teamIdSnake, profileId, profileIdSnake,
+                heroFilter, null, from, to), selectedHeroId));
     }
 
     /** The shared scope parameters; {@code limit} does not apply to these responses. */

@@ -32,7 +32,7 @@ Made on 7 December 2026 from the 37 open issues in [DotaOps/DotaOps](https://git
 | | 20 | [#177](https://github.com/DotaOps/DotaOps/issues/177) | Public team, player and match pages | M | #154, #173 |
 | | 21 | [#171](https://github.com/DotaOps/DotaOps/issues/171) | Tournament analytics | M | #168 |
 | | 22 | [#166](https://github.com/DotaOps/DotaOps/issues/166) | Hero analytics V2 | M | #158, #161 |
-| | 23 | [#176](https://github.com/DotaOps/DotaOps/issues/176) | Email and Discord delivery | M | #156 |
+| | 23 | [#176](https://github.com/DotaOps/DotaOps/issues/176) | Email and Discord delivery (Discord as direct messages) | L | #156 |
 | | 24 | [#175](https://github.com/DotaOps/DotaOps/issues/175) | Notification inbox, player half | S–M | #156 |
 | | 25 | [#174](https://github.com/DotaOps/DotaOps/issues/174) | Insight feed with confidence | M–L | #166, #171, #173 |
 | | 26 | [#181](https://github.com/DotaOps/DotaOps/issues/181) | UX, accessibility, no fake values | M–L | – |
@@ -544,7 +544,9 @@ Done on 8 December, public only (the organizer view already exists): `GET /api/p
 
 **Left out:** the organizer and admin scope.
 
-### #166 (27) Hero analytics V2 · M
+### #166 (27) Hero analytics V2 · M · done
+
+Done on 8 December: `GET /api/me/analytics/heroes/v2` ([hero-analytics-v2.md](hero-analytics-v2.md)) returns in one answer the hero table (games, W–L, share of the player's games, win rate, KDA, GPM, XPM, hero damage), the player's baseline over every hero, the unknown hero references by Dota id, and for `selectedHeroId` the detail: 14 metrics against the baseline, recent form (5 against the 5 before, the newest 20 games) and the mastery verdict. Every metric carries its games, coverage, time window and whether the sample is enough (5). It reads the snapshot's population, so standalone imports count and a missing value stays `null`. `heroFilterId` (or `heroId`) filters the data, `selectedHeroId` only picks the detail and never changes the table, the coverage or the baseline. A hero without games is an empty detail without a verdict, a hero that is not current is marked, an id the catalog doesn't know is `UNKNOWN`. Three statements, four when the selected hero has no games (catalog lookup). The Heroes tab uses it: the table with sample and "too few" marks, an "Open a hero" picker over the whole catalog, the detail with the verdict, the comparison, form strip, windows and trend lines, and recent games; a selected hero is no longer cleared when it has no games. The V1 hero mastery components are gone; the V1 routes stay. `HeroAnalyticsServiceTest`, `HeroAnalyticsIntegrationTest`, `hero-analytics.test.ts` and three new Cypress tests in `player-personal-analytics.cy.ts` cover it. Checked in the browser on local data (table, a played hero, a never-played hero from the picker: one table request, one detail request per pick). The Cypress spec needs the seeded demo player and was not run here.
 
 **Already there:** public hero pages (`/stats/heroes/[slug]`) and personal hero mastery (`/api/me/analytics/heroes/{heroId}/mastery`). Both hero ids exist in the UI.
 
@@ -557,21 +559,30 @@ Done on 8 December, public only (the organizer view already exists): `GET /api/p
 5. Use the full catalog (#158), and handle unknown, inactive and never-played heroes.
 6. Update the hero table, detail and trend. Test both parameters, recent form, the baseline and the empty states.
 
-### #176 (37) Email and Discord delivery · M
+### #176 (37) Email and Discord delivery · L
 
-**Already there:** the email and Discord providers are empty placeholders, so a row on those channels can be marked delivered with nothing sent.
+**Already there:** since #156 the email and Discord providers fail every row for good (`NotificationDeliveryException.notConfigured`), so no row is marked delivered with nothing sent. Nothing queues email or Discord rows yet: `NotificationOutboxService` writes only `in_app`. `profile_external_accounts` already allows the provider `discord`.
+
+**Decided on 8 December:** Discord notifications are direct messages from a DotaOps bot to users who linked their Discord account, not posts through a channel webhook. One outbox row is one message to one person: both captains of a match get their own, nothing from a private tournament reaches a shared channel, and linking is the opt-in. It also reaches Steam-only profiles, which have no email.
 
 **Steps**
 
-1. Right away, before the real providers exist: a channel without a working provider never marks a row delivered.
-2. Email over SMTP (Spring's mail starter, a new dependency) or a mail provider's API.
-3. Discord through a webhook, with the built-in HTTP client.
-4. Templates for registration, approval or rejection, and the match schedule.
-5. Transient errors retry; permanent ones end in the final status from #156. The outbox event key is the idempotency key for the provider.
-6. A switch and settings per channel from the environment, never in code. No secrets or full payloads in logs.
-7. Tests against a fake SMTP server and a fake webhook.
+1. Fan-out: `NotificationOutboxService` also queues `email` and `discord` rows for each event, only when the channel is on and the recipient can be reached (an auth user with an email; a linked Discord account). Look up the address or Discord id when sending, never put it in `payload`: users read the payload, and the audit log copies the row.
+2. Email through a mail provider's HTTP API with `RestClient`, not SMTP: Render's free plan blocks the SMTP ports 25, 465 and 587. The notification id is the provider's idempotency key where the API takes one, and the `Message-ID` otherwise.
+3. Discord linking, built like the Steam link flow: a start endpoint with a state value (a migration for the link state, at the next free number), Discord OAuth with the scopes `identify` and `guilds.join`, and a callback that reads `/users/@me`, adds the user to the DotaOps server and saves the Discord id in `profile_external_accounts`. Keep no user access token. An unlink endpoint, and Connect and Disconnect on the profile page.
+4. Discord provider: open the DM channel (`POST /users/@me/channels`), then post an embed with `allowed_mentions: {parse: []}`, and the notification id (22 characters in base64url) as `nonce` with `enforce_nonce`, so a resend within a few minutes returns the first message instead of a second one.
+5. Templates for registration submitted, approval or rejection, and match scheduled: email subject with a text and HTML body, and a Discord embed, with links from a new frontend base URL setting. Escape user text such as team names: HTML in the email, CR/LF in the subject, markdown and mentions in Discord.
+6. Errors. Discord 50007 (DMs closed or the bot blocked), 50278 (no mutual server), 10013 (unknown user) and other 4xx end the row; 429 and 40003 (opening DMs too fast) retry after Discord's `retry_after`, so the exception carries a retry time and the processor uses it; 5xx and timeouts retry with backoff. Mail API 4xx other than 429 end the row; 5xx and timeouts retry. A bad API key or bot token is caught at startup, as `SteamSessionSettingsCheck` does, instead of failing the queue row by row.
+7. Processor: provider timeouts and the batch size keep a batch inside the claim lease, so another backend on the same database cannot reclaim a row mid-batch and send it again.
+8. Redaction: providers throw only messages we write. No recipient address, API key, bot token, OAuth secret or provider response in `last_error` or the logs.
+9. Settings per channel from the environment (`DOTAOPS_NOTIFICATIONS_EMAIL_*`, `DOTAOPS_NOTIFICATIONS_DISCORD_*`): enabled, API key or bot token, OAuth client, server id, sender, timeouts. Document them in [hosted-demo.md](hosted-demo.md).
+10. Tests: unit tests for the error classes, and `*IntegrationTest` classes with a fake mail API and a fake Discord API (JDK `HttpServer`, no new dependency) for delivery, retry, the final failure, the nonce and the link flow, so the CI's Postgres job runs them.
 
-**Needs from you:** an email sender and a Discord destination.
+**Proof:** a test notification arrives by email and as a Discord direct message; a disabled or misconfigured channel never marks a row delivered; a retry after an unknown outcome sends no second Discord message within the nonce window.
+
+**Limits:** exactly-once delivery is not possible. If the provider accepts a message and the database write then fails, a resend after Discord's nonce window, or through a mail API without an idempotency key, is a second message. A user who leaves the DotaOps server or closes DMs from server members cannot be reached; those rows fail for good. Discord's docs ask that DMs be started by a user action and limit bots that open many quickly: linking is that action, and the volume is small. When the bot is set up, check once that it can send without having connected to the Gateway.
+
+**Needs from you:** a mail API account with a sender address and its key; a Discord application with a bot and an OAuth client, and a DotaOps Discord server with the bot in it (the bot needs the Create Invite permission).
 
 ### #175 (36) Notification inbox, player half · S–M
 
@@ -752,8 +763,8 @@ Done on 8 December, public only (the organizer view already exists): `GET /api/p
 
 ## Decisions for you
 
-- **New dependencies** (AGENTS.md rule 3): springdoc-openapi (#182), Micrometer's Prometheus registry (#184) and Spring's mail starter (#176). Test-only: datasource-proxy (#168), a fake SMTP server (#176), axe for Cypress (#181), and maybe Vitest with Testing Library (#28).
-- **Outside accounts and services:** an email sender and a Discord webhook (#176); monitoring and alerts (#184); the staging project and service, GHCR and backup storage (#30).
+- **New dependencies** (AGENTS.md rule 3): springdoc-openapi (#182) and Micrometer's Prometheus registry (#184). #176 needs none: email and Discord go through `RestClient`, and its fakes use the JDK's `HttpServer`. Test-only: datasource-proxy (#168), axe for Cypress (#181), and maybe Vitest with Testing Library (#28).
+- **Outside accounts and services:** a mail API account with a sender address, and a Discord application with a bot and a DotaOps server (#176); monitoring and alerts (#184); the staging project and service, GHCR and backup storage (#30).
 - **CI tools:** a backend CVE scanner (#148), an OpenAPI linter (#182) and a link checker (#32).
 - **GitHub settings only you can change:** required checks (#149, #28), and Environments with approvals (#30).
 

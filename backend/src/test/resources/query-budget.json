@@ -34,6 +34,8 @@
     { "path": "/api/me/analytics/form", "auth": "player", "max": 3 },
     { "path": "/api/me/analytics/heroes", "auth": "player", "max": 2 },
     { "path": "/api/me/analytics/heroes/{hero}/mastery", "auth": "player", "max": 4 },
+    { "path": "/api/me/analytics/heroes/v2", "auth": "player", "max": 3 },
+    { "path": "/api/me/analytics/heroes/v2?selectedHeroId={hero}", "auth": "player", "max": 4 },
     { "path": "/api/me/analytics/progress", "auth": "player", "max": 2 },
     { "path": "/api/me/analytics/insights", "auth": "player", "max": 3 },
     { "path": "/api/me/analytics/benchmarks", "auth": "player", "max": 2 },

@@ -549,6 +549,15 @@
         },
         "type" : "object"
       },
+      "ApiResponseHeroAnalyticsResponse" : {
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/HeroAnalyticsResponse"
+          },
+          "meta" : { }
+        },
+        "type" : "object"
+      },
       "ApiResponseHeroMasteryResponse" : {
         "properties" : {
           "data" : {
@@ -2371,6 +2380,522 @@
           "wins" : {
             "format" : "int32",
             "type" : "integer"
+          }
+        },
+        "type" : "object"
+      },
+      "HeroAnalyticsBaseline" : {
+        "properties" : {
+          "games" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "metrics" : {
+            "items" : {
+              "$ref" : "#/components/schemas/HeroAnalyticsMetric"
+            },
+            "type" : "array"
+          }
+        },
+        "type" : "object"
+      },
+      "HeroAnalyticsComparison" : {
+        "properties" : {
+          "baseline" : {
+            "$ref" : "#/components/schemas/HeroAnalyticsMetric"
+          },
+          "delta" : {
+            "type" : "number"
+          },
+          "direction" : {
+            "enum" : [ "BETTER", "WORSE", "SIMILAR" ],
+            "type" : "string"
+          },
+          "hero" : {
+            "$ref" : "#/components/schemas/HeroAnalyticsMetric"
+          },
+          "higherIsBetter" : {
+            "type" : "boolean"
+          },
+          "key" : {
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "HeroAnalyticsCoverage" : {
+        "properties" : {
+          "applicationLinkedGames" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "failedImports" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "games" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "missingPlayedAtGames" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "parsedGames" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "pendingImports" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "standaloneGames" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "unknownHeroGames" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "unknownOutcomeGames" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "type" : "object"
+      },
+      "HeroAnalyticsFormChange" : {
+        "properties" : {
+          "current" : {
+            "type" : "number"
+          },
+          "delta" : {
+            "type" : "number"
+          },
+          "direction" : {
+            "enum" : [ "BETTER", "WORSE", "SIMILAR" ],
+            "type" : "string"
+          },
+          "key" : {
+            "type" : "string"
+          },
+          "previous" : {
+            "type" : "number"
+          }
+        },
+        "type" : "object"
+      },
+      "HeroAnalyticsFormWindow" : {
+        "properties" : {
+          "avgDeaths" : {
+            "type" : "number"
+          },
+          "avgGpm" : {
+            "type" : "number"
+          },
+          "avgHeroDamage" : {
+            "type" : "number"
+          },
+          "avgXpm" : {
+            "type" : "number"
+          },
+          "firstPlayedAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "games" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "kda" : {
+            "type" : "number"
+          },
+          "lastPlayedAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "losses" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "results" : {
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          },
+          "winRate" : {
+            "type" : "number"
+          },
+          "wins" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "type" : "object"
+      },
+      "HeroAnalyticsHero" : {
+        "properties" : {
+          "dotaHeroId" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "iconUrl" : {
+            "type" : "string"
+          },
+          "id" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "slug" : {
+            "type" : "string"
+          },
+          "status" : {
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "HeroAnalyticsHeroRow" : {
+        "properties" : {
+          "firstPlayedAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "games" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "hero" : {
+            "$ref" : "#/components/schemas/HeroAnalyticsHero"
+          },
+          "lastPlayedAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "losses" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "metrics" : {
+            "items" : {
+              "$ref" : "#/components/schemas/HeroAnalyticsMetric"
+            },
+            "type" : "array"
+          },
+          "sufficient" : {
+            "type" : "boolean"
+          },
+          "usagePct" : {
+            "type" : "number"
+          },
+          "wins" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "type" : "object"
+      },
+      "HeroAnalyticsMastery" : {
+        "properties" : {
+          "basis" : {
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          },
+          "better" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "reason" : {
+            "type" : "string"
+          },
+          "verdict" : {
+            "enum" : [ "STRONG", "STABLE", "NEEDS_WORK", "INSUFFICIENT_DATA" ],
+            "type" : "string"
+          },
+          "worse" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "type" : "object"
+      },
+      "HeroAnalyticsMetric" : {
+        "properties" : {
+          "coveragePct" : {
+            "type" : "number"
+          },
+          "firstPlayedAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "games" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "key" : {
+            "type" : "string"
+          },
+          "lastPlayedAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "sufficient" : {
+            "type" : "boolean"
+          },
+          "value" : {
+            "type" : "number"
+          }
+        },
+        "type" : "object"
+      },
+      "HeroAnalyticsRecentForm" : {
+        "properties" : {
+          "changes" : {
+            "items" : {
+              "$ref" : "#/components/schemas/HeroAnalyticsFormChange"
+            },
+            "type" : "array"
+          },
+          "comparable" : {
+            "type" : "boolean"
+          },
+          "current" : {
+            "$ref" : "#/components/schemas/HeroAnalyticsFormWindow"
+          },
+          "games" : {
+            "items" : {
+              "$ref" : "#/components/schemas/HeroAnalyticsRecentGame"
+            },
+            "type" : "array"
+          },
+          "previous" : {
+            "$ref" : "#/components/schemas/HeroAnalyticsFormWindow"
+          },
+          "windowSize" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "type" : "object"
+      },
+      "HeroAnalyticsRecentGame" : {
+        "properties" : {
+          "assists" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "context" : {
+            "type" : "string"
+          },
+          "deaths" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "dotaMatchId" : {
+            "type" : "string"
+          },
+          "durationSeconds" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "experiencePerMinute" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "goldPerMinute" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "heroDamage" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "kda" : {
+            "type" : "number"
+          },
+          "kills" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "matchGameId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "parsed" : {
+            "type" : "boolean"
+          },
+          "playedAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "tournamentName" : {
+            "type" : "string"
+          },
+          "won" : {
+            "type" : "boolean"
+          }
+        },
+        "type" : "object"
+      },
+      "HeroAnalyticsResponse" : {
+        "properties" : {
+          "asOf" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "baseline" : {
+            "$ref" : "#/components/schemas/HeroAnalyticsBaseline"
+          },
+          "coverage" : {
+            "$ref" : "#/components/schemas/HeroAnalyticsCoverage"
+          },
+          "heroes" : {
+            "items" : {
+              "$ref" : "#/components/schemas/HeroAnalyticsHeroRow"
+            },
+            "type" : "array"
+          },
+          "minimumSample" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "scope" : {
+            "$ref" : "#/components/schemas/HeroAnalyticsScope"
+          },
+          "selected" : {
+            "$ref" : "#/components/schemas/HeroAnalyticsSelected"
+          },
+          "state" : {
+            "enum" : [ "EMPTY", "INSUFFICIENT_DATA", "PARTIAL", "OK" ],
+            "type" : "string"
+          },
+          "unknownHeroes" : {
+            "items" : {
+              "$ref" : "#/components/schemas/HeroAnalyticsUnknownHero"
+            },
+            "type" : "array"
+          },
+          "window" : {
+            "$ref" : "#/components/schemas/HeroAnalyticsWindow"
+          }
+        },
+        "type" : "object"
+      },
+      "HeroAnalyticsScope" : {
+        "properties" : {
+          "from" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "heroFilterId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "selectedHeroId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "teamId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "to" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "tournamentId" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "HeroAnalyticsSelected" : {
+        "properties" : {
+          "firstPlayedAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "games" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "hero" : {
+            "$ref" : "#/components/schemas/HeroAnalyticsHero"
+          },
+          "lastPlayedAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "losses" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "mastery" : {
+            "$ref" : "#/components/schemas/HeroAnalyticsMastery"
+          },
+          "metrics" : {
+            "items" : {
+              "$ref" : "#/components/schemas/HeroAnalyticsComparison"
+            },
+            "type" : "array"
+          },
+          "outsideHeroFilter" : {
+            "type" : "boolean"
+          },
+          "recentForm" : {
+            "$ref" : "#/components/schemas/HeroAnalyticsRecentForm"
+          },
+          "state" : {
+            "enum" : [ "EMPTY", "INSUFFICIENT_DATA", "PARTIAL", "OK" ],
+            "type" : "string"
+          },
+          "usagePct" : {
+            "type" : "number"
+          },
+          "wins" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "type" : "object"
+      },
+      "HeroAnalyticsUnknownHero" : {
+        "properties" : {
+          "dotaHeroId" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "games" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "type" : "object"
+      },
+      "HeroAnalyticsWindow" : {
+        "properties" : {
+          "firstPlayedAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "from" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "lastPlayedAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "to" : {
+            "format" : "date-time",
+            "type" : "string"
           }
         },
         "type" : "object"
@@ -10314,6 +10839,136 @@
               "*/*" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/ApiResponseListPlayerHeroPerformanceResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "$ref" : "#/components/responses/BadRequest"
+          },
+          "401" : {
+            "$ref" : "#/components/responses/Unauthorized"
+          },
+          "403" : {
+            "$ref" : "#/components/responses/Forbidden"
+          }
+        },
+        "security" : [ {
+          "supabaseBearer" : [ ]
+        }, {
+          "steamSessionCookie" : [ ]
+        } ],
+        "tags" : [ "me" ],
+        "x-dotaops-roles" : [ "player" ]
+      }
+    },
+    "/api/me/analytics/heroes/v2" : {
+      "get" : {
+        "operationId" : "mePersonalAnalytics_heroesV2",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "tournamentId",
+          "required" : false,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "tournament_id",
+          "required" : false,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "teamId",
+          "required" : false,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "team_id",
+          "required" : false,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "profileId",
+          "required" : false,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "profile_id",
+          "required" : false,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "heroFilterId",
+          "required" : false,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "heroId",
+          "required" : false,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "hero_id",
+          "required" : false,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "selectedHeroId",
+          "required" : false,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "from",
+          "required" : false,
+          "schema" : {
+            "format" : "date-time",
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "to",
+          "required" : false,
+          "schema" : {
+            "format" : "date-time",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseHeroAnalyticsResponse"
                 }
               }
             },

@@ -260,18 +260,6 @@ export function recheckFilters(
   return teamId === filters.teamId && tournamentId === filters.tournamentId ? filters : { ...filters, teamId, tournamentId };
 }
 
-/**
- * The selected hero after the data filters changed: kept while the hero still has games in the new scope, cleared
- * otherwise. `heroIds` is the hero list loaded for the current filters, or `null` while it is not loaded.
- */
-export function recheckSelectedHero(selectedHeroId: string | null, heroIds: readonly (string | null)[] | null) {
-  if (!selectedHeroId || !heroIds) {
-    return selectedHeroId;
-  }
-
-  return heroIds.includes(selectedHeroId) ? selectedHeroId : null;
-}
-
 export function hasActiveFilters(filters: AnalyticsUrlFilters) {
   return filters.range !== "all" || Boolean(filters.teamId || filters.tournamentId);
 }
