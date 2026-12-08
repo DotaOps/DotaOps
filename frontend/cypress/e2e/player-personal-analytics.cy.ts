@@ -709,7 +709,8 @@ describe("player personal analytics", () => {
       cy.get('[data-testid="hero-empty"]').should("contain", "No games on this hero yet.");
       cy.get('[data-testid="hero-verdict"]').should("not.exist");
     });
-    cy.wait(500);
+    // Checks that nothing happens: a selection reset after the empty detail would come within this time.
+    cy.wait(500); // NOSONAR: an absence has no event to wait for.
     cy.location("search").should("eq", `?tab=heroes&selectedHeroId=${NEVER}`);
     cy.get("@heroes.all").should("have.length", 1);
   });

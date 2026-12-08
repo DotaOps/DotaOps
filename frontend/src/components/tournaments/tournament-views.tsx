@@ -133,12 +133,12 @@ export function StandingsView({
   groups,
   standings,
   teamSlugs
-}: {
+}: Readonly<{
   groups: PublicTournamentGroup[];
   standings: GroupStanding[];
   /** Team id (lower case) to its page's slug; names stay text without it. */
   teamSlugs?: ReadonlyMap<string, string | null>;
-}) {
+}>) {
   const ordered = [...groups].sort((left, right) => left.displayOrder - right.displayOrder);
 
   return (
@@ -207,7 +207,7 @@ export function StandingsView({
 
 /* Teams */
 
-function RosterList({ members }: { members: PublicTournamentTeam["roster"] }) {
+function RosterList({ members }: Readonly<{ members: PublicTournamentTeam["roster"] }>) {
   return (
     <ul className="td-roster">
       {members.map((member, index) => {

@@ -100,7 +100,12 @@ export function formatHeroDelta(key: string, delta: number | null) {
 
   const places = digits(key);
   const rounded = Number(delta.toFixed(places));
-  const sign = rounded > 0 ? "+" : rounded < 0 ? "−" : "±";
+  let sign = "±";
+  if (rounded > 0) {
+    sign = "+";
+  } else if (rounded < 0) {
+    sign = "−";
+  }
   return `${sign}${number(Math.abs(rounded), places)}${key === "winRate" ? " pp" : ""}`;
 }
 

@@ -85,12 +85,19 @@ export function insightValueText(value: number | null, unit: string) {
   }
 }
 
+function deltaSign(delta: number) {
+  if (delta > 0) {
+    return "+";
+  }
+  return delta < 0 ? "−" : "±";
+}
+
 /** The difference with its sign; win rates in percentage points. */
 export function insightDeltaText(delta: number | null, unit: string) {
   if (delta === null) {
     return NO_VALUE;
   }
-  const sign = delta > 0 ? "+" : delta < 0 ? "−" : "±";
+  const sign = deltaSign(delta);
   const size = Math.abs(delta);
   if (unit === "percent") {
     return `${sign}${size.toFixed(1)} pp`;
@@ -112,8 +119,8 @@ export function coverageText(coverage: Insight["coverage"]) {
   if (coverage.gamesInScope === 0) {
     return NO_VALUE;
   }
-  const percent = coverage.ratio === null ? null : Math.round(coverage.ratio * 100);
-  return `${coverage.gamesWithValue} of ${coverage.gamesInScope} games have the value${percent === null ? "" : ` (${percent}%)`}`;
+  const percent = coverage.ratio === null ? "" : ` (${Math.round(coverage.ratio * 100)}%)`;
+  return `${coverage.gamesWithValue} of ${coverage.gamesInScope} games have the value${percent}`;
 }
 
 function day(value: string | null) {
@@ -150,17 +157,22 @@ export function withheldReasonText(reason: InsightWithheldReason) {
   return WITHHELD_TEXT[reason];
 }
 
+/** What the withheld insight lacked, for example " (|z| 2.24 of 3.20 needed)", or "" when there is nothing to add. */
+function withheldShortfall(entry: WithheldInsight) {
+  if (entry.reason === "DIFFERENCE_NOT_STABLE" && entry.z !== null && entry.requiredZ !== null) {
+    return ` (|z| ${entry.z.toFixed(2)} of ${entry.requiredZ.toFixed(2)} needed)`;
+  }
+  if (entry.reason === "SAMPLE_TOO_SMALL" && entry.sample.minimum !== null) {
+    return ` (${entry.sample.games} of ${entry.sample.minimum} needed)`;
+  }
+  return "";
+}
+
 /** "Hero 7 · Win rate: the difference is not stable enough (|z| 2.24 of 3.20 needed)". */
 export function withheldText(entry: WithheldInsight) {
   const subject = entry.subject.type === "SELF" ? null : entry.subject.name;
   const head = subject ? `${subject} · ${entry.metric.label}` : entry.metric.label;
-  const stability =
-    entry.reason === "DIFFERENCE_NOT_STABLE" && entry.z !== null && entry.requiredZ !== null
-      ? ` (|z| ${entry.z.toFixed(2)} of ${entry.requiredZ.toFixed(2)} needed)`
-      : entry.reason === "SAMPLE_TOO_SMALL" && entry.sample.minimum !== null
-        ? ` (${entry.sample.games} of ${entry.sample.minimum} needed)`
-        : "";
-  return `${head}: ${withheldReasonText(entry.reason)}${stability}`;
+  return `${head}: ${withheldReasonText(entry.reason)}${withheldShortfall(entry)}`;
 }
 
 const TEST_TEXT: Record<string, string> = {
@@ -200,7 +212,8 @@ export function scoreText(confidence: Insight["confidence"]) {
   if (factors.some(([, value]) => value === null)) {
     return score.toFixed(2);
   }
-  return `${score.toFixed(2)} = ${factors.map(([name, value]) => `${name} ${(value ?? 0).toFixed(2)}`).join(" × ")}`;
+  const product = factors.map(([name, value]) => `${name} ${(value ?? 0).toFixed(2)}`).join(" × ");
+  return `${score.toFixed(2)} = ${product}`;
 }
 
 const RULE_LABELS: Record<string, string> = {

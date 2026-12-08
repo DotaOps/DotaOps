@@ -52,7 +52,10 @@ const DIRECTION_PILL: Record<HeroDirection, string> = {
 
 /** Green when the change is good for the player, red when it is bad (the backend knows which way is better). */
 function directionClass(direction: HeroDirection | null) {
-  return direction === "BETTER" ? "an-better" : direction === "WORSE" ? "an-worse" : undefined;
+  if (direction === "BETTER") {
+    return "an-better";
+  }
+  return direction === "WORSE" ? "an-worse" : undefined;
 }
 
 /** A hero that is no longer current, or one the catalog does not know. */
@@ -215,8 +218,19 @@ const FORM_ROWS: { key: string; value: (window: HeroFormWindow) => number | null
   { key: "deaths", value: (window) => window.avgDeaths }
 ];
 
+/** A game's result as a word for screen readers and as the strip's letter. */
+function gameResult(won: boolean | null) {
+  if (won === true) {
+    return { letter: "W", word: "win" };
+  }
+  if (won === false) {
+    return { letter: "L", word: "loss" };
+  }
+  return { letter: "?", word: "unknown" };
+}
+
 function ResultStrip({ games }: Readonly<{ games: HeroRecentGame[] }>) {
-  const label = `Newest first: ${games.map((game) => (game.won === true ? "win" : game.won === false ? "loss" : "unknown")).join(", ")}`;
+  const label = `Newest first: ${games.map((game) => gameResult(game.won).word).join(", ")}`;
 
   return (
     <ol aria-label={label} className="an-strip" data-testid="hero-form-strip">
@@ -225,14 +239,14 @@ function ResultStrip({ games }: Readonly<{ games: HeroRecentGame[] }>) {
           className={classNames(game.won === true && "is-win", game.won === false && "is-loss", game.won === null && "is-missing")}
           key={`${game.matchGameId ?? "game"}-${index}`}
         >
-          {game.won === true ? "W" : game.won === false ? "L" : "?"}
+          {gameResult(game.won).letter}
         </li>
       ))}
     </ol>
   );
 }
 
-type SparkPoint = { value: number; won: boolean | null };
+type SparkPoint = { key: string; value: number; won: boolean | null };
 
 function Sparkline({ format, label, points }: Readonly<{ format: (value: number) => string; label: string; points: SparkPoint[] }>) {
   if (points.length < 2) {
@@ -254,10 +268,10 @@ function Sparkline({ format, label, points }: Readonly<{ format: (value: number)
       <svg aria-hidden="true" focusable="false" preserveAspectRatio="none" viewBox="-3 0 106 40">
         <polyline points={coords.map((point) => `${point.x.toFixed(1)},${point.y.toFixed(1)}`).join(" ")} />
         {/* Zero-length lines with round caps: dots that stay round when the chart stretches. */}
-        {coords.map((point, index) => (
+        {coords.map((point) => (
           <line
             className={classNames(point.won === true && "is-win", point.won === false && "is-loss")}
-            key={index}
+            key={point.key}
             x1={point.x}
             x2={point.x}
             y1={point.y}
@@ -282,9 +296,9 @@ function RecentForm({ form, totalGames }: Readonly<{ form: HeroRecentForm; total
     { format: (value: number) => formatDecimal(value, 0), label: "Deaths", pick: (game: HeroRecentGame) => game.deaths }
   ].map((item) => ({
     ...item,
-    points: oldestFirst.flatMap((game) => {
+    points: oldestFirst.flatMap((game, index) => {
       const value = item.pick(game);
-      return value === null ? [] : [{ value, won: game.won }];
+      return value === null ? [] : [{ key: game.matchGameId ?? `game-${index}`, value, won: game.won }];
     })
   }));
   const changes = new Map(form.changes.map((change) => [change.key, change]));
@@ -292,6 +306,8 @@ function RecentForm({ form, totalGames }: Readonly<{ form: HeroRecentForm; total
   if (!current || current.games === 0) {
     return null;
   }
+
+  const latest = current.games === 1 ? "game" : `${current.games} games`;
 
   return (
     <section className="an-subsection" data-testid="hero-form">
@@ -301,7 +317,7 @@ function RecentForm({ form, totalGames }: Readonly<{ form: HeroRecentForm; total
           <p className="ui-section-desc">
             {comparable
               ? `Your last ${windowSize} games on this hero against the ${windowSize} before them.`
-              : `Comparing your form needs ${windowSize * 2} games on this hero; you have ${totalGames}. Below are your latest ${current.games === 1 ? "game" : `${current.games} games`}.`}
+              : `Comparing your form needs ${windowSize * 2} games on this hero; you have ${totalGames}. Below are your latest ${latest}.`}
           </p>
         </div>
       </div>
@@ -484,7 +500,7 @@ export function HeroDetail({
   selectedHeroId: string;
 }>) {
   const analytics = resource.data;
-  const selected = analytics?.selected && analytics.selected.hero.id === selectedHeroId ? analytics.selected : null;
+  const selected = analytics?.selected?.hero.id === selectedHeroId ? analytics.selected : null;
   const loading = resource.status === "loading" && !selected;
 
   function content() {

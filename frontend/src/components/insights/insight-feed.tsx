@@ -211,16 +211,17 @@ function InsightFeedSection({
   resource,
   title = "Insights"
 }: Readonly<{ id?: string; resource: AnalyticsResource<InsightFeed>; title?: string }>) {
+  function content() {
+    if (resource.status === "error") {
+      return <PanelError message={resource.error ?? "Insights couldn't be loaded."} onRetry={resource.reload} />;
+    }
+    return resource.data ? <InsightFeedBody feed={resource.data} /> : <PanelLoading label="Loading insights" />;
+  }
+
   return (
     <div data-testid="insight-feed" id={id}>
       <Section className="ins-section" description={DESCRIPTION} title={title}>
-        {resource.status === "error" ? (
-          <PanelError message={resource.error ?? "Insights couldn't be loaded."} onRetry={resource.reload} />
-        ) : resource.data ? (
-          <InsightFeedBody feed={resource.data} />
-        ) : (
-          <PanelLoading label="Loading insights" />
-        )}
+        {content()}
       </Section>
     </div>
   );
