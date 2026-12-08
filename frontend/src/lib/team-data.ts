@@ -9,6 +9,11 @@ import {
 import { getCurrentUserProfile, type CurrentUserProfile } from "@/lib/auth";
 import { uploadImageWithSignedUrl } from "@/lib/signed-upload";
 import { signedUploadDeps } from "@/lib/signed-upload-client";
+import {
+  manualPlayerCreatePayload,
+  type ManualPlayerInput,
+  type ManualPlayerPayload
+} from "@/lib/team-manual-players";
 import type { TeamSettingsPatch } from "@/lib/team-settings";
 import {
   mergeRosterHeroes,
@@ -758,6 +763,42 @@ export async function deleteTeamBanner(teamId: string) {
   const accessToken = await getAccessToken();
 
   return asTeam(await deleteApiAuthenticated<BackendTeamResponse>(`/teams/${teamId}/banner`, accessToken));
+}
+
+export async function createTeamManualPlayer(teamId: string, input: ManualPlayerInput) {
+  const accessToken = await getAccessToken();
+
+  return asManualPlayer(
+    await postApiAuthenticated<BackendTeamManualPlayerResponse>(
+      `/teams/${teamId}/manual-players`,
+      manualPlayerCreatePayload(input),
+      accessToken
+    )
+  );
+}
+
+/** Sends only the changed fields (`manualPlayerPatch`). */
+export async function updateTeamManualPlayer(teamId: string, playerId: string, patch: ManualPlayerPayload) {
+  const accessToken = await getAccessToken();
+
+  return asManualPlayer(
+    await patchApiAuthenticated<BackendTeamManualPlayerResponse>(
+      `/teams/${teamId}/manual-players/${playerId}`,
+      patch,
+      accessToken
+    )
+  );
+}
+
+export async function deleteTeamManualPlayer(teamId: string, playerId: string) {
+  const accessToken = await getAccessToken();
+
+  return asManualPlayer(
+    await deleteApiAuthenticated<BackendTeamManualPlayerResponse>(
+      `/teams/${teamId}/manual-players/${playerId}`,
+      accessToken
+    )
+  );
 }
 
 export async function updateTeamMemberRole(teamId: string, memberId: string, role: TeamMemberRole) {

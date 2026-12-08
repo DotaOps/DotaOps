@@ -477,7 +477,9 @@ Done on 8 December. Avatar, team logo and team banner share one lifecycle: an up
 
 **Left out:** the tournament photo, which is an organizer feature. It can move to the same pipeline later.
 
-### #178 (39) Team management UI · M–L
+### #178 (39) Team management UI · M–L · done
+
+Done on 8 December, with the agreed scope: manual players get add, inline edit and remove with a confirmation on My Team (`team-manual-players.tsx`, checks in `lib/team-manual-players.ts`). The team edit form, logo and banner (#180), roles, kick, invitations, join requests, transfer, disband and leave were already there; the member panel shows real numbers. The confirmations for declining a join request and cancelling an invitation were left out. `TeamRosterApiIntegrationTest` shows a member is refused every captain operation with 403 and changes nothing. `team-management.cy.ts` covers the captain (settings, images, the manual player flow when the roster has room; the seeded roster is full) and a member who sees no captain controls and no image upload. The test found that a PATCH with `null` did not clear a field (Jackson 3 picked the many-argument constructor); `@JsonCreator` on the empty constructor of the team, manual player, profile and tournament PATCH bodies fixes it, with `PatchRequestNullBindingTest`.
 
 **Already there:** the backend has every team operation: edit, members, manual players, invitations, join requests, transfer, disband, leave, logo and banner. In the frontend, manual players are only read. Logo and banner upload use the signed pipeline since #180.
 

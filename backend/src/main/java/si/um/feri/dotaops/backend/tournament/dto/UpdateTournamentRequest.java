@@ -2,6 +2,7 @@ package si.um.feri.dotaops.backend.tournament.dto;
 
 import java.time.OffsetDateTime;
 
+import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 
 import jakarta.validation.Valid;
@@ -86,6 +87,11 @@ public class UpdateTournamentRequest {
     @JsonIgnore
     private boolean settingsPresent;
 
+    /**
+     * Jackson must use this constructor and the setters, which record that a field was sent even when it is
+     * {@code null}. Otherwise Jackson 3 picks the convenience constructor and a {@code null} cannot clear a field.
+     */
+    @JsonCreator
     public UpdateTournamentRequest() {
     }
 

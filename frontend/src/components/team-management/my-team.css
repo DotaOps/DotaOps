@@ -236,6 +236,23 @@ textarea.mt-settings-textarea {
   background: var(--ops-primary-soft);
 }
 
+.mt-row-form {
+  display: block;
+}
+
+.mt-manual-form {
+  display: grid;
+  gap: 12px;
+}
+
+.mt-manual-add {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  min-height: 56px;
+}
+
 .mt-row-pending .mt-name {
   color: var(--ops-muted);
   font-weight: 500;

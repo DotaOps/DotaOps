@@ -8,6 +8,7 @@ import type { FormEvent, ReactNode } from "react";
 
 import { useCurrentUserProfile } from "@/components/current-user-profile-context";
 import { TeamLogo } from "@/components/stats/team-logo";
+import { TeamManualPlayerRows } from "@/components/team-management/team-manual-players";
 import { TeamMemberPanel } from "@/components/team-management/team-member-panel";
 import { TeamNoTeam } from "@/components/team-management/team-no-team";
 import { TeamSettingsPanel } from "@/components/team-management/team-settings-panel";
@@ -521,15 +522,14 @@ export function TeamManagementPage({ initialData }: { initialData?: TeamManageme
             );
           })}
 
-          {manualPlayers.map((player) => (
-            <li className="mt-row" key={player.id}>
-              <span aria-hidden="true" className="ui-avatar">{initials(player.displayName)}</span>
-              <div className="mt-row-main">
-                <span className="mt-name">{player.nickname ?? player.displayName}</span>
-                <span className="ui-muted mt-sub">{player.note ? `No account · ${player.note}` : "No account"}</span>
-              </div>
-            </li>
-          ))}
+          <TeamManualPlayerRows
+            canManage={canManageRoster}
+            isMutating={isMutating}
+            players={manualPlayers}
+            rosterFull={viewModel.capacity != null && playerCount >= viewModel.capacity}
+            run={run}
+            teamId={team.id}
+          />
 
           {pendingOutgoing.map((invitation) => {
             const sent = formatSent(invitation.createdAt, now);
