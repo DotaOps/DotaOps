@@ -2,6 +2,7 @@ package si.um.feri.dotaops.backend.notification.service;
 
 import java.time.Duration;
 import java.time.OffsetDateTime;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
@@ -10,8 +11,12 @@ import java.util.concurrent.TimeUnit;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
+import io.micrometer.core.instrument.observation.DefaultMeterObservationHandler;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
+import io.micrometer.observation.ObservationRegistry;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.web.client.RestClient;
 
 import si.um.feri.dotaops.backend.config.NotificationConfig;
 import si.um.feri.dotaops.backend.config.properties.NotificationChannelProperties;
@@ -57,6 +62,26 @@ class DiscordNotificationDeliveryProviderTest {
     @AfterEach
     void stopTheFake() {
         discord.close();
+    }
+
+    /** #184: the HTTP client metrics name each Discord route, never the user, the channel or the bot token. */
+    @Test
+    void theClientMetricsNameTheRouteButNoUserChannelOrToken() {
+        recipientHasLinkedAccount();
+        discord.respond(this::working);
+        SimpleMeterRegistry meters = new SimpleMeterRegistry();
+        ObservationRegistry observations = ObservationRegistry.create();
+        observations.observationConfig().observationHandler(new DefaultMeterObservationHandler(meters));
+
+        assertThatCode(() -> provider(true, BOT_TOKEN, observations).deliver(notification()))
+                .doesNotThrowAnyException();
+
+        List<String> tags = meters.find("http.client.requests").timers().stream()
+                .flatMap(timer -> timer.getId().getTags().stream())
+                .map(tag -> tag.getKey() + "=" + tag.getValue())
+                .toList();
+        assertThat(tags).contains("uri=/users/@me/channels", "uri=/channels/{channelId}/messages");
+        assertThat(String.join(" ", tags)).doesNotContain(DISCORD_USER_ID, DM_CHANNEL_ID, BOT_TOKEN);
     }
 
     @Test
@@ -348,18 +373,28 @@ class DiscordNotificationDeliveryProviderTest {
     }
 
     private DiscordNotificationDeliveryProvider provider(boolean enabled, String botToken) {
+        return provider(enabled, botToken, ObservationRegistry.NOOP);
+    }
+
+    private DiscordNotificationDeliveryProvider provider(
+            boolean enabled,
+            String botToken,
+            ObservationRegistry observations
+    ) {
         NotificationChannelProperties properties = new NotificationChannelProperties(
                 "https://dotaops.example",
                 null,
                 new NotificationChannelProperties.Discord(
                         enabled, botToken, null, null, null, null, discord.baseUrl(), null, null,
                         Duration.ofSeconds(2), Duration.ofMillis(300)));
+        RestClient.Builder client = NotificationConfig.restClientBuilder(
+                        properties.discord().connectTimeout(), properties.discord().readTimeout())
+                .observationRegistry(observations);
         return new DiscordNotificationDeliveryProvider(
                 properties,
                 recipients,
                 new NotificationMessageComposer(properties),
-                new DiscordApiClient(properties, NotificationConfig.restClientBuilder(
-                        properties.discord().connectTimeout(), properties.discord().readTimeout())));
+                new DiscordApiClient(properties, client));
     }
 
     private static NotificationOutbox notification() {

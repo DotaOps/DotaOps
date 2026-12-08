@@ -12,6 +12,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
 
+import si.um.feri.dotaops.backend.common.observability.CorrelationContext;
 import si.um.feri.dotaops.backend.opendota.domain.ClaimedMatchImport;
 import si.um.feri.dotaops.backend.opendota.domain.MatchImport;
 import si.um.feri.dotaops.backend.opendota.domain.MatchImportEvent;
@@ -209,13 +210,15 @@ public class MatchImportRepository {
                   status,
                   requested_by,
                   requested_at,
-                  attempt_count
+                  attempt_count,
+                  correlation_id
                 )
-                values (?, 'queued', ?, now(), 0)
+                values (?, 'queued', ?, now(), 0, ?)
                 """ + returningSql(),
                 this::mapMatchImport,
                 dotaMatchId,
-                requestedBy);
+                requestedBy,
+                CorrelationContext.current().orElse(null));
         ensureMatchGameForImport(matchImport.id(), MatchImportStatus.QUEUED);
         MatchImport linkedImport = findById(matchImport.id()).orElse(matchImport);
 
@@ -374,11 +377,13 @@ public class MatchImportRepository {
                           error_code = null,
                           error_message = null,
                           completed_at = null,
+                          correlation_id = coalesce(?, correlation_id),
                           updated_at = now()
                         where id = ?
                           and status in ('queued', 'ready', 'error')
                         """ + returningSql(),
                         this::mapMatchImport,
+                        CorrelationContext.current().orElse(null),
                         importId)
                 .stream()
                 .findFirst()
@@ -434,12 +439,14 @@ public class MatchImportRepository {
                           mi.created_at,
                           mi.updated_at,
                           mi.claim_token,
-                          mi.attempt_count
+                          mi.attempt_count,
+                          mi.correlation_id
                         """.formatted(VALID_MATCH_ID),
                         (resultSet, rowNumber) -> new ClaimedMatchImport(
                                 mapMatchImport(resultSet, rowNumber),
                                 resultSet.getObject("claim_token", UUID.class),
-                                resultSet.getInt("attempt_count")),
+                                resultSet.getInt("attempt_count"),
+                                resultSet.getString("correlation_id")),
                         maxAttempts,
                         lease.toMillis() / 1000.0)
                 .stream()

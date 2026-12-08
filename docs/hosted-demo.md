@@ -206,6 +206,7 @@ The project is new and empty, or one that may be wiped (section 6).
    - `SUPABASE_SERVICE_ROLE_KEY`;
    - the Steam settings in section 5;
    - the client-address settings for the public API rate limit: `DOTAOPS_TRUSTED_PROXIES` with the host's load balancer range, if the backend runs behind one, and, if the frontend runs on Vercel and the backend somewhere else, the same `DOTAOPS_PROXY_KEY` (32+ random characters) on the backend and in the Vercel environment (server-only, no `NEXT_PUBLIC_` prefix). Without the key, every server-rendered page counts against Vercel's address and guests share one budget ([security model](security-and-role-model.md) §12, rule 9).
+   - monitoring ([observability.md](observability.md) §9): the host's health check path set to `/actuator/health/readiness`, and `DOTAOPS_METRICS_SCRAPE_TOKEN` (32+ random characters) if a Prometheus-compatible service scrapes the metrics. Without the token `/actuator/prometheus` stays closed. The Docker image logs JSON (`DOTAOPS_LOG_FORMAT=ecs`).
 
    If the host puts idle services to sleep, as Render's free plan does, also set up the keep-alive job in section 4.5.
 3. **Create the organizer login** (section 5) and look up its profile id in the SQL editor:
@@ -299,7 +300,7 @@ select cron.schedule(
 );
 ```
 
-The 3-minute timeout lets a ping that finds the backend asleep wait until it has started. Scheduling the same name again replaces the job. To check it, look for successful runs and `200` responses in the last 10 minutes:
+The 3-minute timeout lets a ping that finds the backend asleep wait until it has started. The job may keep calling `/actuator/health`; Render's own health check uses `/actuator/health/readiness` ([observability.md](observability.md) §3). Scheduling the same name again replaces the job. To check it, look for successful runs and `200` responses in the last 10 minutes:
 
 ```sql
 select status, return_message, start_time from cron.job_run_details
@@ -368,7 +369,7 @@ Open item, not covered here: where the backend runs during the defense. The fron
 ## 7. Day-before-defense checklist
 
 1. **Wake the project.** In the dashboard, resume the project if it is paused. Free projects pause after about a week of low activity, and Supabase emails a warning first. Any visit or API traffic in the week before keeps it awake.
-2. **Start the backend** against the hosted project and check `GET /actuator/health`. On Render's free plan, also check that the keep-alive job ran in the last 10 minutes (section 4.5).
+2. **Start the backend** against the hosted project and check `GET /actuator/health/readiness`. On Render's free plan, also check that the keep-alive job ran in the last 10 minutes (section 4.5).
 3. **Hero catalog:** the backend log at startup says either `Hero catalog has N active heroes` or `Hero catalog synced from OpenDota`. A warning that the sync failed means OpenDota was unreachable; the catalog keeps what it had, and `POST /api/admin/heroes/sync` as an admin retries. That resync is safe to repeat: a second run changes nothing.
 4. **Size and data:** run `.\scripts\hosted-demo.ps1 -Action Check`. It needs the local stack running for its psql. It should show a matching fingerprint and a size under 450 MB, far from the 500 MB read-only limit.
 5. **Smoke test**, as in section 4.3, step 6: public tournaments, `/stats` and a game page as a guest, the organizer's team analytics for Team Liquid at TI 2026, and the PLAYER's personal page. Import the latest games, and check that the import list shows them as full or basic. Then walk through [demo-script.md](demo-script.md) once.

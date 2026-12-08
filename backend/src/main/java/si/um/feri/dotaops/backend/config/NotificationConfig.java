@@ -3,6 +3,8 @@ package si.um.feri.dotaops.backend.config;
 import java.net.http.HttpClient;
 import java.time.Duration;
 
+import io.micrometer.observation.ObservationRegistry;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
@@ -21,14 +23,23 @@ public class NotificationConfig {
 
     @Bean
     @Qualifier("emailRestClientBuilder")
-    RestClient.Builder emailRestClientBuilder(NotificationChannelProperties properties) {
-        return restClientBuilder(properties.email().connectTimeout(), properties.email().readTimeout());
+    RestClient.Builder emailRestClientBuilder(
+            NotificationChannelProperties properties,
+            ObjectProvider<ObservationRegistry> observationRegistry
+    ) {
+        // Timed as http.client.requests (#184).
+        return restClientBuilder(properties.email().connectTimeout(), properties.email().readTimeout())
+                .observationRegistry(observationRegistry.getIfAvailable(() -> ObservationRegistry.NOOP));
     }
 
     @Bean
     @Qualifier("discordRestClientBuilder")
-    RestClient.Builder discordRestClientBuilder(NotificationChannelProperties properties) {
-        return restClientBuilder(properties.discord().connectTimeout(), properties.discord().readTimeout());
+    RestClient.Builder discordRestClientBuilder(
+            NotificationChannelProperties properties,
+            ObjectProvider<ObservationRegistry> observationRegistry
+    ) {
+        return restClientBuilder(properties.discord().connectTimeout(), properties.discord().readTimeout())
+                .observationRegistry(observationRegistry.getIfAvailable(() -> ObservationRegistry.NOOP));
     }
 
     /**
