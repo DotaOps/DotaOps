@@ -171,7 +171,10 @@ public class ProfileService {
         StoredImage storedAvatar = imageStorageService.storeProfileAvatar(currentProfile.id(), avatar);
 
         try {
-            profileRepository.updateAvatarStorage(currentProfile.id(), storedAvatar.publicUrl(), storedAvatar.path())
+            // avatar_path names the canonical object in the avatars bucket (signed-upload flow,
+            // profiles_avatar_path_format). This upload lives in the images bucket under a random
+            // name, so only the URL is stored and the old path is cleared.
+            profileRepository.updateAvatarStorage(currentProfile.id(), storedAvatar.publicUrl(), null)
                     .orElseThrow(() -> new ResourceNotFoundException("Profile", "id", currentProfile.id()));
         } catch (DataIntegrityViolationException exception) {
             throw profileConstraintException(exception);

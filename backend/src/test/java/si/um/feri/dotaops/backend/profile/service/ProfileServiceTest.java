@@ -314,7 +314,7 @@ class ProfileServiceTest {
     }
 
     @Test
-    void updateCurrentAvatarStoresImageInSupabaseAndPersistsPublicUrl() {
+    void updateCurrentAvatarStoresImageInSupabaseAndPersistsPublicUrlWithoutPath() {
         MockMultipartFile avatar = new MockMultipartFile(
                 "avatar",
                 "avatar.png",
@@ -330,7 +330,8 @@ class ProfileServiceTest {
                         "image/png"));
         String path = "profiles/" + PROFILE_ID + "/avatars/avatar.png";
         String url = "https://project.supabase.co/storage/v1/object/public/dotaops-images/" + path;
-        when(profileRepository.updateAvatarStorage(PROFILE_ID, url, path))
+        // The images-bucket path fails profiles_avatar_path_format, so only the URL is persisted.
+        when(profileRepository.updateAvatarStorage(PROFILE_ID, url, null))
                 .thenReturn(Optional.of(profile("CarryOne", "SI")));
 
         var response = profileService.updateCurrentAvatar(avatar);
@@ -340,7 +341,7 @@ class ProfileServiceTest {
                         + PROFILE_ID + "/avatars/avatar.png");
         assertThat(response.persisted()).isTrue();
 
-        verify(profileRepository).updateAvatarStorage(PROFILE_ID, response.avatarUrl(), path);
+        verify(profileRepository).updateAvatarStorage(PROFILE_ID, response.avatarUrl(), null);
     }
 
     @Test
