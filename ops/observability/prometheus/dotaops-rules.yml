@@ -2,7 +2,9 @@
 #
 # Every SLO, its source and its action threshold are described in docs/observability.md; each alert links to its
 # runbook section there. The backend exports these metrics at /actuator/prometheus (bearer token
-# DOTAOPS_METRICS_SCRAPE_TOKEN); the scrape job must be called "dotaops-backend". The unit tests next to this file
+# DOTAOPS_METRICS_SCRAPE_TOKEN). Every rule selects the backend by the application="dotaops-backend" tag on its series,
+# so the scrape job's name does not matter: a hosted scraper may choose it (Grafana Cloud's Metrics Endpoint calls it
+# "integrations/metrics_endpoint/<id>-<name>"). The unit tests next to this file
 # (dotaops-rules.test.yml) simulate an error spike, a stuck job, pool saturation and the other conditions with
 # `promtool test rules`.
 
@@ -40,9 +42,12 @@ groups:
   - name: dotaops-alerts
     rules:
       # --- Availability -------------------------------------------------------------------------------------------
+      # No series from the backend for 3 minutes, then 2 more: the scrapes have failed for 5 minutes (a stopped backend,
+      # a refused token). It reads the backend's own series rather than `up`, whose job label the scraper chooses.
+      # One missed scrape does not page.
       - alert: DotaOpsBackendDown
-        expr: up{job="dotaops-backend"} == 0 or absent(up{job="dotaops-backend"})
-        for: 5m
+        expr: absent_over_time(process_uptime_seconds{application="dotaops-backend"}[3m])
+        for: 2m
         labels:
           severity: critical
           slo: availability
