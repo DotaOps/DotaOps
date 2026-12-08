@@ -73,6 +73,34 @@ jobs:
         working-directory: backend
         run: ./mvnw -B package -DskipTests
 
+      - name: Generate the backend runtime SBOM
+        working-directory: backend
+        run: >-
+          ./mvnw -B org.cyclonedx:cyclonedx-maven-plugin:2.9.3:makeBom
+          -DincludeProvidedScope=false -DincludeSystemScope=false
+          -DincludeTestScope=false -DoutputFormat=json -Dcyclonedx.skipAttach=true
+
+      - name: Audit backend runtime dependencies
+        working-directory: backend
+        run: |
+          scanner="$RUNNER_TEMP/osv-scanner"
+          curl --fail --silent --show-error --location --retry 3 --proto '=https' --proto-redir '=https' \
+            --output "$scanner" \
+            https://github.com/google/osv-scanner/releases/download/v2.7.1/osv-scanner_linux_amd64
+          printf '%s  %s\n' 'fb7dab19a8bd9bbe5c3189f09d4b7ee1820c9553a23bac202648a56efd2f6ee8' "$scanner" | sha256sum --check
+          chmod +x "$scanner"
+          "$scanner" scan source --lockfile target/bom.json --format json --all-packages --output-file target/osv-report.json
+
+      - name: Upload the backend dependency audit
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: backend-dependency-audit
+          path: |
+            backend/target/bom.json
+            backend/target/osv-report.json
+          if-no-files-found: ignore
+
       - name: Install PostgreSQL client
         run: sudo apt-get update && sudo apt-get install --yes postgresql-client
 

@@ -70,6 +70,8 @@ class ObservabilityEndpointsTest {
         mockMvc.perform(get("/actuator/health"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("UP"));
+        mockMvc.perform(get("/actuator/health/readiness/db"))
+                .andExpect(status().isUnauthorized());
     }
 
     @Test

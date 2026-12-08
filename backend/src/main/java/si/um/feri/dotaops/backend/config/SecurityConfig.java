@@ -98,8 +98,8 @@ public class SecurityConfig {
                 .addFilterBefore(supabaseJwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class)
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
-                        // Liveness and readiness probes are /actuator/health/liveness and /readiness (#184).
-                        .requestMatchers("/actuator/health", "/actuator/health/**", "/actuator/info", "/api/health")
+                        .requestMatchers("/actuator/health", "/actuator/health/liveness",
+                                "/actuator/health/readiness", "/actuator/info", "/api/health")
                         .permitAll()
                         // The OpenAPI document; the endpoint exists only when DOTAOPS_OPENAPI_ENABLED=true (#182).
                         .requestMatchers(HttpMethod.GET, "/v3/api-docs", "/v3/api-docs/**").permitAll()

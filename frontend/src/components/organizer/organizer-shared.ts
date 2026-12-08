@@ -7,6 +7,7 @@ import type {
   OrganizerTournamentPayload,
   OrganizerTournamentStatus
 } from "@/lib/organizer-tournament-data";
+import { formatTournamentFormat } from "@/lib/tournament-phase";
 
 export type DetailTab = "registrations" | "bracket" | "matches" | "analytics" | "settings";
 
@@ -34,7 +35,7 @@ export interface TournamentFormState {
 
 export const formatOptions: Array<{ label: string; value: OrganizerTournamentFormat }> = [
   { label: "Single elimination", value: "single_elimination" },
-  { label: "Double elimination / playoff", value: "best_of_three_playoff" },
+  { label: formatTournamentFormat("best_of_three_playoff"), value: "best_of_three_playoff" },
   { label: "Round robin", value: "round_robin" },
   { label: "Groups + playoff", value: "groups_playoff" }
 ];
