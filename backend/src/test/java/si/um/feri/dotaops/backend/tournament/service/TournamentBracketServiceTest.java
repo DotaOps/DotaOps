@@ -135,6 +135,20 @@ class TournamentBracketServiceTest {
     }
 
     @Test
+    void bestOfThreePlayoffUsesSingleEliminationAndAdvancesWinners() {
+        when(tournamentRepository.findById(TOURNAMENT_ID))
+                .thenReturn(Optional.of(tournament(TournamentFormat.BEST_OF_THREE_PLAYOFF)));
+        when(bracketRepository.findApprovedParticipants(TOURNAMENT_ID)).thenReturn(participants(4));
+
+        var bracket = service.generateBracket(TOURNAMENT_ID, null);
+
+        assertThat(bracket.bracketType()).isEqualTo("single_elimination");
+        assertThat(bracket.matches()).hasSize(3);
+        assertWinnerSlot(4, 1L);
+        assertWinnerSlot(5, 2L);
+    }
+
+    @Test
     void eightTeamBracketUsesStandardSeedPlacement() {
         when(bracketRepository.findApprovedParticipants(TOURNAMENT_ID)).thenReturn(participants(8));
 

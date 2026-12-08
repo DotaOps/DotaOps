@@ -17,10 +17,12 @@ const LoginPortalOverlay = dynamic(() => loadPortalOverlay().then((module) => mo
 
 export function LoginForm({
   emailConfirmation,
-  steamLogin
+  steamLogin,
+  steamLogout
 }: {
   emailConfirmation?: string;
   steamLogin?: string;
+  steamLogout?: string;
 }) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -124,6 +126,11 @@ export function LoginForm({
 
           {error || (!isLoading && callbackError) ? (
             <p className="au-message au-message-error" role="alert">{error ?? callbackError}</p>
+          ) : null}
+          {steamLogout === "unconfirmed" && !isLoading ? (
+            <p className="au-message au-message-error" role="status">
+              Signed out in this browser. The server could not confirm that your Steam session was revoked.
+            </p>
           ) : null}
           {notice ? <p className="au-message au-message-ok">{notice}</p> : null}
 

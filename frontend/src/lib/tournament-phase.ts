@@ -95,6 +95,9 @@ export function formatTournamentFormat(format: string) {
   if (format === "groups_playoff") {
     return "Groups + playoff";
   }
+  if (format === "best_of_three_playoff") {
+    return "Playoff (single elimination)";
+  }
 
   const text = format.replace(/[_-]+/g, " ").trim();
 
