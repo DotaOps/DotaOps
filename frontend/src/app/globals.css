@@ -256,6 +256,15 @@ p {
   content: "";
 }
 
+/* The dashboard: a button beside the profile, as on the landing page. It heads the folded list on narrow screens. */
+.app-header .app-nav-dashboard {
+  display: none;
+}
+
+.app-header .app-dashboard-button.is-active {
+  border-color: var(--pb-bone);
+}
+
 .app-menu-button {
   display: none;
   align-items: center;
@@ -329,6 +338,10 @@ p {
     min-height: 48px;
     padding: 0;
     font-size: 0.9375rem;
+  }
+
+  .app-header.has-menu .app-dashboard-button {
+    display: none;
   }
 
   .app-header.has-menu .pb-nav a + a {

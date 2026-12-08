@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { ReactNode } from "react";
+import type { MouseEvent, ReactNode } from "react";
 
 import { CurrentUserProfileProvider } from "@/components/current-user-profile-context";
 import { HeaderProfileLink } from "@/components/header-profile-link";
@@ -25,17 +25,19 @@ interface NavItem {
   organizerOnly?: boolean;
 }
 
-/** The header's links for a signed-in visitor. The profile is not among them: it is the chip on the right. */
+/**
+ * The header's links for a signed-in visitor: the public areas first, in the landing page's order, then the ones of
+ * the account. The profile and the dashboard are not among them: they sit on the right, as on the landing page.
+ */
 const navItems: NavItem[] = [
-  { href: "/dashboard", label: "Dashboard" },
-  { href: "/turnirji", label: "Tournaments" },
-  { href: "/stats", label: "Stats" },
+  ...PUBLIC_LINKS,
   { href: "/organizator", label: "Organizer", organizerOnly: true },
   { href: "/ekipe", label: "My Team", hideForOrganizer: true },
   { href: "/analitika", label: "Analytics", hideForOrganizer: true },
-  { href: "/draft-simulation", label: "Draft" },
   { href: "/admin/audit", label: "Audit Log", adminOnly: true }
 ];
+
+const DASHBOARD_HREF = "/dashboard";
 
 const BACKGROUND_CHECK_INTERVAL_MS = 60_000;
 
@@ -191,6 +193,39 @@ export function AppShell({ children, initialProfile }: { children: ReactNode; in
   }, [canUseAdmin, canUseOrganizer, profile, shouldUseOrganizerLoader]);
   const profileDisplayName = profile?.displayName || profile?.nickname || "Profile";
 
+  function isActiveHref(href: string) {
+    return pendingHref ? href === pendingHref : pathname.startsWith(href);
+  }
+
+  function onHeaderLinkClick(href: string, event: MouseEvent<HTMLAnchorElement>) {
+    setIsNavOpen(false);
+
+    // A new-tab or new-window click doesn't navigate this page.
+    if (!event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey && event.button === 0) {
+      setPendingHref(href);
+    }
+  }
+
+  function renderNavLink(item: NavItem, className?: string) {
+    const isActive = isActiveHref(item.href);
+
+    return (
+      <Link
+        aria-current={isActive ? "page" : undefined}
+        className={classNames(className, isActive && "is-active")}
+        href={item.href}
+        key={item.href}
+        // Pages read the session cookie, so Next treats them as dynamic and by default prefetches
+        // almost nothing. `true` loads each page and its data in the background (production only),
+        // cached for the 5-minute staleTimes window, so a click shows it at once.
+        prefetch={true}
+        onClick={(event) => onHeaderLinkClick(item.href, event)}
+      >
+        {item.label}
+      </Link>
+    );
+  }
+
   if (access === "public" || access === "transition") {
     return <>{children}</>;
   }
@@ -246,36 +281,19 @@ export function AppShell({ children, initialProfile }: { children: ReactNode; in
           </button>
         ) : null}
         <nav aria-label="Main navigation" className="pb-nav" id="app-nav">
-          {visibleNavItems.map((item) => {
-            const isActive = pendingHref ? item.href === pendingHref : pathname.startsWith(item.href);
-
-            return (
-              <Link
-                aria-current={isActive ? "page" : undefined}
-                className={isActive ? "is-active" : undefined}
-                href={item.href}
-                key={item.href}
-                // Pages read the session cookie, so Next treats them as dynamic and by default prefetches
-                // almost nothing. `true` loads each page and its data in the background (production only),
-                // cached for the 5-minute staleTimes window, so a click shows it at once.
-                prefetch={true}
-                onClick={(event) => {
-                  setIsNavOpen(false);
-
-                  // A new-tab or new-window click doesn't navigate this page.
-                  if (!event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey && event.button === 0) {
-                    setPendingHref(item.href);
-                  }
-                }}
-              >
-                {item.label}
-              </Link>
-            );
-          })}
+          {/* Narrow screens: the dashboard button has no room beside the profile, so it heads the folded list. */}
+          {profile ? renderNavLink({ href: DASHBOARD_HREF, label: "Dashboard" }, "app-nav-dashboard") : null}
+          {visibleNavItems.map((item) => renderNavLink(item))}
         </nav>
         <div className="pb-account">
           {profile ? (
-            <HeaderProfileLink avatarUrl={profile.avatarUrl} displayName={profileDisplayName} />
+            <>
+              <HeaderProfileLink avatarUrl={profile.avatarUrl} displayName={profileDisplayName} />
+              {renderNavLink(
+                { href: DASHBOARD_HREF, label: "Dashboard" },
+                "pb-button pb-button-compact app-dashboard-button"
+              )}
+            </>
           ) : (
             <>
               <Link className="pb-account-link" href="/login">
