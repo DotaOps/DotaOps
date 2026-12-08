@@ -23,6 +23,11 @@ type Json = Record<string, unknown>;
 
 const noFilters = { from: null, heroId: null, teamId: null, to: null, tournamentId: null };
 
+/** One row of the Heroes list, enough for the page to know the hero has games. */
+function heroRow(heroId: string): Json {
+  return { heroId, heroName: "Test Hero", losses: 1, matches: 3, winRate: 66.7, wins: 2 };
+}
+
 function snapshot(state: State, games: number, overrides: Json = {}): Json {
   const empty = games === 0;
 
@@ -379,21 +384,55 @@ describe("player personal analytics", () => {
     const heroId = "00000000-0000-4000-8000-000000000001";
     cy.intercept("GET", SNAPSHOT_URL, { body: { data: snapshot("OK", 42) } }).as("snapshot");
     cy.intercept("GET", FORM_URL, { body: { data: form("OK", 42) } }).as("form");
-    cy.intercept("GET", HEROES_URL, { body: { data: [] } }).as("heroes");
+    // The selected hero must be in the hero list, or the page clears the selection as having no games.
+    cy.intercept("GET", HEROES_URL, { body: { data: [heroRow(heroId)] } }).as("heroes");
 
-    cy.visit(`/analitika?tab=heroes&heroId=${heroId}`);
+    cy.visit(`/analitika?tab=heroes&selectedHeroId=${heroId}`);
     // The heroes request comes from the browser, so the page is interactive once it has been sent.
     cy.wait("@heroes", { timeout: 30_000 });
     cy.contains(TABS, /^Heroes$/).should("have.attr", "aria-selected", "true");
 
     cy.contains(TABS, /^Me$/).click();
     cy.contains(TABS, /^Me$/).should("have.attr", "aria-selected", "true");
-    cy.location("search").should("eq", `?tab=me&heroId=${heroId}`);
+    cy.location("search").should("eq", `?tab=me&selectedHeroId=${heroId}`);
     cy.wait(1_000);
     cy.contains(TABS, /^Me$/).should("have.attr", "aria-selected", "true");
 
     cy.contains(TABS, /^Heroes$/).click();
-    cy.location("search").should("eq", `?tab=heroes&heroId=${heroId}`);
+    cy.location("search").should("eq", `?tab=heroes&selectedHeroId=${heroId}`);
+  });
+
+  it("reads the old heroId link as a hero selection", () => {
+    const heroId = "00000000-0000-4000-8000-000000000001";
+    cy.intercept("GET", HEROES_URL, { body: { data: [heroRow(heroId)] } }).as("heroes");
+
+    cy.visit(`/analitika?heroId=${heroId}`);
+    cy.wait("@heroes", { timeout: 30_000 }).then((call) => {
+      expect(new URL(call.request.url).searchParams.has("heroId"), "the hero is not a data filter").to.eq(false);
+    });
+    cy.contains(TABS, /^Heroes$/).should("have.attr", "aria-selected", "true");
+    cy.location("search").should("eq", `?tab=heroes&selectedHeroId=${heroId}`);
+  });
+
+  it("restores the same filters, tab and hero after a reload", () => {
+    const heroId = "00000000-0000-4000-8000-000000000001";
+    const search = `?tab=heroes&range=30d&selectedHeroId=${heroId}`;
+    cy.intercept("GET", HEROES_URL, { body: { data: [heroRow(heroId)] } }).as("heroes");
+
+    cy.visit(`/analitika${search}`);
+    cy.wait("@heroes", { timeout: 30_000 });
+    cy.location("search").should("eq", search);
+
+    cy.reload();
+    cy.wait("@heroes", { timeout: 30_000 }).then((call) => {
+      expect(new URL(call.request.url).searchParams.get("from"), "the 30-day window is sent again").to.match(/^\d{4}-/);
+    });
+    cy.contains(TABS, /^Heroes$/).should("have.attr", "aria-selected", "true");
+    cy.get('[data-testid="analytics-filter-bar"]').contains("label", "Time").find("select")
+      .find("option:selected").should("have.text", "Last 30 days");
+    // The hero list has rendered with the hero still selected, so the page has had its chance to rewrite the URL.
+    cy.get("tr.an-row-selected").should("contain", "Test Hero");
+    cy.location("search").should("eq", search);
   });
 
   it("applies the filter bar at once and keeps it in the URL", () => {
@@ -427,6 +466,15 @@ describe("player personal analytics", () => {
     const tournamentId = "11111111-2222-4333-8444-555555555555";
     cy.intercept("GET", SNAPSHOT_URL, { body: { data: snapshot("OK", 42) } }).as("snapshot");
     cy.intercept("GET", FORM_URL, { body: { data: form("OK", 42) } }).as("form");
+    // The page drops a tournament the filter cannot offer, so the list must contain this one.
+    cy.intercept("GET", /\/api\/public\/tournaments\?/, {
+      body: {
+        data: {
+          items: [{ id: tournamentId, slug: "test-cup", startsAt: "2026-11-01T00:00:00Z", status: "live", title: "Test Cup" }],
+          page: { hasNext: false, hasPrevious: false, page: 0, size: 50, totalElements: 1, totalPages: 1 }
+        }
+      }
+    });
 
     cy.visit(`/analitika?tab=team`);
     cy.wait("@team", { timeout: 30_000 });

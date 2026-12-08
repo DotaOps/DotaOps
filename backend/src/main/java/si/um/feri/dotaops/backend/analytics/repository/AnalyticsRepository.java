@@ -5,7 +5,9 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -920,8 +922,13 @@ public class AnalyticsRepository {
                 this::mapTournamentMetricsWithoutPickedHeroes,
                 parameters.toArray());
 
+        // One query for the picked heroes of every listed tournament, not one per tournament (#168).
+        Map<UUID, List<PickedHeroMetrics>> pickedHeroes = findMostPickedHeroes(
+                filters,
+                metrics.stream().map(TournamentMetrics::tournamentId).toList(),
+                publicOnly);
         return metrics.stream()
-                .map(metric -> withPickedHeroes(metric, filters.withTournamentId(metric.tournamentId()), publicOnly))
+                .map(metric -> withPickedHeroes(metric, pickedHeroes.getOrDefault(metric.tournamentId(), List.of())))
                 .toList();
     }
 
@@ -943,14 +950,13 @@ public class AnalyticsRepository {
                         queryParts.parameters().toArray())
                 .stream()
                 .findFirst()
-                .map(metric -> withPickedHeroes(metric, filters, publicOnly));
+                .map(metric -> withPickedHeroes(
+                        metric,
+                        findMostPickedHeroes(filters, List.of(tournamentId), publicOnly)
+                                .getOrDefault(tournamentId, List.of())));
     }
 
-    private TournamentMetrics withPickedHeroes(
-            TournamentMetrics metrics,
-            AnalyticsFilters filters,
-            boolean publicOnly
-    ) {
+    private static TournamentMetrics withPickedHeroes(TournamentMetrics metrics, List<PickedHeroMetrics> pickedHeroes) {
         return new TournamentMetrics(
                 metrics.tournamentId(),
                 metrics.tournamentName(),
@@ -964,39 +970,66 @@ public class AnalyticsRepository {
                 metrics.totalAssists(),
                 metrics.avgKillsPerGame(),
                 metrics.avgKda(),
-                findMostPickedHeroes(filters, publicOnly));
+                pickedHeroes);
     }
 
-    private List<PickedHeroMetrics> findMostPickedHeroes(AnalyticsFilters filters, boolean publicOnly) {
+    /**
+     * The five most picked heroes of each of {@code tournamentIds} under {@code filters}, in one query: the heroes are
+     * ranked within each tournament by picks, then name.
+     */
+    private Map<UUID, List<PickedHeroMetrics>> findMostPickedHeroes(
+            AnalyticsFilters filters,
+            List<UUID> tournamentIds,
+            boolean publicOnly
+    ) {
+        if (tournamentIds.isEmpty()) {
+            return Map.of();
+        }
         QueryParts queryParts = filteredWhere(filters, "mp", "m");
         List<Object> parameters = new ArrayList<>(queryParts.parameters());
+        parameters.add(tournamentIds.toArray(UUID[]::new));
         parameters.add(5);
 
-        return jdbcTemplate.query(
+        Map<UUID, List<PickedHeroMetrics>> pickedHeroes = new LinkedHashMap<>();
+        jdbcTemplate.query(
                 """
-                select
-                  h.id as hero_id,
-                  h.dota_hero_id,
-                  h.localized_name,
-                  h.image_url,
-                  h.icon_url,
-                  count(*)::integer as picks
-                from public.match_players mp
-                left join public.match_games mg on mg.id = mp.match_game_id
-                """ + ROW_OUTCOME_JOIN + """
-                join public.matches m on m.id = coalesce(mg.match_id, mp.match_id)
-                join public.tournaments t on t.id = m.tournament_id
-                join public.heroes h on h.id = mp.hero_id
-                where """ + tournamentVisibilityCondition(publicOnly) + """
-                  and mp.hero_id is not null
-                  and outcome.won is not null
-                """ + queryParts.sql() + """
-                group by h.id, h.dota_hero_id, h.localized_name, h.image_url, h.icon_url
-                order by picks desc, h.localized_name asc
-                limit ?
+                select tournament_id, hero_id, dota_hero_id, localized_name, image_url, icon_url, picks
+                from (
+                  select
+                    m.tournament_id,
+                    h.id as hero_id,
+                    h.dota_hero_id,
+                    h.localized_name,
+                    h.image_url,
+                    h.icon_url,
+                    count(*)::integer as picks,
+                    row_number() over (
+                      partition by m.tournament_id
+                      order by count(*) desc, h.localized_name asc, h.id
+                    ) as pick_rank
+                  from public.match_players mp
+                  left join public.match_games mg on mg.id = mp.match_game_id
+                  """ + ROW_OUTCOME_JOIN + """
+                  join public.matches m on m.id = coalesce(mg.match_id, mp.match_id)
+                  join public.tournaments t on t.id = m.tournament_id
+                  join public.heroes h on h.id = mp.hero_id
+                  where """ + tournamentVisibilityCondition(publicOnly) + """
+                    and mp.hero_id is not null
+                    and outcome.won is not null
+                  """ + queryParts.sql() + """
+                    and m.tournament_id = any(?)
+                  group by m.tournament_id, h.id, h.dota_hero_id, h.localized_name, h.image_url, h.icon_url
+                ) ranked
+                where pick_rank <= ?
+                order by tournament_id, pick_rank
                 """,
-                this::mapPickedHeroMetrics,
+                resultSet -> {
+                    pickedHeroes
+                            .computeIfAbsent(resultSet.getObject("tournament_id", UUID.class), id -> new ArrayList<>())
+                            .add(mapPickedHeroMetrics(resultSet, 0));
+                },
                 parameters.toArray());
+        return pickedHeroes;
     }
 
     private String tournamentMetricsSql(String filteredWhere, boolean publicOnly) {

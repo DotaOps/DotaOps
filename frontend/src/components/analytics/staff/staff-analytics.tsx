@@ -93,7 +93,7 @@ export function StaffAnalytics() {
   const tab = staffTabFrom(url.rawTab);
   const filters = useMemo(() => timeOnly(url.filters), [url.filters]);
   const filtersKey = analyticsFiltersKey(filters);
-  const canonicalQuery = analyticsUrlQuery({ defaultTab: "overview", filters, heroId: null, tab });
+  const canonicalQuery = analyticsUrlQuery({ defaultTab: "overview", filters, selectedHeroId: null, tab });
   const [openedAt] = useState(() => Date.now());
   const appliedFilters = useMemo<AnalyticsFilters>(
     () => resolveAnalyticsFilters(filters, openedAt, { includeTeamAndTournament: false }),
@@ -110,7 +110,7 @@ export function StaffAnalytics() {
       const query = analyticsUrlQuery({
         defaultTab: "overview",
         filters: timeOnly(next.filters ?? filters),
-        heroId: null,
+        selectedHeroId: null,
         tab: next.tab ?? tab
       });
       replaceAnalyticsUrl(pathname, query);

@@ -388,14 +388,10 @@ public class PublicStatsRepository {
     /** The CTEs of the teams table up to {@code result}, one row per team before {@code minGames} and {@code q}. */
     private void appendTeamResult(Sql sql, PublicStatsQuery query) {
         appendCountedAndScope(sql, query);
+        // A game counts only with its full lineup. The check runs once per team game against the index on
+        // match_players.match_game_id; a join to a CTE of complete games was planned as a nested loop over counted,
+        // which grew with the square of the games (#168, docs/query-budget.md).
         sql.append("""
-                , complete_games as (
-                  select lineup.match_game_id as game_id
-                  from public.match_players lineup
-                  where lineup.match_game_id in (select game_id from scope_games)
-                  group by lineup.match_game_id
-                  having count(*) = """ + " " + TeamGameFact.FULL_LINEUP + """
-                )
                 , team_games as (
                   select
                     c.team_id,
@@ -412,7 +408,6 @@ public class PublicStatsRepository {
                     sum(c.last_hits) as last_hits,
                     sum(c.denies) as denies
                   from counted c
-                  join complete_games cg on cg.game_id = c.game_id
                   where c.team_id is not null
                 """);
         if (query.teamId() != null) {
@@ -420,6 +415,9 @@ public class PublicStatsRepository {
         }
         sql.append("""
                   group by c.team_id, c.game_id, c.series_id, c.series_winner_team_id, c.duration_seconds
+                  having (
+                    select count(*) from public.match_players lineup where lineup.match_game_id = c.game_id
+                  ) = """ + TeamGameFact.FULL_LINEUP + """
                 )
                 , team_stats as (
                   select

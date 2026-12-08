@@ -176,7 +176,8 @@ class AdminAuditLogControllerTest {
                         .param("actorProfileId", "not-a-uuid")
                         .header("Authorization", bearerToken(ADMIN_AUTH_USER_ID)))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.code").value("BAD_REQUEST"));
+                .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"))
+                .andExpect(jsonPath("$.errors[0].field").value("actorProfileId"));
     }
 
     @Test

@@ -251,18 +251,16 @@ function mapStandings(value: unknown) {
   return arrayPayload(value).map(mapStanding);
 }
 
-export async function getPublicGroupsStandingsData(
-  tournamentId: string
-): Promise<PublicGroupsStandingsData> {
-  const [groups, standings] = await Promise.all([
-    getApi<unknown>(`/public/tournaments/${tournamentId}/groups`),
-    getApi<unknown>(`/public/tournaments/${tournamentId}/standings`)
-  ]);
+/**
+ * The groups with their teams as the public tournament detail embeds them (`GET /public/tournaments/{idOrSlug}`), the
+ * same shape as `GET /public/tournaments/{id}/groups`; the tournament page reads them from the detail (#168).
+ */
+export function mapPublicTournamentGroups(value: unknown): PublicTournamentGroup[] {
+  return mapPublicGroups(value);
+}
 
-  return {
-    groups: mapPublicGroups(groups),
-    standings: mapStandings(standings)
-  };
+export async function getPublicTournamentStandings(tournamentId: string): Promise<GroupStanding[]> {
+  return mapStandings(await getApi<unknown>(`/public/tournaments/${tournamentId}/standings`));
 }
 
 export async function listOrganizerTournamentGroups(tournamentId: string) {

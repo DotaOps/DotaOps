@@ -8,7 +8,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.BeforeEach;
 import org.mockito.ArgumentCaptor;
 import org.springframework.dao.DataIntegrityViolationException;
-import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.security.access.AccessDeniedException;
 
 import si.um.feri.dotaops.backend.auth.domain.AuthenticatedProfile;
@@ -16,9 +15,6 @@ import si.um.feri.dotaops.backend.auth.domain.ProfileRole;
 import si.um.feri.dotaops.backend.auth.service.CurrentUserProvider;
 import si.um.feri.dotaops.backend.common.error.ActiveTeamConflictException;
 import si.um.feri.dotaops.backend.common.error.BadRequestException;
-import si.um.feri.dotaops.backend.common.error.ConflictException;
-import si.um.feri.dotaops.backend.storage.service.StoredImage;
-import si.um.feri.dotaops.backend.storage.service.SupabaseImageStorageService;
 import si.um.feri.dotaops.backend.team.domain.Team;
 import si.um.feri.dotaops.backend.team.repository.CreateTeamCommand;
 import si.um.feri.dotaops.backend.team.repository.CreateTeamMemberCommand;
@@ -48,13 +44,11 @@ class TeamServiceTest {
     private final TeamRepository teamRepository = mock(TeamRepository.class);
     private final TeamMemberRepository teamMemberRepository = mock(TeamMemberRepository.class);
     private final TeamManualPlayerRepository teamManualPlayerRepository = mock(TeamManualPlayerRepository.class);
-    private final SupabaseImageStorageService imageStorageService = mock(SupabaseImageStorageService.class);
     private final CurrentUserProvider currentUserProvider = mock(CurrentUserProvider.class);
     private final TeamService teamService = new TeamService(
             teamRepository,
             teamMemberRepository,
             teamManualPlayerRepository,
-            imageStorageService,
             currentUserProvider);
 
     @BeforeEach
@@ -347,37 +341,6 @@ class TeamServiceTest {
         assertThatThrownBy(() -> teamService.updateTeam(TEAM_ID, request))
                 .isInstanceOf(BadRequestException.class)
                 .hasMessage("Required team field is blank.");
-    }
-
-    @Test
-    void captainCanUploadTeamLogo() {
-        MockMultipartFile logo = new MockMultipartFile("logo", "logo.png", "image/png", new byte[] {1});
-        when(currentUserProvider.requireProfile()).thenReturn(profile(CAPTAIN_PROFILE_ID, ProfileRole.PLAYER));
-        when(teamRepository.findById(TEAM_ID)).thenReturn(Optional.of(team("Ancient Stack", "ancient-stack", CAPTAIN_PROFILE_ID)));
-        when(imageStorageService.storeTeamLogo(TEAM_ID, logo))
-                .thenReturn(new StoredImage("teams/" + TEAM_ID + "/logo/logo.png", "https://cdn.example.test/logo.png", "image/png"));
-        when(teamRepository.updateLogoUrl(TEAM_ID, "https://cdn.example.test/logo.png"))
-                .thenReturn(Optional.of(team("Ancient Stack", "ancient-stack", CAPTAIN_PROFILE_ID)));
-
-        var response = teamService.uploadTeamLogo(TEAM_ID, logo);
-
-        verify(imageStorageService).storeTeamLogo(TEAM_ID, logo);
-        verify(teamRepository).updateLogoUrl(TEAM_ID, "https://cdn.example.test/logo.png");
-        assertThat(response.logoUrl()).isEqualTo("https://cdn.example.test/logo.png");
-    }
-
-    @Test
-    void nonCaptainCannotUploadTeamBanner() {
-        MockMultipartFile banner = new MockMultipartFile("banner", "banner.png", "image/png", new byte[] {1});
-        when(currentUserProvider.requireProfile()).thenReturn(profile(OTHER_PROFILE_ID, ProfileRole.PLAYER));
-        when(teamRepository.findById(TEAM_ID)).thenReturn(Optional.of(team("Ancient Stack", "ancient-stack", CAPTAIN_PROFILE_ID)));
-
-        assertThatThrownBy(() -> teamService.uploadTeamBanner(TEAM_ID, banner))
-                .isInstanceOf(AccessDeniedException.class)
-                .hasMessage("Only the team captain or an admin can update this team.");
-
-        verify(imageStorageService, never()).storeTeamBanner(TEAM_ID, banner);
-        verify(teamRepository, never()).updateBannerUrl(eq(TEAM_ID), any());
     }
 
     private static AuthenticatedProfile profile(UUID profileId, ProfileRole role) {

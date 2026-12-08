@@ -1,10 +1,12 @@
 import { ApiRequestError, getApi } from "@/lib/api";
+import { mapPublicTournamentGroups, type PublicTournamentGroup } from "@/lib/tournament-group-data";
+import { mapPublicTournamentMatches, type TournamentMatch } from "@/lib/tournament-match-data";
 import type { Tournament, TournamentStatus } from "@/lib/types";
 
 /*
  * The public tournament list and detail (#154): `GET /api/public/tournaments` and
- * `GET /api/public/tournaments/{idOrSlug}`. The detail's matches, groups, standings and bracket come from the same
- * family through tournament-match-data, tournament-group-data and tournament-bracket-data
+ * `GET /api/public/tournaments/{idOrSlug}`. The detail embeds the groups and the schedule; the standings and the
+ * bracket come from the same family through tournament-group-data and tournament-bracket-data
  * (docs/api/tournament-match-api.md).
  */
 
@@ -151,9 +153,31 @@ export async function getPublicTournaments(): Promise<Tournament[]> {
   return tournaments;
 }
 
-export async function getPublicTournamentBySlug(slug: string): Promise<Tournament | null> {
+/** A public tournament with the groups and the schedule its detail embeds. */
+export interface PublicTournamentPage {
+  groups: PublicTournamentGroup[];
+  matches: TournamentMatch[];
+  tournament: Tournament;
+}
+
+/**
+ * The tournament page's data from one request: the detail embeds the groups with their teams and the schedule, so the
+ * page does not ask for them again (#168). `null` when the tournament is not public.
+ */
+export async function getPublicTournamentPageBySlug(slug: string): Promise<PublicTournamentPage | null> {
   try {
-    return safeMapTournament(await getApi<unknown>(`/public/tournaments/${encodeURIComponent(slug)}`));
+    const payload = await getApi<unknown>(`/public/tournaments/${encodeURIComponent(slug)}`);
+    const tournament = safeMapTournament(payload);
+
+    if (!tournament || !isRecord(payload)) {
+      return null;
+    }
+
+    return {
+      groups: mapPublicTournamentGroups(payload.groups ?? []),
+      matches: mapPublicTournamentMatches(payload.matches ?? []),
+      tournament
+    };
   } catch (error) {
     if (error instanceof ApiRequestError && error.status === 404) {
       return null;

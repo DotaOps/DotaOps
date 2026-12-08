@@ -25,6 +25,7 @@ export const TEAM_TAG_MAX = 16;
 export const TEAM_SLUG_MAX = 80;
 export const TEAM_DESCRIPTION_MAX = 500;
 export const TEAM_LOGO_MAX_BYTES = 2 * 1024 * 1024;
+export const TEAM_BANNER_MAX_BYTES = 5 * 1024 * 1024;
 export const TEAM_LOGO_TYPES = ["image/png", "image/jpeg", "image/webp"] as const;
 
 const SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
@@ -101,6 +102,18 @@ export function teamLogoFileError(file: { size: number; type: string }) {
 
   if (file.size > TEAM_LOGO_MAX_BYTES) {
     return "The logo must be 2 MB or smaller.";
+  }
+
+  return null;
+}
+
+export function teamBannerFileError(file: { size: number; type: string }) {
+  if (!(TEAM_LOGO_TYPES as readonly string[]).includes(file.type)) {
+    return "The banner must be a PNG, JPEG or WebP image.";
+  }
+
+  if (file.size > TEAM_BANNER_MAX_BYTES) {
+    return "The banner must be 5 MB or smaller.";
   }
 
   return null;

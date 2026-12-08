@@ -333,30 +333,45 @@ a.tl-row:focus-visible {
   font-weight: 650;
 }
 
-/* Bracket */
+/* Bracket: matches placed by bracket-layout.ts; the heights here match the constants in tournament-views.tsx */
 .td-bracket {
-  display: flex;
-  gap: 24px;
+  /* The canvas is as wide as the bracket; the box scrolls it instead of widening the page's grid. */
+  contain: inline-size;
   overflow-x: auto;
   padding-bottom: 8px;
 }
 
-.td-round {
-  display: grid;
-  grid-template-rows: auto 1fr;
-  gap: 12px;
-  flex: 0 0 220px;
+.td-bracket-canvas {
+  position: relative;
 }
 
-.td-round-matches {
-  display: flex;
-  flex-direction: column;
-  justify-content: space-around;
-  gap: 16px;
+.td-bracket-lines {
+  position: absolute;
+  inset: 0;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.td-bracket-lines path {
+  fill: none;
+  stroke: var(--ops-line);
+  stroke-width: 1.5;
+}
+
+.td-bracket-header {
+  position: absolute;
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .td-bmatch {
+  position: absolute;
   display: grid;
+  grid-template-rows: 36px 36px 1fr;
+  box-sizing: border-box;
+  height: 98px;
   overflow: hidden;
   border: 1px solid var(--ops-line-soft);
   border-radius: 3px;
@@ -368,7 +383,8 @@ a.tl-row:focus-visible {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding: 8px 12px;
+  min-width: 0;
+  padding: 0 12px;
   color: var(--ops-muted);
   font-size: 0.875rem;
 }
@@ -399,7 +415,7 @@ a.tl-row:focus-visible {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 4px 12px 6px;
+  padding: 0 12px;
   border-top: 1px solid var(--ops-line-soft);
   font-size: 0.75rem;
 }

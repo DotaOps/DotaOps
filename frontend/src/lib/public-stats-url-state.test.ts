@@ -160,7 +160,7 @@ describe("statsApiPath", () => {
 
     assert.equal(route, "/public/stats/teams");
     assert.equal(params.get("page"), "2");
-    assert.equal(params.get("size"), "50");
+    assert.equal(params.get("size"), "200");
     assert.equal(params.get("sort"), "games");
     assert.equal(params.get("direction"), "desc");
   });
@@ -312,7 +312,7 @@ describe("Matches tab", () => {
     assert.equal(statsUrlQuery(parse("tab=matches&size=25")), "tab=matches");
     assert.equal(new URLSearchParams(statsUrlQuery(parse("tab=matches&size=50"))).get("size"), "50");
     assert.equal(defaultStatsPageSize("matches"), 25);
-    assert.equal(defaultStatsPageSize("heroes"), 50);
+    assert.equal(defaultStatsPageSize("heroes"), 200);
     assert.deepEqual(statsPageSizes("matches"), GAMES_PAGE_SIZES);
     assert.deepEqual(statsPageSizes("teams"), STATS_PAGE_SIZES);
   });
@@ -361,14 +361,14 @@ describe("Matches tab", () => {
     const back = withStatsTab({ ...matches, heroId: HERO, profileId: PLAYER }, "players");
     assert.equal(back.heroId, null);
     assert.equal(back.profileId, null);
-    assert.equal(back.size, 50);
+    assert.equal(back.size, 200);
     assert.equal(back.view, "overview");
   });
 
   it("a page size the visitor chose carries over to the other tab", () => {
     assert.equal(withStatsTab(parse("size=100"), "matches").size, 100);
     assert.equal(withStatsTab(parse("tab=matches&size=50"), "heroes").size, 50);
-    assert.equal(statsUrlQuery(withStatsTab(parse("tab=matches&size=50"), "heroes")), "");
+    assert.equal(statsUrlQuery(withStatsTab(parse("tab=matches&size=50"), "heroes")), "size=50");
   });
 
   it("filters, sort and views the tab doesn't take change nothing", () => {

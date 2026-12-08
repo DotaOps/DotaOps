@@ -1,5 +1,6 @@
 package si.um.feri.dotaops.backend.team.web;
 
+import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 
 import jakarta.validation.constraints.Pattern;
@@ -44,6 +45,11 @@ public class UpdateTeamRequest {
     @JsonIgnore
     private boolean descriptionPresent;
 
+    /**
+     * Jackson must use this constructor and the setters, which record that a field was sent even when it is
+     * {@code null}. Otherwise Jackson 3 picks the convenience constructor and a {@code null} cannot clear a field.
+     */
+    @JsonCreator
     public UpdateTeamRequest() {
     }
 

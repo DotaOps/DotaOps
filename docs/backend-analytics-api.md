@@ -90,6 +90,48 @@ skupni `AnalyticsScopeRequest` (pogodba `AnalyticsScope`, poglavje 13 v
 Pri import summary podatkih se za import filtre uporablja
 `coalesce(match_imports.completed_at, match_imports.started_at, match_imports.requested_at, match_imports.created_at)`.
 
+### Pogodba filtrov (22. Uskladi analytics filtre, URL in authorization)
+
+Vsi analytics kontrolerji (`Me*`, `TeamAnalytics`, `AnalyticsComparison`, `OrganizerAnalytics`, `PublicAnalytics`)
+berejo filtre z istim `AnalyticsScopeRequest.alias`, zato ista napaka povsod dobi isti odgovor.
+
+| Parameter | Tip | Privzeto | Opomba |
+| --- | --- | --- | --- |
+| `tournamentId` / `tournament_id` | UUID | vsi turnirji | Na `/organizer/tournaments/{id}/analytics` mora biti enak poti. |
+| `teamId` / `team_id` | UUID | vse ekipe | Na `/teams/{teamId}/analytics` je ekipa pot; Team Compare ga ne bere. |
+| `profileId` / `profile_id` | UUID | prijavljeni igralec (osebni endpointi) | Tuj profil na `/me/**` je `403 FORBIDDEN`. |
+| `heroId` / `hero_id` | UUID | vsi heroji | Podatkovni filter (`heroFilterId`). Frontend ga ne poslje (glej spodaj). |
+| `from`, `to` | ISO-8601 instant | brez meje | `from <= cas < to`; `from >= to` je `400 BAD_REQUEST`. |
+| `limit` | int | `10` | Najvec `100`. |
+
+Kombinacije: vsi filtri se med seboj sestevajo (AND). Neznani parametri se ignorirajo. Isti parameter v obeh
+zapisih z razlicnima vrednostma je `400 BAD_REQUEST`.
+
+Odgovori na napake, nikoli z delnimi podatki (`data` manjka):
+
+| Primer | Status | `code` | `errors[0].field` |
+| --- | --- | --- | --- |
+| Neveljaven UUID ali cas (`teamId=abc`, `from=yesterday`) | 400 | `VALIDATION_FAILED` | ime parametra |
+| Manjkajoc obvezen parameter (npr. `teamAId`) | 400 | `VALIDATION_FAILED` | ime parametra |
+| `from >= to`, neskladna camelCase/snake_case vrednost | 400 | `BAD_REQUEST` | — |
+| Tuj profil, ekipa ali turnir brez pravic | 403 | `FORBIDDEN` | — |
+| Neobstojeca ali skrita ekipa/turnir/profil | 404 | `RESOURCE_NOT_FOUND` | — |
+
+`GlobalExceptionHandler` pretvori `MethodArgumentTypeMismatchException` in
+`MissingServletRequestParameterException` v `VALIDATION_FAILED` za vse endpointe, ne le za analitiko.
+
+**URL v frontendu.** `frontend/src/lib/analytics-url-state.ts` je edini modul, ki bere in pise URL strani
+`/analitika`: `tab`, `range` (`all`, `30d`, `90d`, `custom`), `from`, `to`, `teamId`, `tournamentId` in
+`selectedHeroId`.
+
+- `selectedHeroId` je samo izbira heroja za podrobnosti na zavihku Heroes. Ni podatkovni filter in se ne poslje
+  backendu; stari parameter `heroId` v URL-ju se prebere kot `selectedHeroId`.
+- Neveljavne vrednosti (napacen UUID, neznan `range`) se ob branju zavrzejo, zato jih frontend nikoli ne poslje.
+- Ko se seznami nalozijo, stran preveri odvisne izbire: ekipa ali turnir, ki ju ni v filtru, se odstrani; izbran
+  heroj brez iger pod novimi filtri se pocisti. Ce se seznam ne nalozi, izbira ostane.
+- Testi: `analytics-url-state.test.ts` (round trip), Cypress `player-personal-analytics.cy.ts` (reload ohrani
+  filtre, zavihek in heroja) in backend `AnalyticsFilterContractTest` (400/403 na 14 analytics endpointih).
+
 ## Role-based analytics
 
 ### Current player
@@ -528,7 +570,8 @@ Response: `query`, `exactMatch`, `ambiguous`, `candidates`.
 
 - `401 UNAUTHORIZED`: manjkajoc ali neveljaven JWT/Steam session za protected route.
 - `403 FORBIDDEN`: uporabnik nima role ali scope pravic.
-- `400 BAD_REQUEST`: `from > to`, enaka primerjana igralca/ekipi, neskladen path/query
+- `400 VALIDATION_FAILED`: neveljaven ali manjkajoc parameter; `errors[0].field` ga poimenuje.
+- `400 BAD_REQUEST`: `from >= to`, enaka primerjana igralca/ekipi, neskladen path/query
   `tournamentId` ali `profileId`/`teamId` pri team primerjavi.
 - `404 NOT_FOUND`: primerjana ekipa ali profil ne obstaja.
 

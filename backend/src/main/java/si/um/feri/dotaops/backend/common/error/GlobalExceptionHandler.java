@@ -89,10 +89,35 @@ public class GlobalExceptionHandler {
                 errors);
     }
 
+    /**
+     * A query or path parameter that is missing or has the wrong type (a malformed UUID or date) is a validation
+     * error on that field, like a {@code @Min} or {@code @Pattern} violation: 400 VALIDATION_FAILED with the field.
+     */
+    @ExceptionHandler({
+            MissingServletRequestParameterException.class,
+            MethodArgumentTypeMismatchException.class
+    })
+    ResponseEntity<ApiErrorResponse> handleInvalidParameter(
+            Exception exception,
+            HttpServletRequest request
+    ) {
+        ApiFieldError error = exception instanceof MethodArgumentTypeMismatchException mismatch
+                ? new ApiFieldError(mismatch.getName(), "has an invalid value", "TypeMismatch")
+                : new ApiFieldError(
+                        ((MissingServletRequestParameterException) exception).getParameterName(),
+                        "is required",
+                        "Required");
+
+        return buildResponse(
+                HttpStatus.BAD_REQUEST,
+                ApiErrorCode.VALIDATION_FAILED,
+                VALIDATION_FAILED_MESSAGE,
+                request,
+                List.of(error));
+    }
+
     @ExceptionHandler({
             HttpMessageNotReadableException.class,
-            MissingServletRequestParameterException.class,
-            MethodArgumentTypeMismatchException.class,
             HttpRequestMethodNotSupportedException.class
     })
     ResponseEntity<ApiErrorResponse> handleBadRequest(

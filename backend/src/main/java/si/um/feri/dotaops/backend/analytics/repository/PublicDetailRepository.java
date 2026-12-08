@@ -268,7 +268,6 @@ public class PublicDetailRepository {
         List<PublicTeamDetail.Player> players = teamQuery(query, teamId, """
                 , team_rows as (
                   select c.* from counted c
-                  join team_games tg on tg.game_id = c.game_id
                   where c.team_id = ?
                 )
                 , latest_game as (
@@ -315,7 +314,6 @@ public class PublicDetailRepository {
         List<PublicTeamDetail.Hero> heroes = teamQuery(query, teamId, """
                 select""" + " " + HERO_COLUMNS + ",\n" + RECORD + """
                 from counted c
-                join team_games tg on tg.game_id = c.game_id
                 join public.heroes h on h.id = c.hero_id
                 where c.team_id = ?
                 group by h.id
@@ -323,22 +321,30 @@ public class PublicDetailRepository {
                   , h.id
                 """, List.of(teamId), this::mapTeamHero);
 
-        // The other side's rows: wins and losses are the team's, so they come from the team's game result.
+        // The other side's rows: wins and losses are the team's, so they come from the team's game result. The
+        // team's result and side per game are window aggregates over counted, not a join back to team_games (#168).
         List<PublicTeamDetail.Hero> opponentPicks = teamQuery(query, teamId, """
                 select""" + " " + HERO_COLUMNS + """
                   , count(*)::integer as games,
-                  count(*) filter (where tg.won)::integer as wins,
-                  count(*) filter (where not tg.won)::integer as losses,
-                  round(100.0 * count(*) filter (where tg.won) / nullif(count(*), 0), 2) as win_rate
-                from counted c
-                join team_games tg on tg.game_id = c.game_id
+                  count(*) filter (where c.team_won)::integer as wins,
+                  count(*) filter (where not c.team_won)::integer as losses,
+                  round(100.0 * count(*) filter (where c.team_won) / nullif(count(*), 0), 2) as win_rate
+                from (
+                  select
+                    rows_of_game.*,
+                    bool_and(rows_of_game.won) filter (where rows_of_game.team_id = ?) over game as team_won,
+                    bool_or(rows_of_game.player_slot < 128) filter (where rows_of_game.team_id = ?) over game
+                      as team_radiant
+                  from counted rows_of_game
+                  window game as (partition by rows_of_game.game_id)
+                ) c
                 join public.heroes h on h.id = c.hero_id
-                where (c.player_slot < 128) <> (tg.side = 'RADIANT')
+                where (c.player_slot < 128) <> c.team_radiant
                 group by h.id
                 order by games desc,""" + " " + HERO_ORDER + """
                   , h.id
                 limit 10
-                """, List.of(), this::mapTeamHero);
+                """, List.of(teamId, teamId), this::mapTeamHero);
 
         List<PublicTeamDetail.Ban> opponentBans = teamQuery(query, teamId, """
                 select""" + " " + HERO_COLUMNS + """
@@ -367,8 +373,14 @@ public class PublicDetailRepository {
     }
 
     /**
-     * Counted rows of the team's games and {@code team_games}: one row per complete game of the team in scope
-     * (all ten player rows, as the teams table) with its result and side; then {@code body} with its parameters.
+     * Counted rows of the team's complete games in scope (all ten player rows, as the teams table) and
+     * {@code team_games}, one row per such game with the team's result and side; then {@code body} with its
+     * parameters.
+     *
+     * <p>The lineup check is part of {@code counted}, one index lookup per row, so the bodies read the team's games
+     * from {@code counted} alone. Joining {@code counted} back to a CTE of games was planned as a nested loop over
+     * {@code counted}, because the planner takes both CTEs for a row or two, and grew with the square of the games
+     * (#168, docs/query-budget.md).
      */
     private <T> List<T> teamQuery(
             PublicStatsQuery query,
@@ -380,25 +392,18 @@ public class PublicDetailRepository {
         Sql sql = new Sql();
         publicStatsRepository.appendCounted(sql, query,
                 "mg.id in (select team_lineup.match_game_id from public.match_players team_lineup"
-                        + " where team_lineup.team_id = ?)",
+                        + " where team_lineup.team_id = ?)"
+                        + " and (select count(*) from public.match_players lineup where lineup.match_game_id = mg.id)"
+                        + " = " + TeamGameFact.FULL_LINEUP,
                 teamId);
         sql.append("""
-                , complete_games as (
-                  select lineup.match_game_id as game_id
-                  from public.match_players lineup
-                  where lineup.match_game_id in (select game_id from counted)
-                  group by lineup.match_game_id
-                  having count(*) = """ + " " + TeamGameFact.FULL_LINEUP + """
-                )
-                , team_games as (
+                , team_games as materialized (
                   select
                     c.game_id,
                     bool_and(c.won) as won,
                     max(c.played_at) as played_at,
-                """ + SIDE + """
-                 as side
+                """ + SIDE + " as side\n" + """
                   from counted c
-                  join complete_games cg on cg.game_id = c.game_id
                   where c.team_id = ?
                   group by c.game_id
                 )

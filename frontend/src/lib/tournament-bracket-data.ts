@@ -7,6 +7,8 @@ import { tournamentTeamVisual } from "@/lib/tournament-team-ref";
 
 export type BracketSlotSourceType = "manual" | "seed" | "bye" | "winner" | "loser" | "tbd" | "unknown";
 export type BracketMatchStatus = string;
+/** Where a match sits in a double-elimination stage; `null` for a single-elimination bracket. */
+export type BracketSection = "upper" | "lower" | "grand_final" | "third_place";
 
 export interface BracketSlot {
   isBye: boolean;
@@ -27,6 +29,7 @@ export interface BracketSlot {
 export interface BracketMatch {
   bestOf: number;
   bracketPosition: number | null;
+  bracketSection: BracketSection | null;
   matchCode: string;
   matchId: string;
   roundName: string | null;
@@ -42,6 +45,7 @@ export interface BracketMatch {
 }
 
 export interface BracketRound {
+  bracketSection: BracketSection | null;
   matches: BracketMatch[];
   roundName: string | null;
   roundNumber: number;
@@ -105,6 +109,10 @@ function normalizeSourceType(value: unknown): BracketSlotSourceType {
   }
 
   return "unknown";
+}
+
+function normalizeSection(value: unknown): BracketSection | null {
+  return value === "upper" || value === "lower" || value === "grand_final" || value === "third_place" ? value : null;
 }
 
 function shortMatchId(matchId: string | null) {
@@ -210,6 +218,7 @@ function mapMatch(value: unknown): BracketMatch {
   return {
     bestOf: numberValue(value.bestOf, 1),
     bracketPosition,
+    bracketSection: normalizeSection(value.bracketSection),
     matchCode: bracketPosition ? `R${roundNumber}-M${bracketPosition}` : `R${roundNumber}-${shortMatchId(matchId)}`,
     matchId,
     roundName: nullableText(value.roundName),
@@ -231,6 +240,7 @@ function roundFromMatches(roundNumber: number, matches: BracketMatch[]): Bracket
   );
 
   return {
+    bracketSection: sortedMatches[0]?.bracketSection ?? null,
     matches: sortedMatches,
     roundName: sortedMatches[0]?.roundName ?? null,
     roundNumber
@@ -263,6 +273,7 @@ function mapPublicBracket(value: unknown): TournamentBracket {
     const matches = arrayPayload(round.matches).map(mapMatch);
 
     return {
+      bracketSection: normalizeSection(round.bracketSection) ?? matches[0]?.bracketSection ?? null,
       matches,
       roundName: nullableText(round.roundName) ?? matches[0]?.roundName ?? null,
       roundNumber: numberValue(round.roundNumber, matches[0]?.roundNumber ?? 1)

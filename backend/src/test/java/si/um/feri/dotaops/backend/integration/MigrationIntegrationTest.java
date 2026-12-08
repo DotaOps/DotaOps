@@ -261,7 +261,7 @@ class MigrationIntegrationTest extends PostgresIntegrationTestSupport {
     }
 
     @Test
-    void storageBucketsAndPoliciesExistWhenStorageSchemaIsPresent() {
+    void storageBucketsArePublicAndHaveNoClientPoliciesWhenStorageSchemaIsPresent() {
         Boolean storageObjectsExist = jdbcTemplate.queryForObject(
                 "select to_regclass('storage.objects') is not null",
                 Boolean.class);
@@ -284,31 +284,20 @@ class MigrationIntegrationTest extends PostgresIntegrationTestSupport {
                 order by expected.bucket_id
                 """,
                 String.class);
-        List<String> missingPolicies = jdbcTemplate.queryForList(
+        // V55 (41, #180): only the backend writes to these buckets, with signed URLs and the service key.
+        List<String> dotaopsPolicies = jdbcTemplate.queryForList(
                 """
-                select expected.policyname
-                from (
-                    values
-                      ('dotaops avatars public read'),
-                      ('dotaops avatars owner insert'),
-                      ('dotaops avatars owner update'),
-                      ('dotaops avatars owner delete'),
-                      ('dotaops team assets public read'),
-                      ('dotaops team assets captain insert'),
-                      ('dotaops team assets captain update'),
-                      ('dotaops team assets captain delete')
-                ) as expected(policyname)
-                left join pg_policies p
-                  on p.schemaname = 'storage'
-                 and p.tablename = 'objects'
-                 and p.policyname = expected.policyname
-                where p.policyname is null
-                order by expected.policyname
+                select policyname
+                from pg_policies
+                where schemaname = 'storage'
+                  and tablename = 'objects'
+                  and policyname like 'dotaops %'
+                order by policyname
                 """,
                 String.class);
 
         assertThat(missingBuckets).isEmpty();
-        assertThat(missingPolicies).isEmpty();
+        assertThat(dotaopsPolicies).isEmpty();
     }
 
     @Test

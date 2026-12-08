@@ -5,10 +5,11 @@ import {
   ApiRequestError,
   getAccessToken,
   getApiAuthenticated,
-  patchApiAuthenticated,
-  postFormApiAuthenticated
+  patchApiAuthenticated
 } from "@/lib/api";
 import { clearCachedMeDashboard } from "@/lib/me-dashboard-data";
+import { signedUploadDeps } from "@/lib/signed-upload-client";
+import { uploadImageWithSignedUrl } from "@/lib/signed-upload";
 import { finishRegistrationProfile } from "@/lib/registration-profile";
 import { STEAM_API_PATH } from "@/lib/steam-session";
 import { REMEMBER_COOKIE_NAME } from "@/lib/supabase/persistence";
@@ -208,13 +209,12 @@ export async function updateCurrentUserProfile(input: ProfileUpdateInput): Promi
   return { profile };
 }
 
+/** Uploads an avatar through a signed URL; the backend checks the stored file before it saves it. */
 export async function uploadCurrentUserAvatar(file: File): Promise<string> {
-  const formData = new FormData();
-  formData.append("avatar", file);
-
-  const result = await postFormApiAuthenticated<{ avatarUrl?: string | null; persisted?: boolean }>(
+  const result = await uploadImageWithSignedUrl<{ avatarUrl?: string | null; persisted?: boolean }>(
     "/me/avatar",
-    formData
+    file,
+    signedUploadDeps()
   );
   if (!result?.persisted || !result.avatarUrl) {
     throw new Error("The avatar was not saved.");

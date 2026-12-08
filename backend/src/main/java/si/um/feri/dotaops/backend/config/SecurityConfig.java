@@ -54,6 +54,8 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                         .requestMatchers("/actuator/health", "/actuator/info", "/api/health").permitAll()
+                        // The OpenAPI document; the endpoint exists only when DOTAOPS_OPENAPI_ENABLED=true (#182).
+                        .requestMatchers(HttpMethod.GET, "/v3/api-docs", "/v3/api-docs/**").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/auth/steam/**").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/auth/steam/logout").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/auth/steam/link").authenticated()
@@ -80,11 +82,13 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST,
                                 "/api/me/team/leave",
                                 "/api/teams/*/disband",
-                                "/api/teams/*/transfer-ownership",
+                                "/api/teams/*/transfer-ownership").hasRole("PLAYER")
+                        // Team images: the active captain or an admin (StorageUploadService, #180).
+                        .requestMatchers(HttpMethod.POST,
                                 "/api/teams/*/logo/upload-url",
                                 "/api/teams/*/logo/confirm",
                                 "/api/teams/*/banner/upload-url",
-                                "/api/teams/*/banner/confirm").hasRole("PLAYER")
+                                "/api/teams/*/banner/confirm").hasAnyRole("PLAYER", "ADMIN")
                         .requestMatchers(HttpMethod.GET, "/api/teams/*/members/*/profile").hasRole("PLAYER")
                         .requestMatchers(HttpMethod.POST,
                                 "/api/teams/*/join-requests",

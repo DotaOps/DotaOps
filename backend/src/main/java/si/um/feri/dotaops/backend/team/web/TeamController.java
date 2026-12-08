@@ -8,7 +8,6 @@ import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 
 import org.springframework.http.ResponseEntity;
-import org.springframework.http.MediaType;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -19,7 +18,6 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
-import org.springframework.web.multipart.MultipartFile;
 
 import si.um.feri.dotaops.backend.common.api.ApiResponse;
 import si.um.feri.dotaops.backend.common.pagination.PageResponse;
@@ -72,22 +70,6 @@ public class TeamController {
             @Valid @RequestBody UpdateTeamRequest request
     ) {
         return ApiResponse.of(teamService.updateTeam(teamId, request));
-    }
-
-    @PostMapping(value = "/{teamId}/logo", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    ApiResponse<TeamResponse> uploadTeamLogo(
-            @PathVariable UUID teamId,
-            @RequestParam("logo") MultipartFile logo
-    ) {
-        return ApiResponse.of(teamService.uploadTeamLogo(teamId, logo));
-    }
-
-    @PostMapping(value = "/{teamId}/banner", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    ApiResponse<TeamResponse> uploadTeamBanner(
-            @PathVariable UUID teamId,
-            @RequestParam("banner") MultipartFile banner
-    ) {
-        return ApiResponse.of(teamService.uploadTeamBanner(teamId, banner));
     }
 
     @DeleteMapping("/{teamId}/logo")
