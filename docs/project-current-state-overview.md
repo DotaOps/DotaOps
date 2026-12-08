@@ -539,6 +539,8 @@ Najpomembnejsi regresijski testi za prihodnje spremembe:
 - `ApiFlowIntegrationTest`;
 - service testi za registrations, bracket, advancement, team roster in join requests.
 
+Security, concurrency in recovery teste ter to, kar backend CI blokira (preskoceni testi, dodatni krogi race testov, Flyway validacija, Supabase Storage v CI), opisuje [backend-reliability-tests.md](backend-reliability-tests.md).
+
 ### Frontend testi
 
 Frontend nima `npm test` skripte. CI izvaja lint, typecheck in build. Za FE-14 je dodan minimalen Cypress E2E smoke suite, ki avtomatsko preveri, da se kljucni frontend tokovi nalozijo in da osnovna zascita route-ov deluje.

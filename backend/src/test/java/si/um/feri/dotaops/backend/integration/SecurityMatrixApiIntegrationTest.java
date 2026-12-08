@@ -56,7 +56,8 @@ class SecurityMatrixApiIntegrationTest extends PostgresIntegrationTestSupport {
 
     /**
      * ORGANIZER owns tournament {ownTournament}; OTHER_ORGANIZER owns {otherTournament}, where CAPTAIN's team {team}
-     * has the pending registration {registration} and where match {match} is scheduled. PLAYER has no team.
+     * has the pending registration {registration} and where match {match} is scheduled. CAPTAIN requested the import
+     * {import} of that match. PLAYER has no team.
      */
     @BeforeEach
     void seedFixture() {
@@ -104,12 +105,24 @@ class SecurityMatrixApiIntegrationTest extends PostgresIntegrationTestSupport {
                 """,
                 UUID.class,
                 otherTournament);
+        // A finished (failed) import, so no worker in another test claims it.
+        UUID matchImport = jdbcTemplate.queryForObject(
+                """
+                insert into public.match_imports (match_id, dota_match_id, requested_by, status, error_code)
+                values (?, ?, ?, 'error'::public.dotaops_import_status, 'MATCH_NOT_FOUND')
+                returning id
+                """,
+                UUID.class,
+                match,
+                Long.toString(7_000_000_000L + Math.floorMod(UUID.randomUUID().getMostSignificantBits(), 1_000_000_000L)),
+                profiles.get(Role.CAPTAIN));
         ids = Map.of(
                 "{ownTournament}", ownTournament.toString(),
                 "{otherTournament}", otherTournament.toString(),
                 "{team}", team.toString(),
                 "{registration}", registration.toString(),
-                "{match}", match.toString());
+                "{match}", match.toString(),
+                "{import}", matchImport.toString());
     }
 
     static Stream<Arguments> matrix() {
@@ -121,6 +134,7 @@ class SecurityMatrixApiIntegrationTest extends PostgresIntegrationTestSupport {
                 row(Role.ANON, "GET", "/api/organizer/tournaments", null, 401),
                 row(Role.ANON, "GET", "/api/admin/audit-logs", null, 401),
                 row(Role.ANON, "GET", "/api/me/notifications", null, 401),
+                row(Role.ANON, "GET", "/api/match-imports/{import}", null, 401),
 
                 // A player without a team has their own data and nothing else.
                 row(Role.PLAYER, "GET", "/api/me/profile", null, 200),
@@ -131,6 +145,10 @@ class SecurityMatrixApiIntegrationTest extends PostgresIntegrationTestSupport {
                 row(Role.PLAYER, "POST", approve(), null, 403),
                 row(Role.PLAYER, "GET", "/api/admin/audit-logs", null, 403),
                 row(Role.PLAYER, "POST", "/api/admin/analytics/refresh", null, 403),
+                // Someone else's import does not exist for them (44. Razširi backend security, concurrency in recovery
+                // teste): not found rather than forbidden, so an id never confirms that an import exists.
+                row(Role.PLAYER, "GET", "/api/match-imports/{import}", null, 404),
+                row(Role.PLAYER, "GET", "/api/match-imports/{import}/events", null, 404),
 
                 // Captain is a capability on the own team, not a role: it opens the team and nothing of the tournament.
                 row(Role.CAPTAIN, "PATCH", "/api/teams/{team}", "{\"description\": \"captain edit\"}", 200),
@@ -138,6 +156,9 @@ class SecurityMatrixApiIntegrationTest extends PostgresIntegrationTestSupport {
                 row(Role.CAPTAIN, "POST", approve(), null, 403),
                 row(Role.CAPTAIN, "GET", "/api/organizer/tournaments/{otherTournament}", null, 403),
                 row(Role.CAPTAIN, "PATCH", "/api/organizer/matches/{match}/schedule", schedule(), 403),
+                row(Role.CAPTAIN, "GET", "/api/match-imports/{import}", null, 200),
+                row(Role.CAPTAIN, "GET", "/api/match-imports/{import}/events", null, 200),
+                row(Role.CAPTAIN, "POST", "/api/match-imports/{import}/retry", null, 403),
 
                 // An organizer manages their own tournaments only.
                 row(Role.ORGANIZER, "GET", "/api/organizer/tournaments/{ownTournament}", null, 200),
@@ -149,13 +170,17 @@ class SecurityMatrixApiIntegrationTest extends PostgresIntegrationTestSupport {
                 row(Role.ORGANIZER, "GET", "/api/organizer/tournaments/{otherTournament}/staff", null, 403),
                 row(Role.ORGANIZER, "PATCH", "/api/teams/{team}", "{\"description\": \"organizer edit\"}", 403),
                 row(Role.ORGANIZER, "GET", "/api/admin/audit-logs", null, 403),
+                row(Role.ORGANIZER, "GET", "/api/match-imports/{import}", null, 404),
+                row(Role.ORGANIZER, "POST", "/api/match-imports/{import}/retry", null, 404),
                 row(Role.OTHER_ORGANIZER, "POST", approve(), null, 200),
                 row(Role.OTHER_ORGANIZER, "PATCH", "/api/organizer/matches/{match}/schedule", schedule(), 200),
+                row(Role.OTHER_ORGANIZER, "GET", "/api/match-imports/{import}", null, 200),
 
                 // An admin is global.
                 row(Role.ADMIN, "GET", "/api/organizer/tournaments/{otherTournament}", null, 200),
                 row(Role.ADMIN, "GET", "/api/admin/audit-logs", null, 200),
-                row(Role.ADMIN, "POST", approve(), null, 200));
+                row(Role.ADMIN, "POST", approve(), null, 200),
+                row(Role.ADMIN, "GET", "/api/match-imports/{import}/events", null, 200));
     }
 
     @ParameterizedTest(name = "{0} {1} {2} -> {4}")
