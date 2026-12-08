@@ -1186,6 +1186,15 @@
         },
         "type" : "object"
       },
+      "ApiResponsePublicSeriesAnalytics" : {
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/PublicSeriesAnalytics"
+          },
+          "meta" : { }
+        },
+        "type" : "object"
+      },
       "ApiResponsePublicStatsFilterOptions" : {
         "properties" : {
           "data" : {
@@ -2181,6 +2190,68 @@
           "wins" : {
             "format" : "int32",
             "type" : "integer"
+          }
+        },
+        "type" : "object"
+      },
+      "Game" : {
+        "properties" : {
+          "complete" : {
+            "type" : "boolean"
+          },
+          "direHeroes" : {
+            "items" : {
+              "$ref" : "#/components/schemas/HeroRef"
+            },
+            "type" : "array"
+          },
+          "direScore" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "direTeam" : {
+            "$ref" : "#/components/schemas/TeamRef"
+          },
+          "dotaMatchId" : {
+            "type" : "string"
+          },
+          "durationSeconds" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "gameNumber" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "parsed" : {
+            "type" : "boolean"
+          },
+          "radiantHeroes" : {
+            "items" : {
+              "$ref" : "#/components/schemas/HeroRef"
+            },
+            "type" : "array"
+          },
+          "radiantScore" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "radiantTeam" : {
+            "$ref" : "#/components/schemas/TeamRef"
+          },
+          "startedAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "state" : {
+            "type" : "string"
+          },
+          "winnerSide" : {
+            "type" : "string"
+          },
+          "winnerTeamId" : {
+            "format" : "uuid",
+            "type" : "string"
           }
         },
         "type" : "object"
@@ -5404,6 +5475,38 @@
           "updatedAt" : {
             "format" : "date-time",
             "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "PublicSeriesAnalytics" : {
+        "properties" : {
+          "coverage" : {
+            "$ref" : "#/components/schemas/Coverage"
+          },
+          "games" : {
+            "items" : {
+              "$ref" : "#/components/schemas/Game"
+            },
+            "type" : "array"
+          },
+          "players" : {
+            "items" : {
+              "$ref" : "#/components/schemas/Player"
+            },
+            "type" : "array"
+          },
+          "series" : {
+            "$ref" : "#/components/schemas/Series"
+          },
+          "teams" : {
+            "items" : {
+              "$ref" : "#/components/schemas/Team"
+            },
+            "type" : "array"
+          },
+          "tournament" : {
+            "$ref" : "#/components/schemas/TournamentRef"
           }
         },
         "type" : "object"
@@ -14158,6 +14261,42 @@
               "*/*" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/ApiResponsePublicMatchDetailResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "$ref" : "#/components/responses/BadRequest"
+          },
+          "404" : {
+            "$ref" : "#/components/responses/NotFound"
+          },
+          "429" : {
+            "$ref" : "#/components/responses/TooManyRequests"
+          }
+        },
+        "tags" : [ "public" ]
+      }
+    },
+    "/api/public/matches/{matchId}/analytics" : {
+      "get" : {
+        "operationId" : "publicSeries_analytics",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "matchId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponsePublicSeriesAnalytics"
                 }
               }
             },
