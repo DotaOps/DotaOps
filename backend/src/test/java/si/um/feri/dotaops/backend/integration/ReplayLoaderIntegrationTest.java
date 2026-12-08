@@ -142,6 +142,15 @@ class ReplayLoaderIntegrationTest extends PostgresIntegrationTestSupport {
                 .isEqualTo("true|true|finished");
         assertThat(count("select count(*) from public.match_slots where match_id = ? and is_locked and source_type = 'manual'", decided))
                 .isEqualTo(2);
+        assertThat(jdbcTemplate.queryForObject(
+                "select bracket_section || '|' || round_number || '|' || bracket_position from public.matches where id = ?",
+                String.class, incomplete))
+                .as("the grand final's round 1, position 1 does not clash with the upper bracket's")
+                .isEqualTo("grand_final|1|1");
+        assertThat(jdbcTemplate.queryForList(
+                "select slot::text || '|' || source_type::text || '|' || source_match_id from public.match_slots where match_id = ? and is_locked order by slot",
+                String.class, incomplete))
+                .containsExactly("team_a|winner|" + decided, "team_b|loser|" + decided);
 
         assertThat(count("select count(*) from public.match_games where match_id = ? and side_source = 'opendota_team' and status = 'finished'",
                 decided)).isEqualTo(2);
@@ -181,6 +190,23 @@ class ReplayLoaderIntegrationTest extends PostgresIntegrationTestSupport {
                 .isEqualTo(members);
         assertThat(count("select count(*) from public.match_imports where dota_match_id = ? and attempt_count = 1", Long.toString(games[0])))
                 .as("a game already imported is not imported again").isEqualTo(1);
+
+        // Both series in one round, then the first one dropped (as when the manifest joins a split series): the
+        // second moves into the position the dropped one held.
+        String sameRound = manifestJson()
+                .replace("\"bracket_section\": \"grand_final\"", "\"bracket_section\": \"upper\"")
+                .replaceAll("\"sources\": \\{\"\\d+\": \\{[^}]*}, \"\\d+\": \\{[^}]*}}", "\"sources\": {}");
+        loader.load(ReplayManifest.parse(sameRound), List.of(league), organizerProfileId, 50, false);
+        assertThat(jdbcTemplate.queryForObject("select bracket_position from public.matches where id = ?", Integer.class, incomplete))
+                .isEqualTo(2);
+
+        String dropped = sameRound.replaceFirst("(?s)\\{\"key\": \"s1\".*?\"games\": \\[.*?]},\\s*", "");
+        ReplayReport third = loader.load(ReplayManifest.parse(dropped), List.of(league), organizerProfileId, 50, false);
+        assertThat(third.staleSeriesRemoved()).isEqualTo(1);
+        assertThat(jdbcTemplate.queryForObject(
+                "select bracket_section || '|' || round_number || '|' || bracket_position from public.matches where id = ?",
+                String.class, incomplete))
+                .isEqualTo("upper|1|1");
     }
 
     private void writeHeroes() {
@@ -267,11 +293,14 @@ class ReplayLoaderIntegrationTest extends PostgresIntegrationTestSupport {
                     "series": [
                       {"key": "s1", "series_id": 1, "best_of": 3, "team_ids": [%d, %d],
                        "score": {"%d": 2, "%d": 0}, "winner_team_id": %d, "draw": false,
-                       "stage": "Main event", "round_number": 1, "round_name": "Main event, day 1",
+                       "stage": "Main event", "round_number": 1, "round_name": "Upper bracket final",
+                       "bracket_section": "upper", "sources": {},
                        "games": [%s, %s]},
                       {"key": "s2", "series_id": 2, "best_of": 3, "team_ids": [%d, %d],
                        "score": {"%d": 0, "%d": 1}, "winner_team_id": null, "draw": false,
-                       "stage": "Main event", "round_number": 2, "round_name": "Main event, day 2",
+                       "stage": "Main event", "round_number": 1, "round_name": "Grand final",
+                       "bracket_section": "grand_final",
+                       "sources": {"%d": {"type": "winner", "series": "s1"}, "%d": {"type": "loser", "series": "s1"}},
                        "games": [%s]}
                     ],
                     "rosters": {"%d": [%s], "%d": [%s]},
@@ -286,6 +315,7 @@ class ReplayLoaderIntegrationTest extends PostgresIntegrationTestSupport {
                 game(games[0], 1, 0, teamOne, teamTwo, true),
                 game(games[1], 2, 1, teamTwo, teamOne, false),
                 teamOne, teamTwo, teamOne, teamTwo,
+                teamOne, teamTwo,
                 game(games[2], 1, 24, teamOne, teamTwo, false),
                 teamOne, roster(accountsOne, 3), teamTwo, roster(accountsTwo, 3),
                 players,

@@ -12,6 +12,8 @@ public record PublicTournamentMatch(
         int roundNumber,
         Integer bracketPosition,
         String stageName,
+        /** upper, lower, grand_final or third_place; null for a single-elimination bracket or a group match. */
+        String bracketSection,
         String roundName,
         MatchStatus status,
         int bestOf,

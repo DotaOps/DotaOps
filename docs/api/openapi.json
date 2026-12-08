@@ -4871,6 +4871,9 @@
       },
       "PublicBracketRoundResponse" : {
         "properties" : {
+          "bracketSection" : {
+            "type" : "string"
+          },
           "matches" : {
             "items" : {
               "$ref" : "#/components/schemas/PublicTournamentMatchResponse"
@@ -5827,6 +5830,9 @@
           "bracketPosition" : {
             "format" : "int32",
             "type" : "integer"
+          },
+          "bracketSection" : {
+            "type" : "string"
           },
           "cancellationReason" : {
             "type" : "string"

@@ -98,6 +98,28 @@ $env:DOTAOPS_REPLAY_LEAGUES = "19719"   # optional; empty loads every event of t
 "Main event". OpenDota has no stage data, so the calendars are filled in by hand from the event's schedule
 (`stage_sources` records where each calendar came from).
 
+A playoff stage can name its format: `"bracket": "double_elimination"` or `"single_elimination"`. OpenDota has no
+bracket either, so `bracket.py` derives it from the results: a team's first series is in the upper bracket when its
+loser plays again in the stage, a series between an upper- and a lower-bracket team is the grand final, and a round is
+one more than the latest round either team played in that bracket. Each series gets `bracket_section` (`upper`,
+`lower`, `grand_final`, `third_place`, or `null` in a single-elimination bracket), a round number and name counted
+within its section ("Lower bracket quarterfinals"), and `sources`: per team, the series it came from as its `winner` or
+`loser`. The replay stores the section in `matches.bracket_section` (V54) and the sources as the locked slots'
+`source_type` and `source_match_id`, which the public bracket draws. A series without a decided winner (OpenDota missing
+a game) advances the team that plays on; the manifest lists such cases under `bracket_problems`. After changing the
+stages, derive the rounds again without calling OpenDota (this also joins split series, below):
+
+```powershell
+python -I tools/replay/manifest.py rounds --season 2026
+```
+
+OpenDota sometimes lists one series under two series ids, for example BLAST SLAM VIII's grand final as 1-2 and 0-1.
+The manifest joins two undecided series between the same teams with the same best-of when the second starts within six
+hours of the first's last game and their games together make one series (no game after a team reached the majority,
+and that majority reached). The joined series keeps the first key and lists the other under `merged_series`; on the
+next replay the dropped series is deleted and its games are imported again into the joined one. In 2026 this joins
+BLAST SLAM VIII's grand final (3-1) and two BLAST SLAM VII last-chance series (2-0 each).
+
 ## Verify
 
 Independent checks, each with exit code 0 when every value matches:

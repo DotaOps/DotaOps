@@ -28,7 +28,8 @@ class ReplayManifestTest {
                    "games": [{"match_id": 100, "game_number": 1, "start_time": "2026-08-13T03:03:26+00:00",
                               "duration": 1800, "radiant_team_id": 1, "dire_team_id": 2, "radiant_win": false}]},
                   {"key": "s11", "series_id": 11, "best_of": 3, "team_ids": [1, 2], "score": {"1": 1, "2": 0},
-                   "winner_team_id": 1, "draw": false, "games": []}
+                   "winner_team_id": 1, "draw": false, "bracket_section": "lower",
+                   "sources": {"1": {"type": "winner", "series": "s10"}}, "games": []}
                 ],
                 "rosters": {"1": [{"account_id": 5, "games": 3, "role": "starter"},
                                   {"account_id": 6, "games": 0, "role": "substitute"}]},
@@ -65,6 +66,20 @@ class ReplayManifestTest {
         assertThat(undecided.incomplete()).as("1-0 in a Bo3, even with a winner named").isTrue();
         assertThat(undecided.decidedWinnerTeamId()).isNull();
         assertThat(event.series().get(1).stage()).as("missing stage defaults").isEqualTo("Main event");
+        assertThat(decided.bracketSection()).as("no bracket outside a derived bracket stage").isNull();
+        assertThat(decided.sources()).isEmpty();
+        assertThat(undecided.bracketSection()).isEqualTo("lower");
+        assertThat(undecided.sources()).containsExactly(
+                java.util.Map.entry(1L, new ReplayManifest.Source("winner", "s10")));
+    }
+
+    @Test
+    void rejectsAnUnknownSlotSource() {
+        String manifest = MANIFEST.replace("\"type\": \"winner\"", "\"type\": \"seed\"");
+
+        assertThatThrownBy(() -> ReplayManifest.parse(manifest))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("seed");
     }
 
     @Test

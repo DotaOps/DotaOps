@@ -39,7 +39,7 @@ Organizers move a tournament through its lifecycle with `publish`, `start`, `fin
 | Standings, all groups | `GET /public/tournaments/{id}/standings` | `List<PublicGroupStandingResponse>` | `tournament-group-data.getPublicGroupsStandingsData` |
 | Standings, one group | `GET /public/tournament-groups/{groupId}/standings` | `List<GroupStandingResponse>` | — |
 | Schedule and results | `GET /public/tournaments/{id}/matches` | `List<PublicTournamentMatchResponse>` | `tournament-match-data.getPublicTournamentMatches` |
-| Bracket | `GET /public/tournaments/{id}/bracket?stageName` | `PublicBracketResponse` (rounds of matches with slots) | `tournament-bracket-data.getPublicTournamentBracket` |
+| Bracket | `GET /public/tournaments/{id}/bracket?stageName` | `PublicBracketResponse` (rounds of matches with slots; `bracketType` `double_elimination` with a round per `bracketSection` and round number, V54) | `tournament-bracket-data.getPublicTournamentBracket` |
 | Tournament metrics | `GET /public/tournaments/{id}/metrics` | `PublicTournamentMetricsResponse` | — (embedded in the detail) |
 | **One match (series)** | `GET /public/matches/{matchId}` | `PublicMatchDetailResponse`: `match` (the same shape as in the schedule), `tournament` (`id`, `slug`, `title`, `status`), `links` | — (#173 and #177 build on it) |
 | The games of a match | `GET /public/games?seriesId={matchId}` | `PublicGamesListResponse` | `public-games-data` |
