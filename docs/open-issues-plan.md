@@ -401,6 +401,18 @@ Done on 7 December; the contract is in [api/tournament-match-api.md](api/tournam
 3. Contract tests for the key endpoints, and a CI failure when the committed document and the running backend differ.
 4. Document the error format and the auth examples.
 
+Done on 8 December; how it works is in [api/README.md](api/README.md#openapi).
+
+- **Library:** springdoc-openapi 3.0.3, API only with no Swagger UI. It is the line built on Spring Boot 4.0.
+- **Document:** `docs/api/openapi.json`, OpenAPI 3.1, 164 operations.
+  - Each operation has one area tag: public, auth, me, player, organizer or admin. The plan's four areas gained `auth` and `player`, for the signed-in routes outside `/api/me`.
+  - Its access and roles are read from the real security rules.
+  - Shared error responses come with examples, and the routes deprecated in #154 are marked.
+- **`OpenApiDocumentTest`** runs in the unit job:
+  - it fails on drift, on an invalid document (operation ids, tags, path variables, `$ref`s, canonical and deprecated routes), or when the documented access differs from real requests (401 for anonymous callers, 403 for a player);
+  - CI uploads the generated document as an artifact.
+- **Lint:** done by that test, not by a separate linter, so no new CI tool.
+
 ### #161 (22) Analytics filters, URL and scope · M
 
 **Already there**

@@ -82,10 +82,10 @@ public class DeprecatedRouteFilter extends OncePerRequestFilter {
         chain.doFilter(request, response);
     }
 
-    record Match(DeprecatedRoute route, String successor) {
+    public record Match(DeprecatedRoute route, String successor) {
     }
 
-    Optional<Match> match(String method, PathContainer path) {
+    public Optional<Match> match(String method, PathContainer path) {
         for (Map.Entry<DeprecatedRoute, PathPattern> entry : patterns) {
             DeprecatedRoute route = entry.getKey();
             if (!route.method().matches(method)) {
