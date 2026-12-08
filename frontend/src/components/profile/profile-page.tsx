@@ -6,6 +6,8 @@ import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 
 import { useCurrentUserProfile, useRefreshCurrentUserProfile } from "@/components/current-user-profile-context";
+import { DiscordConnection } from "@/components/profile/discord-connection";
+import { TestNotification } from "@/components/profile/test-notification";
 import { PageHeader, Section } from "@/components/ui/ui";
 import {
   signOutCurrentUser,
@@ -386,6 +388,8 @@ function ProfileEditor({ initialProfile }: { initialProfile: CurrentUserProfile 
               {profile.opendotaProfileSyncedAt ? "Synced" : "Pending"}
             </span>
           </li>
+          <DiscordConnection onError={setError} onNotice={setNotice} />
+          {profile.role === "admin" ? <TestNotification onError={setError} onNotice={setNotice} /> : null}
         </ul>
       </Section>
 

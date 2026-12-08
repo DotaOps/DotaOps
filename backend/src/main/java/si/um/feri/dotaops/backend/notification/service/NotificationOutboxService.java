@@ -2,14 +2,22 @@ package si.um.feri.dotaops.backend.notification.service;
 
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
+import si.um.feri.dotaops.backend.config.properties.NotificationChannelProperties;
 import si.um.feri.dotaops.backend.notification.domain.NotificationChannel;
 import si.um.feri.dotaops.backend.notification.domain.NotificationType;
 import si.um.feri.dotaops.backend.notification.repository.CreateNotificationCommand;
+import si.um.feri.dotaops.backend.notification.repository.NotificationRecipientRepository;
+import si.um.feri.dotaops.backend.notification.repository.NotificationRecipientRepository.NotificationContact;
 import si.um.feri.dotaops.backend.tournament.domain.MatchTeamCaptain;
 import si.um.feri.dotaops.backend.tournament.domain.Tournament;
 import si.um.feri.dotaops.backend.tournament.domain.TournamentMatch;
@@ -19,9 +27,23 @@ import si.um.feri.dotaops.backend.tournament.domain.TournamentRegistration;
 public class NotificationOutboxService {
 
     private final NotificationOutboxWriter notificationOutboxWriter;
+    private final NotificationChannelProperties channels;
+    private final NotificationRecipientRepository recipients;
 
-    public NotificationOutboxService(NotificationOutboxWriter notificationOutboxWriter) {
+    @Autowired
+    public NotificationOutboxService(
+            NotificationOutboxWriter notificationOutboxWriter,
+            NotificationChannelProperties channels,
+            NotificationRecipientRepository recipients
+    ) {
         this.notificationOutboxWriter = notificationOutboxWriter;
+        this.channels = channels;
+        this.recipients = recipients;
+    }
+
+    /** In-app notifications only: the email and Discord channels are off. */
+    NotificationOutboxService(NotificationOutboxWriter notificationOutboxWriter) {
+        this(notificationOutboxWriter, NotificationChannelProperties.defaults(), null);
     }
 
     public void createTeamApplicationSubmittedNotification(
@@ -103,6 +125,23 @@ public class NotificationOutboxService {
                         match.id(), recipient.teamId(), match.scheduledAt())));
     }
 
+    /**
+     * A test notification for one profile on every channel that reaches it (#176): the way to check a channel's
+     * settings from the queue to the provider. Each call is a new event. Returns the channels a row was queued for.
+     */
+    @Transactional
+    public List<NotificationChannel> createTestNotification(UUID recipientProfileId) {
+        return enqueue(new CreateNotificationCommand(
+                recipientProfileId,
+                NotificationType.SYSTEM,
+                NotificationChannel.IN_APP,
+                "Testno obvestilo",
+                "To je testno obvestilo iz DotaOps. Če ga vidiš, ta kanal deluje.",
+                Map.of(),
+                now(),
+                "test_notification:" + UUID.randomUUID()));
+    }
+
     private void enqueueTeamApplicationReviewNotification(
             NotificationType type,
             String title,
@@ -136,9 +175,35 @@ public class NotificationOutboxService {
     /**
      * Writes the row in the caller's transaction (#156). A failure is not swallowed: the change it reports rolls back
      * with it, so no change commits without its notification.
+     *
+     * <p>The same event also goes out by email and as a Discord direct message (#176), each as its own row, when the
+     * channel is working and the recipient can be reached there: an auth user with an email, a linked Discord
+     * account. A channel that is off gets no row, so nothing waits in the queue to fail.
      */
-    private void enqueue(CreateNotificationCommand command) {
-        notificationOutboxWriter.enqueue(command);
+    private List<NotificationChannel> enqueue(CreateNotificationCommand command) {
+        List<NotificationChannel> queued = new ArrayList<>();
+        enqueue(command, queued);
+
+        boolean email = channels.email().ready();
+        boolean discord = channels.discord().deliveryReady();
+        if (!email && !discord) {
+            return queued;
+        }
+        NotificationContact contact = recipients.findContact(command.recipientProfileId());
+        if (email && contact.email() != null) {
+            enqueue(command.withChannel(NotificationChannel.EMAIL), queued);
+        }
+        if (discord && contact.discordUserId() != null) {
+            enqueue(command.withChannel(NotificationChannel.DISCORD), queued);
+        }
+        return queued;
+    }
+
+    /** {@code queued} gets the channel only when a row was written: the same event again writes none. */
+    private void enqueue(CreateNotificationCommand command, List<NotificationChannel> queued) {
+        if (notificationOutboxWriter.enqueue(command).isPresent()) {
+            queued.add(command.channel());
+        }
     }
 
     private Map<String, Object> payload(Object... keyValues) {

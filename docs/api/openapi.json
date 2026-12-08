@@ -549,6 +549,24 @@
         },
         "type" : "object"
       },
+      "ApiResponseDiscordLinkStartResponse" : {
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/DiscordLinkStartResponse"
+          },
+          "meta" : { }
+        },
+        "type" : "object"
+      },
+      "ApiResponseDiscordLinkStatusResponse" : {
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/DiscordLinkStatusResponse"
+          },
+          "meta" : { }
+        },
+        "type" : "object"
+      },
       "ApiResponseHeroAnalyticsResponse" : {
         "properties" : {
           "data" : {
@@ -1001,6 +1019,15 @@
         "properties" : {
           "data" : {
             "$ref" : "#/components/schemas/NotificationResponse"
+          },
+          "meta" : { }
+        },
+        "type" : "object"
+      },
+      "ApiResponseNotificationTestResponse" : {
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/NotificationTestResponse"
           },
           "meta" : { }
         },
@@ -1716,6 +1743,22 @@
         },
         "type" : "object"
       },
+      "CompleteDiscordLinkRequest" : {
+        "properties" : {
+          "code" : {
+            "maxLength" : 512,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "state" : {
+            "maxLength" : 512,
+            "minLength" : 0,
+            "type" : "string"
+          }
+        },
+        "required" : [ "code", "state" ],
+        "type" : "object"
+      },
       "ConfirmStorageUploadRequest" : {
         "properties" : {
           "bucket" : {
@@ -2186,6 +2229,32 @@
           },
           "teamId" : {
             "format" : "uuid",
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "DiscordLinkStartResponse" : {
+        "properties" : {
+          "authorizationUrl" : {
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "DiscordLinkStatusResponse" : {
+        "properties" : {
+          "available" : {
+            "type" : "boolean"
+          },
+          "displayName" : {
+            "type" : "string"
+          },
+          "linked" : {
+            "type" : "boolean"
+          },
+          "linkedAt" : {
+            "format" : "date-time",
             "type" : "string"
           }
         },
@@ -4386,6 +4455,10 @@
       },
       "NotificationOutboxProcessResponse" : {
         "properties" : {
+          "deferredCount" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
           "deliveredCount" : {
             "format" : "int32",
             "type" : "integer"
@@ -4436,6 +4509,18 @@
           "type" : {
             "enum" : [ "system", "team_application_submitted", "team_application_approved", "team_application_rejected", "match_scheduled" ],
             "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "NotificationTestResponse" : {
+        "properties" : {
+          "channels" : {
+            "items" : {
+              "enum" : [ "in_app", "email", "discord" ],
+              "type" : "string"
+            },
+            "type" : "array"
           }
         },
         "type" : "object"
@@ -10138,6 +10223,39 @@
         "x-dotaops-roles" : [ "admin" ]
       }
     },
+    "/api/admin/notifications/test" : {
+      "post" : {
+        "operationId" : "adminNotificationOutbox_sendTestNotification",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseNotificationTestResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "401" : {
+            "$ref" : "#/components/responses/Unauthorized"
+          },
+          "403" : {
+            "$ref" : "#/components/responses/Forbidden"
+          },
+          "409" : {
+            "$ref" : "#/components/responses/Conflict"
+          }
+        },
+        "security" : [ {
+          "supabaseBearer" : [ ]
+        }, {
+          "steamSessionCookie" : [ ]
+        } ],
+        "tags" : [ "admin" ],
+        "x-dotaops-roles" : [ "admin" ]
+      }
+    },
     "/api/analytics/compare/players" : {
       "get" : {
         "operationId" : "analyticsComparison_comparePlayers",
@@ -12192,6 +12310,146 @@
           },
           "403" : {
             "$ref" : "#/components/responses/Forbidden"
+          }
+        },
+        "security" : [ {
+          "supabaseBearer" : [ ]
+        }, {
+          "steamSessionCookie" : [ ]
+        } ],
+        "tags" : [ "me" ],
+        "x-dotaops-roles" : [ "visitor", "player", "organizer", "admin" ]
+      }
+    },
+    "/api/me/discord" : {
+      "delete" : {
+        "operationId" : "discordLink_unlinkDiscord",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseDiscordLinkStatusResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "401" : {
+            "$ref" : "#/components/responses/Unauthorized"
+          },
+          "403" : {
+            "$ref" : "#/components/responses/Forbidden"
+          },
+          "409" : {
+            "$ref" : "#/components/responses/Conflict"
+          }
+        },
+        "security" : [ {
+          "supabaseBearer" : [ ]
+        }, {
+          "steamSessionCookie" : [ ]
+        } ],
+        "tags" : [ "me" ],
+        "x-dotaops-roles" : [ "visitor", "player", "organizer", "admin" ]
+      },
+      "get" : {
+        "operationId" : "discordLink_discordLink",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseDiscordLinkStatusResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "401" : {
+            "$ref" : "#/components/responses/Unauthorized"
+          },
+          "403" : {
+            "$ref" : "#/components/responses/Forbidden"
+          }
+        },
+        "security" : [ {
+          "supabaseBearer" : [ ]
+        }, {
+          "steamSessionCookie" : [ ]
+        } ],
+        "tags" : [ "me" ],
+        "x-dotaops-roles" : [ "visitor", "player", "organizer", "admin" ]
+      }
+    },
+    "/api/me/discord/link" : {
+      "post" : {
+        "operationId" : "discordLink_startDiscordLink",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseDiscordLinkStartResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "401" : {
+            "$ref" : "#/components/responses/Unauthorized"
+          },
+          "403" : {
+            "$ref" : "#/components/responses/Forbidden"
+          },
+          "409" : {
+            "$ref" : "#/components/responses/Conflict"
+          }
+        },
+        "security" : [ {
+          "supabaseBearer" : [ ]
+        }, {
+          "steamSessionCookie" : [ ]
+        } ],
+        "tags" : [ "me" ],
+        "x-dotaops-roles" : [ "visitor", "player", "organizer", "admin" ]
+      }
+    },
+    "/api/me/discord/link/complete" : {
+      "post" : {
+        "operationId" : "discordLink_completeDiscordLink",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CompleteDiscordLinkRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseDiscordLinkStatusResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "$ref" : "#/components/responses/BadRequest"
+          },
+          "401" : {
+            "$ref" : "#/components/responses/Unauthorized"
+          },
+          "403" : {
+            "$ref" : "#/components/responses/Forbidden"
+          },
+          "409" : {
+            "$ref" : "#/components/responses/Conflict"
           }
         },
         "security" : [ {

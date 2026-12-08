@@ -52,6 +52,40 @@ export function notificationLink(notification: Pick<InboxNotification, "target" 
   }
 }
 
+/** The channels one event can be queued on. */
+export type NotificationChannelName = "in_app" | "email" | "discord";
+
+/** Admin only: queues a test notification for the caller. */
+export const TEST_NOTIFICATION_PATH = "/admin/notifications/test";
+
+const CHANNEL_PLACES: Record<NotificationChannelName, string> = {
+  discord: "as a Discord message",
+  email: "by email",
+  in_app: "in the app"
+};
+
+/**
+ * What an admin reads after asking for a test notification: where it was queued, and which of email and Discord was
+ * left out (the channel is off, or the admin has no address or no linked Discord account).
+ */
+export function testNotificationSummary(channels: readonly NotificationChannelName[]) {
+  if (channels.length === 0) {
+    return "No test notification was queued.";
+  }
+
+  const places = channels.map((channel) => CHANNEL_PLACES[channel]);
+  const queued = places.length === 1 ? places[0] : `${places.slice(0, -1).join(", ")} and ${places.at(-1)}`;
+  const missing = [
+    channels.includes("email") ? null : "Email",
+    channels.includes("discord") ? null : "Discord"
+  ].filter((name): name is string => name !== null);
+  const sent = channels.some((channel) => channel !== "in_app") ? " It is sent within a minute." : "";
+  const verb = missing.length === 1 ? "is" : "are";
+  const left = missing.length === 0 ? "" : ` ${missing.join(" and ")} ${verb} off or cannot reach your account.`;
+
+  return `Test notification queued ${queued}.${sent}${left}`;
+}
+
 /** The header badge: nothing at zero, and at most "99+". */
 export function unreadBadgeText(count: number | null) {
   if (!count || count <= 0) {

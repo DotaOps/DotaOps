@@ -1,6 +1,16 @@
 import { getApiAuthenticated, postApiAuthenticated } from "@/lib/api";
-import { inboxApiPath, UNREAD_COUNT_PATH } from "@/lib/notification-model";
-import { mapNotificationInbox, mapReadAt, mapUnreadCount } from "@/lib/notification-parse";
+import {
+  inboxApiPath,
+  TEST_NOTIFICATION_PATH,
+  UNREAD_COUNT_PATH,
+  type NotificationChannelName
+} from "@/lib/notification-model";
+import {
+  mapNotificationInbox,
+  mapReadAt,
+  mapTestNotificationChannels,
+  mapUnreadCount
+} from "@/lib/notification-parse";
 
 /**
  * The signed-in user's notification inbox (36. Implementiraj Notification Inbox in admin diagnostiko,
@@ -77,4 +87,12 @@ export async function markAllNotificationsRead(): Promise<number> {
 
 function dataOf(response: unknown) {
   return typeof response === "object" && response !== null && "data" in response ? response.data : response;
+}
+
+/**
+ * Admin only: queues a test notification for the caller on every channel that reaches them, and returns those
+ * channels. Email and Discord are sent by the backend's worker a little later.
+ */
+export async function sendTestNotification(): Promise<NotificationChannelName[]> {
+  return mapTestNotificationChannels(await postApiAuthenticated<unknown>(TEST_NOTIFICATION_PATH, {}));
 }

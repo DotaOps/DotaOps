@@ -17,4 +17,10 @@ public record CreateNotificationCommand(
         OffsetDateTime nextAttemptAt,
         String eventKey
 ) {
+
+    /** The same notification for another channel; the event key stays, since it is unique per channel. */
+    public CreateNotificationCommand withChannel(NotificationChannel otherChannel) {
+        return new CreateNotificationCommand(
+                recipientProfileId, type, otherChannel, title, message, payload, nextAttemptAt, eventKey);
+    }
 }

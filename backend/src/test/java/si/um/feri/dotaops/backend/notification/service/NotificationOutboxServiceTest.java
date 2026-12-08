@@ -1,14 +1,20 @@
 package si.um.feri.dotaops.backend.notification.service;
 
 import java.time.OffsetDateTime;
+import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 
+import si.um.feri.dotaops.backend.config.properties.NotificationChannelProperties;
 import si.um.feri.dotaops.backend.notification.domain.NotificationChannel;
+import si.um.feri.dotaops.backend.notification.domain.NotificationOutbox;
 import si.um.feri.dotaops.backend.notification.domain.NotificationType;
 import si.um.feri.dotaops.backend.notification.repository.CreateNotificationCommand;
+import si.um.feri.dotaops.backend.notification.repository.NotificationRecipientRepository;
+import si.um.feri.dotaops.backend.notification.repository.NotificationRecipientRepository.NotificationContact;
 import si.um.feri.dotaops.backend.tournament.domain.TournamentFormat;
 import si.um.feri.dotaops.backend.tournament.domain.TournamentRegistration;
 import si.um.feri.dotaops.backend.tournament.domain.TournamentRegistrationStatus;
@@ -18,9 +24,13 @@ import si.um.feri.dotaops.backend.tournament.domain.Tournament;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 class NotificationOutboxServiceTest {
 
@@ -63,11 +73,138 @@ class NotificationOutboxServiceTest {
     void enqueueFailurePropagates() {
         doThrow(new IllegalStateException("database unavailable"))
                 .when(notificationOutboxWriter)
-                .enqueue(org.mockito.ArgumentMatchers.any(CreateNotificationCommand.class));
+                .enqueue(any(CreateNotificationCommand.class));
 
         assertThatThrownBy(() -> service.createTeamApplicationApprovedNotification(registration()))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessage("database unavailable");
+    }
+
+    /** #176: one event, one row per channel that works and reaches the recipient. */
+    @Test
+    void anEventAlsoGoesOutByEmailAndDiscordWhenBothReachTheRecipient() {
+        NotificationRecipientRepository recipients = mock(NotificationRecipientRepository.class);
+        when(recipients.findContact(CAPTAIN_PROFILE_ID))
+                .thenReturn(new NotificationContact("captain@example.test", "123456789012345678"));
+
+        new NotificationOutboxService(notificationOutboxWriter, channels(true, true), recipients)
+                .createTeamApplicationApprovedNotification(registration());
+
+        ArgumentCaptor<CreateNotificationCommand> captor = ArgumentCaptor.forClass(CreateNotificationCommand.class);
+        verify(notificationOutboxWriter, times(3)).enqueue(captor.capture());
+        assertThat(captor.getAllValues()).extracting(CreateNotificationCommand::channel)
+                .containsExactly(NotificationChannel.IN_APP, NotificationChannel.EMAIL, NotificationChannel.DISCORD);
+        // The same event on every channel: the key is unique per recipient and channel, so a retry writes none twice.
+        assertThat(captor.getAllValues()).extracting(CreateNotificationCommand::eventKey).doesNotContainNull()
+                .containsOnly(captor.getAllValues().get(0).eventKey());
+        assertThat(captor.getAllValues()).extracting(CreateNotificationCommand::title)
+                .containsOnly("Ekipa odobrena");
+        // The address and the Discord id are looked up when the row is sent, never copied into its payload.
+        assertThat(captor.getAllValues()).allSatisfy(command ->
+                assertThat(command.payload().toString())
+                        .doesNotContain("captain@example.test")
+                        .doesNotContain("123456789012345678"));
+    }
+
+    @Test
+    void aRecipientWithoutAnAddressOrALinkedAccountGetsOnlyTheInAppRow() {
+        NotificationRecipientRepository recipients = mock(NotificationRecipientRepository.class);
+        when(recipients.findContact(CAPTAIN_PROFILE_ID)).thenReturn(NotificationContact.NONE);
+
+        new NotificationOutboxService(notificationOutboxWriter, channels(true, true), recipients)
+                .createTeamApplicationApprovedNotification(registration());
+
+        ArgumentCaptor<CreateNotificationCommand> captor = ArgumentCaptor.forClass(CreateNotificationCommand.class);
+        verify(notificationOutboxWriter).enqueue(captor.capture());
+        assertThat(captor.getValue().channel()).isEqualTo(NotificationChannel.IN_APP);
+    }
+
+    @Test
+    void aChannelThatIsOffGetsNoRowEvenWhenTheRecipientCouldBeReached() {
+        NotificationRecipientRepository recipients = mock(NotificationRecipientRepository.class);
+        when(recipients.findContact(CAPTAIN_PROFILE_ID))
+                .thenReturn(new NotificationContact("captain@example.test", "123456789012345678"));
+
+        new NotificationOutboxService(notificationOutboxWriter, channels(false, true), recipients)
+                .createTeamApplicationApprovedNotification(registration());
+
+        ArgumentCaptor<CreateNotificationCommand> captor = ArgumentCaptor.forClass(CreateNotificationCommand.class);
+        verify(notificationOutboxWriter, times(2)).enqueue(captor.capture());
+        assertThat(captor.getAllValues()).extracting(CreateNotificationCommand::channel)
+                .containsExactly(NotificationChannel.IN_APP, NotificationChannel.DISCORD);
+    }
+
+    @Test
+    void channelsThatAreOffDoNotLookTheRecipientUp() {
+        NotificationRecipientRepository recipients = mock(NotificationRecipientRepository.class);
+
+        new NotificationOutboxService(notificationOutboxWriter, channels(false, false), recipients)
+                .createTeamApplicationApprovedNotification(registration());
+
+        verify(recipients, never()).findContact(any());
+        verify(notificationOutboxWriter).enqueue(any(CreateNotificationCommand.class));
+    }
+
+    /** A channel that is switched on but has no key is not working, so it gets no row either. */
+    @Test
+    void aChannelSwitchedOnWithoutItsSecretGetsNoRow() {
+        NotificationRecipientRepository recipients = mock(NotificationRecipientRepository.class);
+        NotificationChannelProperties incomplete = new NotificationChannelProperties(
+                null,
+                new NotificationChannelProperties.Email(true, " ", "DotaOps <onboarding@resend.dev>", null, null, null),
+                new NotificationChannelProperties.Discord(true, null, null, null, null, null, null, null, null, null,
+                        null));
+
+        new NotificationOutboxService(notificationOutboxWriter, incomplete, recipients)
+                .createTeamApplicationApprovedNotification(registration());
+
+        verify(recipients, never()).findContact(any());
+        verify(notificationOutboxWriter).enqueue(any(CreateNotificationCommand.class));
+    }
+
+    /** #176: the test notification goes through the same fan-out and says which channels got a row. */
+    @Test
+    void aTestNotificationIsQueuedOnEveryChannelThatReachesTheRecipient() {
+        NotificationRecipientRepository recipients = mock(NotificationRecipientRepository.class);
+        when(recipients.findContact(CAPTAIN_PROFILE_ID))
+                .thenReturn(new NotificationContact(null, "123456789012345678"));
+        when(notificationOutboxWriter.enqueue(any(CreateNotificationCommand.class)))
+                .thenAnswer(invocation -> Optional.of(mock(NotificationOutbox.class)));
+        NotificationOutboxService withChannels =
+                new NotificationOutboxService(notificationOutboxWriter, channels(true, true), recipients);
+
+        List<NotificationChannel> first = withChannels.createTestNotification(CAPTAIN_PROFILE_ID);
+        withChannels.createTestNotification(CAPTAIN_PROFILE_ID);
+
+        // No email row: this recipient has no address.
+        assertThat(first).containsExactly(NotificationChannel.IN_APP, NotificationChannel.DISCORD);
+        ArgumentCaptor<CreateNotificationCommand> captor = ArgumentCaptor.forClass(CreateNotificationCommand.class);
+        verify(notificationOutboxWriter, times(4)).enqueue(captor.capture());
+        assertThat(captor.getAllValues()).allSatisfy(command -> {
+            assertThat(command.recipientProfileId()).isEqualTo(CAPTAIN_PROFILE_ID);
+            assertThat(command.type()).isEqualTo(NotificationType.SYSTEM);
+            assertThat(command.title()).isEqualTo("Testno obvestilo");
+        });
+        // Each call is its own event, so a second test is not swallowed as a duplicate of the first.
+        assertThat(captor.getAllValues().get(0).eventKey()).isEqualTo(captor.getAllValues().get(1).eventKey());
+        assertThat(captor.getAllValues().get(2).eventKey()).isNotEqualTo(captor.getAllValues().get(0).eventKey());
+    }
+
+    /** A row the database already has for this event (a retried request) is not reported as queued again. */
+    @Test
+    void aChannelWhoseRowAlreadyExistsIsNotReportedAsQueued() {
+        when(notificationOutboxWriter.enqueue(any(CreateNotificationCommand.class))).thenReturn(Optional.empty());
+
+        assertThat(service.createTestNotification(CAPTAIN_PROFILE_ID)).isEmpty();
+    }
+
+    private static NotificationChannelProperties channels(boolean email, boolean discord) {
+        return new NotificationChannelProperties(
+                null,
+                new NotificationChannelProperties.Email(
+                        email, "test-email-key", "DotaOps <onboarding@resend.dev>", null, null, null),
+                new NotificationChannelProperties.Discord(
+                        discord, "test-bot-token", null, null, null, null, null, null, null, null, null));
     }
 
     private static Tournament tournament() {
