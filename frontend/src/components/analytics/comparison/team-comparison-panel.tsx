@@ -275,7 +275,6 @@ export function TeamComparisonPanel({
   const effectiveRightId = remainingTeams.find((team) => team.teamId === rightId)?.teamId ?? remainingTeams[0]?.teamId ?? "";
   const filters = {
     from: appliedFilters.from,
-    heroId: appliedFilters.heroId,
     limit: 20,
     to: appliedFilters.to,
     tournamentId: analytics.tournamentId

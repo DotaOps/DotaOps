@@ -270,12 +270,11 @@ export function PlayerComparisonPanel({
   const searchFilters = useMemo(
     () => ({
       from: appliedFilters.from,
-      heroId: appliedFilters.heroId,
       limit: 10,
       to: appliedFilters.to,
       tournamentId: appliedFilters.tournamentId
     }),
-    [appliedFilters.from, appliedFilters.heroId, appliedFilters.to, appliedFilters.tournamentId]
+    [appliedFilters.from, appliedFilters.to, appliedFilters.tournamentId]
   );
   const samePlayerSelected = Boolean(playerA && playerB && playerA.profileId === playerB.profileId);
   const missingData = [playerA, playerB]

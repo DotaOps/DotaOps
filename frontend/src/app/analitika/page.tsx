@@ -54,7 +54,7 @@ function readerOf(params: SearchParams): SearchParamReader {
 async function loadInitialMe(params: SearchParamReader) {
   const url = parseAnalyticsUrl(params, false);
 
-  if (url.hasLocalTimes || playerTabFrom(url.rawTab, url.heroId) !== "me") {
+  if (url.hasLocalTimes || playerTabFrom(url.rawTab, url.selectedHeroId) !== "me") {
     return null;
   }
 

@@ -1,8 +1,11 @@
 import { getApi, getApiAuthenticated, postApiAuthenticated } from "@/lib/api";
 
+/**
+ * The data filters the analytics endpoints take. There is no hero filter: a hero is only a selection in the URL
+ * (`selectedHeroId`), never a filter on the data.
+ */
 export interface AnalyticsFilters {
   from?: string;
-  heroId?: string;
   limit?: number;
   profileId?: string;
   teamId?: string;
@@ -835,7 +838,6 @@ function setLimitParam(params: URLSearchParams, value?: number | null) {
 function queryString(
   filters?: AnalyticsFilters,
   options?: {
-    omitHeroId?: boolean;
     omitProfileId?: boolean;
     omitTournamentId?: boolean;
   }
@@ -850,10 +852,6 @@ function queryString(
 
   if (!options?.omitProfileId) {
     setStringParam(params, "profileId", filters?.profileId);
-  }
-
-  if (!options?.omitHeroId) {
-    setStringParam(params, "heroId", filters?.heroId);
   }
 
   setStringParam(params, "from", filters?.from);
@@ -1737,7 +1735,6 @@ export async function getMyHeroMastery(heroId: string, filters?: AnalyticsFilter
   return mapHeroMasteryResponse(
     await getApiAuthenticated<unknown>(
       `/me/analytics/heroes/${encodeURIComponent(cleanHeroId)}/mastery${queryString(filters, {
-        omitHeroId: true,
         omitProfileId: true
       })}`,
       undefined,
@@ -1791,9 +1788,8 @@ export async function compareAnalyticsTeams({ filters, teamAId, teamBId }: Compa
 
   setStringParam(params, "teamAId", teamAId);
   setStringParam(params, "teamBId", teamBId);
-  // Team Compare takes only the filters both teams share (tournament, hero, time); a profile filter is a 400.
+  // Team Compare takes only the filters both teams share (tournament, time); a profile filter is a 400.
   setStringParam(params, "tournamentId", filters?.tournamentId);
-  setStringParam(params, "heroId", filters?.heroId);
   setStringParam(params, "from", filters?.from);
   setStringParam(params, "to", filters?.to);
   setLimitParam(params, filters?.limit);
@@ -1811,7 +1807,6 @@ export async function compareAnalyticsPlayers({ filters, profileAId, profileBId 
   setStringParam(params, "tournamentId", filters?.tournamentId);
   setStringParam(params, "teamId", filters?.teamId);
   setStringParam(params, "profileId", filters?.profileId);
-  setStringParam(params, "heroId", filters?.heroId);
   setStringParam(params, "from", filters?.from);
   setStringParam(params, "to", filters?.to);
   setLimitParam(params, filters?.limit);
@@ -1829,7 +1824,6 @@ export async function lookupPlayerComparisonCandidates({ filters, q, query, sear
   setStringParam(params, searchParam, searchValue);
   setStringParam(params, "tournamentId", filters?.tournamentId);
   setStringParam(params, "teamId", filters?.teamId);
-  setStringParam(params, "heroId", filters?.heroId);
   setStringParam(params, "from", filters?.from);
   setStringParam(params, "to", filters?.to);
   setLimitParam(params, filters?.limit);
