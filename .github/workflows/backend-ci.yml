@@ -89,14 +89,18 @@ jobs:
       - name: Install PostgreSQL client
         run: sudo apt-get update && sudo apt-get install --yes postgresql-client
 
+      - name: Generate integration database credential
+        id: postgres-auth
+        run: |
+          credential="$(openssl rand -hex 32)"
+          echo "::add-mask::$credential"
+          printf 'value=%s\n' "$credential" >> "$GITHUB_OUTPUT"
+
       - name: Start PostgreSQL for integration tests
         id: postgres
+        env:
+          POSTGRES_PASSWORD: ${{ steps.postgres-auth.outputs.value }}
         run: |
-          export POSTGRES_PASSWORD
-          POSTGRES_PASSWORD="$(openssl rand -hex 32)"
-          echo "::add-mask::$POSTGRES_PASSWORD"
-          printf 'password=%s\n' "$POSTGRES_PASSWORD" >> "$GITHUB_OUTPUT"
-
           docker run --detach --rm --name dotaops-ci-postgres \
             --publish 127.0.0.1:5432:5432 \
             --env POSTGRES_DB=dotaops_ci \
@@ -110,7 +114,7 @@ jobs:
 
       - name: Bootstrap Supabase-compatible local auth and storage schemas
         env:
-          PGPASSWORD: ${{ steps.postgres.outputs.password }}
+          PGPASSWORD: ${{ steps.postgres-auth.outputs.value }}
         run: |
           psql \
             --host 127.0.0.1 \
@@ -206,7 +210,7 @@ jobs:
         env: &integration-env
           SUPABASE_DB_URL: jdbc:postgresql://127.0.0.1:5432/dotaops_ci
           SUPABASE_DB_USER: postgres
-          SUPABASE_DB_PASSWORD: ${{ steps.postgres.outputs.password }}
+          SUPABASE_DB_PASSWORD: ${{ steps.postgres-auth.outputs.value }}
           SUPABASE_JWT_SECRET: 01234567890123456789012345678901
           SUPABASE_JWT_ISSUER: https://ci.supabase.local/auth/v1
           SUPABASE_JWT_AUDIENCE: authenticated
