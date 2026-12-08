@@ -114,7 +114,7 @@ A Prometheus scrape job for it:
 
 ```yaml
 scrape_configs:
-  - job_name: dotaops-backend          # the alert rules expect this name
+  - job_name: dotaops-backend          # any name: the rules select application="dotaops-backend"
     scheme: https
     metrics_path: /actuator/prometheus
     scrape_interval: 1m
@@ -167,9 +167,11 @@ dashboard, then the logs (filter by `correlationId`, `job`, `importId` or `notif
 
 ### Backend down
 
-The scrape has failed for 5 minutes. Check the hosting platform: is the service running, did a deploy fail, did the
-free plan put it to sleep (the keep-alive job in [hosted-demo.md](hosted-demo.md) §4.5)? `GET /actuator/health/liveness`
-tells a broken process apart from one that is only not ready. A wrong or missing `DOTAOPS_METRICS_SCRAPE_TOKEN` also
+No series from the backend has arrived for 5 minutes, so the scrape is failing. The alert reads the backend's own
+`process_uptime_seconds` rather than `up`, whose job label depends on the scraper. Check the hosting platform: is the
+service running, did a deploy fail, did the free plan put it to sleep (the keep-alive job in
+[hosted-demo.md](hosted-demo.md) §4.5)? `GET /actuator/health/liveness` tells a broken process apart from one that is
+only not ready. A wrong or missing `DOTAOPS_METRICS_SCRAPE_TOKEN` also
 looks like this: the scrape gets 401.
 
 ### API errors
@@ -242,7 +244,8 @@ stack and the build; a new frontend deploy is the first suspect.
 before the failure, firing during it. It simulates an error spike (and checks that probes and one lone failure on an
 idle backend do not page), slow requests, a stuck import and a stuck notification, pool saturation and connection
 timeouts, both queues falling behind, import failures outnumbering successes, dead letters, a frontend error spike and
-a backend that stops answering. `backend-ci` runs `promtool check rules` and `promtool test rules` from the
+a backend that stops answering (and checks that two missed scrapes do not page and a scrape that never worked does).
+`backend-ci` runs `promtool check rules` and `promtool test rules` from the
 `prom/prometheus:v3.16.0` image before the Java steps, so a rule that no longer fires fails the build. To run them
 locally from `ops/observability/prometheus`:
 
@@ -267,7 +270,16 @@ The backend tests show that the metrics those rules read follow the same failure
    random characters). JSON logs start with the next deploy from `main`, because the `Dockerfile` sets
    `DOTAOPS_LOG_FORMAT=ecs`.
 2. **Metrics and alerts.** Any Prometheus-compatible service that can scrape an HTTPS address with a bearer token and
-   load Prometheus rule files will do, for example a free Grafana Cloud stack. Create the scrape job from section 4,
-   load `dotaops-rules.yml`, import `dotaops-backend.json` (choose the Prometheus data source when asked), and add a
-   contact point for the alerts, such as email.
+   load Prometheus rule files will do. The demo uses a free Grafana Cloud stack:
+   - **Scrape:** Connections, Add new connection, Metrics Endpoint. URL
+     `https://dotaops.onrender.com/actuator/prometheus`, authentication Bearer with the token (without the word
+     `Bearer`), interval 1 minute. Grafana names the job `integrations/metrics_endpoint/<id>-<name>`, whatever name
+     you give it; the rules and the dashboard select the `application` tag, so that does not matter. Check in Explore:
+     `count by (job) ({application="dotaops-backend"})` returns one row.
+   - **Rules:** Alerting, Alert rules, Import to Grafana-managed rules, Prometheus YAML file: `dotaops-rules.yml`, with
+     the stack's Prometheus data source for the queries and as the target of the recording rules. Leave the recording
+     rules running: the alerts read them. Imported rules are provisioned; to change one, edit the file and import it
+     again.
+   - **Dashboard:** Dashboards, New, Import: `dotaops-backend.json`, then pick the Prometheus data source at the top.
+   - **Contact point:** Alerting, Contact points: an email address on the default contact point, then Test.
 3. **Frontend (optional).** `NEXT_PUBLIC_APP_RELEASE` on Vercel names the build in frontend error reports.

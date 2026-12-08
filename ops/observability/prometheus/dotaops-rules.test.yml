@@ -244,21 +244,60 @@ tests:
               summary: "Browsers reported over 20 errors in 10 minutes."
               runbook: "docs/observability.md#frontend-errors"
 
+  # The last scrape answers at minute 5. The job name is the one Grafana Cloud's Metrics Endpoint gives, and there is no
+  # `up` series: the rule does not need one.
   - name: backend stops answering the scrape
     interval: 1m
     input_series:
-      - series: 'up{job="dotaops-backend", instance="dotaops-backend.onrender.com:443"}'
-        values: '1x5 0x15'
+      - series: 'process_uptime_seconds{application="dotaops-backend", instance="dotaops.onrender.com:443", job="integrations/metrics_endpoint/1-metrics-endpoint-dotaops-backend"}'
+        values: '60+60x5 _x15'
     alert_rule_test:
       - eval_time: 5m
         alertname: DotaOpsBackendDown
         exp_alerts: []
-      - eval_time: 15m
+      - eval_time: 9m
+        alertname: DotaOpsBackendDown
+        exp_alerts: []
+      - eval_time: 12m
         alertname: DotaOpsBackendDown
         exp_alerts:
           - exp_labels:
-              instance: dotaops-backend.onrender.com:443
-              job: dotaops-backend
+              application: dotaops-backend
+              severity: critical
+              slo: availability
+            exp_annotations:
+              summary: "The backend has not answered the metrics scrape for 5 minutes."
+              runbook: "docs/observability.md#backend-down"
+
+  # Two missed scrapes (minutes 6 and 7) are not an outage.
+  - name: a short scrape gap does not page
+    interval: 1m
+    input_series:
+      - series: 'process_uptime_seconds{application="dotaops-backend", instance="dotaops.onrender.com:443"}'
+        values: '60+60x5 _x2 480+60x12'
+    alert_rule_test:
+      - eval_time: 8m
+        alertname: DotaOpsBackendDown
+        exp_alerts: []
+      - eval_time: 12m
+        alertname: DotaOpsBackendDown
+        exp_alerts: []
+      - eval_time: 20m
+        alertname: DotaOpsBackendDown
+        exp_alerts: []
+
+  # A scrape that never worked (a wrong token from the start) pages too; another service's series do not count.
+  - name: a backend that never answered is down
+    interval: 1m
+    input_series:
+      - series: 'process_uptime_seconds{application="another-service"}'
+        values: '60+60x10'
+    alert_rule_test:
+      - eval_time: 6m
+        alertname: DotaOpsBackendDown
+        exp_alerts:
+          - exp_labels:
+              application: dotaops-backend
               severity: critical
               slo: availability
             exp_annotations:
