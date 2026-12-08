@@ -560,6 +560,8 @@ Vsaka vrstica ima dovoljen in zavrnjen primer; zadnji stolpec pove, kateri test 
 | Tekme: urnik, začetek, rezultat | ✗ | ✗ | ✗ | lastno | ✓ | `SecurityMatrixApiIntegrationTest`, `MatchActionConcurrencyIntegrationTest` |
 | Povezovanje iger s tekmo | ✗ | ✗ | ✗ | lastno | ✓ | `LinkedMatchImportIntegrationTest.onlyManagersOfTheTournamentCanLinkGames` |
 | Uvoz lastnih iger | ✗ | lastno | lastno | lastno | lastno | `OwnMatchImportIntegrationTest` |
+| Branje importa tekme in njegovih dogodkov (tuj import vrne 404, ne 403) | ✗ | zahtevatelj ali igralec v igri | zahtevatelj | upravljavec turnirja tekme | ✓ | `SecurityMatrixApiIntegrationTest`, `MatchImportRepositoryIntegrationTest.canRead…` |
+| Ponovni poskus importa | ✗ | ✗ | ✗ | lastno (tuj turnir vrne 404) | ✓ | `SecurityMatrixApiIntegrationTest`, `LinkedMatchImportIntegrationTest.managerCanRetryAFailedLinkedImport` |
 | Osebna analitika | ✗ | lastno | lastno | lastno | lastno | `PersonalAnalyticsIntegrationTest` |
 | Analitika ekipe in primerjava | ✗ | član ekipe | član ekipe | član ekipe | ✓ | `AnalyticsComparisonIntegrationTest`, `TeamAnalyticsIntegrationTest` |
 | Revizijski dnevnik, osvežitev analitike | ✗ | ✗ | ✗ | ✗ | ✓ | `SecurityMatrixApiIntegrationTest` |
@@ -577,9 +579,10 @@ Vsaka vrstica ima dovoljen in zavrnjen primer; zadnji stolpec pove, kateri test 
 | Obvestila, zunanji računi, vabila | ✗ | lastno | `SecurityMatrixDatabaseIntegrationTest.aPlayerReadsOnlyTheirOwnPrivateRows` |
 | Osnutki in zasebni turnirji | ✗ | organizator, admin, prijavljeni kapetan | `PublicTournamentLifecycleDatabaseIntegrationTest`, `RoleCapabilityPolicyIntegrationTest` |
 | Revizijski dnevnik | ✗ | admin | `DatabasePolicyIntegrationTest.onlyAdminCanReadAuditLogThroughAuthenticatedRole` |
+| Objekti v Storage (`storage.objects`): nalaganje, seznam, brisanje | ✗ | ✗ (tudi v lastni mapi avatarja) | `MigrationIntegrationTest.storageBucketsArePublicAndBrowsersCannotUploadListOrDeleteObjects` |
 | Viewi in materializirani viewi | ✗ | ✗ | `DatabasePolicyIntegrationTest.browserRolesHaveNoPrivilegesOnViews` |
 | Funkcije v `private` | le RLS helperji (§19) | le RLS helperji (§19) | `DatabasePolicyIntegrationTest.browserRolesExecuteOnlyTheDocumentedPolicyHelpers`, `browserRolesCannotCallPrivateFunctions` |
 | SECURITY DEFINER brez `search_path`, nova funkcija z EXECUTE za PUBLIC | ✗ | ✗ | `DatabasePolicyIntegrationTest` |
 
-Vsi testi tečejo v `backend-ci.yml` (korak »Run Postgres integration tests«) na sveže migrirani bazi Postgres 16 brez produkcijskih podatkov. Ponovno odprta neposredna mutacija, nov grant ali izgubljeno preverjanje lastništva podre CI. Da je ta CI obvezen pogoj za merge v `development` in `main`, je nastavitev zaščite vej na GitHubu.
+Vsi testi tečejo v `backend-ci.yml` (korak »Run Postgres integration tests«) na sveže migrirani bazi Postgres 16 brez produkcijskih podatkov. CI pred tem postavi minimalen Supabase Storage, zato storage del migracij in test zgornje vrstice o Storage tečeta tudi v CI. Korak za njim podre CI, če je bil kakšen test preskočen ali kakšen integracijski razred sploh ni tekel ([backend-reliability-tests.md](backend-reliability-tests.md)). Ponovno odprta neposredna mutacija, nov grant ali izgubljeno preverjanje lastništva podre CI. Da je ta CI obvezen pogoj za merge v `development` in `main`, je nastavitev zaščite vej na GitHubu.
 

@@ -7,7 +7,9 @@ import java.util.UUID;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+import org.flywaydb.core.Flyway;
 import org.flywaydb.core.api.MigrationVersion;
+import org.flywaydb.core.api.output.ValidateResult;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -19,6 +21,7 @@ import org.springframework.jdbc.datasource.init.ResourceDatabasePopulator;
 import org.springframework.test.context.ActiveProfiles;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 @SpringBootTest
 @ActiveProfiles("integration")
@@ -29,6 +32,9 @@ class MigrationIntegrationTest extends PostgresIntegrationTestSupport {
 
     @Autowired
     private ResourcePatternResolver resourcePatternResolver;
+
+    @Autowired
+    private Flyway flyway;
 
     @Test
     void flywayAppliesAllCurrentMigrations() throws IOException {
@@ -48,6 +54,21 @@ class MigrationIntegrationTest extends PostgresIntegrationTestSupport {
 
         assertThat(failedMigrations).isZero();
         assertThat(appliedVersions).containsExactlyElementsOf(expectedVersions);
+    }
+
+    /**
+     * 44. Razširi backend security, concurrency in recovery teste: the suite runs on the schema Flyway built from these
+     * files and nothing else. A migration edited after it was applied, a missing file or a pending one fails here.
+     */
+    @Test
+    void flywayHistoryMatchesTheMigrationFilesWithNothingPending() {
+        ValidateResult validation = flyway.validateWithResult();
+
+        assertThat(validation.invalidMigrations)
+                .as("applied migrations whose file changed or disappeared")
+                .isEmpty();
+        assertThat(validation.validationSuccessful).isTrue();
+        assertThat(flyway.info().pending()).as("migrations Flyway has not applied").isEmpty();
     }
 
     @Test
@@ -260,14 +281,17 @@ class MigrationIntegrationTest extends PostgresIntegrationTestSupport {
         assertThat(missingAuditTriggers).isEmpty();
     }
 
+    /**
+     * V15, V32 and V55 against Supabase Storage; CI bootstraps a minimal one in {@code .github/workflows/backend-ci.yml}.
+     * The buckets exist and are public, and no dotaops policy is left on {@code storage.objects}, so a browser session
+     * can neither upload, list nor delete objects, not even in its own avatar folder (#180; 44. Razširi backend
+     * security, concurrency in recovery teste). Only the backend writes, with signed URLs and the service key.
+     */
     @Test
-    void storageBucketsArePublicAndHaveNoClientPoliciesWhenStorageSchemaIsPresent() {
-        Boolean storageObjectsExist = jdbcTemplate.queryForObject(
-                "select to_regclass('storage.objects') is not null",
-                Boolean.class);
-        if (!Boolean.TRUE.equals(storageObjectsExist)) {
-            return;
-        }
+    void storageBucketsArePublicAndBrowsersCannotUploadListOrDeleteObjects() {
+        assertThat(jdbcTemplate.queryForObject("select to_regclass('storage.objects') is not null", Boolean.class))
+                .as("Supabase Storage tables; on a plain Postgres run the bootstrap from backend-ci.yml first")
+                .isTrue();
 
         List<String> missingBuckets = jdbcTemplate.queryForList(
                 """
@@ -298,6 +322,37 @@ class MigrationIntegrationTest extends PostgresIntegrationTestSupport {
 
         assertThat(missingBuckets).isEmpty();
         assertThat(dotaopsPolicies).isEmpty();
+
+        UUID authUserId = UUID.randomUUID();
+        UUID profileId = upsertProfile(authUserId, "player");
+        String ownAvatar = "profiles/" + profileId + "/avatar-" + UUID.randomUUID() + ".png";
+
+        assertThatThrownBy(() -> asAuthenticated(authUserId, () -> jdbcTemplate.update(
+                "insert into storage.objects (bucket_id, name, owner) values ('avatars', ?, ?)", ownAvatar, authUserId)))
+                .rootCause()
+                .as("a signed-in user uploading into their own avatar folder with their session")
+                .hasMessageContaining("violates row-level security policy");
+
+        inRolledBackTransaction(() -> {
+            jdbcTemplate.update(
+                    "insert into storage.objects (bucket_id, name, owner) values ('avatars', ?, ?)", ownAvatar, authUserId);
+            String countOwn = "select count(*) from storage.objects where bucket_id = 'avatars' and name = ?";
+
+            jdbcTemplate.execute("set local role authenticated");
+            jdbcTemplate.queryForObject("select set_config('request.jwt.claim.sub', ?, true)", String.class,
+                    authUserId.toString());
+            assertThat(jdbcTemplate.queryForObject(countOwn, Integer.class, ownAvatar)).as("listed by its owner").isZero();
+            assertThat(jdbcTemplate.update("delete from storage.objects where name = ?", ownAvatar))
+                    .as("deleted by its owner")
+                    .isZero();
+
+            jdbcTemplate.execute("set local role anon");
+            assertThat(jdbcTemplate.queryForObject(countOwn, Integer.class, ownAvatar)).as("listed by a visitor").isZero();
+
+            jdbcTemplate.execute("reset role");
+            assertThat(jdbcTemplate.queryForObject(countOwn, Integer.class, ownAvatar)).as("still stored").isOne();
+            return null;
+        });
     }
 
     @Test
