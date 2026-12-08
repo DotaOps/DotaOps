@@ -114,7 +114,7 @@ const ASCENDING_FIRST_SORT_KEYS = new Set(["name", "teamName", "mostPlayedPositi
 
 export const DEFAULT_STATS_SORT = "games";
 export const DEFAULT_STATS_DIRECTION: StatsSortDirection = "desc";
-export const DEFAULT_STATS_PAGE_SIZE = 50;
+export const DEFAULT_STATS_PAGE_SIZE = 200;
 /** The games endpoint's own default (docs/public-analytics-api.md §11); a game row is taller than a table row. */
 export const DEFAULT_GAMES_PAGE_SIZE = 25;
 /** The largest page every endpoint takes, games included. */
@@ -248,7 +248,7 @@ export function tabTakesPosition(tab: StatsTab) {
   return tab === "heroes" || tab === "players";
 }
 
-/** The page size a tab starts with: 50 table rows, 25 games. */
+/** The page size a tab starts with: 200 table rows, 25 games. */
 export function defaultStatsPageSize(tab: StatsTab) {
   return isStatsTableTab(tab) ? DEFAULT_STATS_PAGE_SIZE : DEFAULT_GAMES_PAGE_SIZE;
 }
@@ -422,7 +422,7 @@ export function withoutStatsFilters(state: StatsUrlState): StatsUrlState {
 /**
  * Another tab keeps the filters it takes and drops the others. The sort and the column view go back to the default,
  * because the tabs have different columns, and the page to the first. A page size the visitor chose carries over; the
- * default size becomes the new tab's default (50 table rows, 25 games).
+ * default size becomes the new tab's default (200 table rows, 25 games).
  */
 export function withStatsTab(state: StatsUrlState, tab: StatsTab): StatsUrlState {
   const table = isStatsTableTab(tab);
