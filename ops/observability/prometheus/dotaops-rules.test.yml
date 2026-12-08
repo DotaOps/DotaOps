@@ -3,7 +3,9 @@
 #
 #   promtool test rules dotaops-rules.test.yml
 #
-# or with Docker: docker run --rm -v "$PWD:/rules" -w /rules --entrypoint promtool prom/prometheus test rules dotaops-rules.test.yml
+# or with Docker, as backend-ci does:
+#
+#   docker run --rm -v "$PWD:/rules:ro" -w /rules --entrypoint promtool prom/prometheus:v3.16.0 test rules dotaops-rules.test.yml
 
 rule_files:
   - dotaops-rules.yml

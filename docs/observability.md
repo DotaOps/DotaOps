@@ -242,8 +242,15 @@ stack and the build; a new frontend deploy is the first suspect.
 before the failure, firing during it. It simulates an error spike (and checks that probes and one lone failure on an
 idle backend do not page), slow requests, a stuck import and a stuck notification, pool saturation and connection
 timeouts, both queues falling behind, import failures outnumbering successes, dead letters, a frontend error spike and
-a backend that stops answering. Run it from that folder with `promtool test rules dotaops-rules.test.yml`, or with
-Docker as the file's header shows.
+a backend that stops answering. `backend-ci` runs `promtool check rules` and `promtool test rules` from the
+`prom/prometheus:v3.16.0` image before the Java steps, so a rule that no longer fires fails the build. To run them
+locally from `ops/observability/prometheus`:
+
+```sh
+docker run --rm -v "$PWD:/rules:ro" -w /rules --entrypoint promtool prom/prometheus:v3.16.0 test rules dotaops-rules.test.yml
+```
+
+A rule broken on purpose (the stuck import and pool thresholds raised to 50) fails both of its tests.
 
 The backend tests show that the metrics those rules read follow the same failures:
 

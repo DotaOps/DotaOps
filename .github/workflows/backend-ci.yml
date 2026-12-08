@@ -33,6 +33,17 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # The alert rules (#184): promtool checks their syntax and runs their unit tests, which simulate a stuck job,
+      # pool saturation, an error spike and the other failures and expect each alert to fire (docs/observability.md §8).
+      - name: Test the Prometheus alert rules
+        working-directory: ops/observability/prometheus
+        run: |
+          promtool() {
+            docker run --rm -v "$PWD:/rules:ro" -w /rules --entrypoint promtool prom/prometheus:v3.16.0 "$@"
+          }
+          promtool check rules dotaops-rules.yml
+          promtool test rules dotaops-rules.test.yml
+
       - name: Set up JDK 21
         uses: actions/setup-java@v4
         with:
