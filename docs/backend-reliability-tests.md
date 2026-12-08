@@ -17,7 +17,7 @@ The job "Backend test, build and migration smoke" in `.github/workflows/backend-
    `service_role`), `auth.users` with `auth.uid()`, and a minimal Supabase Storage (`storage.buckets`,
    `storage.objects` with RLS on and Supabase's browser grants). With Storage present, the storage parts of V15, V32
    and V55 run in CI as they do on Supabase.
-3. **The whole integration suite** (`-Dtest=*IntegrationTest`, 47 classes). Flyway migrates the empty database at
+3. **The whole integration suite** (`-Dtest=*IntegrationTest`, 49 classes on 8 December). Flyway migrates the empty database at
    startup; `MigrationIntegrationTest` checks that the applied history equals the migration files in order, that
    Flyway validation finds no changed or missing file, and that nothing is pending.
 4. **Report check** (`.github/scripts/check_integration_reports.py`): fails when a test was skipped, or when an

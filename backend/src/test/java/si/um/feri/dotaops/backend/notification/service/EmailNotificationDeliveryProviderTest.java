@@ -4,6 +4,8 @@ import java.time.Duration;
 import java.time.OffsetDateTime;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -255,15 +257,20 @@ class EmailNotificationDeliveryProviderTest {
     @Test
     void aProviderThatDoesNotAnswerInTimeIsRetried() {
         recipientHasAddress();
+        CountDownLatch release = new CountDownLatch(1);
         resend.respond(request -> {
-            sleep(Duration.ofMillis(900));
+            holdUntil(release);
             return FakeHttpApi.json(200, "{\"id\":\"late\"}");
         });
 
-        NotificationDeliveryException failure = failureOf(provider(true, API_KEY));
+        try {
+            NotificationDeliveryException failure = failureOf(provider(true, API_KEY));
 
-        assertThat(failure.permanent()).isFalse();
-        assertThat(failure).hasMessage("The email provider could not be reached.");
+            assertThat(failure.permanent()).isFalse();
+            assertThat(failure).hasMessage("The email provider could not be reached.");
+        } finally {
+            release.countDown();
+        }
     }
 
     @Test
@@ -344,9 +351,10 @@ class EmailNotificationDeliveryProviderTest {
                 NOW);
     }
 
-    private static void sleep(Duration duration) {
+    /** Holds the fake provider's answer until the test lets it go, so the client's read timeout always comes first. */
+    private static void holdUntil(CountDownLatch release) {
         try {
-            Thread.sleep(duration.toMillis());
+            release.await(10, TimeUnit.SECONDS);
         } catch (InterruptedException exception) {
             Thread.currentThread().interrupt();
         }
