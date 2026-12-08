@@ -527,7 +527,10 @@ Done on 8 December. The tournament page links team names in the schedule, standi
 4. Loading, error, metadata and mobile states on the new page.
 5. Tests: extend the public Cypress specs, and add API tests that private fields never appear.
 
-### #171 (32) Tournament analytics · M
+### #171 (32) Tournament analytics · M · done
+
+Done on 8 December, public only (the organizer view already exists): `GET /api/public/tournaments/{id}/analytics` (`docs/public-analytics-api.md` section 22) returns series by status, coverage (played, imported, parsed, with a draft, pending, failed and not imported games, and a `partial` flag), the sample's durations with the shortest and longest game, kills and side balance, team records (series and game W–L from every played game, durations from the imported ones), hero meta (picks, wins, bans, pick, ban and contest rates; bans only over games with a draft) and a split per stage and group. Filters for stage or group, team, time and hero; the options come from the whole tournament. The visibility rule is the public tournament list's. Five statements whatever the filters (budget 6 with the rate limit). The tournament page has an Analytics tab with the filters, the coverage note and the tables. `PublicTournamentAnalyticsIntegrationTest` covers the whole tournament (other tournaments and standalone games left out), the filters, a private tournament (404) and an empty one; `public-tournament-analytics.test.ts` covers the query, the stage select, the texts and the parser; `public-tournament-analytics.cy.ts` covers the coverage note, a team filter, a backwards range and a phone's width.
+
 
 **Already there:** `GET /api/public/analytics/tournaments/{id}`, which the tournament page uses, and a `tournamentId` filter on `/stats`.
 

@@ -6,6 +6,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { useCurrentUserProfile } from "@/components/current-user-profile-context";
 import { usePublicSeriesGames } from "@/components/tournaments/series-game-links";
+import { TournamentAnalyticsView } from "@/components/tournaments/tournament-analytics";
 import { TournamentNotFound } from "@/components/tournaments/tournament-not-found";
 import {
   TournamentRegistration,
@@ -41,7 +42,7 @@ import { classNames, formatDateTime } from "@/lib/utils";
 
 import "./tournaments.css";
 
-type DetailTab = "matches" | "standings" | "bracket" | "teams";
+type DetailTab = "matches" | "standings" | "bracket" | "teams" | "analytics";
 
 const PLACEHOLDER_DESCRIPTION = "No tournament description available.";
 
@@ -141,7 +142,8 @@ export function TournamentDetail({
     { count: matches.length, id: "matches" as const, label: "Matches" },
     { count: groups.groups.length, id: "standings" as const, label: "Standings" },
     { count: bracket?.matches.length ?? 0, id: "bracket" as const, label: "Bracket" },
-    { count: teams.length, id: "teams" as const, label: "Teams" }
+    { count: teams.length, id: "teams" as const, label: "Teams" },
+    { count: matches.length, id: "analytics" as const, label: "Analytics" }
   ].filter((tab) => tab.count > 0);
   const defaultTab = tabs.find((tab) => tab.id === (phase === "live" ? "bracket" : "matches"))?.id ?? tabs[0]?.id ?? null;
   const activeTab = chosenTab && tabs.some((tab) => tab.id === chosenTab) ? chosenTab : defaultTab;
@@ -215,6 +217,7 @@ export function TournamentDetail({
             {activeTab === "standings" ? <StandingsView groups={groups.groups} standings={groups.standings} teamSlugs={teamSlugs} /> : null}
             {activeTab === "bracket" && bracket ? <BracketView bracket={bracket} /> : null}
             {activeTab === "teams" ? <TeamsView teams={teams} /> : null}
+            {activeTab === "analytics" ? <TournamentAnalyticsView tournamentId={tournament.id} /> : null}
           </div>
         </section>
       ) : (

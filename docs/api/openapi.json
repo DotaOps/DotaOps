@@ -1240,6 +1240,15 @@
         },
         "type" : "object"
       },
+      "ApiResponsePublicTournamentAnalytics" : {
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/PublicTournamentAnalytics"
+          },
+          "meta" : { }
+        },
+        "type" : "object"
+      },
       "ApiResponsePublicTournamentMetricsResponse" : {
         "properties" : {
           "data" : {
@@ -5808,6 +5817,50 @@
         },
         "type" : "object"
       },
+      "PublicTournamentAnalytics" : {
+        "properties" : {
+          "coverage" : {
+            "$ref" : "#/components/schemas/TournamentAnalyticsCoverage"
+          },
+          "filters" : {
+            "$ref" : "#/components/schemas/TournamentAnalyticsFilters"
+          },
+          "heroes" : {
+            "items" : {
+              "$ref" : "#/components/schemas/TournamentAnalyticsHero"
+            },
+            "type" : "array"
+          },
+          "options" : {
+            "$ref" : "#/components/schemas/TournamentAnalyticsOptions"
+          },
+          "overview" : {
+            "$ref" : "#/components/schemas/TournamentAnalyticsOverview"
+          },
+          "series" : {
+            "$ref" : "#/components/schemas/TournamentAnalyticsSeriesCounts"
+          },
+          "sides" : {
+            "$ref" : "#/components/schemas/TournamentAnalyticsSides"
+          },
+          "stages" : {
+            "items" : {
+              "$ref" : "#/components/schemas/TournamentAnalyticsStage"
+            },
+            "type" : "array"
+          },
+          "teams" : {
+            "items" : {
+              "$ref" : "#/components/schemas/TournamentAnalyticsTeam"
+            },
+            "type" : "array"
+          },
+          "tournament" : {
+            "$ref" : "#/components/schemas/TournamentAnalyticsTournament"
+          }
+        },
+        "type" : "object"
+      },
       "PublicTournamentEntry" : {
         "properties" : {
           "id" : {
@@ -7584,6 +7637,353 @@
           },
           "startsAt" : {
             "format" : "date-time",
+            "type" : "string"
+          },
+          "status" : {
+            "type" : "string"
+          },
+          "title" : {
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "TournamentAnalyticsCoverage" : {
+        "properties" : {
+          "gamesFailed" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "gamesImported" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "gamesNotImported" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "gamesParsed" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "gamesPending" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "gamesPlayed" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "gamesWithDraft" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "importedPercent" : {
+            "type" : "number"
+          },
+          "partial" : {
+            "type" : "boolean"
+          }
+        },
+        "type" : "object"
+      },
+      "TournamentAnalyticsFilters" : {
+        "properties" : {
+          "from" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "groupId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "heroId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "stage" : {
+            "type" : "string"
+          },
+          "teamId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "to" : {
+            "format" : "date-time",
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "TournamentAnalyticsGameRef" : {
+        "properties" : {
+          "direTeam" : {
+            "$ref" : "#/components/schemas/TeamRef"
+          },
+          "dotaMatchId" : {
+            "type" : "string"
+          },
+          "durationSeconds" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "matchId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "radiantTeam" : {
+            "$ref" : "#/components/schemas/TeamRef"
+          },
+          "winnerSide" : {
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "TournamentAnalyticsGroup" : {
+        "properties" : {
+          "id" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "stage" : {
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "TournamentAnalyticsHero" : {
+        "properties" : {
+          "banRate" : {
+            "type" : "number"
+          },
+          "bans" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "contestRate" : {
+            "type" : "number"
+          },
+          "hero" : {
+            "$ref" : "#/components/schemas/HeroRef"
+          },
+          "losses" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "pickRate" : {
+            "type" : "number"
+          },
+          "picks" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "winRate" : {
+            "type" : "number"
+          },
+          "wins" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "type" : "object"
+      },
+      "TournamentAnalyticsOptions" : {
+        "properties" : {
+          "groups" : {
+            "items" : {
+              "$ref" : "#/components/schemas/TournamentAnalyticsGroup"
+            },
+            "type" : "array"
+          },
+          "heroes" : {
+            "items" : {
+              "$ref" : "#/components/schemas/HeroRef"
+            },
+            "type" : "array"
+          },
+          "stages" : {
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          },
+          "teams" : {
+            "items" : {
+              "$ref" : "#/components/schemas/TeamRef"
+            },
+            "type" : "array"
+          }
+        },
+        "type" : "object"
+      },
+      "TournamentAnalyticsOverview" : {
+        "properties" : {
+          "avgDurationSeconds" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "avgKillsPerGame" : {
+            "type" : "number"
+          },
+          "games" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "longest" : {
+            "$ref" : "#/components/schemas/TournamentAnalyticsGameRef"
+          },
+          "shortest" : {
+            "$ref" : "#/components/schemas/TournamentAnalyticsGameRef"
+          },
+          "totalKills" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "type" : "object"
+      },
+      "TournamentAnalyticsSeriesCounts" : {
+        "properties" : {
+          "cancelled" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "finished" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "live" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "scheduled" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "total" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "type" : "object"
+      },
+      "TournamentAnalyticsSides" : {
+        "properties" : {
+          "direWins" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "games" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "radiantWinRate" : {
+            "type" : "number"
+          },
+          "radiantWins" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "type" : "object"
+      },
+      "TournamentAnalyticsStage" : {
+        "properties" : {
+          "avgDurationSeconds" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "direWins" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "gamesImported" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "gamesPlayed" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "groupId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "groupName" : {
+            "type" : "string"
+          },
+          "radiantWins" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "series" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "seriesFinished" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "stage" : {
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "TournamentAnalyticsTeam" : {
+        "properties" : {
+          "avgDurationSeconds" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "games" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "importedGames" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "losses" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "series" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "seriesLosses" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "seriesWins" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "team" : {
+            "$ref" : "#/components/schemas/TeamRef"
+          },
+          "winRate" : {
+            "type" : "number"
+          },
+          "wins" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "type" : "object"
+      },
+      "TournamentAnalyticsTournament" : {
+        "properties" : {
+          "id" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "slug" : {
             "type" : "string"
           },
           "status" : {
@@ -15107,6 +15507,89 @@
               "*/*" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/ApiResponsePublicTournamentOverviewResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "$ref" : "#/components/responses/BadRequest"
+          },
+          "404" : {
+            "$ref" : "#/components/responses/NotFound"
+          },
+          "429" : {
+            "$ref" : "#/components/responses/TooManyRequests"
+          }
+        },
+        "tags" : [ "public" ]
+      }
+    },
+    "/api/public/tournaments/{tournamentId}/analytics" : {
+      "get" : {
+        "operationId" : "publicTournamentAnalytics_analytics",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "tournamentId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "stage",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "groupId",
+          "required" : false,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "teamId",
+          "required" : false,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "heroId",
+          "required" : false,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "from",
+          "required" : false,
+          "schema" : {
+            "format" : "date-time",
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "to",
+          "required" : false,
+          "schema" : {
+            "format" : "date-time",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponsePublicTournamentAnalytics"
                 }
               }
             },

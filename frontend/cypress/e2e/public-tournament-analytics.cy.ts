@@ -1,0 +1,158 @@
+/// <reference types="cypress" />
+
+/**
+ * The Analytics tab of a public tournament as a guest (32. Implementiraj Tournament Analytics V1): the coverage note
+ * matches the API, a team filter narrows the answer, and the tab stays inside a phone's width.
+ *
+ * The tournament and team are found through the public API, never hardcoded. Pass the API base as
+ * `--env API_URL=<backend>/api` (default: the README's http://localhost:8080/api).
+ */
+
+const DEFAULT_API_URL = "http://localhost:8080/api";
+/** The Next.js dev server compiles a route on its first visit. */
+const FIRST_LOAD = 120_000;
+const LOAD = 30_000;
+
+interface Coverage {
+  gamesImported: number;
+  gamesPlayed: number;
+}
+
+interface Pick {
+  coverage: Coverage;
+  team: { id: string; name: string } | null;
+  tournamentId: string;
+  tournamentSlug: string;
+}
+
+function apiUrl(): Cypress.Chainable<string> {
+  return cy.env(["API_URL"]).then((env) => String(env.API_URL || DEFAULT_API_URL).replace(/\/+$/, ""));
+}
+
+function summary(coverage: Coverage) {
+  if (coverage.gamesPlayed === 0) {
+    return "No games played in this scope yet.";
+  }
+  return `${coverage.gamesImported} of ${coverage.gamesPlayed} played ${coverage.gamesPlayed === 1 ? "game" : "games"} imported`;
+}
+
+/** The first public tournament with matches and an imported game, else the first one with matches. */
+function pickTournament(): Cypress.Chainable<Pick> {
+  return apiUrl().then((api) =>
+    cy.request(`${api}/public/tournaments?size=100`).then((list) => {
+      const items: Array<{ slug: string }> = list.body.data.items;
+      let fallback: Pick | null = null;
+      const find = (index: number): Cypress.Chainable<Pick> | Pick => {
+        if (index >= items.length) {
+          if (fallback) {
+            return fallback;
+          }
+          throw new Error("No public tournament has matches; seed the demo data first.");
+        }
+
+        return cy.request(`${api}/public/tournaments/${items[index].slug}`).then((detail) => {
+          const data = detail.body.data;
+          if (!(data.matches ?? []).length) {
+            return find(index + 1);
+          }
+
+          return cy.request(`${api}/public/tournaments/${data.id}/analytics`).then((analytics) => {
+            const body = analytics.body.data;
+            const team = (body.options.teams as Array<{ id: string | null; name: string | null }>).find(
+              (entry) => entry.id && entry.name
+            );
+            const pick: Pick = {
+              coverage: body.coverage,
+              team: team ? { id: team.id as string, name: team.name as string } : null,
+              tournamentId: data.id,
+              tournamentSlug: data.slug
+            };
+            if (body.coverage.gamesImported > 0) {
+              return pick;
+            }
+            fallback ??= pick;
+            return find(index + 1);
+          });
+        });
+      };
+
+      return find(0);
+    })
+  );
+}
+
+/**
+ * The tab, once React has hydrated it: the server-rendered tab is visible before that and a click then does nothing.
+ * React keeps the props of a hydrated element under a `__reactProps$…` key.
+ */
+function hydratedTab(label: string) {
+  return cy
+    .contains('[role="tab"]', new RegExp(`^${label}$`), { timeout: FIRST_LOAD })
+    .should(($tab) => {
+      expect(Object.keys($tab[0]).some((key) => key.startsWith("__reactProps$")), "hydrated").to.eq(true);
+    });
+}
+
+function openAnalyticsTab(pick: Pick) {
+  cy.visit(`/turnirji/${pick.tournamentSlug}`, { timeout: FIRST_LOAD });
+  hydratedTab("Analytics").click();
+  cy.get('[role="tab"][aria-selected="true"]').should("have.text", "Analytics");
+}
+
+describe("tournament analytics tab (guest)", () => {
+  beforeEach(() => {
+    cy.clearCookies();
+    cy.clearLocalStorage();
+  });
+
+  it("shows the coverage of the whole tournament and narrows to a team", () => {
+    pickTournament().then((pick) => {
+      cy.intercept("GET", `**/public/tournaments/${pick.tournamentId}/analytics*`).as("analytics");
+      openAnalyticsTab(pick);
+      cy.wait("@analytics", { timeout: LOAD }).its("request.url").should("not.include", "teamId=");
+
+      cy.get(".td-an-coverage", { timeout: LOAD }).should("contain.text", summary(pick.coverage));
+      if (pick.coverage.gamesImported > 0) {
+        cy.contains("h3", "Teams").should("be.visible");
+        cy.contains("h3", "Hero meta").should("be.visible");
+      }
+
+      if (!pick.team) {
+        cy.log("The tournament lists no team to filter by.");
+        return;
+      }
+
+      const team = pick.team;
+      cy.contains(".ui-field", "Team").find("select").select(team.id);
+      cy.wait("@analytics").its("request.url").should("include", `teamId=${team.id}`);
+      cy.get(".td-an[aria-busy='false']", { timeout: LOAD }).should("exist");
+      cy.contains("button", "Clear filters").should("be.visible");
+      cy.contains("section[aria-labelledby='td-an-teams'] tbody tr", team.name).should("exist");
+
+      cy.contains("button", "Clear filters").click();
+      cy.contains(".ui-field", "Team").find("select").should("have.value", "");
+    });
+  });
+
+  it("says so when the date range is backwards", () => {
+    pickTournament().then((pick) => {
+      openAnalyticsTab(pick);
+      cy.get(".td-an-coverage", { timeout: LOAD }).should("be.visible");
+      cy.contains(".ui-field", "From").find("input").type("2026-12-31");
+      cy.contains(".ui-field", "To").find("input").type("2026-01-01");
+      cy.contains("The start date is after the end date.").should("be.visible");
+    });
+  });
+
+  it("keeps the Analytics tab inside a phone's width", () => {
+    cy.viewport(375, 812);
+    pickTournament().then((pick) => {
+      openAnalyticsTab(pick);
+      cy.get(".td-an-coverage", { timeout: LOAD }).should("be.visible");
+      cy.document().should((doc) => {
+        const { clientWidth, scrollWidth } = doc.documentElement;
+        expect(scrollWidth, `scrollWidth <= clientWidth (${clientWidth})`).to.be.at.most(clientWidth);
+      });
+    });
+  });
+});

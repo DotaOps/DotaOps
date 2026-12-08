@@ -41,6 +41,7 @@ Organizers move a tournament through its lifecycle with `publish`, `start`, `fin
 | Schedule and results | `GET /public/tournaments/{id}/matches` | `List<PublicTournamentMatchResponse>` | � (the page uses the copy embedded in the detail, #168) |
 | Bracket | `GET /public/tournaments/{id}/bracket?stageName` | `PublicBracketResponse` (rounds of matches with slots; `bracketType` `double_elimination` with a round per `bracketSection` and round number, V54) | `tournament-bracket-data.getPublicTournamentBracket` |
 | Tournament metrics | `GET /public/tournaments/{id}/metrics` | `PublicTournamentMetricsResponse` | — (embedded in the detail) |
+| Tournament analytics | `GET /public/tournaments/{id}/analytics?stage&groupId&teamId&heroId&from&to` | `PublicTournamentAnalytics`: series, coverage, overview, sides, team records, hero meta and stage splits (`docs/public-analytics-api.md` section 22) | `public-tournament-analytics-data.getTournamentAnalytics` (the Analytics tab of `/turnirji/[slug]`) |
 | **One match (series)** | `GET /public/matches/{matchId}` | `PublicMatchDetailResponse`: `match` (the same shape as in the schedule), `tournament` (`id`, `slug`, `title`, `status`), `links` | — (#173 and #177 build on it) |
 | The games of a match | `GET /public/games?seriesId={matchId}` | `PublicGamesListResponse` | `public-games-data` |
 | One game | `GET /public/games/{dotaMatchId}` | `PublicGameDetail` | `public-game-data` (`/stats/matches/[dotaMatchId]`) |

@@ -689,3 +689,138 @@ a.td-bteam:focus-visible {
     height: 32px;
   }
 }
+
+/* Analytics tab (32. Implementiraj Tournament Analytics V1) */
+.td-an {
+  display: grid;
+  gap: 20px;
+  min-width: 0;
+}
+
+.td-an-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px 16px;
+}
+
+.td-an-filters .ui-field {
+  flex: 1 1 160px;
+  max-width: 240px;
+  min-width: 0;
+}
+
+.td-an-clear {
+  margin-bottom: 2px;
+}
+
+.td-an-body {
+  display: grid;
+  gap: 24px;
+  min-width: 0;
+  transition: opacity 0.15s ease;
+}
+
+.td-an-body.is-busy {
+  opacity: 0.6;
+}
+
+.td-an-coverage {
+  margin: 0;
+  padding: 12px 16px;
+  border: 1px solid var(--ops-line-soft);
+  border-radius: 3px;
+  background: var(--ops-surface-low);
+  color: var(--ops-muted);
+  line-height: 1.5;
+}
+
+.td-an-coverage strong {
+  color: var(--ops-text);
+}
+
+.td-an-coverage.is-partial {
+  border-left: 3px solid var(--ops-secondary);
+}
+
+.td-an-tiles {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 20px;
+}
+
+.td-an-tile {
+  min-width: 0;
+  align-content: start;
+}
+
+.td-an-tile-detail {
+  font-size: 0.8125rem;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.td-an-entity {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.td-an-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.td-an-more {
+  justify-self: start;
+}
+
+.td-an-error {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.td-an-loading {
+  display: grid;
+  gap: 16px;
+}
+
+.td-an-bone { height: 48px; }
+.td-an-bone-tall { height: 240px; }
+
+@media (max-width: 1100px) {
+  .td-an-tiles {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 860px) {
+  .td-an-hide-sm {
+    display: none;
+  }
+
+  .td-an-tiles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .td-an-filters .ui-field {
+    flex-basis: calc(50% - 8px);
+    max-width: none;
+  }
+}
+
+@media (max-width: 480px) {
+  .td-an-hide-xs {
+    display: none;
+  }
+
+  .td-an-tiles {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
