@@ -44,9 +44,19 @@ jobs:
         working-directory: backend
         run: chmod +x mvnw
 
+      # Includes OpenApiDocumentTest (#182): it generates the OpenAPI document, validates it, checks the documented
+      # access against real requests, and fails when docs/api/openapi.json differs from the backend.
       - name: Run backend tests
         working-directory: backend
         run: ./mvnw -B clean test -Dspring.profiles.active=test
+
+      - name: Upload the generated OpenAPI document
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: openapi
+          path: backend/target/openapi.json
+          if-no-files-found: ignore
 
       - name: Build backend package
         working-directory: backend
@@ -123,3 +133,13 @@ jobs:
           SUPABASE_JWT_AUDIENCE: authenticated
           SPRING_FLYWAY_ENABLED: "true"
         run: ./mvnw -B "-Dtest=*IntegrationTest" test -Dspring.profiles.active=integration
+
+      - name: Upload the query budget and load reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: query-budget
+          path: |
+            backend/target/query-budget-report.json
+            backend/target/query-budget-load.json
+          if-no-files-found: ignore

@@ -22,12 +22,12 @@ import { useTournamentLiveRefresh } from "@/hooks/use-tournament-live-refresh";
 import type { TournamentRegistrationContext } from "@/lib/tournament-registration-context";
 import type { TournamentAnalyticsMetric } from "@/lib/analytics-data";
 import {
-  getPublicGroupsStandingsData,
+  getPublicTournamentStandings,
   type PublicGroupsStandingsData
 } from "@/lib/tournament-group-data";
 import { getPublicTournamentBracket, type TournamentBracket } from "@/lib/tournament-bracket-data";
-import { getPublicTournamentMatches, type TournamentMatch } from "@/lib/tournament-match-data";
-import { getPublicTournamentBySlug } from "@/lib/tournament-data";
+import type { TournamentMatch } from "@/lib/tournament-match-data";
+import { getPublicTournamentPageBySlug } from "@/lib/tournament-data";
 import { publicGamesQuery } from "@/lib/public-games-data";
 import {
   formatTournamentFormat,
@@ -89,25 +89,29 @@ export function TournamentDetail({
   const tournamentId = tournament.id;
 
   const refresh = useCallback(async () => {
-    const currentTournament = await getPublicTournamentBySlug(initialTournament.slug);
+    // One detail request carries the tournament, its groups and its schedule (#168).
+    const page = await getPublicTournamentPageBySlug(initialTournament.slug);
+    const currentTournament = page?.tournament ?? null;
     setLatestTournament({ baseline: initialTournament, value: currentTournament });
-    if (!currentTournament || (currentTournament.status === "finished" && isClosed)) {
+    if (!page || (page.tournament.status === "finished" && isClosed)) {
       return;
     }
 
     setLastRefreshAt(Date.now());
     setGamesRefresh((current) => current + 1);
-    const [groupsResult, bracketResult, matchesResult] = await Promise.allSettled([
-      getPublicGroupsStandingsData(tournamentId),
+    setMatches(page.matches);
+    const [standingsResult, bracketResult] = await Promise.allSettled([
+      getPublicTournamentStandings(tournamentId),
       getPublicTournamentBracket(tournamentId),
-      getPublicTournamentMatches(tournamentId),
       shouldReloadRegistration ? reloadRegistration() : Promise.resolve()
     ]);
 
-    if (groupsResult.status === "fulfilled") setGroups(groupsResult.value);
+    setGroups((current) => ({
+      groups: page.groups,
+      standings: standingsResult.status === "fulfilled" ? standingsResult.value : current.standings
+    }));
     if (bracketResult.status === "fulfilled") setBracket(bracketResult.value);
-    if (matchesResult.status === "fulfilled") setMatches(matchesResult.value);
-    const failed = [groupsResult, bracketResult, matchesResult].find((result) => result.status === "rejected");
+    const failed = [standingsResult, bracketResult].find((result) => result.status === "rejected");
 
     if (failed?.status === "rejected") {
       throw failed.reason;

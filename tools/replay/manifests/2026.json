@@ -2185,7 +2185,9 @@
           ],
           "stage": "Playoffs",
           "round_number": 1,
-          "round_name": "Playoffs, day 1"
+          "round_name": "Upper bracket quarterfinals",
+          "bracket_section": "upper",
+          "sources": {}
         },
         {
           "key": "s1132161",
@@ -2236,7 +2238,9 @@
           ],
           "stage": "Playoffs",
           "round_number": 1,
-          "round_name": "Playoffs, day 1"
+          "round_name": "Upper bracket quarterfinals",
+          "bracket_section": "upper",
+          "sources": {}
         },
         {
           "key": "s1132178",
@@ -2278,7 +2282,9 @@
           ],
           "stage": "Playoffs",
           "round_number": 1,
-          "round_name": "Playoffs, day 1"
+          "round_name": "Upper bracket quarterfinals",
+          "bracket_section": "upper",
+          "sources": {}
         },
         {
           "key": "s1132197",
@@ -2329,7 +2335,9 @@
           ],
           "stage": "Playoffs",
           "round_number": 1,
-          "round_name": "Playoffs, day 1"
+          "round_name": "Upper bracket quarterfinals",
+          "bracket_section": "upper",
+          "sources": {}
         },
         {
           "key": "s1132343",
@@ -2379,8 +2387,19 @@
             }
           ],
           "stage": "Playoffs",
-          "round_number": 2,
-          "round_name": "Playoffs, day 2"
+          "round_number": 1,
+          "round_name": "Lower bracket round 1",
+          "bracket_section": "lower",
+          "sources": {
+            "8255888": {
+              "type": "loser",
+              "series": "s1132161"
+            },
+            "10150413": {
+              "type": "loser",
+              "series": "s1132142"
+            }
+          }
         },
         {
           "key": "s1132374",
@@ -2430,8 +2449,19 @@
             }
           ],
           "stage": "Playoffs",
-          "round_number": 2,
-          "round_name": "Playoffs, day 2"
+          "round_number": 1,
+          "round_name": "Lower bracket round 1",
+          "bracket_section": "lower",
+          "sources": {
+            "2163": {
+              "type": "loser",
+              "series": "s1132178"
+            },
+            "9247354": {
+              "type": "loser",
+              "series": "s1132197"
+            }
+          }
         },
         {
           "key": "s1132388",
@@ -2482,7 +2512,18 @@
           ],
           "stage": "Playoffs",
           "round_number": 2,
-          "round_name": "Playoffs, day 2"
+          "round_name": "Upper bracket semifinals",
+          "bracket_section": "upper",
+          "sources": {
+            "7119388": {
+              "type": "winner",
+              "series": "s1132142"
+            },
+            "9572001": {
+              "type": "winner",
+              "series": "s1132161"
+            }
+          }
         },
         {
           "key": "s1132426",
@@ -2533,7 +2574,18 @@
           ],
           "stage": "Playoffs",
           "round_number": 2,
-          "round_name": "Playoffs, day 2"
+          "round_name": "Upper bracket semifinals",
+          "bracket_section": "upper",
+          "sources": {
+            "9823272": {
+              "type": "winner",
+              "series": "s1132178"
+            },
+            "10136357": {
+              "type": "winner",
+              "series": "s1132197"
+            }
+          }
         },
         {
           "key": "s1132622",
@@ -2574,8 +2626,19 @@
             }
           ],
           "stage": "Playoffs",
-          "round_number": 3,
-          "round_name": "Playoffs, day 3"
+          "round_number": 2,
+          "round_name": "Lower bracket quarterfinals",
+          "bracket_section": "lower",
+          "sources": {
+            "2163": {
+              "type": "winner",
+              "series": "s1132374"
+            },
+            "7119388": {
+              "type": "loser",
+              "series": "s1132388"
+            }
+          }
         },
         {
           "key": "s1132647",
@@ -2625,8 +2688,19 @@
             }
           ],
           "stage": "Playoffs",
-          "round_number": 3,
-          "round_name": "Playoffs, day 3"
+          "round_number": 2,
+          "round_name": "Lower bracket quarterfinals",
+          "bracket_section": "lower",
+          "sources": {
+            "8255888": {
+              "type": "winner",
+              "series": "s1132343"
+            },
+            "10136357": {
+              "type": "loser",
+              "series": "s1132426"
+            }
+          }
         },
         {
           "key": "s1132678",
@@ -2677,7 +2751,18 @@
           ],
           "stage": "Playoffs",
           "round_number": 3,
-          "round_name": "Playoffs, day 3"
+          "round_name": "Upper bracket final",
+          "bracket_section": "upper",
+          "sources": {
+            "9572001": {
+              "type": "winner",
+              "series": "s1132388"
+            },
+            "9823272": {
+              "type": "winner",
+              "series": "s1132426"
+            }
+          }
         },
         {
           "key": "s1132773",
@@ -2710,7 +2795,18 @@
           ],
           "stage": "Playoffs",
           "round_number": 3,
-          "round_name": "Playoffs, day 3"
+          "round_name": "Lower bracket semifinals",
+          "bracket_section": "lower",
+          "sources": {
+            "7119388": {
+              "type": "winner",
+              "series": "s1132622"
+            },
+            "8255888": {
+              "type": "winner",
+              "series": "s1132647"
+            }
+          }
         },
         {
           "key": "s1132977",
@@ -2752,7 +2848,18 @@
           ],
           "stage": "Playoffs",
           "round_number": 4,
-          "round_name": "Playoffs, day 4"
+          "round_name": "Lower bracket final",
+          "bracket_section": "lower",
+          "sources": {
+            "7119388": {
+              "type": "winner",
+              "series": "s1132773"
+            },
+            "9823272": {
+              "type": "loser",
+              "series": "s1132678"
+            }
+          }
         },
         {
           "key": "s1133004",
@@ -2820,8 +2927,19 @@
             }
           ],
           "stage": "Playoffs",
-          "round_number": 4,
-          "round_name": "Playoffs, day 4"
+          "round_number": 1,
+          "round_name": "Grand final",
+          "bracket_section": "grand_final",
+          "sources": {
+            "7119388": {
+              "type": "winner",
+              "series": "s1132977"
+            },
+            "9572001": {
+              "type": "winner",
+              "series": "s1132678"
+            }
+          }
         }
       ],
       "problems": [
@@ -3501,7 +3619,10 @@
             "last_game_at": "2026-08-16T10:24:26+00:00"
           }
         ]
-      }
+      },
+      "bracket_problems": [
+        "Playoffs: series s1132773 has no winner; 7119388 plays on, so it advanced"
+      ]
     },
     {
       "league_id": 19696,
@@ -6285,7 +6406,9 @@
           ],
           "stage": "Playoffs",
           "round_number": 1,
-          "round_name": "Playoffs, day 1"
+          "round_name": "Upper bracket quarterfinals",
+          "bracket_section": "upper",
+          "sources": {}
         },
         {
           "key": "s1099398",
@@ -6336,7 +6459,9 @@
           ],
           "stage": "Playoffs",
           "round_number": 1,
-          "round_name": "Playoffs, day 1"
+          "round_name": "Upper bracket quarterfinals",
+          "bracket_section": "upper",
+          "sources": {}
         },
         {
           "key": "s1099424",
@@ -6378,7 +6503,9 @@
           ],
           "stage": "Playoffs",
           "round_number": 1,
-          "round_name": "Playoffs, day 1"
+          "round_name": "Upper bracket quarterfinals",
+          "bracket_section": "upper",
+          "sources": {}
         },
         {
           "key": "s1099484",
@@ -6429,7 +6556,9 @@
           ],
           "stage": "Playoffs",
           "round_number": 1,
-          "round_name": "Playoffs, day 1"
+          "round_name": "Upper bracket quarterfinals",
+          "bracket_section": "upper",
+          "sources": {}
         },
         {
           "key": "s1099664",
@@ -6479,8 +6608,15 @@
             }
           ],
           "stage": "Playoffs",
-          "round_number": 2,
-          "round_name": "Playoffs, day 2"
+          "round_number": 1,
+          "round_name": "Lower bracket round 1",
+          "bracket_section": "lower",
+          "sources": {
+            "10150413": {
+              "type": "loser",
+              "series": "s1099328"
+            }
+          }
         },
         {
           "key": "s1099727",
@@ -6530,8 +6666,15 @@
             }
           ],
           "stage": "Playoffs",
-          "round_number": 2,
-          "round_name": "Playoffs, day 2"
+          "round_number": 1,
+          "round_name": "Lower bracket round 1",
+          "bracket_section": "lower",
+          "sources": {
+            "8255888": {
+              "type": "loser",
+              "series": "s1099424"
+            }
+          }
         },
         {
           "key": "s1099821",
@@ -6581,8 +6724,15 @@
             }
           ],
           "stage": "Playoffs",
-          "round_number": 2,
-          "round_name": "Playoffs, day 2"
+          "round_number": 1,
+          "round_name": "Lower bracket round 1",
+          "bracket_section": "lower",
+          "sources": {
+            "2163": {
+              "type": "loser",
+              "series": "s1099398"
+            }
+          }
         },
         {
           "key": "s1099987",
@@ -6632,8 +6782,15 @@
             }
           ],
           "stage": "Playoffs",
-          "round_number": 3,
-          "round_name": "Playoffs, day 3"
+          "round_number": 1,
+          "round_name": "Lower bracket round 1",
+          "bracket_section": "lower",
+          "sources": {
+            "36": {
+              "type": "loser",
+              "series": "s1099484"
+            }
+          }
         },
         {
           "key": "s1100062",
@@ -6683,8 +6840,19 @@
             }
           ],
           "stage": "Playoffs",
-          "round_number": 3,
-          "round_name": "Playoffs, day 3"
+          "round_number": 2,
+          "round_name": "Upper bracket semifinals",
+          "bracket_section": "upper",
+          "sources": {
+            "9247354": {
+              "type": "winner",
+              "series": "s1099328"
+            },
+            "9572001": {
+              "type": "winner",
+              "series": "s1099398"
+            }
+          }
         },
         {
           "key": "s1100135",
@@ -6734,8 +6902,19 @@
             }
           ],
           "stage": "Playoffs",
-          "round_number": 3,
-          "round_name": "Playoffs, day 3"
+          "round_number": 2,
+          "round_name": "Upper bracket semifinals",
+          "bracket_section": "upper",
+          "sources": {
+            "7119388": {
+              "type": "winner",
+              "series": "s1099424"
+            },
+            "9467224": {
+              "type": "winner",
+              "series": "s1099484"
+            }
+          }
         },
         {
           "key": "s1100407",
@@ -6785,8 +6964,19 @@
             }
           ],
           "stage": "Playoffs",
-          "round_number": 4,
-          "round_name": "Playoffs, day 4"
+          "round_number": 2,
+          "round_name": "Lower bracket round 2",
+          "bracket_section": "lower",
+          "sources": {
+            "8261500": {
+              "type": "winner",
+              "series": "s1099821"
+            },
+            "10150413": {
+              "type": "winner",
+              "series": "s1099664"
+            }
+          }
         },
         {
           "key": "s1100511",
@@ -6836,8 +7026,19 @@
             }
           ],
           "stage": "Playoffs",
-          "round_number": 4,
-          "round_name": "Playoffs, day 4"
+          "round_number": 2,
+          "round_name": "Lower bracket round 2",
+          "bracket_section": "lower",
+          "sources": {
+            "8255888": {
+              "type": "winner",
+              "series": "s1099727"
+            },
+            "10020555": {
+              "type": "winner",
+              "series": "s1099987"
+            }
+          }
         },
         {
           "key": "s1100638",
@@ -6878,8 +7079,19 @@
             }
           ],
           "stage": "Playoffs",
-          "round_number": 4,
-          "round_name": "Playoffs, day 4"
+          "round_number": 3,
+          "round_name": "Lower bracket quarterfinals",
+          "bracket_section": "lower",
+          "sources": {
+            "9467224": {
+              "type": "loser",
+              "series": "s1100135"
+            },
+            "10150413": {
+              "type": "winner",
+              "series": "s1100407"
+            }
+          }
         },
         {
           "key": "s1100890",
@@ -6920,8 +7132,19 @@
             }
           ],
           "stage": "Playoffs",
-          "round_number": 5,
-          "round_name": "Playoffs, day 5"
+          "round_number": 3,
+          "round_name": "Lower bracket quarterfinals",
+          "bracket_section": "lower",
+          "sources": {
+            "9247354": {
+              "type": "loser",
+              "series": "s1100062"
+            },
+            "10020555": {
+              "type": "winner",
+              "series": "s1100511"
+            }
+          }
         },
         {
           "key": "s1101022",
@@ -6971,8 +7194,19 @@
             }
           ],
           "stage": "Playoffs",
-          "round_number": 5,
-          "round_name": "Playoffs, day 5"
+          "round_number": 3,
+          "round_name": "Upper bracket final",
+          "bracket_section": "upper",
+          "sources": {
+            "7119388": {
+              "type": "winner",
+              "series": "s1100135"
+            },
+            "9572001": {
+              "type": "winner",
+              "series": "s1100062"
+            }
+          }
         },
         {
           "key": "s1101120",
@@ -7013,8 +7247,19 @@
             }
           ],
           "stage": "Playoffs",
-          "round_number": 5,
-          "round_name": "Playoffs, day 5"
+          "round_number": 4,
+          "round_name": "Lower bracket semifinals",
+          "bracket_section": "lower",
+          "sources": {
+            "9247354": {
+              "type": "winner",
+              "series": "s1100890"
+            },
+            "9467224": {
+              "type": "winner",
+              "series": "s1100638"
+            }
+          }
         },
         {
           "key": "s1101452",
@@ -7055,8 +7300,19 @@
             }
           ],
           "stage": "Playoffs",
-          "round_number": 6,
-          "round_name": "Playoffs, day 6"
+          "round_number": 5,
+          "round_name": "Lower bracket final",
+          "bracket_section": "lower",
+          "sources": {
+            "7119388": {
+              "type": "loser",
+              "series": "s1101022"
+            },
+            "9467224": {
+              "type": "winner",
+              "series": "s1101120"
+            }
+          }
         },
         {
           "key": "s1101572",
@@ -7124,8 +7380,19 @@
             }
           ],
           "stage": "Playoffs",
-          "round_number": 6,
-          "round_name": "Playoffs, day 6"
+          "round_number": 1,
+          "round_name": "Grand final",
+          "bracket_section": "grand_final",
+          "sources": {
+            "9467224": {
+              "type": "winner",
+              "series": "s1101452"
+            },
+            "9572001": {
+              "type": "winner",
+              "series": "s1101022"
+            }
+          }
         }
       ],
       "problems": [
@@ -7847,7 +8114,8 @@
             "last_game_at": "2026-05-22T20:16:03+00:00"
           }
         ]
-      }
+      },
+      "bracket_problems": []
     },
     {
       "league_id": 19101,
@@ -10120,11 +10388,11 @@
           ],
           "score": {
             "2586976": 0,
-            "7119388": 1
+            "7119388": 2
           },
-          "winner_team_id": null,
+          "winner_team_id": 7119388,
           "draw": false,
-          "incomplete": true,
+          "incomplete": false,
           "starts_at": "2026-05-30T11:56:06+00:00",
           "games": [
             {
@@ -10135,11 +10403,23 @@
               "radiant_team_id": 7119388,
               "dire_team_id": 2586976,
               "radiant_win": true
+            },
+            {
+              "match_id": 8831571711,
+              "game_number": 2,
+              "start_time": "2026-05-30T13:08:54+00:00",
+              "duration": 1523,
+              "radiant_team_id": 2586976,
+              "dire_team_id": 7119388,
+              "radiant_win": false
             }
           ],
           "stage": "Last chance qualifier",
           "round_number": 1,
-          "round_name": "Last chance qualifier, day 1"
+          "round_name": "Last chance qualifier, day 1",
+          "merged_series": [
+            "s1104122"
+          ]
         },
         {
           "key": "s1104065",
@@ -10186,39 +10466,6 @@
               "radiant_team_id": 9467224,
               "dire_team_id": 10150413,
               "radiant_win": true
-            }
-          ],
-          "stage": "Last chance qualifier",
-          "round_number": 1,
-          "round_name": "Last chance qualifier, day 1"
-        },
-        {
-          "key": "s1104122",
-          "series_id": 1104122,
-          "series_type": 1,
-          "best_of": 3,
-          "best_of_source": "series_type",
-          "team_ids": [
-            2586976,
-            7119388
-          ],
-          "score": {
-            "2586976": 0,
-            "7119388": 1
-          },
-          "winner_team_id": null,
-          "draw": false,
-          "incomplete": true,
-          "starts_at": "2026-05-30T13:08:54+00:00",
-          "games": [
-            {
-              "match_id": 8831571711,
-              "game_number": 1,
-              "start_time": "2026-05-30T13:08:54+00:00",
-              "duration": 1523,
-              "radiant_team_id": 2586976,
-              "dire_team_id": 7119388,
-              "radiant_win": false
             }
           ],
           "stage": "Last chance qualifier",
@@ -10279,11 +10526,11 @@
           ],
           "score": {
             "2163": 0,
-            "9467224": 1
+            "9467224": 2
           },
-          "winner_team_id": null,
+          "winner_team_id": 9467224,
           "draw": false,
-          "incomplete": true,
+          "incomplete": false,
           "starts_at": "2026-05-30T15:57:03+00:00",
           "games": [
             {
@@ -10294,34 +10541,10 @@
               "radiant_team_id": 2163,
               "dire_team_id": 9467224,
               "radiant_win": false
-            }
-          ],
-          "stage": "Last chance qualifier",
-          "round_number": 1,
-          "round_name": "Last chance qualifier, day 1"
-        },
-        {
-          "key": "s1104277",
-          "series_id": 1104277,
-          "series_type": 1,
-          "best_of": 3,
-          "best_of_source": "series_type",
-          "team_ids": [
-            2163,
-            9467224
-          ],
-          "score": {
-            "2163": 0,
-            "9467224": 1
-          },
-          "winner_team_id": null,
-          "draw": false,
-          "incomplete": true,
-          "starts_at": "2026-05-30T17:19:00+00:00",
-          "games": [
+            },
             {
               "match_id": 8831927547,
-              "game_number": 1,
+              "game_number": 2,
               "start_time": "2026-05-30T17:19:00+00:00",
               "duration": 2026,
               "radiant_team_id": 9467224,
@@ -10331,7 +10554,10 @@
           ],
           "stage": "Last chance qualifier",
           "round_number": 1,
-          "round_name": "Last chance qualifier, day 1"
+          "round_name": "Last chance qualifier, day 1",
+          "merged_series": [
+            "s1104277"
+          ]
         },
         {
           "key": "s1105961",
@@ -10373,7 +10599,9 @@
           ],
           "stage": "Playoffs",
           "round_number": 1,
-          "round_name": "Playoffs, day 1"
+          "round_name": "Upper bracket quarterfinals",
+          "bracket_section": "upper",
+          "sources": {}
         },
         {
           "key": "s1105999",
@@ -10415,7 +10643,9 @@
           ],
           "stage": "Playoffs",
           "round_number": 1,
-          "round_name": "Playoffs, day 1"
+          "round_name": "Upper bracket quarterfinals",
+          "bracket_section": "upper",
+          "sources": {}
         },
         {
           "key": "s1106058",
@@ -10465,8 +10695,15 @@
             }
           ],
           "stage": "Playoffs",
-          "round_number": 1,
-          "round_name": "Playoffs, day 1"
+          "round_number": 2,
+          "round_name": "Upper bracket semifinals",
+          "bracket_section": "upper",
+          "sources": {
+            "9823272": {
+              "type": "winner",
+              "series": "s1105961"
+            }
+          }
         },
         {
           "key": "s1106321",
@@ -10508,7 +10745,14 @@
           ],
           "stage": "Playoffs",
           "round_number": 2,
-          "round_name": "Playoffs, day 2"
+          "round_name": "Upper bracket semifinals",
+          "bracket_section": "upper",
+          "sources": {
+            "9247354": {
+              "type": "winner",
+              "series": "s1105999"
+            }
+          }
         },
         {
           "key": "s1106358",
@@ -10549,8 +10793,19 @@
             }
           ],
           "stage": "Playoffs",
-          "round_number": 2,
-          "round_name": "Playoffs, day 2"
+          "round_number": 1,
+          "round_name": "Lower bracket quarterfinals",
+          "bracket_section": "lower",
+          "sources": {
+            "2163": {
+              "type": "loser",
+              "series": "s1105999"
+            },
+            "10150538": {
+              "type": "loser",
+              "series": "s1106058"
+            }
+          }
         },
         {
           "key": "s1106425",
@@ -10600,8 +10855,19 @@
             }
           ],
           "stage": "Playoffs",
-          "round_number": 2,
-          "round_name": "Playoffs, day 2"
+          "round_number": 1,
+          "round_name": "Lower bracket quarterfinals",
+          "bracket_section": "lower",
+          "sources": {
+            "9247354": {
+              "type": "loser",
+              "series": "s1106321"
+            },
+            "9467224": {
+              "type": "loser",
+              "series": "s1105961"
+            }
+          }
         },
         {
           "key": "s1106741",
@@ -10652,7 +10918,18 @@
           ],
           "stage": "Playoffs",
           "round_number": 3,
-          "round_name": "Playoffs, day 3"
+          "round_name": "Upper bracket final",
+          "bracket_section": "upper",
+          "sources": {
+            "8255888": {
+              "type": "winner",
+              "series": "s1106321"
+            },
+            "9823272": {
+              "type": "winner",
+              "series": "s1106058"
+            }
+          }
         },
         {
           "key": "s1106888",
@@ -10702,8 +10979,19 @@
             }
           ],
           "stage": "Playoffs",
-          "round_number": 3,
-          "round_name": "Playoffs, day 3"
+          "round_number": 2,
+          "round_name": "Lower bracket semifinals",
+          "bracket_section": "lower",
+          "sources": {
+            "9467224": {
+              "type": "winner",
+              "series": "s1106425"
+            },
+            "10150538": {
+              "type": "winner",
+              "series": "s1106358"
+            }
+          }
         },
         {
           "key": "s1107152",
@@ -10753,8 +11041,19 @@
             }
           ],
           "stage": "Playoffs",
-          "round_number": 4,
-          "round_name": "Playoffs, day 4"
+          "round_number": 3,
+          "round_name": "Lower bracket final",
+          "bracket_section": "lower",
+          "sources": {
+            "8255888": {
+              "type": "loser",
+              "series": "s1106741"
+            },
+            "10150538": {
+              "type": "winner",
+              "series": "s1106888"
+            }
+          }
         },
         {
           "key": "s1107308",
@@ -10813,15 +11112,24 @@
             }
           ],
           "stage": "Playoffs",
-          "round_number": 4,
-          "round_name": "Playoffs, day 4"
+          "round_number": 1,
+          "round_name": "Grand final",
+          "bracket_section": "grand_final",
+          "sources": {
+            "9823272": {
+              "type": "winner",
+              "series": "s1106741"
+            },
+            "10150538": {
+              "type": "winner",
+              "series": "s1107152"
+            }
+          }
         }
       ],
       "problems": [
-        "series s1104277 is incomplete: score [1, 0] does not decide a Bo3; OpenDota lists only 1 game(s)",
-        "series s1104229 is incomplete: score [1, 0] does not decide a Bo3; OpenDota lists only 1 game(s)",
-        "series s1104122 is incomplete: score [1, 0] does not decide a Bo3; OpenDota lists only 1 game(s)",
-        "series s1104064 is incomplete: score [1, 0] does not decide a Bo3; OpenDota lists only 1 game(s)"
+        "series s1104122 continues series s1104064 (OpenDota split it under two series ids); merged, 2-0 for 7119388",
+        "series s1104277 continues series s1104229 (OpenDota split it under two series ids); merged, 2-0 for 9467224"
       ],
       "rosters": {
         "2163": [
@@ -11336,7 +11644,8 @@
             "last_game_at": "2026-06-07T18:32:25+00:00"
           }
         ]
-      }
+      },
+      "bracket_problems": []
     },
     {
       "league_id": 19785,
@@ -14405,7 +14714,9 @@
           ],
           "stage": "Playoffs",
           "round_number": 1,
-          "round_name": "Playoffs, day 1"
+          "round_name": "Quarterfinals",
+          "bracket_section": null,
+          "sources": {}
         },
         {
           "key": "s1120991",
@@ -14447,7 +14758,9 @@
           ],
           "stage": "Playoffs",
           "round_number": 1,
-          "round_name": "Playoffs, day 1"
+          "round_name": "Quarterfinals",
+          "bracket_section": null,
+          "sources": {}
         },
         {
           "key": "s1121211",
@@ -14488,8 +14801,10 @@
             }
           ],
           "stage": "Playoffs",
-          "round_number": 2,
-          "round_name": "Playoffs, day 2"
+          "round_number": 1,
+          "round_name": "Quarterfinals",
+          "bracket_section": null,
+          "sources": {}
         },
         {
           "key": "s1121275",
@@ -14530,8 +14845,10 @@
             }
           ],
           "stage": "Playoffs",
-          "round_number": 2,
-          "round_name": "Playoffs, day 2"
+          "round_number": 1,
+          "round_name": "Quarterfinals",
+          "bracket_section": null,
+          "sources": {}
         },
         {
           "key": "s1121542",
@@ -14572,8 +14889,19 @@
             }
           ],
           "stage": "Playoffs",
-          "round_number": 3,
-          "round_name": "Playoffs, day 3"
+          "round_number": 2,
+          "round_name": "Semifinals",
+          "bracket_section": null,
+          "sources": {
+            "726228": {
+              "type": "winner",
+              "series": "s1121211"
+            },
+            "8255888": {
+              "type": "winner",
+              "series": "s1121275"
+            }
+          }
         },
         {
           "key": "s1121633",
@@ -14623,8 +14951,19 @@
             }
           ],
           "stage": "Playoffs",
-          "round_number": 3,
-          "round_name": "Playoffs, day 3"
+          "round_number": 2,
+          "round_name": "Semifinals",
+          "bracket_section": null,
+          "sources": {
+            "9823272": {
+              "type": "winner",
+              "series": "s1120911"
+            },
+            "9824702": {
+              "type": "winner",
+              "series": "s1120991"
+            }
+          }
         },
         {
           "key": "s1121968",
@@ -14665,8 +15004,19 @@
             }
           ],
           "stage": "Playoffs",
-          "round_number": 4,
-          "round_name": "Playoffs, day 4"
+          "round_number": 1,
+          "round_name": "Third-place match",
+          "bracket_section": "third_place",
+          "sources": {
+            "726228": {
+              "type": "loser",
+              "series": "s1121542"
+            },
+            "9823272": {
+              "type": "loser",
+              "series": "s1121633"
+            }
+          }
         },
         {
           "key": "s1122069",
@@ -14725,8 +15075,19 @@
             }
           ],
           "stage": "Playoffs",
-          "round_number": 4,
-          "round_name": "Playoffs, day 4"
+          "round_number": 3,
+          "round_name": "Final",
+          "bracket_section": null,
+          "sources": {
+            "8255888": {
+              "type": "winner",
+              "series": "s1121542"
+            },
+            "9824702": {
+              "type": "winner",
+              "series": "s1121633"
+            }
+          }
         }
       ],
       "problems": [
@@ -15758,7 +16119,8 @@
             "last_game_at": "2026-07-15T16:34:42+00:00"
           }
         ]
-      }
+      },
+      "bracket_problems": []
     },
     {
       "league_id": 20009,
@@ -16625,7 +16987,9 @@
           ],
           "stage": "Playoffs",
           "round_number": 1,
-          "round_name": "Playoffs, day 1"
+          "round_name": "Lower bracket round 1",
+          "bracket_section": "lower",
+          "sources": {}
         },
         {
           "key": "s1127063",
@@ -16667,7 +17031,9 @@
           ],
           "stage": "Playoffs",
           "round_number": 1,
-          "round_name": "Playoffs, day 1"
+          "round_name": "Lower bracket round 1",
+          "bracket_section": "lower",
+          "sources": {}
         },
         {
           "key": "s1127136",
@@ -16709,7 +17075,9 @@
           ],
           "stage": "Playoffs",
           "round_number": 1,
-          "round_name": "Playoffs, day 1"
+          "round_name": "Upper bracket semifinals",
+          "bracket_section": "upper",
+          "sources": {}
         },
         {
           "key": "s1127197",
@@ -16760,7 +17128,9 @@
           ],
           "stage": "Playoffs",
           "round_number": 1,
-          "round_name": "Playoffs, day 1"
+          "round_name": "Upper bracket semifinals",
+          "bracket_section": "upper",
+          "sources": {}
         },
         {
           "key": "s1127333",
@@ -16811,7 +17181,18 @@
           ],
           "stage": "Playoffs",
           "round_number": 2,
-          "round_name": "Playoffs, day 2"
+          "round_name": "Lower bracket quarterfinals",
+          "bracket_section": "lower",
+          "sources": {
+            "2586976": {
+              "type": "winner",
+              "series": "s1127063"
+            },
+            "8255888": {
+              "type": "loser",
+              "series": "s1127136"
+            }
+          }
         },
         {
           "key": "s1127383",
@@ -16853,7 +17234,18 @@
           ],
           "stage": "Playoffs",
           "round_number": 2,
-          "round_name": "Playoffs, day 2"
+          "round_name": "Lower bracket quarterfinals",
+          "bracket_section": "lower",
+          "sources": {
+            "726228": {
+              "type": "loser",
+              "series": "s1127197"
+            },
+            "10182357": {
+              "type": "winner",
+              "series": "s1127050"
+            }
+          }
         },
         {
           "key": "s1127423",
@@ -16895,7 +17287,18 @@
           ],
           "stage": "Playoffs",
           "round_number": 2,
-          "round_name": "Playoffs, day 2"
+          "round_name": "Upper bracket final",
+          "bracket_section": "upper",
+          "sources": {
+            "2163": {
+              "type": "winner",
+              "series": "s1127197"
+            },
+            "9247354": {
+              "type": "winner",
+              "series": "s1127136"
+            }
+          }
         },
         {
           "key": "s1127604",
@@ -16946,7 +17349,18 @@
           ],
           "stage": "Playoffs",
           "round_number": 3,
-          "round_name": "Playoffs, day 3"
+          "round_name": "Lower bracket semifinals",
+          "bracket_section": "lower",
+          "sources": {
+            "8255888": {
+              "type": "winner",
+              "series": "s1127333"
+            },
+            "10182357": {
+              "type": "winner",
+              "series": "s1127383"
+            }
+          }
         },
         {
           "key": "s1127656",
@@ -16987,8 +17401,19 @@
             }
           ],
           "stage": "Playoffs",
-          "round_number": 3,
-          "round_name": "Playoffs, day 3"
+          "round_number": 4,
+          "round_name": "Lower bracket final",
+          "bracket_section": "lower",
+          "sources": {
+            "2163": {
+              "type": "loser",
+              "series": "s1127423"
+            },
+            "10182357": {
+              "type": "winner",
+              "series": "s1127604"
+            }
+          }
         },
         {
           "key": "s1127726",
@@ -17038,8 +17463,19 @@
             }
           ],
           "stage": "Playoffs",
-          "round_number": 3,
-          "round_name": "Playoffs, day 3"
+          "round_number": 1,
+          "round_name": "Grand final",
+          "bracket_section": "grand_final",
+          "sources": {
+            "2163": {
+              "type": "winner",
+              "series": "s1127656"
+            },
+            "9247354": {
+              "type": "winner",
+              "series": "s1127423"
+            }
+          }
         }
       ],
       "problems": [
@@ -17470,7 +17906,8 @@
             "last_game_at": "2026-08-05T14:19:06+00:00"
           }
         ]
-      }
+      },
+      "bracket_problems": []
     },
     {
       "league_id": 19102,
@@ -18742,7 +19179,9 @@
           ],
           "stage": "Playoffs",
           "round_number": 1,
-          "round_name": "Playoffs, day 1"
+          "round_name": "Upper bracket quarterfinals",
+          "bracket_section": "upper",
+          "sources": {}
         },
         {
           "key": "s1151863",
@@ -18784,7 +19223,9 @@
           ],
           "stage": "Playoffs",
           "round_number": 1,
-          "round_name": "Playoffs, day 1"
+          "round_name": "Upper bracket quarterfinals",
+          "bracket_section": "upper",
+          "sources": {}
         },
         {
           "key": "s1151920",
@@ -18834,8 +19275,15 @@
             }
           ],
           "stage": "Playoffs",
-          "round_number": 1,
-          "round_name": "Playoffs, day 1"
+          "round_number": 2,
+          "round_name": "Upper bracket semifinals",
+          "bracket_section": "upper",
+          "sources": {
+            "9823272": {
+              "type": "winner",
+              "series": "s1151825"
+            }
+          }
         },
         {
           "key": "s1152176",
@@ -18886,7 +19334,14 @@
           ],
           "stage": "Playoffs",
           "round_number": 2,
-          "round_name": "Playoffs, day 2"
+          "round_name": "Upper bracket semifinals",
+          "bracket_section": "upper",
+          "sources": {
+            "9467224": {
+              "type": "winner",
+              "series": "s1151863"
+            }
+          }
         },
         {
           "key": "s1152230",
@@ -18936,8 +19391,19 @@
             }
           ],
           "stage": "Playoffs",
-          "round_number": 2,
-          "round_name": "Playoffs, day 2"
+          "round_number": 1,
+          "round_name": "Lower bracket quarterfinals",
+          "bracket_section": "lower",
+          "sources": {
+            "9824702": {
+              "type": "loser",
+              "series": "s1151920"
+            },
+            "10182357": {
+              "type": "loser",
+              "series": "s1151863"
+            }
+          }
         },
         {
           "key": "s1152344",
@@ -18978,8 +19444,19 @@
             }
           ],
           "stage": "Playoffs",
-          "round_number": 2,
-          "round_name": "Playoffs, day 2"
+          "round_number": 1,
+          "round_name": "Lower bracket quarterfinals",
+          "bracket_section": "lower",
+          "sources": {
+            "15": {
+              "type": "loser",
+              "series": "s1151825"
+            },
+            "9467224": {
+              "type": "loser",
+              "series": "s1152176"
+            }
+          }
         },
         {
           "key": "s1152652",
@@ -19021,7 +19498,18 @@
           ],
           "stage": "Playoffs",
           "round_number": 3,
-          "round_name": "Playoffs, day 3"
+          "round_name": "Upper bracket final",
+          "bracket_section": "upper",
+          "sources": {
+            "7119388": {
+              "type": "winner",
+              "series": "s1152176"
+            },
+            "9823272": {
+              "type": "winner",
+              "series": "s1151920"
+            }
+          }
         },
         {
           "key": "s1152788",
@@ -19062,8 +19550,19 @@
             }
           ],
           "stage": "Playoffs",
-          "round_number": 3,
-          "round_name": "Playoffs, day 3"
+          "round_number": 2,
+          "round_name": "Lower bracket semifinals",
+          "bracket_section": "lower",
+          "sources": {
+            "9467224": {
+              "type": "winner",
+              "series": "s1152344"
+            },
+            "9824702": {
+              "type": "winner",
+              "series": "s1152230"
+            }
+          }
         },
         {
           "key": "s1153213",
@@ -19113,8 +19612,19 @@
             }
           ],
           "stage": "Playoffs",
-          "round_number": 4,
-          "round_name": "Playoffs, day 4"
+          "round_number": 3,
+          "round_name": "Lower bracket final",
+          "bracket_section": "lower",
+          "sources": {
+            "7119388": {
+              "type": "loser",
+              "series": "s1152652"
+            },
+            "9824702": {
+              "type": "winner",
+              "series": "s1152788"
+            }
+          }
         },
         {
           "key": "s1153411",
@@ -19128,11 +19638,11 @@
           ],
           "score": {
             "7119388": 1,
-            "9823272": 2
+            "9823272": 3
           },
-          "winner_team_id": null,
+          "winner_team_id": 9823272,
           "draw": false,
-          "incomplete": true,
+          "incomplete": false,
           "starts_at": "2026-10-11T14:02:19+00:00",
           "games": [
             {
@@ -19161,34 +19671,10 @@
               "radiant_team_id": 7119388,
               "dire_team_id": 9823272,
               "radiant_win": false
-            }
-          ],
-          "stage": "Playoffs",
-          "round_number": 4,
-          "round_name": "Playoffs, day 4"
-        },
-        {
-          "key": "s1153562",
-          "series_id": 1153562,
-          "series_type": 2,
-          "best_of": 5,
-          "best_of_source": "series_type",
-          "team_ids": [
-            7119388,
-            9823272
-          ],
-          "score": {
-            "7119388": 0,
-            "9823272": 1
-          },
-          "winner_team_id": null,
-          "draw": false,
-          "incomplete": true,
-          "starts_at": "2026-10-11T18:32:14+00:00",
-          "games": [
+            },
             {
               "match_id": 9040578015,
-              "game_number": 1,
+              "game_number": 4,
               "start_time": "2026-10-11T18:32:14+00:00",
               "duration": 3400,
               "radiant_team_id": 9823272,
@@ -19197,15 +19683,28 @@
             }
           ],
           "stage": "Playoffs",
-          "round_number": 4,
-          "round_name": "Playoffs, day 4"
+          "round_number": 1,
+          "round_name": "Grand final",
+          "merged_series": [
+            "s1153562"
+          ],
+          "bracket_section": "grand_final",
+          "sources": {
+            "7119388": {
+              "type": "winner",
+              "series": "s1153213"
+            },
+            "9823272": {
+              "type": "winner",
+              "series": "s1152652"
+            }
+          }
         }
       ],
       "problems": [
         "game 9026055399 had no series id; joined to series s1149441",
         "game 9021939258 had no series id; joined to series s1148468",
-        "series s1153562 is incomplete: score [1, 0] does not decide a Bo5; OpenDota lists only 1 game(s)",
-        "series s1153411 is incomplete: score [2, 1] does not decide a Bo5; OpenDota lists only 3 game(s)"
+        "series s1153562 continues series s1153411 (OpenDota split it under two series ids); merged, 3-1 for 9823272"
       ],
       "rosters": {
         "15": [
@@ -19880,7 +20379,8 @@
             "last_game_at": "2026-10-09T16:41:59+00:00"
           }
         ]
-      }
+      },
+      "bracket_problems": []
     },
     {
       "league_id": 20395,
@@ -20865,9 +21365,9 @@
               "radiant_win": true
             }
           ],
-          "stage": "Playoffs",
+          "stage": "Tiebreakers",
           "round_number": 1,
-          "round_name": "Playoffs, day 1"
+          "round_name": "Tiebreakers, day 1"
         },
         {
           "key": "s1160481",
@@ -20898,9 +21398,9 @@
               "radiant_win": true
             }
           ],
-          "stage": "Playoffs",
+          "stage": "Tiebreakers",
           "round_number": 1,
-          "round_name": "Playoffs, day 1"
+          "round_name": "Tiebreakers, day 1"
         },
         {
           "key": "s1160517",
@@ -20931,9 +21431,9 @@
               "radiant_win": true
             }
           ],
-          "stage": "Playoffs",
+          "stage": "Tiebreakers",
           "round_number": 1,
-          "round_name": "Playoffs, day 1"
+          "round_name": "Tiebreakers, day 1"
         },
         {
           "key": "s1160851",
@@ -20983,8 +21483,10 @@
             }
           ],
           "stage": "Playoffs",
-          "round_number": 2,
-          "round_name": "Playoffs, day 2"
+          "round_number": 1,
+          "round_name": "Upper bracket quarterfinals",
+          "bracket_section": "upper",
+          "sources": {}
         },
         {
           "key": "s1160918",
@@ -21034,8 +21536,10 @@
             }
           ],
           "stage": "Playoffs",
-          "round_number": 2,
-          "round_name": "Playoffs, day 2"
+          "round_number": 1,
+          "round_name": "Upper bracket quarterfinals",
+          "bracket_section": "upper",
+          "sources": {}
         },
         {
           "key": "s1161013",
@@ -21085,8 +21589,10 @@
             }
           ],
           "stage": "Playoffs",
-          "round_number": 2,
-          "round_name": "Playoffs, day 2"
+          "round_number": 1,
+          "round_name": "Upper bracket quarterfinals",
+          "bracket_section": "upper",
+          "sources": {}
         },
         {
           "key": "s1161145",
@@ -21136,8 +21642,10 @@
             }
           ],
           "stage": "Playoffs",
-          "round_number": 2,
-          "round_name": "Playoffs, day 2"
+          "round_number": 1,
+          "round_name": "Upper bracket quarterfinals",
+          "bracket_section": "upper",
+          "sources": {}
         },
         {
           "key": "s1161293",
@@ -21178,8 +21686,19 @@
             }
           ],
           "stage": "Playoffs",
-          "round_number": 3,
-          "round_name": "Playoffs, day 3"
+          "round_number": 1,
+          "round_name": "Lower bracket round 1",
+          "bracket_section": "lower",
+          "sources": {
+            "2163": {
+              "type": "loser",
+              "series": "s1160851"
+            },
+            "10292107": {
+              "type": "loser",
+              "series": "s1160918"
+            }
+          }
         },
         {
           "key": "s1161319",
@@ -21220,8 +21739,19 @@
             }
           ],
           "stage": "Playoffs",
-          "round_number": 3,
-          "round_name": "Playoffs, day 3"
+          "round_number": 1,
+          "round_name": "Lower bracket round 1",
+          "bracket_section": "lower",
+          "sources": {
+            "7119388": {
+              "type": "loser",
+              "series": "s1161013"
+            },
+            "10291652": {
+              "type": "loser",
+              "series": "s1161145"
+            }
+          }
         },
         {
           "key": "s1161402",
@@ -21271,8 +21801,19 @@
             }
           ],
           "stage": "Playoffs",
-          "round_number": 3,
-          "round_name": "Playoffs, day 3"
+          "round_number": 2,
+          "round_name": "Upper bracket semifinals",
+          "bracket_section": "upper",
+          "sources": {
+            "9823272": {
+              "type": "winner",
+              "series": "s1160918"
+            },
+            "9824702": {
+              "type": "winner",
+              "series": "s1160851"
+            }
+          }
         },
         {
           "key": "s1161529",
@@ -21313,8 +21854,19 @@
             }
           ],
           "stage": "Playoffs",
-          "round_number": 3,
-          "round_name": "Playoffs, day 3"
+          "round_number": 2,
+          "round_name": "Upper bracket semifinals",
+          "bracket_section": "upper",
+          "sources": {
+            "2586976": {
+              "type": "winner",
+              "series": "s1161013"
+            },
+            "9964962": {
+              "type": "winner",
+              "series": "s1161145"
+            }
+          }
         },
         {
           "key": "s1161737",
@@ -21364,8 +21916,19 @@
             }
           ],
           "stage": "Playoffs",
-          "round_number": 4,
-          "round_name": "Playoffs, day 4"
+          "round_number": 2,
+          "round_name": "Lower bracket quarterfinals",
+          "bracket_section": "lower",
+          "sources": {
+            "7119388": {
+              "type": "winner",
+              "series": "s1161319"
+            },
+            "9824702": {
+              "type": "loser",
+              "series": "s1161402"
+            }
+          }
         },
         {
           "key": "s1161826",
@@ -21406,8 +21969,19 @@
             }
           ],
           "stage": "Playoffs",
-          "round_number": 4,
-          "round_name": "Playoffs, day 4"
+          "round_number": 2,
+          "round_name": "Lower bracket quarterfinals",
+          "bracket_section": "lower",
+          "sources": {
+            "2163": {
+              "type": "winner",
+              "series": "s1161293"
+            },
+            "2586976": {
+              "type": "loser",
+              "series": "s1161529"
+            }
+          }
         },
         {
           "key": "s1161942",
@@ -21457,8 +22031,19 @@
             }
           ],
           "stage": "Playoffs",
-          "round_number": 4,
-          "round_name": "Playoffs, day 4"
+          "round_number": 3,
+          "round_name": "Lower bracket semifinals",
+          "bracket_section": "lower",
+          "sources": {
+            "2163": {
+              "type": "winner",
+              "series": "s1161826"
+            },
+            "7119388": {
+              "type": "winner",
+              "series": "s1161737"
+            }
+          }
         },
         {
           "key": "s1162416",
@@ -21499,8 +22084,19 @@
             }
           ],
           "stage": "Playoffs",
-          "round_number": 5,
-          "round_name": "Playoffs, day 5"
+          "round_number": 3,
+          "round_name": "Upper bracket final",
+          "bracket_section": "upper",
+          "sources": {
+            "9823272": {
+              "type": "winner",
+              "series": "s1161402"
+            },
+            "9964962": {
+              "type": "winner",
+              "series": "s1161529"
+            }
+          }
         },
         {
           "key": "s1162593",
@@ -21541,8 +22137,19 @@
             }
           ],
           "stage": "Playoffs",
-          "round_number": 5,
-          "round_name": "Playoffs, day 5"
+          "round_number": 4,
+          "round_name": "Lower bracket final",
+          "bracket_section": "lower",
+          "sources": {
+            "7119388": {
+              "type": "winner",
+              "series": "s1161942"
+            },
+            "9964962": {
+              "type": "loser",
+              "series": "s1162416"
+            }
+          }
         },
         {
           "key": "s1162953",
@@ -21592,8 +22199,19 @@
             }
           ],
           "stage": "Playoffs",
-          "round_number": 6,
-          "round_name": "Playoffs, day 6"
+          "round_number": 1,
+          "round_name": "Grand final",
+          "bracket_section": "grand_final",
+          "sources": {
+            "7119388": {
+              "type": "winner",
+              "series": "s1162593"
+            },
+            "9823272": {
+              "type": "winner",
+              "series": "s1162416"
+            }
+          }
         }
       ],
       "problems": [
@@ -22078,7 +22696,8 @@
             "last_game_at": "2026-10-29T10:36:24+00:00"
           }
         ]
-      }
+      },
+      "bracket_problems": []
     },
     {
       "league_id": 20208,
@@ -23314,7 +23933,9 @@
           ],
           "stage": "Playoffs",
           "round_number": 1,
-          "round_name": "Playoffs, day 1"
+          "round_name": "Upper bracket quarterfinals",
+          "bracket_section": "upper",
+          "sources": {}
         },
         {
           "key": "s1172853",
@@ -23356,7 +23977,9 @@
           ],
           "stage": "Playoffs",
           "round_number": 1,
-          "round_name": "Playoffs, day 1"
+          "round_name": "Upper bracket quarterfinals",
+          "bracket_section": "upper",
+          "sources": {}
         },
         {
           "key": "s1172953",
@@ -23397,8 +24020,15 @@
             }
           ],
           "stage": "Playoffs",
-          "round_number": 1,
-          "round_name": "Playoffs, day 1"
+          "round_number": 2,
+          "round_name": "Upper bracket semifinals",
+          "bracket_section": "upper",
+          "sources": {
+            "9964962": {
+              "type": "winner",
+              "series": "s1172828"
+            }
+          }
         },
         {
           "key": "s1173168",
@@ -23449,7 +24079,14 @@
           ],
           "stage": "Playoffs",
           "round_number": 2,
-          "round_name": "Playoffs, day 2"
+          "round_name": "Upper bracket semifinals",
+          "bracket_section": "upper",
+          "sources": {
+            "2163": {
+              "type": "winner",
+              "series": "s1172853"
+            }
+          }
         },
         {
           "key": "s1173230",
@@ -23490,8 +24127,19 @@
             }
           ],
           "stage": "Playoffs",
-          "round_number": 2,
-          "round_name": "Playoffs, day 2"
+          "round_number": 1,
+          "round_name": "Lower bracket quarterfinals",
+          "bracket_section": "lower",
+          "sources": {
+            "9964962": {
+              "type": "loser",
+              "series": "s1172953"
+            },
+            "10182357": {
+              "type": "loser",
+              "series": "s1172853"
+            }
+          }
         },
         {
           "key": "s1173295",
@@ -23541,8 +24189,19 @@
             }
           ],
           "stage": "Playoffs",
-          "round_number": 2,
-          "round_name": "Playoffs, day 2"
+          "round_number": 1,
+          "round_name": "Lower bracket quarterfinals",
+          "bracket_section": "lower",
+          "sources": {
+            "9467224": {
+              "type": "loser",
+              "series": "s1172828"
+            },
+            "9824702": {
+              "type": "loser",
+              "series": "s1173168"
+            }
+          }
         },
         {
           "key": "s1173584",
@@ -23584,7 +24243,18 @@
           ],
           "stage": "Playoffs",
           "round_number": 3,
-          "round_name": "Playoffs, day 3"
+          "round_name": "Upper bracket final",
+          "bracket_section": "upper",
+          "sources": {
+            "2163": {
+              "type": "winner",
+              "series": "s1173168"
+            },
+            "9823272": {
+              "type": "winner",
+              "series": "s1172953"
+            }
+          }
         },
         {
           "key": "s1173700",
@@ -23625,8 +24295,19 @@
             }
           ],
           "stage": "Playoffs",
-          "round_number": 3,
-          "round_name": "Playoffs, day 3"
+          "round_number": 2,
+          "round_name": "Lower bracket semifinals",
+          "bracket_section": "lower",
+          "sources": {
+            "9824702": {
+              "type": "winner",
+              "series": "s1173295"
+            },
+            "10182357": {
+              "type": "winner",
+              "series": "s1173230"
+            }
+          }
         },
         {
           "key": "s1174034",
@@ -23676,8 +24357,19 @@
             }
           ],
           "stage": "Playoffs",
-          "round_number": 4,
-          "round_name": "Playoffs, day 4"
+          "round_number": 3,
+          "round_name": "Lower bracket final",
+          "bracket_section": "lower",
+          "sources": {
+            "9823272": {
+              "type": "loser",
+              "series": "s1173584"
+            },
+            "10182357": {
+              "type": "winner",
+              "series": "s1173700"
+            }
+          }
         },
         {
           "key": "s1174261",
@@ -23745,8 +24437,19 @@
             }
           ],
           "stage": "Playoffs",
-          "round_number": 4,
-          "round_name": "Playoffs, day 4"
+          "round_number": 1,
+          "round_name": "Grand final",
+          "bracket_section": "grand_final",
+          "sources": {
+            "2163": {
+              "type": "winner",
+              "series": "s1173584"
+            },
+            "9823272": {
+              "type": "winner",
+              "series": "s1174034"
+            }
+          }
         }
       ],
       "problems": [
@@ -24438,7 +25141,8 @@
             "last_game_at": "2026-11-23T17:43:43+00:00"
           }
         ]
-      }
+      },
+      "bracket_problems": []
     }
   ],
   "players": {

@@ -12,7 +12,6 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.multipart.MultipartFile;
 
 import si.um.feri.dotaops.backend.auth.domain.AuthenticatedProfile;
 import si.um.feri.dotaops.backend.auth.domain.ProfileRole;
@@ -22,8 +21,6 @@ import si.um.feri.dotaops.backend.common.error.ApiException;
 import si.um.feri.dotaops.backend.common.error.BadRequestException;
 import si.um.feri.dotaops.backend.common.error.ResourceNotFoundException;
 import si.um.feri.dotaops.backend.common.pagination.PageResponse;
-import si.um.feri.dotaops.backend.storage.service.StoredImage;
-import si.um.feri.dotaops.backend.storage.service.SupabaseImageStorageService;
 import si.um.feri.dotaops.backend.team.domain.Team;
 import si.um.feri.dotaops.backend.team.domain.TeamManualPlayer;
 import si.um.feri.dotaops.backend.team.domain.TeamMemberRole;
@@ -47,20 +44,17 @@ public class TeamService {
     private final TeamRepository teamRepository;
     private final TeamMemberRepository teamMemberRepository;
     private final TeamManualPlayerRepository teamManualPlayerRepository;
-    private final SupabaseImageStorageService imageStorageService;
     private final CurrentUserProvider currentUserProvider;
 
     public TeamService(
             TeamRepository teamRepository,
             TeamMemberRepository teamMemberRepository,
             TeamManualPlayerRepository teamManualPlayerRepository,
-            SupabaseImageStorageService imageStorageService,
             CurrentUserProvider currentUserProvider
     ) {
         this.teamRepository = teamRepository;
         this.teamMemberRepository = teamMemberRepository;
         this.teamManualPlayerRepository = teamManualPlayerRepository;
-        this.imageStorageService = imageStorageService;
         this.currentUserProvider = currentUserProvider;
     }
 
@@ -166,36 +160,6 @@ public class TeamService {
         } catch (DataIntegrityViolationException exception) {
             throw duplicateTeamException(exception);
         }
-    }
-
-    @Transactional
-    public TeamResponse uploadTeamLogo(UUID teamId, MultipartFile logo) {
-        AuthenticatedProfile profile = currentUserProvider.requireProfile();
-        Team existing = teamRepository.findById(teamId)
-                .orElseThrow(() -> new ResourceNotFoundException("Team", "id", teamId));
-        if (!canUpdate(profile, existing)) {
-            throw new AccessDeniedException("Only the team captain or an admin can update this team.");
-        }
-
-        StoredImage storedLogo = imageStorageService.storeTeamLogo(teamId, logo);
-        return teamRepository.updateLogoUrl(teamId, storedLogo.publicUrl())
-                .map(this::toDetailResponse)
-                .orElseThrow(() -> new ResourceNotFoundException("Team", "id", teamId));
-    }
-
-    @Transactional
-    public TeamResponse uploadTeamBanner(UUID teamId, MultipartFile banner) {
-        AuthenticatedProfile profile = currentUserProvider.requireProfile();
-        Team existing = teamRepository.findById(teamId)
-                .orElseThrow(() -> new ResourceNotFoundException("Team", "id", teamId));
-        if (!canUpdate(profile, existing)) {
-            throw new AccessDeniedException("Only the team captain or an admin can update this team.");
-        }
-
-        StoredImage storedBanner = imageStorageService.storeTeamBanner(teamId, banner);
-        return teamRepository.updateBannerUrl(teamId, storedBanner.publicUrl())
-                .map(this::toDetailResponse)
-                .orElseThrow(() -> new ResourceNotFoundException("Team", "id", teamId));
     }
 
     @Transactional

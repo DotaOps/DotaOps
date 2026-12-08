@@ -3,6 +3,11 @@
   gap: 12px;
 }
 
+/* The tag and logo center on the name, not on the name plus its accent rule (16px margin + 3px rule). */
+.mt-title-row > :not(.ui-page-title) {
+  margin-bottom: 19px;
+}
+
 .mt-identity {
   display: flex;
   align-items: center;
@@ -52,6 +57,16 @@
 .mt-logo-actions {
   gap: 6px;
   min-width: 0;
+}
+
+.mt-banner-preview {
+  width: 100%;
+  aspect-ratio: 4 / 1;
+  border: 1px solid var(--ops-line-soft);
+  border-radius: var(--ops-radius-sm);
+  background-color: var(--ops-surface-low);
+  background-position: center;
+  background-size: cover;
 }
 
 .mt-field-error,
@@ -219,6 +234,23 @@ textarea.mt-settings-textarea {
   display: flex;
   justify-content: space-between;
   background: var(--ops-primary-soft);
+}
+
+.mt-row-form {
+  display: block;
+}
+
+.mt-manual-form {
+  display: grid;
+  gap: 12px;
+}
+
+.mt-manual-add {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  min-height: 56px;
 }
 
 .mt-row-pending .mt-name {

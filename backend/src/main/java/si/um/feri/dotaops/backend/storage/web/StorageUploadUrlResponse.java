@@ -31,12 +31,11 @@ public record StorageUploadUrlResponse(
                 "PUT",
                 Map.of(
                         "cache-control", "max-age=3600",
-                        "content-type", contentType,
-                        "x-upsert", "true"),
+                        "content-type", contentType),
                 upload.publicUrl(),
                 upload.expiresInSeconds(),
                 maxFileSizeBytes,
                 contentType,
-                true);
+                false);
     }
 }

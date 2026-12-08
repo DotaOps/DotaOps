@@ -153,9 +153,6 @@ class RoleCapabilityPolicyIntegrationTest extends PostgresIntegrationTestSupport
         assertThat(isTeamCaptain(disbandedCaptainAuthUserId, disbandedTeamId)).isFalse();
         assertThat(isTeamCaptain(organizerAuthUserId, organizerCaptainTeamId)).isFalse();
 
-        assertThat(storageOwnsTeamAsset(captainAuthUserId, ownTeamId)).isTrue();
-        assertThat(storageOwnsTeamAsset(captainAuthUserId, otherTeamId)).isFalse();
-
         assertThat(updateTeamDescription(captainAuthUserId, ownTeamId)).isOne();
         assertThat(updateTeamDescription(captainAuthUserId, otherTeamId)).isZero();
         assertThat(updateTeamDescription(organizerAuthUserId, organizerCaptainTeamId)).isZero();
@@ -272,13 +269,6 @@ class RoleCapabilityPolicyIntegrationTest extends PostgresIntegrationTestSupport
                 "select private.is_team_captain(?)",
                 Boolean.class,
                 teamId)));
-    }
-
-    private boolean storageOwnsTeamAsset(UUID authUserId, UUID teamId) {
-        return Boolean.TRUE.equals(asPolicyHelperFor(authUserId, () -> jdbcTemplate.queryForObject(
-                "select private.storage_team_asset_owner(?)",
-                Boolean.class,
-                "teams/" + teamId + "/logo.webp")));
     }
 
     private int visibleTournamentCount(UUID authUserId, UUID tournamentId) {

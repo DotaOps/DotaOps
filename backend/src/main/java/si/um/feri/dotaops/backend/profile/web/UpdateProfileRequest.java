@@ -1,5 +1,6 @@
 package si.um.feri.dotaops.backend.profile.web;
 
+import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonAlias;
 
@@ -38,6 +39,11 @@ public class UpdateProfileRequest {
     @JsonIgnore
     private boolean countryCodePresent;
 
+    /**
+     * Jackson must use this constructor and the setters, which record that a field was sent even when it is
+     * {@code null}. Otherwise Jackson 3 picks the convenience constructor and a {@code null} cannot clear a field.
+     */
+    @JsonCreator
     public UpdateProfileRequest() {
     }
 

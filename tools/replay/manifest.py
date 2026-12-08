@@ -2,13 +2,18 @@
 
     python -I manifest.py build   --season 2026 [--league 19719]
     python -I manifest.py rosters --season 2026
+    python -I manifest.py rounds  --season 2026
 
 ``build`` lists every event's games, series and teams from OpenDota's league endpoints and writes
 ``manifests/<season>.json``. ``rosters`` runs after ``fetch.py``: it derives rosters from who actually played,
-using only the cached payloads, and adds them to the manifest. Both steps are repeatable; ``build`` keeps rosters
+using only the cached payloads, and adds them to the manifest. ``rounds`` derives stages, rounds and playoff brackets
+again after the season's stages change, without calling OpenDota. All steps are repeatable; ``build`` keeps rosters
 already derived for events it does not rebuild.
 
 Derived values, documented in the plan:
+- a series' stage comes from the season's stage dates; a stage with a ``bracket`` format gets its upper and lower
+  bracket, rounds and feeding series derived from the results (``bracket.py``), other stages number rounds by day;
+- a series OpenDota split under two series ids (two undecided parts that together make one series) is joined back;
 - a series' games are ordered by start time; its format comes from OpenDota's series_type (0/1/2 = Bo1/Bo3/Bo5),
   or is inferred from the score when series_type is missing;
 - a player with under 20% of a team's games in an event is a substitute for that event;
@@ -28,6 +33,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # python -I leaves the script folder off the path
 
+import bracket  # noqa: E402
 from cache import RawCache  # noqa: E402
 from opendota import OpenDota, OpenDotaError  # noqa: E402
 
@@ -90,6 +96,75 @@ def merge_orphan_games(grouped: dict[str, list[dict]], problems: list[str]) -> N
             target = min(candidates)[1]
             grouped[target].append(grouped.pop(key)[0])
             problems.append(f"game {orphan['match_id']} had no series id; joined to series {target}")
+
+
+def game_winner(game: dict):
+    return game.get("radiant_team_id") if game.get("radiant_win") else game.get("dire_team_id")
+
+
+def merge_split_series(series_list: list[dict], problems: list[str]) -> list[dict]:
+    """Joins a series that OpenDota split under two series ids back into one, e.g. a Bo5 grand final listed as 1-2 and
+    0-1. Both parts must be undecided, between the same two teams with the same best-of, the second starting within
+    ORPHAN_WINDOW_SECONDS of the first's last game, and their games together must make one series: no game after a
+    team reached the majority, and that majority reached. The merged series keeps the first part's key; its
+    ``merged_series`` lists the keys it absorbed. Returns the series list without the absorbed parts.
+    """
+    ordered = sorted(series_list, key=lambda s: (s["starts_at"], s["key"]))
+    absorbed: set[str] = set()
+    for index, first in enumerate(ordered):
+        if first["key"] in absorbed or len(first["team_ids"]) != 2:
+            continue
+        teams = sorted(first["team_ids"])
+        second = next((s for s in ordered[index + 1:] if s["key"] not in absorbed and sorted(s["team_ids"]) == teams),
+                      None)
+        if second is None or not continues_series(first, second):
+            continue
+        games = sorted(first["games"] + second["games"], key=lambda g: (g["start_time"], g["match_id"]))
+        wins = single_series_wins(first["team_ids"], games, first["best_of"])
+        if wins is None:
+            continue  # not one series: undecided together, or games played after it was decided
+        absorb_series(first, second, games, wins, problems)
+        absorbed.add(second["key"])
+    return [series for series in series_list if series["key"] not in absorbed]
+
+
+def continues_series(first: dict, second: dict) -> bool:
+    """Whether ``second`` may be the rest of ``first``: both undecided, the same best-of, and ``second`` starting within
+    ORPHAN_WINDOW_SECONDS of the end of ``first``'s last game."""
+    if not (first.get("incomplete") and second.get("incomplete")) or first["best_of"] != second["best_of"]:
+        return False
+    last = first["games"][-1]
+    ends = datetime.fromisoformat(last["start_time"]).timestamp() + (last.get("duration") or 0)
+    return datetime.fromisoformat(second["starts_at"]).timestamp() - ends <= ORPHAN_WINDOW_SECONDS
+
+
+def single_series_wins(team_ids: list, games: list[dict], best_of: int) -> dict | None:
+    """Each team's wins when ``games`` make one series (decided by the last game, none after it), else None."""
+    majority = (best_of + 1) // 2
+    wins = dict.fromkeys(team_ids, 0)
+    decided_after = None
+    for number, game in enumerate(games, start=1):
+        winner = game_winner(game)
+        if winner in wins:
+            wins[winner] += 1
+        if decided_after is None and max(wins.values()) >= majority:
+            decided_after = number
+    return wins if decided_after == len(games) else None
+
+
+def absorb_series(first: dict, second: dict, games: list[dict], wins: dict, problems: list[str]) -> None:
+    """Makes ``first`` the whole series made of both parts' ``games``; ``second`` is to be dropped."""
+    winner = max(wins, key=wins.get)
+    first["games"] = [dict(game, game_number=number) for number, game in enumerate(games, start=1)]
+    first["score"] = {str(team): count for team, count in wins.items()}
+    first["winner_team_id"] = winner
+    first["draw"] = False
+    first["incomplete"] = False
+    first["merged_series"] = first.get("merged_series", []) + [second["key"]]
+    problems[:] = [p for p in problems
+                   if not any(p.startswith(f"series {key} is incomplete") for key in (first["key"], second["key"]))]
+    problems.append(f"series {second['key']} continues series {first['key']} (OpenDota split it under two "
+                    f"series ids); merged, {wins[winner]}-{min(wins.values())} for {winner}")
 
 
 def build_event(api: OpenDota, event: dict) -> dict:
@@ -163,16 +238,9 @@ def build_event(api: OpenDota, event: dict) -> dict:
             ],
         })
 
+    series_list = merge_split_series(series_list, problems)
     series_list.sort(key=lambda s: (s["starts_at"], s["key"]))
-    stage_days: dict[str, list[date]] = defaultdict(list)
-    for series in series_list:
-        day = date.fromisoformat(series["starts_at"][:10])
-        series["stage"] = stage_for(day, event.get("stages", []))
-        stage_days[series["stage"]].append(day)
-    for series in series_list:
-        days = sorted(set(stage_days[series["stage"]]))
-        series["round_number"] = days.index(date.fromisoformat(series["starts_at"][:10])) + 1
-        series["round_name"] = f"{series['stage']}, day {series['round_number']}"
+    bracket_problems = assign_rounds(series_list, event.get("stages", []))
 
     starts = [m["start_time"] for m in matches]
     print(f"  {len(matches)} games, {len(series_list)} series, {len(teams)} teams, {len(problems)} problem(s)")
@@ -194,7 +262,34 @@ def build_event(api: OpenDota, event: dict) -> dict:
         ],
         "series": series_list,
         "problems": problems,
+        "bracket_problems": bracket_problems,
     }
+
+
+def assign_rounds(series_list: list[dict], stages: list[dict]) -> list[str]:
+    """Sets each series' stage and round from the season's stage dates.
+
+    A stage with a ``bracket`` format gets its bracket derived from the results (``bracket.py``); any other stage
+    numbers its rounds by day ("Group stage, day 2"). Returns the problems the bracket derivation found.
+    """
+    stage_days: dict[str, list[date]] = defaultdict(list)
+    for series in series_list:
+        for key in ("bracket_section", "sources"):
+            series.pop(key, None)
+        day = date.fromisoformat(series["starts_at"][:10])
+        series["stage"] = stage_for(day, stages)
+        stage_days[series["stage"]].append(day)
+    for series in series_list:
+        days = sorted(set(stage_days[series["stage"]]))
+        series["round_number"] = days.index(date.fromisoformat(series["starts_at"][:10])) + 1
+        series["round_name"] = f"{series['stage']}, day {series['round_number']}"
+
+    problems = []
+    for stage in stages:
+        if stage.get("bracket"):
+            in_stage = [s for s in series_list if s["stage"] == stage["name"] and not s.get("draw")]
+            problems += [f"{stage['name']}: {problem}" for problem in bracket.derive(in_stage, stage["bracket"])]
+    return problems
 
 
 def command_build(args) -> int:
@@ -226,6 +321,24 @@ def command_build(args) -> int:
             manifest[key] = existing[key]
     write_json(manifest_path, manifest)
     print(f"Wrote {manifest_path.relative_to(HERE)} ({api.requests_made} requests)")
+    return 0
+
+
+def command_rounds(args) -> int:
+    """Joins split series and derives stages, rounds and brackets again from the season's stages, without calling
+    OpenDota."""
+    season = load_json(HERE / "seasons" / f"{args.season}.json")
+    manifest_path = HERE / "manifests" / f"{args.season}.json"
+    manifest = load_json(manifest_path)
+    stages = {event["league_id"]: event.get("stages", []) for event in season["events"]}
+    for event in manifest["events"]:
+        event["series"] = merge_split_series(event["series"], event.setdefault("problems", []))
+        event["bracket_problems"] = assign_rounds(event["series"], stages.get(event["league_id"], []))
+        print(f"{event['name']}: {len(event['bracket_problems'])} bracket problem(s)")
+        for problem in event["bracket_problems"]:
+            print(f"  {problem}")
+    write_json(manifest_path, manifest)
+    print(f"Wrote {manifest_path.relative_to(HERE)}")
     return 0
 
 
@@ -350,8 +463,11 @@ def main() -> int:
     rosters = sub.add_parser("rosters", help="derive rosters from the raw cache (after fetch.py)")
     rosters.add_argument("--season", required=True)
     rosters.add_argument("--cache", default=str(RawCache().root))
+    rounds = sub.add_parser("rounds", help="derive stages, rounds and brackets again from the season's stages")
+    rounds.add_argument("--season", required=True)
     args = parser.parse_args()
-    return command_build(args) if args.command == "build" else command_rosters(args)
+    commands = {"build": command_build, "rosters": command_rosters, "rounds": command_rounds}
+    return commands[args.command](args)
 
 
 if __name__ == "__main__":

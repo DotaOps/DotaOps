@@ -17,7 +17,6 @@ import {
   DRAFT_RATE_KEYS,
   HERO_STATS_COLUMNS,
   PLAYER_STATS_COLUMNS,
-  SMALL_SAMPLE_GAMES,
   STATS_VIEWS,
   TEAM_STATS_COLUMNS,
   cellValue,
@@ -83,19 +82,6 @@ function gamesText(count: number | null) {
   }
 
   return `${count.toLocaleString("en-US")} ${count === 1 ? "game" : "games"}`;
-}
-
-function scopeNote(tab: StatsTableTab, scope: StatsScope, hasPosition: boolean) {
-  switch (tab) {
-    case "heroes":
-      return hasPosition
-        ? "Bans, ban rate and contest rate are empty with a position filter: a ban has no position."
-        : `Pick rate is out of all ${gamesText(scope.games)} in scope; ban and contest rates are out of the ${gamesText(scope.gamesWithDraft)} with a draft.`;
-    case "players":
-      return "Only players with a linked profile are listed. The team is the one the player played the most games for.";
-    case "teams":
-      return "Only complete games (all ten players imported) count. K, D, A, GPM, XPM, LH and DN are team totals per game.";
-  }
 }
 
 function SortIcon({ active, direction }: Readonly<{ active: boolean; direction: StatsSortDirection }>) {
@@ -383,11 +369,13 @@ function ExportActions<Row>({
  * table), a note names it, so the order of the rows stays explained.
  */
 function ViewBar<Row>({
+  actions,
   columns,
   controls,
   shown,
   tab
 }: Readonly<{
+  actions: ReactNode;
   columns: readonly StatsColumn<Row>[];
   controls: TableControls;
   shown: readonly ShownColumn<Row>[];
@@ -401,28 +389,31 @@ function ViewBar<Row>({
 
   return (
     <div className="st-viewbar">
-      <div aria-label="Columns" className="ui-segmented st-views" role="group">
-        {views.map((view) => (
-          <button
-            aria-pressed={view.id === active.id}
-            className={classNames("ui-segment", view.id === active.id && "is-active")}
-            key={view.id}
-            onClick={() => {
-              if (view.id !== active.id) {
-                controls.onView(view.id);
-              }
-            }}
-            type="button"
-          >
-            {view.label}
-          </button>
-        ))}
+      <div className="st-viewbar-start">
+        <div aria-label="Columns" className="ui-segmented st-views" role="group">
+          {views.map((view) => (
+            <button
+              aria-pressed={view.id === active.id}
+              className={classNames("ui-segment", view.id === active.id && "is-active")}
+              key={view.id}
+              onClick={() => {
+                if (view.id !== active.id) {
+                  controls.onView(view.id);
+                }
+              }}
+              type="button"
+            >
+              {view.label}
+            </button>
+          ))}
+        </div>
+        {sorted && noteClass !== null ? (
+          <span className={classNames("ui-muted st-sort-note", noteClass)}>
+            Sorted by {sorted.title} ({controls.direction === "asc" ? "lowest" : "highest"} first)
+          </span>
+        ) : null}
       </div>
-      {sorted && noteClass !== null ? (
-        <span className={classNames("ui-muted st-sort-note", noteClass)}>
-          Sorted by {sorted.title} ({controls.direction === "asc" ? "lowest" : "highest"} first)
-        </span>
-      ) : null}
+      {actions}
     </div>
   );
 }
@@ -544,22 +535,6 @@ function TableSection<Row extends { games: number | null }>({
 
   return (
     <section aria-busy={controls.busy} className="st-results" aria-label={`${NOUNS[tab].one} stats`}>
-      <div className="st-summary">
-        <div className="st-summary-text">
-          <strong>
-            {gamesText(scope.games)} in scope
-            {tab === "heroes" ? ` · ${gamesText(scope.gamesWithDraft)} with a draft` : null}
-            {controls.busy ? <span className="ui-muted st-loading-note"> · Loading…</span> : null}
-          </strong>
-          <span className="ui-muted">{scopeNote(tab, scope, controls.hasPosition && tab === "heroes")}</span>
-          <span className="ui-muted">
-            Colors compare the rows on this page: green is better, red is worse, and fewer deaths and losses are better.
-            Rows under {SMALL_SAMPLE_GAMES} games are dimmed and not colored.
-          </span>
-        </div>
-        <ExportActions columns={columns} rows={rows} tab={tab} />
-      </div>
-
       {rows.length === 0 ? (
         pastTheEnd ? (
           <EmptyState
@@ -590,7 +565,13 @@ function TableSection<Row extends { games: number | null }>({
         )
       ) : (
         <>
-          <ViewBar columns={columns} controls={controls} shown={shown} tab={tab} />
+          <ViewBar
+            actions={<ExportActions columns={columns} rows={rows} tab={tab} />}
+            columns={columns}
+            controls={controls}
+            shown={shown}
+            tab={tab}
+          />
           <div className={classNames("ui-table-wrap st-table-wrap", controls.busy && "is-busy")} ref={scrollRef}>
             <StatsGrid
               allColumns={columns}

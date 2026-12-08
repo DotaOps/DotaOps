@@ -51,6 +51,7 @@ import si.um.feri.dotaops.backend.replay.ReplayManifest.RosterEntry;
 import si.um.feri.dotaops.backend.replay.ReplayManifest.Series;
 import si.um.feri.dotaops.backend.replay.ReplayManifest.Team;
 import si.um.feri.dotaops.backend.replay.ReplayRepository.ReplayMatchRow;
+import si.um.feri.dotaops.backend.replay.ReplayRepository.SlotSource;
 import si.um.feri.dotaops.backend.replay.ReplayRepository.StoredGame;
 
 /**
@@ -438,6 +439,7 @@ public class ReplayLoader {
 
         List<GameLink> links = new ArrayList<>();
         List<UUID> matchIds = new ArrayList<>();
+        List<ReplayMatchRow> rows = new ArrayList<>();
         Map<String, Integer> positions = new HashMap<>();
         int seriesNumber = 0;
         List<Series> ordered = event.series().stream()
@@ -453,11 +455,13 @@ public class ReplayLoader {
             long teamA = series.teamIds().get(0);
             long teamB = series.teamIds().get(1);
             UUID matchId = ReplayNaming.id("match:%d:%s".formatted(event.leagueId(), series.key()));
-            int position = positions.merge(series.stage() + "|" + series.roundNumber(), 1, Integer::sum);
-            repository.upsertMatch(new ReplayMatchRow(
+            int position = positions.merge(
+                    series.stage() + "|" + series.bracketSection() + "|" + series.roundNumber(), 1, Integer::sum);
+            rows.add(new ReplayMatchRow(
                     matchId,
                     tournamentId,
                     series.stage(),
+                    series.bracketSection(),
                     series.roundName(),
                     series.roundNumber(),
                     position,
@@ -472,6 +476,8 @@ public class ReplayLoader {
                     series.scoreOf(teamA),
                     series.scoreOf(teamB),
                     series.decidedWinnerTeamId() == null ? null : teams.get(series.decidedWinnerTeamId()),
+                    slotSource(event, series, teamA, matchIds, report),
+                    slotSource(event, series, teamB, matchIds, report),
                     json(matchSettings(dataset, series)),
                     notes(series)));
             matchIds.add(matchId);
@@ -486,8 +492,30 @@ public class ReplayLoader {
             }
         }
 
+        // A reload can drop a series (joined into another) or move one to another round or position. Delete the
+        // dropped ones and free the moved positions first, so that the unique bracket-position index never sees two
+        // series in one place halfway through.
         report.staleSeriesRemoved(repository.deleteMatchesOutside(tournamentId, matchIds));
+        repository.releaseMovedBracketPositions(rows);
+        rows.forEach(repository::upsertMatch);
         return links;
+    }
+
+    /** The series a team's slot came from in a derived bracket, when that series is loaded too. */
+    private static SlotSource slotSource(Event event, Series series, long teamId, List<UUID> loaded, ReplayReport report) {
+        ReplayManifest.Source source = series.sources().get(teamId);
+        if (source == null) {
+            return null;
+        }
+
+        UUID sourceMatchId = ReplayNaming.id("match:%d:%s".formatted(event.leagueId(), source.seriesKey()));
+        if (!loaded.contains(sourceMatchId)) {
+            report.problem("%s series %s: slot source %s is not loaded; the slot keeps no source"
+                    .formatted(event.name(), series.key(), source.seriesKey()));
+            return null;
+        }
+
+        return new SlotSource(source.type(), sourceMatchId);
     }
 
     private static Map<String, Object> matchSettings(String dataset, Series series) {

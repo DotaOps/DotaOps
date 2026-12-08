@@ -238,7 +238,7 @@ class PublicTournamentControllerTest {
                 "Playoffs",
                 "single_elimination",
                 2,
-                List.of(new PublicBracketRoundResponse(1, "Final", List.of(match()))));
+                List.of(new PublicBracketRoundResponse(null, 1, "Final", List.of(match()))));
     }
 
     private static PublicTournamentGroupResponse group() {
@@ -260,6 +260,7 @@ class PublicTournamentControllerTest {
                 "Final",
                 1,
                 "Playoffs",
+                null,
                 "finished",
                 1,
                 team(),

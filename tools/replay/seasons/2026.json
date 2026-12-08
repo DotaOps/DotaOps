@@ -6,42 +6,43 @@
     {"league_id": 19719, "name": "The International 2026", "load_order": 1, "stages": [
       {"name": "Group stage", "from": "2026-08-13", "to": "2026-08-15"},
       {"name": "Elimination round", "from": "2026-08-16", "to": "2026-08-16"},
-      {"name": "Playoffs", "from": "2026-08-20", "to": "2026-08-23"}
+      {"name": "Playoffs", "from": "2026-08-20", "to": "2026-08-23", "bracket": "double_elimination"}
     ]},
     {"league_id": 19696, "name": "DreamLeague Season 29", "load_order": 2, "stages": [
       {"name": "Group stage", "from": "2026-05-13", "to": "2026-05-17"},
       {"name": "Tiebreakers", "from": "2026-05-18", "to": "2026-05-18"},
-      {"name": "Playoffs", "from": "2026-05-19", "to": "2026-05-24"}
+      {"name": "Playoffs", "from": "2026-05-19", "to": "2026-05-24", "bracket": "double_elimination"}
     ]},
     {"league_id": 19101, "name": "BLAST SLAM VII", "load_order": 2, "stages": [
       {"name": "Group stage", "from": "2026-05-26", "to": "2026-05-29"},
       {"name": "Last chance qualifier", "from": "2026-05-30", "to": "2026-05-30"},
-      {"name": "Playoffs", "from": "2026-06-04", "to": "2026-06-07"}
+      {"name": "Playoffs", "from": "2026-06-04", "to": "2026-06-07", "bracket": "double_elimination"}
     ]},
     {"league_id": 19785, "name": "Esports World Cup 2026", "load_order": 2, "stages": [
       {"name": "Group stage", "from": "2026-07-07", "to": "2026-07-12"},
       {"name": "Survival stage", "from": "2026-07-14", "to": "2026-07-15"},
-      {"name": "Playoffs", "from": "2026-07-16", "to": "2026-07-19"}
+      {"name": "Playoffs", "from": "2026-07-16", "to": "2026-07-19", "bracket": "single_elimination"}
     ]},
     {"league_id": 20009, "name": "1win Essence II", "load_order": 2, "stages": [
       {"name": "Group stage", "from": "2026-07-30", "to": "2026-08-02"},
-      {"name": "Playoffs", "from": "2026-08-03", "to": "2026-08-05"}
+      {"name": "Playoffs", "from": "2026-08-03", "to": "2026-08-05", "bracket": "double_elimination"}
     ]},
     {"league_id": 19102, "name": "BLAST SLAM VIII", "load_order": 2, "stages": [
       {"name": "Group stage", "from": "2026-09-29", "to": "2026-10-02"},
       {"name": "Seeding and last chance", "from": "2026-10-03", "to": "2026-10-03"},
-      {"name": "Playoffs", "from": "2026-10-08", "to": "2026-10-11"}
+      {"name": "Playoffs", "from": "2026-10-08", "to": "2026-10-11", "bracket": "double_elimination"}
     ]},
     {"league_id": 20395, "name": "PARI UNIVERSE by FISSURE", "load_order": 2, "stages": [
       {"name": "Group stage", "from": "2026-10-22", "to": "2026-10-26"},
-      {"name": "Playoffs", "from": "2026-10-27", "to": "2026-11-01"}
+      {"name": "Tiebreakers", "from": "2026-10-27", "to": "2026-10-27"},
+      {"name": "Playoffs", "from": "2026-10-28", "to": "2026-11-01", "bracket": "double_elimination"}
     ]},
     {"league_id": 20208, "name": "BLAST SLAM IX", "load_order": 2, "stages": [
       {"name": "Group stage", "from": "2026-11-20", "to": "2026-11-23"},
       {"name": "Seeding and last chance", "from": "2026-11-24", "to": "2026-11-24"},
-      {"name": "Playoffs", "from": "2026-11-26", "to": "2026-11-29"}
+      {"name": "Playoffs", "from": "2026-11-26", "to": "2026-11-29", "bracket": "double_elimination"}
     ]}
   ],
-  "stage_format": "Each stage: {\"name\": \"Group stage\", \"from\": \"2026-08-13\", \"to\": \"2026-08-17\"} with inclusive UTC dates. Series outside every stage get the stage \"Main event\". Fill these from the event pages; OpenDota has no stage data.",
-  "stage_sources": "Filled on 4 December 2026 from the organizers' and press schedules (blast.tv, ESL, EWC, Liquipedia, Dotesports, Hawk Live) and checked against the manifest's games per UTC day: each stage boundary falls on a day break or format change in the data (for example TI's 16 August holds exactly the five series of the ten-team elimination round, and each BLAST GSL group stage holds 20 series). Day-level ranges cannot separate upper and lower bracket or the grand final from the lower-bracket final played on the same day; those stay within \"Playoffs\"."
+  "stage_format": "Each stage: {\"name\": \"Group stage\", \"from\": \"2026-08-13\", \"to\": \"2026-08-17\"} with inclusive UTC dates. Series outside every stage get the stage \"Main event\". Fill these from the event pages; OpenDota has no stage data. A playoff stage may add \"bracket\": \"double_elimination\" or \"single_elimination\"; manifest.py then derives its upper and lower bracket, rounds and feeding series from the results (bracket.py).",
+  "stage_sources": "Filled on 4 December 2026 from the organizers' and press schedules (blast.tv, ESL, EWC, Liquipedia, Dotesports, Hawk Live) and checked against the manifest's games per UTC day: each stage boundary falls on a day break or format change in the data (for example TI's 16 August holds exactly the five series of the ten-team elimination round, and each BLAST GSL group stage holds 20 series). Day-level ranges cannot separate upper and lower bracket or the grand final from the lower-bracket final played on the same day; those stay within \"Playoffs\", and the bracket derivation separates them. On 8 December 2026 PARI UNIVERSE's 27 October (a three-way Bo1 tiebreaker between LEGION, Astra Invicta and BETBOOM TEAM, two of whom then play the playoffs) became its own \"Tiebreakers\" stage, and EWC's playoffs were marked single elimination for their third-place match."
 }

@@ -401,7 +401,21 @@ Done on 7 December; the contract is in [api/tournament-match-api.md](api/tournam
 3. Contract tests for the key endpoints, and a CI failure when the committed document and the running backend differ.
 4. Document the error format and the auth examples.
 
+Done on 8 December; how it works is in [api/README.md](api/README.md#openapi).
+
+- **Library:** springdoc-openapi 3.0.3, API only with no Swagger UI. It is the line built on Spring Boot 4.0.
+- **Document:** `docs/api/openapi.json`, OpenAPI 3.1, 164 operations.
+  - Each operation has one area tag: public, auth, me, player, organizer or admin. The plan's four areas gained `auth` and `player`, for the signed-in routes outside `/api/me`.
+  - Its access and roles are read from the real security rules.
+  - Shared error responses come with examples, and the routes deprecated in #154 are marked.
+- **`OpenApiDocumentTest`** runs in the unit job:
+  - it fails on drift, on an invalid document (operation ids, tags, path variables, `$ref`s, canonical and deprecated routes), or when the documented access differs from real requests (401 for anonymous callers, 403 for a player);
+  - CI uploads the generated document as an artifact.
+- **Lint:** done by that test, not by a separate linter, so no new CI tool.
+
 ### #161 (22) Analytics filters, URL and scope · M
+
+Done on 8 December: the hero in the URL is now `selectedHeroId`, a selection only (the old `heroId` link still reads), and the frontend never sends a hero data filter. `analytics-url-state.ts` gained `recheckFilters` and `recheckSelectedHero`, so a team, tournament or hero that the loaded lists don't offer is dropped. A malformed or missing parameter is 400 `VALIDATION_FAILED` naming the field on every route, and `AnalyticsFilterContractTest` checks 400 and 403 without data on 14 analytics routes. The contract is in [backend-analytics-api.md](backend-analytics-api.md) ("Pogodba filtrov"). The Cypress reload test was written but not run, since it needs the full stack.
 
 **Already there**
 
@@ -420,6 +434,13 @@ Done on 7 December; the contract is in [api/tournament-match-api.md](api/tournam
 
 ### #168 (29) Query budget and N+1 · M
 
+Done on 8 December. `QueryBudgetIntegrationTest` counts each request's statements with datasource-proxy (a test-only dependency) against the budgets in `backend/src/test/resources/query-budget.json` (41 endpoints). Each endpoint must run the same number of statements at scale 8 and at scale 80, and the public tournament list does: 3 at both. Fixes:
+- tournament analytics read the picked heroes in one query, not one per tournament (10/12 statements, up to 102 at `limit=100`, now 3);
+- the public team page no longer grows with the square of the team's games (134 ms to 22 ms of database time at 318 games);
+- the tournament page reads groups and the schedule from the detail instead of fetching them again.
+
+A load test of 32 concurrent clients on a 10-connection pool had no failures. No cache was needed. Method, measurements and plans: [query-budget.md](query-budget.md).
+
 **Already there:** no query counting. `tools/replay/latency.py` measures response times.
 
 **Steps**
@@ -435,6 +456,8 @@ Done on 7 December; the contract is in [api/tournament-match-api.md](api/tournam
 ## Wave 3: player and public features
 
 ### #180 (41) One safe upload pipeline · M
+
+Done on 8 December. Avatar, team logo and team banner share one lifecycle: an upload URL for a new path per upload (`<name>-<uuid>.<ext>`, no upsert), the upload, then a confirm that checks the stored object (owner's path, exists, recent, size, stored content type, magic bytes) before the row references it, and deletes it when it fails. `StorageCleanupJob` deletes objects older than 24 hours that no profile or team references by path or URL. V55 widens the path constraints and drops the client write and read policies and their helpers (V32, V34): only the backend writes, public URLs still work. The multipart endpoints are gone; the frontend uses `lib/signed-upload.ts` for all three, and team settings gained banner upload. The admin may manage team images, as with the team's other edits. Details: [backend-storage-upload-api.md](backend-storage-upload-api.md).
 
 **Already there**
 
@@ -454,9 +477,11 @@ Done on 7 December; the contract is in [api/tournament-match-api.md](api/tournam
 
 **Left out:** the tournament photo, which is an organizer feature. It can move to the same pipeline later.
 
-### #178 (39) Team management UI · M–L
+### #178 (39) Team management UI · M–L · done
 
-**Already there:** the backend has every team operation: edit, members, manual players, invitations, join requests, transfer, disband, leave, logo and banner. In the frontend, manual players are only read, the banner is never used, and the logo goes through the old upload.
+Done on 8 December, with the agreed scope: manual players get add, inline edit and remove with a confirmation on My Team (`team-manual-players.tsx`, checks in `lib/team-manual-players.ts`). The team edit form, logo and banner (#180), roles, kick, invitations, join requests, transfer, disband and leave were already there; the member panel shows real numbers. The confirmations for declining a join request and cancelling an invitation were left out. `TeamRosterApiIntegrationTest` shows a member is refused every captain operation with 403 and changes nothing. `team-management.cy.ts` covers the captain (settings, images, the manual player flow when the roster has room; the seeded roster is full) and a member who sees no captain controls and no image upload. The test found that a PATCH with `null` did not clear a field (Jackson 3 picked the many-argument constructor); `@JsonCreator` on the empty constructor of the team, manual player, profile and tournament PATCH bodies fixes it, with `PatchRequestNullBindingTest`.
+
+**Already there:** the backend has every team operation: edit, members, manual players, invitations, join requests, transfer, disband, leave, logo and banner. In the frontend, manual players are only read. Logo and banner upload use the signed pipeline since #180.
 
 **Steps**
 
