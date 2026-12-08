@@ -23,6 +23,8 @@ public class RequestRateLimiter {
     private static final int STEAM_LOGIN_IP_LIMIT = 20;
     private static final Duration STEAM_LOGIN_WINDOW = Duration.ofMinutes(5);
     private static final Duration PUBLIC_READ_WINDOW = Duration.ofMinutes(1);
+    private static final int DISCORD_LINK_USER_LIMIT = 10;
+    private static final Duration DISCORD_LINK_WINDOW = Duration.ofMinutes(10);
     private static final int MAX_KEY_LENGTH = 300;
 
     private final Clock clock;
@@ -81,6 +83,16 @@ public class RequestRateLimiter {
                 STEAM_LOGIN_IP_LIMIT,
                 STEAM_LOGIN_WINDOW,
                 "Too many Steam login attempts from this IP address. Try again later.");
+    }
+
+    /** Starting or finishing a Discord link calls Discord's API, so one user may do it a few times per 10 minutes. */
+    public void checkDiscordLink(UUID profileId) {
+        check(
+                "discord-link:user",
+                profileId.toString(),
+                DISCORD_LINK_USER_LIMIT,
+                DISCORD_LINK_WINDOW,
+                "Too many Discord link attempts. Try again in a few minutes.");
     }
 
     /** Reads of the public, login-free API: at most {@code requestsPerMinute} per client IP address. */

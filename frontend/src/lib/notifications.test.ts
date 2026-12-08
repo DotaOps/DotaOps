@@ -8,10 +8,17 @@ import {
   notificationTypeLabel,
   pageRangeText,
   receivedText,
+  testNotificationSummary,
   unreadBadgeText,
   unreadSummary
 } from "./notification-model.ts";
-import { mapInboxNotification, mapNotificationInbox, mapReadAt, mapUnreadCount } from "./notification-parse.ts";
+import {
+  mapInboxNotification,
+  mapNotificationInbox,
+  mapReadAt,
+  mapTestNotificationChannels,
+  mapUnreadCount
+} from "./notification-parse.ts";
 
 const TOURNAMENT = "11111111-0000-4000-8000-000000000001";
 const MATCH = "22222222-0000-4000-8000-000000000002";
@@ -149,5 +156,31 @@ describe("notification model", () => {
     assert.equal(pageRangeText(page, 20), "21–40 of 45");
     assert.equal(pageRangeText({ ...page, page: 2 }, 5), "41–45 of 45");
     assert.equal(pageRangeText({ ...page, totalElements: 0 }, 0), "");
+  });
+});
+
+describe("test notification (admin)", () => {
+  it("reads the channels it was queued on, in a fixed order and without unknown ones", () => {
+    assert.deepEqual(mapTestNotificationChannels({ channels: ["discord", "in_app", "sms"] }), ["in_app", "discord"]);
+    assert.deepEqual(mapTestNotificationChannels({ channels: [] }), []);
+    assert.throws(() => mapTestNotificationChannels({}), /invalid test notification/);
+    assert.throws(() => mapTestNotificationChannels(null), /invalid test notification/);
+  });
+
+  it("says where the test was queued and which channel was left out", () => {
+    assert.equal(
+      testNotificationSummary(["in_app", "email", "discord"]),
+      "Test notification queued in the app, by email and as a Discord message. It is sent within a minute."
+    );
+    assert.equal(
+      testNotificationSummary(["in_app", "discord"]),
+      "Test notification queued in the app and as a Discord message. It is sent within a minute. "
+        + "Email is off or cannot reach your account."
+    );
+    assert.equal(
+      testNotificationSummary(["in_app"]),
+      "Test notification queued in the app. Email and Discord are off or cannot reach your account."
+    );
+    assert.equal(testNotificationSummary([]), "No test notification was queued.");
   });
 });

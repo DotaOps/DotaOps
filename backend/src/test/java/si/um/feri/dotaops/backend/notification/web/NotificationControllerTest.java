@@ -30,9 +30,11 @@ import si.um.feri.dotaops.backend.notification.domain.NotificationChannel;
 import si.um.feri.dotaops.backend.notification.domain.NotificationStatus;
 import si.um.feri.dotaops.backend.notification.domain.NotificationType;
 import si.um.feri.dotaops.backend.notification.service.NotificationOutboxProcessor;
+import si.um.feri.dotaops.backend.notification.service.NotificationOutboxService;
 import si.um.feri.dotaops.backend.notification.service.NotificationService;
 
 import static org.mockito.ArgumentMatchers.isNull;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -70,11 +72,15 @@ class NotificationControllerTest {
     private NotificationOutboxProcessor notificationOutboxProcessor;
 
     @Autowired
+    private NotificationOutboxService notificationOutboxService;
+
+    @Autowired
     private AuthenticatedProfileRepository authenticatedProfileRepository;
 
     @BeforeEach
     void setUp() {
-        Mockito.reset(notificationService, notificationOutboxProcessor, authenticatedProfileRepository);
+        Mockito.reset(notificationService, notificationOutboxProcessor, notificationOutboxService,
+                authenticatedProfileRepository);
         when(authenticatedProfileRepository.findByAuthUserId(AUTH_USER_ID))
                 .thenReturn(Optional.of(profile(ProfileRole.PLAYER)));
     }
@@ -203,6 +209,33 @@ class NotificationControllerTest {
                 .andExpect(jsonPath("$.data.failedCount").value(1));
     }
 
+    /** #176: only an admin may queue a test notification, and it goes to that admin alone. */
+    @Test
+    void theTestNotificationIsForAdminsOnly() throws Exception {
+        mockMvc.perform(post("/api/admin/notifications/test"))
+                .andExpect(status().isUnauthorized());
+        mockMvc.perform(post("/api/admin/notifications/test")
+                        .header("Authorization", bearerToken()))
+                .andExpect(status().isForbidden());
+
+        verifyNoInteractions(notificationOutboxService);
+    }
+
+    @Test
+    void anAdminQueuesATestNotificationForThemselvesAndSeesItsChannels() throws Exception {
+        when(authenticatedProfileRepository.findByAuthUserId(AUTH_USER_ID))
+                .thenReturn(Optional.of(profile(ProfileRole.ADMIN)));
+        when(notificationOutboxService.createTestNotification(PROFILE_ID))
+                .thenReturn(List.of(NotificationChannel.IN_APP, NotificationChannel.DISCORD));
+
+        mockMvc.perform(post("/api/admin/notifications/test")
+                        .header("Authorization", bearerToken()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.channels.length()").value(2))
+                .andExpect(jsonPath("$.data.channels[0]").value("in_app"))
+                .andExpect(jsonPath("$.data.channels[1]").value("discord"));
+    }
+
     private static String bearerToken() throws Exception {
         return "Bearer " + SupabaseJwtTestSupport.token(AUTH_USER_ID, Instant.now());
     }
@@ -252,6 +285,12 @@ class NotificationControllerTest {
         @Primary
         NotificationOutboxProcessor notificationOutboxProcessor() {
             return Mockito.mock(NotificationOutboxProcessor.class);
+        }
+
+        @Bean
+        @Primary
+        NotificationOutboxService notificationOutboxService() {
+            return Mockito.mock(NotificationOutboxService.class);
         }
 
         @Bean
