@@ -1,5 +1,4 @@
 import {
-  getApi,
   getApiAuthenticated,
   patchApiAuthenticated,
   postApiAuthenticated
@@ -303,10 +302,12 @@ function mapTournamentMatches(value: unknown) {
   return arrayPayload(value).map(mapTournamentMatch);
 }
 
-export async function getPublicTournamentMatches(tournamentId: string) {
-  return mapTournamentMatches(
-    await getApi<unknown>(`/public/tournaments/${tournamentId}/matches`)
-  );
+/**
+ * The schedule as the public tournament detail embeds it (`GET /public/tournaments/{idOrSlug}`), the same shape as
+ * `GET /public/tournaments/{id}/matches`; the tournament page reads it from the detail (#168).
+ */
+export function mapPublicTournamentMatches(value: unknown): TournamentMatch[] {
+  return mapTournamentMatches(value);
 }
 
 export async function getOrganizerTournamentMatches(tournamentId: string) {

@@ -434,6 +434,13 @@ Done on 8 December: the hero in the URL is now `selectedHeroId`, a selection onl
 
 ### #168 (29) Query budget and N+1 · M
 
+Done on 8 December. `QueryBudgetIntegrationTest` counts each request's statements with datasource-proxy (a test-only dependency) against the budgets in `backend/src/test/resources/query-budget.json` (41 endpoints). Each endpoint must run the same number of statements at scale 8 and at scale 80, and the public tournament list does: 3 at both. Fixes:
+- tournament analytics read the picked heroes in one query, not one per tournament (10/12 statements, up to 102 at `limit=100`, now 3);
+- the public team page no longer grows with the square of the team's games (134 ms to 22 ms of database time at 318 games);
+- the tournament page reads groups and the schedule from the detail instead of fetching them again.
+
+A load test of 32 concurrent clients on a 10-connection pool had no failures. No cache was needed. Method, measurements and plans: [query-budget.md](query-budget.md).
+
 **Already there:** no query counting. `tools/replay/latency.py` measures response times.
 
 **Steps**
