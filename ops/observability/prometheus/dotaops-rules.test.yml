@@ -1,0 +1,264 @@
+# Unit tests of dotaops-rules.yml (#184): each case simulates a failure with synthetic series and checks that the
+# alert stays quiet before it and fires during it. Run from this directory:
+#
+#   promtool test rules dotaops-rules.test.yml
+#
+# or with Docker: docker run --rm -v "$PWD:/rules" -w /rules --entrypoint promtool prom/prometheus test rules dotaops-rules.test.yml
+
+rule_files:
+  - dotaops-rules.yml
+
+evaluation_interval: 1m
+
+tests:
+  # An error spike: 60 good requests a minute, then 10 failing ones a minute on top from minute 31.
+  - name: api error spike burns the error budget
+    interval: 1m
+    input_series:
+      - series: 'http_server_requests_seconds_count{application="dotaops-backend", uri="/api/teams", status="200"}'
+        values: '0+60x120'
+      - series: 'http_server_requests_seconds_count{application="dotaops-backend", uri="/api/teams", status="500"}'
+        values: '0x30 0+10x90'
+      - series: 'http_server_requests_seconds_count{application="dotaops-backend", uri="/actuator/health/{*path}", status="503"}'
+        values: '0+100x120'
+    alert_rule_test:
+      - eval_time: 25m
+        alertname: DotaOpsApiErrorBudgetFastBurn
+        exp_alerts: []
+      - eval_time: 100m
+        alertname: DotaOpsApiErrorBudgetFastBurn
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              slo: availability
+            exp_annotations:
+              summary: "Over 7.2 % of API requests fail with 5xx; the month's error budget would be gone in two days."
+              runbook: "docs/observability.md#api-errors"
+
+  # Failing probes alone are no API errors, and one failed request on an idle demo pages nobody.
+  - name: probes and a lone failure on an idle backend do not page
+    interval: 1m
+    input_series:
+      - series: 'http_server_requests_seconds_count{application="dotaops-backend", uri="/actuator/health/{*path}", status="503"}'
+        values: '0+100x120'
+      - series: 'http_server_requests_seconds_count{application="dotaops-backend", uri="/api/teams", status="500"}'
+        values: '0x60 1x60'
+    alert_rule_test:
+      - eval_time: 90m
+        alertname: DotaOpsApiErrorBudgetFastBurn
+        exp_alerts: []
+      - eval_time: 90m
+        alertname: DotaOpsApiErrorBudgetSlowBurn
+        exp_alerts: []
+
+  - name: slow api requests
+    interval: 1m
+    input_series:
+      - series: 'http_server_requests_seconds_bucket{application="dotaops-backend", uri="/api/public/stats", status="200", le="1.0"}'
+        values: '0+50x60'
+      - series: 'http_server_requests_seconds_count{application="dotaops-backend", uri="/api/public/stats", status="200"}'
+        values: '0+100x60'
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: DotaOpsApiSlow
+        exp_alerts: []
+      - eval_time: 50m
+        alertname: DotaOpsApiSlow
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              slo: latency
+            exp_annotations:
+              summary: "Over 10 % of API requests take longer than 1 s (the SLO allows 5 %)."
+              runbook: "docs/observability.md#api-slow"
+
+  # A stuck job: from minute 11 one import stays processing after its lease ended.
+  - name: stuck import
+    interval: 1m
+    input_series:
+      - series: 'dotaops_imports_stuck{application="dotaops-backend", instance="backend:8080", job="dotaops-backend"}'
+        values: '0x10 1x20'
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: DotaOpsImportStuck
+        exp_alerts: []
+      - eval_time: 14m
+        alertname: DotaOpsImportStuck
+        exp_alerts: []
+      - eval_time: 20m
+        alertname: DotaOpsImportStuck
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              slo: import-freshness
+            exp_annotations:
+              summary: "An import is processing with an expired lease and no worker takes it back."
+              runbook: "docs/observability.md#imports-stuck"
+
+  - name: stuck notification
+    interval: 1m
+    input_series:
+      - series: 'dotaops_notifications_stuck{application="dotaops-backend"}'
+        values: '0x10 1x20'
+    alert_rule_test:
+      - eval_time: 20m
+        alertname: DotaOpsNotificationStuck
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              slo: notification-delivery
+            exp_annotations:
+              summary: "A notification is processing with an expired lease and no worker takes it back."
+              runbook: "docs/observability.md#notifications-stuck"
+
+  # Pool saturation: from minute 11 three requests wait for a connection; from minute 16 some give up.
+  - name: database pool saturation
+    interval: 1m
+    input_series:
+      - series: 'hikaricp_connections_pending{application="dotaops-backend", pool="HikariPool-1"}'
+        values: '0x10 3x20'
+      - series: 'hikaricp_connections_timeout_total{application="dotaops-backend", pool="HikariPool-1"}'
+        values: '0x15 0+1x15'
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: DotaOpsDbPoolSaturated
+        exp_alerts: []
+      - eval_time: 20m
+        alertname: DotaOpsDbPoolSaturated
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              slo: availability
+            exp_annotations:
+              summary: "Requests have been waiting for a database connection for 5 minutes."
+              runbook: "docs/observability.md#db-pool"
+      - eval_time: 10m
+        alertname: DotaOpsDbPoolTimeouts
+        exp_alerts: []
+      - eval_time: 20m
+        alertname: DotaOpsDbPoolTimeouts
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              slo: availability
+            exp_annotations:
+              summary: "Requests failed because no database connection became free in time."
+              runbook: "docs/observability.md#db-pool"
+
+  - name: queues fall behind
+    interval: 1m
+    input_series:
+      - series: 'dotaops_imports_oldest_due_age_seconds{application="dotaops-backend"}'
+        values: '0x5 0+60x30'
+      - series: 'dotaops_notifications_oldest_due_age_seconds{application="dotaops-backend"}'
+        values: '0x5 0+60x30'
+    alert_rule_test:
+      - eval_time: 12m
+        alertname: DotaOpsNotificationQueueBehind
+        exp_alerts: []
+      - eval_time: 30m
+        alertname: DotaOpsNotificationQueueBehind
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              slo: notification-delivery
+            exp_annotations:
+              summary: "A due notification has waited over 5 minutes for the worker."
+              runbook: "docs/observability.md#notifications-behind"
+      - eval_time: 20m
+        alertname: DotaOpsImportQueueBehind
+        exp_alerts: []
+      - eval_time: 30m
+        alertname: DotaOpsImportQueueBehind
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              slo: import-freshness
+            exp_annotations:
+              summary: "A due import has waited over 10 minutes for the worker."
+              runbook: "docs/observability.md#imports-behind"
+
+  - name: import failures outnumber successes
+    interval: 1m
+    input_series:
+      - series: 'dotaops_imports_failed_recent{application="dotaops-backend", error_code="RATE_LIMITED"}'
+        values: '0x5 6x20'
+      - series: 'dotaops_imports_failed_recent{application="dotaops-backend", error_code="MATCH_NOT_FOUND"}'
+        values: '0x25'
+      - series: 'dotaops_imports_ready_recent{application="dotaops-backend"}'
+        values: '3x25'
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: DotaOpsImportFailureSpike
+        exp_alerts: []
+      - eval_time: 20m
+        alertname: DotaOpsImportFailureSpike
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              slo: import-freshness
+            exp_annotations:
+              summary: "In the last hour more imports failed than succeeded."
+              runbook: "docs/observability.md#imports-failing"
+
+  - name: notification dead letters
+    interval: 1m
+    input_series:
+      - series: 'dotaops_notifications_failed_recent{application="dotaops-backend", channel="email"}'
+        values: '0x5 2x10'
+      - series: 'dotaops_notifications_failed_recent{application="dotaops-backend", channel="discord"}'
+        values: '0x15'
+    alert_rule_test:
+      - eval_time: 3m
+        alertname: DotaOpsNotificationDeadLetters
+        exp_alerts: []
+      - eval_time: 10m
+        alertname: DotaOpsNotificationDeadLetters
+        exp_alerts:
+          - exp_labels:
+              channel: email
+              severity: warning
+              slo: notification-delivery
+            exp_annotations:
+              summary: "Notifications were given up on in the last hour."
+              runbook: "docs/observability.md#notifications-failed"
+
+  - name: frontend error spike
+    interval: 1m
+    input_series:
+      - series: 'dotaops_frontend_errors_total{application="dotaops-backend", kind="error"}'
+        values: '0+1x10 10+5x10'
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: DotaOpsFrontendErrorSpike
+        exp_alerts: []
+      - eval_time: 20m
+        alertname: DotaOpsFrontendErrorSpike
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              slo: frontend
+            exp_annotations:
+              summary: "Browsers reported over 20 errors in 10 minutes."
+              runbook: "docs/observability.md#frontend-errors"
+
+  - name: backend stops answering the scrape
+    interval: 1m
+    input_series:
+      - series: 'up{job="dotaops-backend", instance="dotaops-backend.onrender.com:443"}'
+        values: '1x5 0x15'
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: DotaOpsBackendDown
+        exp_alerts: []
+      - eval_time: 15m
+        alertname: DotaOpsBackendDown
+        exp_alerts:
+          - exp_labels:
+              instance: dotaops-backend.onrender.com:443
+              job: dotaops-backend
+              severity: critical
+              slo: availability
+            exp_annotations:
+              summary: "The backend has not answered the metrics scrape for 5 minutes."
+              runbook: "docs/observability.md#backend-down"

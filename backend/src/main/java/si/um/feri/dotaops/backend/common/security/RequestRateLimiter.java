@@ -25,6 +25,8 @@ public class RequestRateLimiter {
     private static final Duration PUBLIC_READ_WINDOW = Duration.ofMinutes(1);
     private static final int DISCORD_LINK_USER_LIMIT = 10;
     private static final Duration DISCORD_LINK_WINDOW = Duration.ofMinutes(10);
+    private static final int CLIENT_ERROR_IP_LIMIT = 30;
+    private static final Duration CLIENT_ERROR_WINDOW = Duration.ofMinutes(10);
     private static final int MAX_KEY_LENGTH = 300;
 
     private final Clock clock;
@@ -93,6 +95,16 @@ public class RequestRateLimiter {
                 DISCORD_LINK_USER_LIMIT,
                 DISCORD_LINK_WINDOW,
                 "Too many Discord link attempts. Try again in a few minutes.");
+    }
+
+    /** Frontend error reports (#184): a broken page in a loop must not flood the logs. */
+    public void checkClientErrorReport(String clientIp) {
+        check(
+                "client-error:ip",
+                clientIp,
+                CLIENT_ERROR_IP_LIMIT,
+                CLIENT_ERROR_WINDOW,
+                "Too many error reports from this IP address. Try again later.");
     }
 
     /** Reads of the public, login-free API: at most {@code requestsPerMinute} per client IP address. */
