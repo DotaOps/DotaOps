@@ -6,7 +6,14 @@ import type { FormEvent } from "react";
 
 import { TeamLogo } from "@/components/stats/team-logo";
 import { readableError } from "@/components/team-management/team-shared";
-import { deleteTeamLogo, updateTeamSettings, uploadTeamLogo, type TeamSummary } from "@/lib/team-data";
+import {
+  deleteTeamBanner,
+  deleteTeamLogo,
+  updateTeamSettings,
+  uploadTeamBanner,
+  uploadTeamLogo,
+  type TeamSummary
+} from "@/lib/team-data";
 import {
   TEAM_DESCRIPTION_MAX,
   TEAM_LOGO_TYPES,
@@ -15,6 +22,7 @@ import {
   TEAM_TAG_MAX,
   changedTeamSettings,
   slugify,
+  teamBannerFileError,
   teamLogoFileError,
   teamSettingsFrom,
   validateTeamSettings,
@@ -22,11 +30,28 @@ import {
   type TeamSettingsInput
 } from "@/lib/team-settings";
 
-type Busy = "logo" | "remove-logo" | "save" | null;
+type ImageSlot = "logo" | "banner";
+type Busy = ImageSlot | "remove-logo" | "remove-banner" | "save" | null;
+
+/** What differs between the logo and the banner; both use the same signed upload (41). */
+const IMAGE_SLOTS = {
+  banner: {
+    fileError: teamBannerFileError,
+    label: "Banner",
+    remove: deleteTeamBanner,
+    upload: uploadTeamBanner
+  },
+  logo: {
+    fileError: teamLogoFileError,
+    label: "Logo",
+    remove: deleteTeamLogo,
+    upload: uploadTeamLogo
+  }
+} as const;
 
 /**
- * The owner's side panel for the team's logo, name, tag, slug and description. The logo saves as soon as it is picked;
- * the text fields save together. `onChanged` reloads the page's data and says what changed.
+ * The owner's side panel for the team's logo, banner, name, tag, slug and description. An image saves as soon as it is
+ * picked; the text fields save together. `onChanged` reloads the page's data and says what changed.
  */
 export function TeamSettingsPanel({
   onChanged,
@@ -40,10 +65,11 @@ export function TeamSettingsPanel({
   const [input, setInput] = useState<TeamSettingsInput>(() => teamSettingsFrom(team));
   const [errors, setErrors] = useState<TeamSettingsErrors>({});
   const [error, setError] = useState<string | null>(null);
-  const [logoNotice, setLogoNotice] = useState<string | null>(null);
+  const [imageNotice, setImageNotice] = useState<{ slot: ImageSlot; text: string } | null>(null);
   const [busy, setBusy] = useState<Busy>(null);
-  const [preview, setPreview] = useState<string | null>(null);
+  const [preview, setPreview] = useState<{ slot: ImageSlot; url: string } | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
+  const bannerFileRef = useRef<HTMLInputElement>(null);
   const patch = useMemo(() => changedTeamSettings(team, input), [input, team]);
   const hasChanges = Object.keys(patch).length > 0;
 
@@ -57,7 +83,7 @@ export function TeamSettingsPanel({
   }, [busy, onClose]);
 
   useEffect(() => () => {
-    if (preview) URL.revokeObjectURL(preview);
+    if (preview) URL.revokeObjectURL(preview.url);
   }, [preview]);
 
   function setField(field: keyof TeamSettingsInput, value: string) {
@@ -65,45 +91,48 @@ export function TeamSettingsPanel({
     setErrors((current) => ({ ...current, [field]: undefined }));
   }
 
-  async function pickLogo(file: File | undefined) {
-    if (fileRef.current) fileRef.current.value = "";
+  async function pickImage(slot: ImageSlot, file: File | undefined) {
+    const input = slot === "logo" ? fileRef.current : bannerFileRef.current;
+    if (input) input.value = "";
     if (!file) return;
 
+    const { fileError, label, upload } = IMAGE_SLOTS[slot];
     setError(null);
-    setLogoNotice(null);
-    const fileError = teamLogoFileError(file);
+    setImageNotice(null);
+    const problem = fileError(file);
 
-    if (fileError) {
-      setError(fileError);
+    if (problem) {
+      setError(problem);
       return;
     }
 
-    setPreview(URL.createObjectURL(file));
-    setBusy("logo");
+    setPreview({ slot, url: URL.createObjectURL(file) });
+    setBusy(slot);
 
     try {
-      await uploadTeamLogo(team.id, file);
-      await onChanged("Team logo updated.");
-      setLogoNotice("Logo saved.");
+      await upload(team.id, file);
+      await onChanged(`Team ${label.toLowerCase()} updated.`);
+      setImageNotice({ slot, text: `${label} saved.` });
     } catch (caught) {
-      setError(readableError(caught, "The logo couldn't be uploaded."));
+      setError(readableError(caught, `The ${label.toLowerCase()} couldn't be uploaded.`));
     } finally {
       setPreview(null);
       setBusy(null);
     }
   }
 
-  async function removeLogo() {
+  async function removeImage(slot: ImageSlot) {
+    const { label, remove } = IMAGE_SLOTS[slot];
     setError(null);
-    setLogoNotice(null);
-    setBusy("remove-logo");
+    setImageNotice(null);
+    setBusy(slot === "logo" ? "remove-logo" : "remove-banner");
 
     try {
-      await deleteTeamLogo(team.id);
-      await onChanged("Team logo removed.");
-      setLogoNotice("Logo removed.");
+      await remove(team.id);
+      await onChanged(`Team ${label.toLowerCase()} removed.`);
+      setImageNotice({ slot, text: `${label} removed.` });
     } catch (caught) {
-      setError(readableError(caught, "The logo couldn't be removed."));
+      setError(readableError(caught, `The ${label.toLowerCase()} couldn't be removed.`));
     } finally {
       setBusy(null);
     }
@@ -132,7 +161,9 @@ export function TeamSettingsPanel({
     }
   }
 
-  const logoUrl = preview ?? team.logoUrl;
+  const logoUrl = preview?.slot === "logo" ? preview.url : team.logoUrl;
+  const bannerUrl = preview?.slot === "banner" ? preview.url : team.bannerUrl;
+  const noticeFor = (slot: ImageSlot) => (imageNotice?.slot === slot ? imageNotice.text : null);
   const slugChanged = input.slug.trim() !== team.slug;
 
   return (
@@ -179,7 +210,7 @@ export function TeamSettingsPanel({
                   <button
                     className="ui-button ui-button-quiet ui-button-sm"
                     disabled={Boolean(busy)}
-                    onClick={() => void removeLogo()}
+                    onClick={() => void removeImage("logo")}
                     type="button"
                   >
                     <Trash2 aria-hidden="true" size={14} />
@@ -187,16 +218,63 @@ export function TeamSettingsPanel({
                   </button>
                 ) : null}
               </div>
-              <span className="ui-muted mt-sub" role="status">{logoNotice ?? "PNG, JPEG or WebP, up to 2 MB. Square works best."}</span>
+              <span className="ui-muted mt-sub" role="status">{noticeFor("logo") ?? "PNG, JPEG or WebP, up to 2 MB. Square works best."}</span>
               <input
                 accept={TEAM_LOGO_TYPES.join(",")}
                 aria-label="Team logo file"
                 hidden
-                onChange={(event) => void pickLogo(event.target.files?.[0])}
+                onChange={(event) => void pickImage("logo", event.target.files?.[0])}
                 ref={fileRef}
                 type="file"
               />
             </div>
+          </div>
+        </section>
+
+        <section aria-labelledby="mt-settings-banner" className="ui-stack">
+          <h3 className="ui-label" id="mt-settings-banner">Banner</h3>
+          <div className="ui-stack">
+            {bannerUrl ? (
+              <div
+                aria-label={`${team.name} banner`}
+                className="mt-banner-preview"
+                role="img"
+                style={{ backgroundImage: `url(${bannerUrl})` }}
+              />
+            ) : null}
+            <div className="ui-row">
+              <button
+                className="ui-button ui-button-ghost ui-button-sm"
+                disabled={Boolean(busy)}
+                onClick={() => bannerFileRef.current?.click()}
+                type="button"
+              >
+                <ImageUp aria-hidden="true" size={14} />
+                {busy === "banner" ? "Uploading…" : team.bannerUrl ? "Change banner" : "Upload banner"}
+              </button>
+              {team.bannerUrl ? (
+                <button
+                  className="ui-button ui-button-quiet ui-button-sm"
+                  disabled={Boolean(busy)}
+                  onClick={() => void removeImage("banner")}
+                  type="button"
+                >
+                  <Trash2 aria-hidden="true" size={14} />
+                  {busy === "remove-banner" ? "Removing…" : "Remove"}
+                </button>
+              ) : null}
+            </div>
+            <span className="ui-muted mt-sub" role="status">
+              {noticeFor("banner") ?? "PNG, JPEG or WebP, up to 5 MB. Wide images work best."}
+            </span>
+            <input
+              accept={TEAM_LOGO_TYPES.join(",")}
+              aria-label="Team banner file"
+              hidden
+              onChange={(event) => void pickImage("banner", event.target.files?.[0])}
+              ref={bannerFileRef}
+              type="file"
+            />
           </div>
         </section>
 

@@ -10267,58 +10267,6 @@
         "x-dotaops-roles" : [ "player" ]
       }
     },
-    "/api/me/avatar" : {
-      "post" : {
-        "operationId" : "profile_uploadCurrentAvatar",
-        "requestBody" : {
-          "content" : {
-            "multipart/form-data" : {
-              "schema" : {
-                "properties" : {
-                  "avatar" : {
-                    "format" : "binary",
-                    "type" : "string"
-                  }
-                },
-                "required" : [ "avatar" ],
-                "type" : "object"
-              }
-            }
-          }
-        },
-        "responses" : {
-          "200" : {
-            "content" : {
-              "*/*" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ApiResponseAvatarUploadResponse"
-                }
-              }
-            },
-            "description" : "OK"
-          },
-          "400" : {
-            "$ref" : "#/components/responses/BadRequest"
-          },
-          "401" : {
-            "$ref" : "#/components/responses/Unauthorized"
-          },
-          "403" : {
-            "$ref" : "#/components/responses/Forbidden"
-          },
-          "409" : {
-            "$ref" : "#/components/responses/Conflict"
-          }
-        },
-        "security" : [ {
-          "supabaseBearer" : [ ]
-        }, {
-          "steamSessionCookie" : [ ]
-        } ],
-        "tags" : [ "me" ],
-        "x-dotaops-roles" : [ "visitor", "player", "organizer", "admin" ]
-      }
-    },
     "/api/me/avatar/confirm" : {
       "post" : {
         "operationId" : "storageUpload_confirmCurrentAvatar",
@@ -15899,68 +15847,6 @@
         } ],
         "tags" : [ "player" ],
         "x-dotaops-roles" : [ "visitor", "player", "organizer", "admin" ]
-      },
-      "post" : {
-        "operationId" : "team_uploadTeamBanner",
-        "parameters" : [ {
-          "in" : "path",
-          "name" : "teamId",
-          "required" : true,
-          "schema" : {
-            "format" : "uuid",
-            "type" : "string"
-          }
-        } ],
-        "requestBody" : {
-          "content" : {
-            "multipart/form-data" : {
-              "schema" : {
-                "properties" : {
-                  "banner" : {
-                    "format" : "binary",
-                    "type" : "string"
-                  }
-                },
-                "required" : [ "banner" ],
-                "type" : "object"
-              }
-            }
-          }
-        },
-        "responses" : {
-          "200" : {
-            "content" : {
-              "*/*" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ApiResponseTeamResponse"
-                }
-              }
-            },
-            "description" : "OK"
-          },
-          "400" : {
-            "$ref" : "#/components/responses/BadRequest"
-          },
-          "401" : {
-            "$ref" : "#/components/responses/Unauthorized"
-          },
-          "403" : {
-            "$ref" : "#/components/responses/Forbidden"
-          },
-          "404" : {
-            "$ref" : "#/components/responses/NotFound"
-          },
-          "409" : {
-            "$ref" : "#/components/responses/Conflict"
-          }
-        },
-        "security" : [ {
-          "supabaseBearer" : [ ]
-        }, {
-          "steamSessionCookie" : [ ]
-        } ],
-        "tags" : [ "player" ],
-        "x-dotaops-roles" : [ "visitor", "player", "organizer", "admin" ]
       }
     },
     "/api/teams/{teamId}/banner/confirm" : {
@@ -16018,7 +15904,7 @@
           "steamSessionCookie" : [ ]
         } ],
         "tags" : [ "player" ],
-        "x-dotaops-roles" : [ "player" ]
+        "x-dotaops-roles" : [ "player", "admin" ]
       }
     },
     "/api/teams/{teamId}/banner/upload-url" : {
@@ -16076,7 +15962,7 @@
           "steamSessionCookie" : [ ]
         } ],
         "tags" : [ "player" ],
-        "x-dotaops-roles" : [ "player" ]
+        "x-dotaops-roles" : [ "player", "admin" ]
       }
     },
     "/api/teams/{teamId}/benchmarks" : {
@@ -16466,68 +16352,6 @@
         } ],
         "tags" : [ "player" ],
         "x-dotaops-roles" : [ "visitor", "player", "organizer", "admin" ]
-      },
-      "post" : {
-        "operationId" : "team_uploadTeamLogo",
-        "parameters" : [ {
-          "in" : "path",
-          "name" : "teamId",
-          "required" : true,
-          "schema" : {
-            "format" : "uuid",
-            "type" : "string"
-          }
-        } ],
-        "requestBody" : {
-          "content" : {
-            "multipart/form-data" : {
-              "schema" : {
-                "properties" : {
-                  "logo" : {
-                    "format" : "binary",
-                    "type" : "string"
-                  }
-                },
-                "required" : [ "logo" ],
-                "type" : "object"
-              }
-            }
-          }
-        },
-        "responses" : {
-          "200" : {
-            "content" : {
-              "*/*" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ApiResponseTeamResponse"
-                }
-              }
-            },
-            "description" : "OK"
-          },
-          "400" : {
-            "$ref" : "#/components/responses/BadRequest"
-          },
-          "401" : {
-            "$ref" : "#/components/responses/Unauthorized"
-          },
-          "403" : {
-            "$ref" : "#/components/responses/Forbidden"
-          },
-          "404" : {
-            "$ref" : "#/components/responses/NotFound"
-          },
-          "409" : {
-            "$ref" : "#/components/responses/Conflict"
-          }
-        },
-        "security" : [ {
-          "supabaseBearer" : [ ]
-        }, {
-          "steamSessionCookie" : [ ]
-        } ],
-        "tags" : [ "player" ],
-        "x-dotaops-roles" : [ "visitor", "player", "organizer", "admin" ]
       }
     },
     "/api/teams/{teamId}/logo/confirm" : {
@@ -16585,7 +16409,7 @@
           "steamSessionCookie" : [ ]
         } ],
         "tags" : [ "player" ],
-        "x-dotaops-roles" : [ "player" ]
+        "x-dotaops-roles" : [ "player", "admin" ]
       }
     },
     "/api/teams/{teamId}/logo/upload-url" : {
@@ -16643,7 +16467,7 @@
           "steamSessionCookie" : [ ]
         } ],
         "tags" : [ "player" ],
-        "x-dotaops-roles" : [ "player" ]
+        "x-dotaops-roles" : [ "player", "admin" ]
       }
     },
     "/api/teams/{teamId}/lookups/players" : {

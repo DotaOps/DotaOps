@@ -59,6 +59,16 @@
   min-width: 0;
 }
 
+.mt-banner-preview {
+  width: 100%;
+  aspect-ratio: 4 / 1;
+  border: 1px solid var(--ops-line-soft);
+  border-radius: var(--ops-radius-sm);
+  background-color: var(--ops-surface-low);
+  background-position: center;
+  background-size: cover;
+}
+
 .mt-field-error,
 .ui-field > .mt-field-error {
   color: var(--ops-error);

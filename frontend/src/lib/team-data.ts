@@ -4,10 +4,11 @@ import {
   getApi,
   getApiAuthenticated,
   patchApiAuthenticated,
-  postApiAuthenticated,
-  postFormApiAuthenticated
+  postApiAuthenticated
 } from "@/lib/api";
 import { getCurrentUserProfile, type CurrentUserProfile } from "@/lib/auth";
+import { uploadImageWithSignedUrl } from "@/lib/signed-upload";
+import { signedUploadDeps } from "@/lib/signed-upload-client";
 import type { TeamSettingsPatch } from "@/lib/team-settings";
 import {
   mergeRosterHeroes,
@@ -735,18 +736,28 @@ export async function updateTeamSettings(teamId: string, patch: TeamSettingsPatc
   return asTeam(await patchApiAuthenticated<BackendTeamResponse>(`/teams/${teamId}`, patch, accessToken));
 }
 
+/** Uploads a team logo through a signed URL; the backend checks the stored file before it saves it. */
 export async function uploadTeamLogo(teamId: string, file: File) {
-  const accessToken = await getAccessToken();
-  const formData = new FormData();
-  formData.append("logo", file);
+  return asTeam(await uploadImageWithSignedUrl<BackendTeamResponse>(`/teams/${teamId}/logo`, file, signedUploadDeps()));
+}
 
-  return asTeam(await postFormApiAuthenticated<BackendTeamResponse>(`/teams/${teamId}/logo`, formData, accessToken));
+/** Uploads a team banner the same way as the logo. */
+export async function uploadTeamBanner(teamId: string, file: File) {
+  return asTeam(
+    await uploadImageWithSignedUrl<BackendTeamResponse>(`/teams/${teamId}/banner`, file, signedUploadDeps())
+  );
 }
 
 export async function deleteTeamLogo(teamId: string) {
   const accessToken = await getAccessToken();
 
   return asTeam(await deleteApiAuthenticated<BackendTeamResponse>(`/teams/${teamId}/logo`, accessToken));
+}
+
+export async function deleteTeamBanner(teamId: string) {
+  const accessToken = await getAccessToken();
+
+  return asTeam(await deleteApiAuthenticated<BackendTeamResponse>(`/teams/${teamId}/banner`, accessToken));
 }
 
 export async function updateTeamMemberRole(teamId: string, memberId: string, role: TeamMemberRole) {

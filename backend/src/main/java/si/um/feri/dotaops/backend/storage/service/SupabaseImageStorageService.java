@@ -3,9 +3,12 @@ package si.um.feri.dotaops.backend.storage.service;
 import java.io.IOException;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
+import java.time.OffsetDateTime;
 import java.util.Arrays;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
@@ -16,6 +19,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
@@ -56,28 +60,6 @@ public class SupabaseImageStorageService {
         this.restClient = restClientBuilder.build();
     }
 
-    public StoredImage storeProfileAvatar(UUID profileId, MultipartFile avatar) {
-        return storeImage("profiles/%s/avatars".formatted(profileId), "Avatar", avatar);
-    }
-
-    public StoredImage storeTeamLogo(UUID teamId, MultipartFile logo) {
-        return storeImage(
-                "teams/%s/logo".formatted(teamId),
-                "Team logo",
-                logo,
-                ALLOWED_TEAM_IMAGE_CONTENT_TYPES,
-                "png, jpeg or webp");
-    }
-
-    public StoredImage storeTeamBanner(UUID teamId, MultipartFile banner) {
-        return storeImage(
-                "teams/%s/banner".formatted(teamId),
-                "Team banner",
-                banner,
-                ALLOWED_TEAM_IMAGE_CONTENT_TYPES,
-                "png, jpeg or webp");
-    }
-
     public StoredImage storeTournamentImage(UUID tournamentId, MultipartFile image) {
         return storeImage(
                 "tournaments/%s/image".formatted(tournamentId),
@@ -100,7 +82,6 @@ public class SupabaseImageStorageService {
                     .uri(signedUploadUri(target, normalizedPath))
                     .header("apikey", target.serviceRoleKey())
                     .header(HttpHeaders.AUTHORIZATION, "Bearer " + target.serviceRoleKey())
-                    .header("x-upsert", "true")
                     .contentType(MediaType.APPLICATION_JSON)
                     .body(Map.of())
                     .retrieve()
@@ -127,6 +108,91 @@ public class SupabaseImageStorageService {
                     target.bucket(), normalizedPath, exception);
             throw new ConflictException("Supabase signed upload URL could not be created.");
         }
+    }
+
+    /**
+     * Size, content type and creation time of an object, read with the service key. Empty when the object does not
+     * exist.
+     */
+    public Optional<StoredObjectInfo> objectInfo(String bucket, String path) {
+        StorageTarget target = storageTarget(bucket);
+        String normalizedPath = normalizeObjectPath(path);
+
+        try {
+            return restClient.get()
+                    .uri(objectUri(target, "/storage/v1/object/info/", normalizedPath))
+                    .header("apikey", target.serviceRoleKey())
+                    .header(HttpHeaders.AUTHORIZATION, "Bearer " + target.serviceRoleKey())
+                    .exchange((request, response) -> {
+                        int status = response.getStatusCode().value();
+                        if (status == 404 || status == 400) {
+                            return Optional.<StoredObjectInfo>empty();
+                        }
+                        if (!response.getStatusCode().is2xxSuccessful()) {
+                            throw new ConflictException("Supabase Storage object could not be read.");
+                        }
+                        return Optional.of(parseObjectInfo(objectMapper.readTree(response.getBody())));
+                    });
+        } catch (RestClientException exception) {
+            LOGGER.warn("Supabase object info failed for bucket {} and path {}.", target.bucket(), normalizedPath,
+                    exception);
+            throw new ConflictException("Supabase Storage object could not be read.");
+        }
+    }
+
+    /** The first {@code length} bytes of an object, read with a range request. */
+    public byte[] readHead(String bucket, String path, int length) {
+        StorageTarget target = storageTarget(bucket);
+        String normalizedPath = normalizeObjectPath(path);
+
+        try {
+            return restClient.get()
+                    .uri(objectUri(target, "/storage/v1/object/", normalizedPath))
+                    .header("apikey", target.serviceRoleKey())
+                    .header(HttpHeaders.AUTHORIZATION, "Bearer " + target.serviceRoleKey())
+                    .header(HttpHeaders.RANGE, "bytes=0-" + (length - 1))
+                    .exchange((request, response) -> {
+                        if (!response.getStatusCode().is2xxSuccessful()) {
+                            throw new ConflictException("Supabase Storage object could not be read.");
+                        }
+                        try (var body = response.getBody()) {
+                            return body.readNBytes(length);
+                        }
+                    });
+        } catch (RestClientException exception) {
+            LOGGER.warn("Supabase object read failed for bucket {} and path {}.", target.bucket(), normalizedPath,
+                    exception);
+            throw new ConflictException("Supabase Storage object could not be read.");
+        }
+    }
+
+    /** Deletes objects; paths that do not exist are ignored, so a repeated call changes nothing. */
+    public void deleteObjects(String bucket, List<String> paths) {
+        if (paths.isEmpty()) {
+            return;
+        }
+        StorageTarget target = storageTarget(bucket);
+        List<String> normalizedPaths = paths.stream().map(this::normalizeObjectPath).toList();
+
+        try {
+            restClient.method(HttpMethod.DELETE)
+                    .uri(URI.create(target.url() + "/storage/v1/object/" + encodePath(target.bucket())))
+                    .header("apikey", target.serviceRoleKey())
+                    .header(HttpHeaders.AUTHORIZATION, "Bearer " + target.serviceRoleKey())
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .body(Map.of("prefixes", normalizedPaths))
+                    .retrieve()
+                    .toBodilessEntity();
+        } catch (RestClientException exception) {
+            LOGGER.warn("Supabase object delete failed for bucket {} ({} paths).", target.bucket(),
+                    normalizedPaths.size(), exception);
+            throw new ConflictException("Supabase Storage objects could not be deleted.");
+        }
+    }
+
+    /** Whether the Storage API URL and service key are set. */
+    public boolean isConfigured() {
+        return StringUtils.hasText(properties.url()) && StringUtils.hasText(properties.serviceRoleKey());
     }
 
     public String publicUrl(String bucket, String path) {
@@ -231,6 +297,31 @@ public class SupabaseImageStorageService {
                 + encodePath(target.bucket())
                 + "/"
                 + encodePath(path));
+    }
+
+    private URI objectUri(StorageTarget target, String endpoint, String path) {
+        return URI.create(target.url() + endpoint + encodePath(target.bucket()) + "/" + encodePath(path));
+    }
+
+    private StoredObjectInfo parseObjectInfo(JsonNode response) {
+        if (response == null || !response.isObject()) {
+            throw new ConflictException("Supabase Storage object info is invalid.");
+        }
+        JsonNode metadata = response.path("metadata");
+        JsonNode size = response.hasNonNull("size") ? response.get("size") : metadata.get("size");
+        String contentType = textValue(response, "content_type");
+        if (contentType == null) {
+            contentType = textValue(metadata, "mimetype");
+        }
+        String createdAt = textValue(response, "created_at");
+        if (size == null || !size.canConvertToLong()) {
+            throw new ConflictException("Supabase Storage object info is invalid.");
+        }
+
+        return new StoredObjectInfo(
+                size.asLong(),
+                contentType,
+                createdAt == null ? null : OffsetDateTime.parse(createdAt));
     }
 
     private URI signedUploadUri(StorageTarget target, String path) {

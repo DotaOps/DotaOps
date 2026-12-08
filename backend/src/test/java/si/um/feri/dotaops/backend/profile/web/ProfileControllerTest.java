@@ -45,7 +45,6 @@ import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
@@ -306,34 +305,6 @@ class ProfileControllerTest {
                                   "displayName": "Mid Pulse"
                                 }
                                 """))
-                .andExpect(status().isUnauthorized())
-                .andExpect(jsonPath("$.code").value("UNAUTHORIZED"));
-    }
-
-    @Test
-    void uploadCurrentAvatarReturnsPersistedAvatarUrl() throws Exception {
-        when(profileService.updateCurrentAvatar(any())).thenReturn(new AvatarUploadResponse(
-                "https://project.supabase.co/storage/v1/object/public/dotaops-images/profiles/"
-                        + PROFILE_ID + "/avatars/avatar.png",
-                "Avatar uploaded successfully.",
-                true));
-
-        mockMvc.perform(multipart("/api/me/avatar")
-                        .file("avatar", new byte[] {1, 2, 3})
-                        .contentType(MediaType.MULTIPART_FORM_DATA)
-                        .header("Authorization", bearerToken()))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.avatarUrl").value(
-                        "https://project.supabase.co/storage/v1/object/public/dotaops-images/profiles/"
-                                + PROFILE_ID + "/avatars/avatar.png"))
-                .andExpect(jsonPath("$.data.persisted").value(true));
-    }
-
-    @Test
-    void uploadCurrentAvatarRequiresAuthentication() throws Exception {
-        mockMvc.perform(multipart("/api/me/avatar")
-                        .file("avatar", new byte[] {1, 2, 3})
-                        .contentType(MediaType.MULTIPART_FORM_DATA))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.code").value("UNAUTHORIZED"));
     }

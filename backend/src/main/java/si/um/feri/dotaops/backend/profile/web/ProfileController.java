@@ -7,7 +7,6 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 
-import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -18,7 +17,6 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
-import org.springframework.web.multipart.MultipartFile;
 
 import si.um.feri.dotaops.backend.common.api.ApiResponse;
 import si.um.feri.dotaops.backend.common.pagination.PageResponse;
@@ -86,11 +84,6 @@ public class ProfileController {
             @Valid @RequestBody UpdateProfileRequest request
     ) {
         return ApiResponse.of(profileService.updateCurrentProfile(request));
-    }
-
-    @PostMapping(value = "/me/avatar", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    ApiResponse<AvatarUploadResponse> uploadCurrentAvatar(@RequestParam("avatar") MultipartFile avatar) {
-        return ApiResponse.of(profileService.updateCurrentAvatar(avatar));
     }
 
     @PostMapping({"/me/profile/opendota/sync", "/me/opendota/sync"})
