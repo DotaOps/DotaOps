@@ -160,8 +160,8 @@ function ProfileEditor({ initialProfile }: { initialProfile: CurrentUserProfile 
     setIsSigningOut(true);
 
     try {
-      await signOutCurrentUser();
-      window.location.replace("/login");
+      const { steamRevocationConfirmed } = await signOutCurrentUser();
+      window.location.replace(steamRevocationConfirmed ? "/login" : "/login?steamLogout=unconfirmed");
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Sign out failed.");
       setIsSigningOut(false);

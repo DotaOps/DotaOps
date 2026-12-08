@@ -1,15 +1,12 @@
 import { NextResponse } from "next/server";
 
-import { getDraftModelMetadata, listDraftHeroes } from "@/lib/draft-prediction";
+import { getDraftHeroes } from "@/lib/draft-heroes";
 
 export const runtime = "nodejs";
 
-export function GET() {
+export async function GET() {
   try {
-    return NextResponse.json({
-      heroes: listDraftHeroes(),
-      model: getDraftModelMetadata()
-    });
+    return NextResponse.json(await getDraftHeroes());
   } catch (error) {
     return NextResponse.json(
       {

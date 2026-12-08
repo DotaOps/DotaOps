@@ -31,10 +31,20 @@ Runs backend tests on every PR and push to `main` and `development` branches.
 **Query budget (#168):** the integration test run includes `QueryBudgetIntegrationTest`. It fails when an endpoint runs more SQL statements than `backend/src/test/resources/query-budget.json` allows, runs more statements at ten times the data, or gets a non-200 answer under 32 concurrent clients. The reports are uploaded as the `query-budget` artifact; see [docs/query-budget.md](../../docs/query-budget.md).
 
 ### frontend-ci.yml
-Runs frontend checks (lint, typecheck, build) on every PR and push to `main` and `development` branches.
+Frontend checks run on Node.js 24 for PRs and pushes to `main` and `development`. The job audits production
+dependencies, runs lint, type checking and `npm test`, then builds and serves the candidate frontend for an Electron
+Cypress smoke. The server reads public data from the hosted API. The public specs cover guest navigation, protected
+routes, Stats keyboard navigation and the draft picker. They require no account or database credentials.
 
-**Jobs:**
-1. **test** — Installs deps and runs linting, type checking, and production build.
+After deploying, run **frontend-ci** from `main` using **Run workflow** to check hosted email sign-in. The hosted
+Cypress job verifies that an organizer can open their tournament list and that a player who captains a team can open
+team management. Store the dedicated accounts in the `CYPRESS_HOSTED_ORGANIZER_EMAIL`,
+`CYPRESS_HOSTED_ORGANIZER_PASSWORD`, `CYPRESS_HOSTED_PLAYER_EMAIL` and `CYPRESS_HOSTED_PLAYER_PASSWORD`
+repository secrets. The spec leaves tournaments and teams untouched.
+
+### sonarqube.yml
+**SonarQube Server scan** is marked skipped when the run lacks the `SONAR_HOST_URL` variable or `SONAR_TOKEN`
+secret. See **SonarQube configuration** for the reason. The GitHub SonarCloud check reports separately.
 
 ## Setup Instructions
 
@@ -73,4 +83,3 @@ Runs frontend checks (lint, typecheck, build) on every PR and push to `main` and
 - **Unit tests** use H2 in-memory database and run for every PR/push.
 - **Integration tests** are skipped on forks (where secrets unavailable) and only run if `SUPABASE_DB_URL` is set.
 - Both workflows cache Maven and npm dependencies for faster builds.
-- Frontend tests run ESLint, TypeScript type-checking, and a production build.

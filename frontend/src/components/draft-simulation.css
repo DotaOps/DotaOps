@@ -108,11 +108,6 @@
   background: transparent;
   color: var(--ops-muted);
   font-size: 0.8125rem;
-  cursor: pointer;
-}
-
-.ds-team.is-active .ds-slot.is-empty:hover {
-  border-color: rgba(255, 255, 255, 0.22);
 }
 
 .ds-slot-name {
@@ -279,7 +274,7 @@
 /* Hero pool */
 .ds-pool-head {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
   flex-wrap: wrap;
   gap: 16px;
@@ -290,9 +285,19 @@
   font-weight: 500;
 }
 
+.ds-search-group {
+  display: grid;
+  gap: 4px;
+  width: min(280px, 100%);
+}
+
 .ds-search {
   position: relative;
-  width: min(280px, 100%);
+}
+
+.ds-search-hint {
+  margin: 0;
+  font-size: 0.8125rem;
 }
 
 .ds-search svg {
@@ -356,12 +361,22 @@
   opacity: 0.3;
 }
 
-.ds-tile-name {
+.ds-tile-label {
   flex: 1;
   min-width: 0;
+}
+
+.ds-tile-name {
+  display: block;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.ds-tile-model {
+  display: block;
+  color: var(--ops-muted);
+  font-size: 0.6875rem;
 }
 
 .ds-tile-team {
@@ -461,7 +476,7 @@
     min-height: 2rem;
   }
 
-  .ds-search {
+  .ds-search-group {
     width: 100%;
   }
 
