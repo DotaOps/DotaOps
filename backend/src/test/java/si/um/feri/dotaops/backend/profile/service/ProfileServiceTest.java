@@ -8,7 +8,6 @@ import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.dao.DataIntegrityViolationException;
-import org.springframework.mock.web.MockMultipartFile;
 
 import si.um.feri.dotaops.backend.auth.domain.AuthenticatedProfile;
 import si.um.feri.dotaops.backend.auth.domain.ProfileRole;
@@ -26,8 +25,6 @@ import si.um.feri.dotaops.backend.profile.repository.ProfileRepository;
 import si.um.feri.dotaops.backend.profile.repository.UpdateProfileCommand;
 import si.um.feri.dotaops.backend.profile.web.CreateProfileRequest;
 import si.um.feri.dotaops.backend.profile.web.UpdateProfileRequest;
-import si.um.feri.dotaops.backend.storage.service.StoredImage;
-import si.um.feri.dotaops.backend.storage.service.SupabaseImageStorageService;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -44,13 +41,11 @@ class ProfileServiceTest {
 
     private final ProfileRepository profileRepository = mock(ProfileRepository.class);
     private final ProfileBootstrapRepository profileBootstrapRepository = mock(ProfileBootstrapRepository.class);
-    private final SupabaseImageStorageService imageStorageService = mock(SupabaseImageStorageService.class);
     private final OpenDotaClient openDotaClient = mock(OpenDotaClient.class);
     private final CurrentUserProvider currentUserProvider = mock(CurrentUserProvider.class);
     private final ProfileService profileService = new ProfileService(
             profileRepository,
             profileBootstrapRepository,
-            imageStorageService,
             openDotaClient,
             currentUserProvider);
 
@@ -311,37 +306,6 @@ class ProfileServiceTest {
                 null)))
                 .isInstanceOf(BadRequestException.class)
                 .hasMessage("Profile nickname is already in use.");
-    }
-
-    @Test
-    void updateCurrentAvatarStoresImageInSupabaseAndPersistsPublicUrlWithoutPath() {
-        MockMultipartFile avatar = new MockMultipartFile(
-                "avatar",
-                "avatar.png",
-                "image/png",
-                new byte[] {1, 2, 3});
-        when(currentUserProvider.requireProfile()).thenReturn(authenticatedProfile());
-        when(profileRepository.findById(PROFILE_ID)).thenReturn(Optional.of(profile("CarryOne", "SI")));
-        when(imageStorageService.storeProfileAvatar(PROFILE_ID, avatar))
-                .thenReturn(new StoredImage(
-                        "profiles/" + PROFILE_ID + "/avatars/avatar.png",
-                        "https://project.supabase.co/storage/v1/object/public/dotaops-images/profiles/"
-                                + PROFILE_ID + "/avatars/avatar.png",
-                        "image/png"));
-        String path = "profiles/" + PROFILE_ID + "/avatars/avatar.png";
-        String url = "https://project.supabase.co/storage/v1/object/public/dotaops-images/" + path;
-        // The images-bucket path fails profiles_avatar_path_format, so only the URL is persisted.
-        when(profileRepository.updateAvatarStorage(PROFILE_ID, url, null))
-                .thenReturn(Optional.of(profile("CarryOne", "SI")));
-
-        var response = profileService.updateCurrentAvatar(avatar);
-
-        assertThat(response.avatarUrl())
-                .isEqualTo("https://project.supabase.co/storage/v1/object/public/dotaops-images/profiles/"
-                        + PROFILE_ID + "/avatars/avatar.png");
-        assertThat(response.persisted()).isTrue();
-
-        verify(profileRepository).updateAvatarStorage(PROFILE_ID, response.avatarUrl(), null);
     }
 
     @Test

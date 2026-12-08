@@ -451,7 +451,7 @@ Outbox je trajen DB zapis. Trenutni dogodki so submission, approval, rejection i
 
 | Podrocje | Endpointi |
 | --- | --- |
-| Profil | `GET`, `POST`, `PATCH /api/me/profile`, `POST /api/me/avatar`, `POST /api/me/avatar/upload-url`, `POST /api/me/avatar/confirm`, `POST /api/me/opendota/sync` |
+| Profil | `GET`, `POST`, `PATCH /api/me/profile`, `POST /api/me/avatar/upload-url`, `POST /api/me/avatar/confirm`, `POST /api/me/opendota/sync` |
 | Steam | `POST /api/auth/steam/link`, `POST /api/auth/steam/logout` |
 | Ekipe | create/update/image endpointi, signed logo/banner upload-url + confirm endpointi, roster write endpointi, invitations, join requests, `/api/me/team`, `POST /api/teams/{teamId}/transfer-ownership` |
 | Prijave | `POST /api/tournaments/{id}/registrations`, check-in, team registration pregled |

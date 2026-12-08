@@ -15,6 +15,7 @@ import {
   type CurrentUserProfile,
   type ProfileRole
 } from "@/lib/auth";
+import { IMAGE_ACCEPT, imageFileProblem } from "@/lib/signed-upload";
 
 import "./profile.css";
 
@@ -25,8 +26,7 @@ interface ProfileFormState {
   nickname: string;
 }
 
-const MAX_AVATAR_BYTES = 5 * 1024 * 1024;
-const AVATAR_CONTENT_TYPES = ["image/jpeg", "image/png", "image/webp", "image/gif"];
+const MAX_AVATAR_BYTES = 2 * 1024 * 1024;
 
 function roleLabel(role: ProfileRole) {
   switch (role) {
@@ -187,13 +187,9 @@ function ProfileEditor({ initialProfile }: { initialProfile: CurrentUserProfile 
     setError(null);
     setNotice(null);
 
-    if (!AVATAR_CONTENT_TYPES.includes(file.type) || file.size === 0) {
-      setError("Choose a PNG, JPEG, WebP or GIF image.");
-      return;
-    }
-
-    if (file.size > MAX_AVATAR_BYTES) {
-      setError("Avatar must be 5 MB or smaller.");
+    const fileProblem = imageFileProblem(file, MAX_AVATAR_BYTES);
+    if (fileProblem) {
+      setError(fileProblem);
       return;
     }
 
@@ -244,7 +240,7 @@ function ProfileEditor({ initialProfile }: { initialProfile: CurrentUserProfile 
             <Camera size={14} />
           </button>
           <input
-            accept={AVATAR_CONTENT_TYPES.join(",")}
+            accept={IMAGE_ACCEPT}
             hidden
             onChange={(event) => {
               const file = event.target.files?.[0];

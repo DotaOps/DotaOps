@@ -457,6 +457,8 @@ A load test of 32 concurrent clients on a 10-connection pool had no failures. No
 
 ### #180 (41) One safe upload pipeline · M
 
+Done on 8 December. Avatar, team logo and team banner share one lifecycle: an upload URL for a new path per upload (`<name>-<uuid>.<ext>`, no upsert), the upload, then a confirm that checks the stored object (owner's path, exists, recent, size, stored content type, magic bytes) before the row references it, and deletes it when it fails. `StorageCleanupJob` deletes objects older than 24 hours that no profile or team references by path or URL. V55 widens the path constraints and drops the client write and read policies and their helpers (V32, V34): only the backend writes, public URLs still work. The multipart endpoints are gone; the frontend uses `lib/signed-upload.ts` for all three, and team settings gained banner upload. The admin may manage team images, as with the team's other edits. Details: [backend-storage-upload-api.md](backend-storage-upload-api.md).
+
 **Already there**
 
 - Signed upload (an upload URL, then a confirm) for avatar, team logo and banner.
@@ -477,7 +479,7 @@ A load test of 32 concurrent clients on a 10-connection pool had no failures. No
 
 ### #178 (39) Team management UI · M–L
 
-**Already there:** the backend has every team operation: edit, members, manual players, invitations, join requests, transfer, disband, leave, logo and banner. In the frontend, manual players are only read, the banner is never used, and the logo goes through the old upload.
+**Already there:** the backend has every team operation: edit, members, manual players, invitations, join requests, transfer, disband, leave, logo and banner. In the frontend, manual players are only read. Logo and banner upload use the signed pipeline since #180.
 
 **Steps**
 

@@ -10,7 +10,6 @@ import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.multipart.MultipartFile;
 
 import si.um.feri.dotaops.backend.auth.domain.AuthenticatedProfile;
 import si.um.feri.dotaops.backend.auth.domain.ProfileRole;
@@ -28,33 +27,27 @@ import si.um.feri.dotaops.backend.profile.repository.CreateProfileCommand;
 import si.um.feri.dotaops.backend.profile.repository.ProfileBootstrapRepository;
 import si.um.feri.dotaops.backend.profile.repository.ProfileRepository;
 import si.um.feri.dotaops.backend.profile.repository.UpdateProfileCommand;
-import si.um.feri.dotaops.backend.profile.web.AvatarUploadResponse;
 import si.um.feri.dotaops.backend.profile.web.CreateProfileRequest;
 import si.um.feri.dotaops.backend.profile.web.ProfileResponse;
 import si.um.feri.dotaops.backend.profile.web.PublicProfileResponse;
 import si.um.feri.dotaops.backend.profile.web.UpdateProfileRequest;
-import si.um.feri.dotaops.backend.storage.service.StoredImage;
-import si.um.feri.dotaops.backend.storage.service.SupabaseImageStorageService;
 
 @Service
 public class ProfileService {
 
     private final ProfileRepository profileRepository;
     private final ProfileBootstrapRepository profileBootstrapRepository;
-    private final SupabaseImageStorageService imageStorageService;
     private final OpenDotaClient openDotaClient;
     private final CurrentUserProvider currentUserProvider;
 
     public ProfileService(
             ProfileRepository profileRepository,
             ProfileBootstrapRepository profileBootstrapRepository,
-            SupabaseImageStorageService imageStorageService,
             OpenDotaClient openDotaClient,
             CurrentUserProvider currentUserProvider
     ) {
         this.profileRepository = profileRepository;
         this.profileBootstrapRepository = profileBootstrapRepository;
-        this.imageStorageService = imageStorageService;
         this.openDotaClient = openDotaClient;
         this.currentUserProvider = currentUserProvider;
     }
@@ -164,23 +157,6 @@ public class ProfileService {
         } catch (DataIntegrityViolationException exception) {
             throw profileConstraintException(exception);
         }
-    }
-
-    public AvatarUploadResponse updateCurrentAvatar(MultipartFile avatar) {
-        Profile currentProfile = ensureCurrentProfile();
-        StoredImage storedAvatar = imageStorageService.storeProfileAvatar(currentProfile.id(), avatar);
-
-        try {
-            // avatar_path names the canonical object in the avatars bucket (signed-upload flow,
-            // profiles_avatar_path_format). This upload lives in the images bucket under a random
-            // name, so only the URL is stored and the old path is cleared.
-            profileRepository.updateAvatarStorage(currentProfile.id(), storedAvatar.publicUrl(), null)
-                    .orElseThrow(() -> new ResourceNotFoundException("Profile", "id", currentProfile.id()));
-        } catch (DataIntegrityViolationException exception) {
-            throw profileConstraintException(exception);
-        }
-
-        return new AvatarUploadResponse(storedAvatar.publicUrl(), "Avatar uploaded successfully.", true);
     }
 
     public ProfileResponse syncCurrentOpenDotaProfile() {

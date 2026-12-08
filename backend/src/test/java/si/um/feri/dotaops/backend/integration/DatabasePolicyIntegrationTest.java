@@ -9,6 +9,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.dao.DataAccessException;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.test.context.ActiveProfiles;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -346,38 +347,47 @@ class DatabasePolicyIntegrationTest extends PostgresIntegrationTestSupport {
     }
 
     @Test
-    void storageOwnershipHelpersRestrictAvatarAndTeamAssetPaths() {
-        UUID captainAuthUserId = UUID.randomUUID();
-        UUID otherAuthUserId = UUID.randomUUID();
-        UUID captainProfileId = upsertProfile(captainAuthUserId, "player");
-        UUID otherProfileId = upsertProfile(otherAuthUserId, "player");
-        UUID teamId = insertTeam(captainProfileId);
-        jdbcTemplate.update(
-                "insert into public.team_members (team_id, profile_id) values (?, ?)",
-                teamId,
-                captainProfileId);
+    void storagePathConstraintsAcceptUploadPathsOfTheirOwnKindOnly() {
+        UUID authUserId = UUID.randomUUID();
+        UUID profileId = upsertProfile(authUserId, "player");
+        UUID teamId = insertTeam(profileId);
+        String upload = UUID.randomUUID().toString();
 
-        Boolean ownAvatar = asPolicyHelperFor(captainAuthUserId, () -> jdbcTemplate.queryForObject(
-                "select private.storage_profile_avatar_owner(?)",
-                Boolean.class,
-                "profiles/" + captainProfileId + "/avatar.png"));
-        Boolean otherAvatar = asPolicyHelperFor(captainAuthUserId, () -> jdbcTemplate.queryForObject(
-                "select private.storage_profile_avatar_owner(?)",
-                Boolean.class,
-                "profiles/" + otherProfileId + "/avatar.png"));
-        Boolean captainTeamAsset = asPolicyHelperFor(captainAuthUserId, () -> jdbcTemplate.queryForObject(
-                "select private.storage_team_asset_owner(?)",
-                Boolean.class,
-                "teams/" + teamId + "/logo.webp"));
-        Boolean nonCaptainTeamAsset = asPolicyHelperFor(otherAuthUserId, () -> jdbcTemplate.queryForObject(
-                "select private.storage_team_asset_owner(?)",
-                Boolean.class,
-                "teams/" + teamId + "/banner.jpg"));
+        assertThat(setAvatarPath(profileId, "profiles/" + profileId + "/avatar-" + upload + ".png")).isOne();
+        assertThat(setAvatarPath(profileId, "profiles/" + profileId + "/avatar.webp"))
+                .as("the fixed name of uploads before 41 stays valid")
+                .isOne();
+        assertThat(setTeamPaths(teamId, "teams/" + teamId + "/logo-" + upload + ".jpg",
+                "teams/" + teamId + "/banner-" + upload + ".jpeg")).isOne();
 
-        assertThat(ownAvatar).isTrue();
-        assertThat(otherAvatar).isFalse();
-        assertThat(captainTeamAsset).isTrue();
-        assertThat(nonCaptainTeamAsset).isFalse();
+        for (String invalid : List.of(
+                "profiles/" + profileId + "/avatar-" + upload + ".svg",
+                "profiles/" + profileId + "/avatar-not-a-uuid.png",
+                "profiles/" + profileId + "/logo-" + upload + ".png",
+                "teams/" + teamId + "/avatar-" + upload + ".png",
+                "profiles/" + profileId + "/nested/avatar-" + upload + ".png")) {
+            assertThatThrownBy(() -> inRolledBackTransaction(() -> setAvatarPath(profileId, invalid)))
+                    .as(invalid)
+                    .isInstanceOf(DataIntegrityViolationException.class);
+        }
+        assertThatThrownBy(() -> inRolledBackTransaction(() -> setTeamPaths(teamId,
+                "teams/" + teamId + "/banner-" + upload + ".png", null)))
+                .isInstanceOf(DataIntegrityViolationException.class);
+    }
+
+    @Test
+    void storageOwnershipHelpersAreGoneWithTheClientWritePolicies() {
+        List<String> helpers = jdbcTemplate.queryForList(
+                """
+                select p.proname
+                from pg_proc p
+                join pg_namespace n on n.oid = p.pronamespace
+                where n.nspname = 'private'
+                  and p.proname in ('storage_profile_avatar_owner', 'storage_team_asset_owner')
+                """,
+                String.class);
+
+        assertThat(helpers).isEmpty();
     }
 
     @Test
@@ -545,7 +555,7 @@ class DatabasePolicyIntegrationTest extends PostgresIntegrationTestSupport {
                 "can_read_tournament", "current_profile_id", "is_active_team_member", "is_team_captain");
         List<String> signedInHelpers = List.of(
                 "can_officiate_match", "can_officiate_match_game", "can_officiate_tournament", "is_admin",
-                "is_organizer", "storage_profile_avatar_owner", "storage_team_asset_owner");
+                "is_organizer");
         List<String> expected = new ArrayList<>();
         anonHelpers.forEach(name -> {
             expected.add("anon:private." + name);
@@ -743,5 +753,14 @@ class DatabasePolicyIntegrationTest extends PostgresIntegrationTestSupport {
                 "Storage Policy Team " + suffix,
                 "storage-policy-team-" + suffix,
                 captainProfileId);
+    }
+
+    private int setAvatarPath(UUID profileId, String path) {
+        return jdbcTemplate.update("update public.profiles set avatar_path = ? where id = ?", path, profileId);
+    }
+
+    private int setTeamPaths(UUID teamId, String logoPath, String bannerPath) {
+        return jdbcTemplate.update(
+                "update public.teams set logo_path = ?, banner_path = ? where id = ?", logoPath, bannerPath, teamId);
     }
 }

@@ -82,11 +82,13 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST,
                                 "/api/me/team/leave",
                                 "/api/teams/*/disband",
-                                "/api/teams/*/transfer-ownership",
+                                "/api/teams/*/transfer-ownership").hasRole("PLAYER")
+                        // Team images: the active captain or an admin (StorageUploadService, #180).
+                        .requestMatchers(HttpMethod.POST,
                                 "/api/teams/*/logo/upload-url",
                                 "/api/teams/*/logo/confirm",
                                 "/api/teams/*/banner/upload-url",
-                                "/api/teams/*/banner/confirm").hasRole("PLAYER")
+                                "/api/teams/*/banner/confirm").hasAnyRole("PLAYER", "ADMIN")
                         .requestMatchers(HttpMethod.GET, "/api/teams/*/members/*/profile").hasRole("PLAYER")
                         .requestMatchers(HttpMethod.POST,
                                 "/api/teams/*/join-requests",
