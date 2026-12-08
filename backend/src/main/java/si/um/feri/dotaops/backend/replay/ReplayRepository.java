@@ -362,13 +362,14 @@ public class ReplayRepository {
         jdbcTemplate.update(
                 """
                 insert into public.matches (
-                  id, tournament_id, stage_name, round_name, round_number, bracket_position, series_number, status,
-                  scheduled_at, started_at, finished_at, best_of, team_a_id, team_b_id, score_a, score_b,
-                  winner_team_id, settings, notes
+                  id, tournament_id, stage_name, bracket_section, round_name, round_number, bracket_position,
+                  series_number, status, scheduled_at, started_at, finished_at, best_of, team_a_id, team_b_id, score_a,
+                  score_b, winner_team_id, settings, notes
                 )
-                values (?, ?, ?, ?, ?, ?, ?, 'finished', ?, ?, ?, ?, ?, ?, ?, ?, ?, cast(? as jsonb), ?)
+                values (?, ?, ?, ?, ?, ?, ?, ?, 'finished', ?, ?, ?, ?, ?, ?, ?, ?, ?, cast(? as jsonb), ?)
                 on conflict (id) do update
                 set stage_name = excluded.stage_name,
+                    bracket_section = excluded.bracket_section,
                     round_name = excluded.round_name,
                     round_number = excluded.round_number,
                     bracket_position = excluded.bracket_position,
@@ -390,6 +391,7 @@ public class ReplayRepository {
                 match.id(),
                 match.tournamentId(),
                 match.stageName(),
+                match.bracketSection(),
                 match.roundName(),
                 match.roundNumber(),
                 match.bracketPosition(),
@@ -405,8 +407,31 @@ public class ReplayRepository {
                 match.winnerTeamId(),
                 match.settingsJson(),
                 match.notes());
-        upsertLockedSlot(match.id(), "team_a", match.teamAId(), match.registrationAId());
-        upsertLockedSlot(match.id(), "team_b", match.teamBId(), match.registrationBId());
+        upsertLockedSlot(match.id(), "team_a", match.teamAId(), match.registrationAId(), match.sourceA());
+        upsertLockedSlot(match.id(), "team_b", match.teamBId(), match.registrationBId(), match.sourceB());
+    }
+
+    /**
+     * Clears the bracket position of each listed series whose section, round or position changes, so that upserting
+     * them one by one never puts two series in one place of the unique index (V48, V54) on the way.
+     */
+    public void releaseMovedBracketPositions(List<ReplayMatchRow> matches) {
+        jdbcTemplate.batchUpdate(
+                """
+                update public.matches
+                set bracket_position = null
+                where id = ?
+                  and bracket_position is not null
+                  and (bracket_section, round_number, bracket_position) is distinct from (?, ?, ?)
+                """,
+                matches,
+                matches.size(),
+                (statement, match) -> {
+                    statement.setObject(1, match.id());
+                    statement.setString(2, match.bracketSection());
+                    statement.setInt(3, match.roundNumber());
+                    statement.setInt(4, match.bracketPosition());
+                });
     }
 
     /**
@@ -422,17 +447,22 @@ public class ReplayRepository {
                 uuidArray(matchIds));
     }
 
-    private void upsertLockedSlot(UUID matchId, String slot, UUID teamId, UUID registrationId) {
+    /**
+     * A replayed slot is locked to the team that played. In a derived bracket it also names the series the team came
+     * from ({@code winner} or {@code loser} of it); otherwise it is a manual slot.
+     */
+    private void upsertLockedSlot(UUID matchId, String slot, UUID teamId, UUID registrationId, SlotSource source) {
         jdbcTemplate.update(
                 """
                 insert into public.match_slots (
-                  id, match_id, slot, source_type, team_id, source_registration_id, is_locked
+                  id, match_id, slot, source_type, source_match_id, team_id, source_registration_id, is_locked
                 )
-                values (?, ?, cast(? as public.dotaops_match_slot), 'manual', ?, ?, true)
+                values (?, ?, cast(? as public.dotaops_match_slot), cast(? as public.dotaops_match_slot_source), ?, ?, ?,
+                        true)
                 on conflict (match_id, slot) do update
                 set source_type = excluded.source_type,
                     team_id = excluded.team_id,
-                    source_match_id = null,
+                    source_match_id = excluded.source_match_id,
                     source_registration_id = excluded.source_registration_id,
                     is_locked = true,
                     updated_at = now()
@@ -440,6 +470,8 @@ public class ReplayRepository {
                 ReplayNaming.id("match-slot:" + matchId + ":" + slot),
                 matchId,
                 slot,
+                source == null ? "manual" : source.type(),
+                source == null ? null : source.matchId(),
                 teamId,
                 registrationId);
     }
@@ -497,6 +529,7 @@ public class ReplayRepository {
             UUID id,
             UUID tournamentId,
             String stageName,
+            String bracketSection,
             String roundName,
             int roundNumber,
             int bracketPosition,
@@ -511,9 +544,15 @@ public class ReplayRepository {
             int scoreA,
             int scoreB,
             UUID winnerTeamId,
+            SlotSource sourceA,
+            SlotSource sourceB,
             String settingsJson,
             String notes
     ) {
+    }
+
+    /** The earlier series a bracket slot's team came from: {@code winner} or {@code loser} of it. */
+    public record SlotSource(String type, UUID matchId) {
     }
 
     private boolean exists(String sql, Object... args) {

@@ -51,6 +51,10 @@ public record ReplayManifest(
             String stage,
             int roundNumber,
             String roundName,
+            /** upper, lower, grand_final or third_place in a derived bracket; null elsewhere (manifest.py, bracket.py). */
+            String bracketSection,
+            /** Per team, the series it came from in a derived bracket; empty for its first series. */
+            Map<Long, Source> sources,
             List<Game> games
     ) {
 
@@ -74,6 +78,10 @@ public record ReplayManifest(
         private boolean decided() {
             return winnerTeamId != null && scoreOf(winnerTeamId) >= (bestOf + 1) / 2;
         }
+    }
+
+    /** Where a team in a bracket series came from: the {@code winner} or {@code loser} of an earlier series. */
+    public record Source(String type, String seriesKey) {
     }
 
     public record Game(
@@ -221,7 +229,21 @@ public record ReplayManifest(
                 series.path("stage").asText("Main event"),
                 series.path("round_number").asInt(1),
                 series.path("round_name").asText("Main event"),
+                text(series.path("bracket_section")),
+                sources(series.path("sources")),
                 List.copyOf(games));
+    }
+
+    private static Map<Long, Source> sources(JsonNode sources) {
+        Map<Long, Source> result = new LinkedHashMap<>();
+        sources.properties().forEach(entry -> {
+            String type = required(entry.getValue(), "type").asText();
+            if (!"winner".equals(type) && !"loser".equals(type)) {
+                throw new IllegalArgumentException("Replay manifest has an unknown slot source '%s'.".formatted(type));
+            }
+            result.put(Long.parseLong(entry.getKey()), new Source(type, required(entry.getValue(), "series").asText()));
+        });
+        return Map.copyOf(result);
     }
 
     private static JsonNode required(JsonNode node, String field) {

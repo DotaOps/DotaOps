@@ -3,7 +3,8 @@ import Link from "next/link";
 import { TeamLogo } from "@/components/stats/team-logo";
 import { SeriesGameLinks, type SeriesGamesById } from "@/components/tournaments/series-game-links";
 import { teamPagePath } from "@/lib/public-stats-paths";
-import type { BracketSlot, TournamentBracket } from "@/lib/tournament-bracket-data";
+import { layoutBracket } from "@/lib/bracket-layout";
+import type { BracketMatch, BracketSlot, TournamentBracket } from "@/lib/tournament-bracket-data";
 import type { GroupStanding, PublicTournamentGroup } from "@/lib/tournament-group-data";
 import type { MatchTeam, TournamentMatch } from "@/lib/tournament-match-data";
 import { classNames, formatDateTime } from "@/lib/utils";
@@ -183,38 +184,105 @@ function BracketTeam({ slot }: { slot: BracketSlot }) {
   );
 }
 
-export function BracketView({ bracket }: { bracket: TournamentBracket }) {
-  return (
-    <div aria-label="Bracket" className="td-bracket" role="list">
-      {bracket.rounds.map((round) => (
-        <section className="td-round" key={round.roundNumber} role="listitem">
-          <h3 className="ui-label">{round.roundName ?? `Round ${round.roundNumber}`}</h3>
-          <div className="td-round-matches">
-            {round.matches.map((match) => (
-              <article className="td-bmatch" key={match.matchId}>
-                {match.slots.slice(0, 2).map((slot, index) => {
-                  const isWinner = match.status === "finished" && Boolean(match.winnerTeamId) && slot.teamId === match.winnerTeamId;
-                  const score = index === 0 ? match.scoreA : match.scoreB;
+/* Bracket geometry, in pixels; the card heights are fixed in tournaments.css (.td-bracket-canvas). */
+const COLUMN_WIDTH = 220;
+const COLUMN_GAP = 40;
+const SLOT_HEIGHT = 36;
+const CARD_HEIGHT = 2 * SLOT_HEIGHT + 26;
+const ROW_GAP = 18;
+const ROW_HEIGHT = CARD_HEIGHT + ROW_GAP;
+const HEADER_HEIGHT = 30;
 
-                  return (
-                    <div className={classNames("td-bslot", isWinner && "is-winner", !slot.teamName && "is-tbd")} key={slot.slotNumber}>
-                      <span className="td-bslot-team">
-                        {slot.seedNumber ? <span className="ui-muted td-seed">{slot.seedNumber}</span> : null}
-                        <BracketTeam slot={slot} />
-                      </span>
-                      <span className="td-bscore">{match.status === "finished" || match.status === "live" ? score : ""}</span>
-                    </div>
-                  );
-                })}
-                <span className="td-bmeta ui-muted">
-                  BO{match.bestOf}
-                  {match.status === "live" ? <span className="ui-pill ui-pill-accent">Live</span> : null}
-                </span>
-              </article>
-            ))}
+function columnLeft(column: number) {
+  return column * (COLUMN_WIDTH + COLUMN_GAP);
+}
+
+function rowTop(row: number) {
+  return HEADER_HEIGHT + row * ROW_HEIGHT;
+}
+
+function BracketMatchCard({ match }: { match: BracketMatch }) {
+  return (
+    <>
+      {match.slots.slice(0, 2).map((slot, index) => {
+        const isWinner = match.status === "finished" && Boolean(match.winnerTeamId) && slot.teamId === match.winnerTeamId;
+        const score = index === 0 ? match.scoreA : match.scoreB;
+
+        return (
+          <div className={classNames("td-bslot", isWinner && "is-winner", !slot.teamName && "is-tbd")} key={slot.slotNumber}>
+            <span className="td-bslot-team">
+              {slot.seedNumber ? <span className="ui-muted td-seed">{slot.seedNumber}</span> : null}
+              <BracketTeam slot={slot} />
+            </span>
+            <span className="td-bscore">{match.status === "finished" || match.status === "live" ? score : ""}</span>
           </div>
-        </section>
-      ))}
+        );
+      })}
+      <span className="td-bmeta ui-muted">
+        BO{match.bestOf}
+        {match.status === "live" ? <span className="ui-pill ui-pill-accent">Live</span> : null}
+      </span>
+    </>
+  );
+}
+
+/**
+ * The bracket as bracket pages draw it: the upper (or only) bracket on top, the lower bracket under it and the grand
+ * final to their right, with lines from each match to the one its winner plays next (layout in bracket-layout.ts).
+ */
+export function BracketView({ bracket }: { bracket: TournamentBracket }) {
+  const layout = layoutBracket(bracket.matches);
+  const nodes = new Map(layout.nodes.map((node) => [node.match.matchId, node]));
+  const width = Math.max(COLUMN_WIDTH, columnLeft(layout.columns - 1) + COLUMN_WIDTH);
+  const height = rowTop(layout.rows) - ROW_GAP;
+  const lines = layout.edges.flatMap((edge) => {
+    const from = nodes.get(edge.from);
+    const to = nodes.get(edge.to);
+    if (!from || !to) {
+      return [];
+    }
+
+    const startX = columnLeft(from.column) + COLUMN_WIDTH;
+    const startY = rowTop(from.row) + SLOT_HEIGHT;
+    const endX = columnLeft(to.column);
+    const endY = rowTop(to.row) + SLOT_HEIGHT / 2 + edge.slotIndex * SLOT_HEIGHT;
+    const bendX = endX - COLUMN_GAP / 2;
+
+    return [`M ${startX} ${startY} H ${bendX} V ${endY} H ${endX}`];
+  });
+
+  return (
+    <div className="td-bracket">
+      <div aria-label="Bracket" className="td-bracket-canvas" role="list" style={{ height, width }}>
+        <svg aria-hidden="true" className="td-bracket-lines" height={height} width={width}>
+          {lines.map((path, index) => (
+            <path d={path} key={index} />
+          ))}
+        </svg>
+        {layout.headers.map((header) => (
+          <h3
+            className="ui-label td-bracket-header"
+            key={`${header.column}:${header.row}`}
+            style={{ left: columnLeft(header.column), top: rowTop(header.row) - HEADER_HEIGHT, width: COLUMN_WIDTH }}
+          >
+            {header.label}
+          </h3>
+        ))}
+        {layout.nodes.map((node) => (
+          <article
+            aria-label={`${node.match.roundName ?? `Round ${node.match.roundNumber}`}: ${node.match.slots
+              .slice(0, 2)
+              .map((slot) => slot.label)
+              .join(" vs ")}`}
+            className="td-bmatch"
+            key={node.match.matchId}
+            role="listitem"
+            style={{ left: columnLeft(node.column), top: rowTop(node.row), width: COLUMN_WIDTH }}
+          >
+            <BracketMatchCard match={node.match} />
+          </article>
+        ))}
+      </div>
     </div>
   );
 }
