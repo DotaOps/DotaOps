@@ -9,7 +9,8 @@ How the [draft simulation](draft-simulation.md) turns ten picked heroes into a c
 
 - One logistic regression. Its inputs are the heroes, the pairs of allies and the pairs of opponents.
 - It was trained on public games from 2015, so it knows 110 heroes and an old version of the game.
-- It names the winner in about 60 % of drafts. Always saying "Radiant" is right in 52 %. Treat it as an illustration.
+- It names the winner in about 61 % of drafts of that time. Always saying "Radiant" is right in 52 %. Treat it as
+  an illustration.
 
 ## The inputs
 
@@ -70,6 +71,8 @@ Measured on 100,000 drafts of 2015 that a twin of the model never saw:
 - A log loss of 0.66 is close to the 0.69 of a coin flip: the draft alone says little about who wins.
 - When the model says 60 to 70 %, team A won 63.7 % of the time. In every band the result is within 1.5 points.
 - The heroes alone give 60.0 %. The pairs add less than one point.
+- The twin learned from a third of the data. For the shipped model, nested cross-validation on all 149,999 drafts
+  gives 60.7 % accuracy (95 % interval 60.5 to 61.0 %) and a log loss of 0.657.
 
 [How the draft model was trained](draft-model-training.md) has the data, the steps, every number and what was
 tried.
@@ -117,3 +120,5 @@ too few to say more.
 The inputs, the formula and the side rules were read from the scoring code. The examples were computed with that
 code on Node.js 22, and the training script gives the same numbers. The quality numbers come from the runs of
 9 December 2026 that the training page describes.
+
+Why it is built this way: [the draft model ships as an experiment](../decisions/0028-draft-model-as-experiment.md).

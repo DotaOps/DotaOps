@@ -14,6 +14,7 @@ python grouped_l2.py select               # choose the L2 strengths inside the t
 python grouped_l2.py test                 # the fair test: train on 49,999 drafts, score 100,000 others once
 python grouped_l2.py select --all-labels  # choose the L2 strengths for the fit on every labeled draft
 python grouped_l2.py train                # writes models/draft_grouped_l2.json
+python grouped_l2.py nested               # nested cross-validation of the two steps above
 Copy-Item models/draft_grouped_l2.json ../frontend/public/models/draft_best.json
 ```
 
@@ -25,6 +26,9 @@ model.
 | --- | ---: | ---: | ---: |
 | `models/draft_ensemble_holdout.json` (the earlier method) | 60.0 % | 0.637 | 0.6627 |
 | `grouped_l2.py test` | 60.2 % | 0.640 | 0.6614 |
+
+Nested cross-validation over all 149,999 labeled drafts: accuracy 60.7 % (95 % interval 60.5 to 61.0 %), AUC 0.649,
+log loss 0.6573. Every outer fold chose the L2 strengths that `train` uses.
 
 The rest of this file describes `draft_model.py`, which trained the model that shipped until then.
 

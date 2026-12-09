@@ -13,10 +13,14 @@ Commands, run from this folder (they need `archive/`):
     python grouped_l2.py test                        # train on the train drafts, score the test drafts once
     python grouped_l2.py select --all-labels         # the same comparison over every labeled draft
     python grouped_l2.py train --output models/draft_grouped_l2.json   # train on every labeled draft
+    python grouped_l2.py nested                      # nested cross-validation over every labeled draft
 
 `select` without `--all-labels` never reads the test labels, and `test` uses the setting it chose. That pair is the
 fair comparison with an older model file (`--compare`). The shipped model is trained on three times as many drafts,
 which need less regularization, so its setting comes from `select --all-labels`.
+
+`nested` measures that whole procedure without the optimism of `select --all-labels`: each of five folds is scored
+by a model whose L2 strengths were chosen by cross-validation inside the other four folds only.
 """
 
 from __future__ import annotations
@@ -25,6 +29,7 @@ import argparse
 import json
 import math
 import time
+from concurrent.futures import ProcessPoolExecutor
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -39,7 +44,10 @@ TEST_L2 = (1e-4, 0.01, 0.01)  # by `select`, inside the 49,999 train drafts
 # and the firmer one was taken
 TRAIN_L2 = (1e-4, 0.005, 0.005)
 FOLDS = 5
+INNER_FOLDS = 3
 SEED = 20261209
+PAIR_L2 = (0.003, 0.005, 0.01, 0.03)
+NESTED_SETTINGS = [(1e-4, allies, counters) for allies in PAIR_L2 for counters in PAIR_L2]
 
 
 class Space:
@@ -307,15 +315,83 @@ def train_command(args: argparse.Namespace) -> None:
     print(f"wrote {args.output} in {time.time() - started:.0f} s")
 
 
+def nested_fold(task: tuple) -> dict:
+    """One outer fold: choose the L2 strengths inside its training part, then score its held-out part."""
+    number, hero_ids, indices, values, labels, outer = task
+    space = Space(hero_ids)
+    train = outer != number
+    train_indices, train_values, train_labels = indices[train], values[train], labels[train]
+    inner = np.random.default_rng(SEED + 1 + number).permutation(len(train_labels)) % INNER_FOLDS
+    best = None
+    for setting in NESTED_SETTINGS:
+        held_out = np.zeros(len(train_labels))
+        for inner_number in range(INNER_FOLDS):
+            test = inner == inner_number
+            weights, bias = fit(train_indices[~test], train_values[~test], train_labels[~test],
+                                space.l2(*setting), space.size)
+            held_out[test] = sigmoid(scores(weights, bias, train_indices[test], train_values[test]))
+        loss = metrics(held_out, train_labels)["log_loss"]
+        if best is None or loss < best[0]:
+            best = (loss, setting)
+    weights, bias = fit(train_indices, train_values, train_labels, space.l2(*best[1]), space.size)
+    probabilities = sigmoid(scores(weights, bias, indices[~train], values[~train]))
+    return {"fold": number, "setting": best[1], "inner_log_loss": best[0], "rows": np.flatnonzero(~train),
+            "probabilities": probabilities}
+
+
+def nested_command(args: argparse.Namespace) -> None:
+    hero_ids, tables = load(args.archive, with_test=True)
+    radiant = np.vstack([table[0] for table in tables])
+    dire = np.vstack([table[1] for table in tables])
+    labels = np.concatenate([table[2] for table in tables])
+    indices, values = Space(hero_ids).rows(radiant, dire)
+    outer = np.random.default_rng(SEED).permutation(len(labels)) % FOLDS
+    print(f"{len(labels)} drafts, {FOLDS} outer folds; inside each, {len(NESTED_SETTINGS)} settings compared by "
+          f"{INNER_FOLDS}-fold cross-validation", flush=True)
+    started = time.time()
+    tasks = [(number, hero_ids, indices, values, labels, outer) for number in range(FOLDS)]
+    with ProcessPoolExecutor(max_workers=args.workers) as pool:
+        results = list(pool.map(nested_fold, tasks))
+    held_out = np.zeros(len(labels))
+    for result in results:
+        held_out[result["rows"]] = result["probabilities"]
+        heroes, allies, counters = result["setting"]
+        show(f"fold {result['fold']}: heroes={heroes} allies={allies} counters={counters}",
+             metrics(result["probabilities"], labels[result["rows"]]))
+    overall = metrics(held_out, labels)
+    show("all folds together", overall)
+    show("always the Radiant rate", metrics(np.full(len(labels), labels.mean()), labels))
+    hits = ((held_out >= 0.5) == (labels == 1)).astype(np.float64)
+    clipped = np.clip(held_out, 1e-15, 1.0 - 1e-15)
+    losses = -(labels * np.log(clipped) + (1.0 - labels) * np.log(1.0 - clipped))
+    rng = np.random.default_rng(1)
+    samples = [rng.integers(0, len(labels), len(labels)) for _ in range(1000)]
+    low, high = np.percentile([hits[sample].mean() for sample in samples], [2.5, 97.5])
+    print(f"accuracy {overall['accuracy']:.4f} (95 % interval {low:.4f} to {high:.4f})")
+    low, high = np.percentile([losses[sample].mean() for sample in samples], [2.5, 97.5])
+    print(f"log loss {overall['log_loss']:.4f} (95 % interval {low:.4f} to {high:.4f})")
+    print("chance band: drafts, mean chance, team A won")
+    for low in np.arange(0.1, 0.9, 0.1):
+        band = (held_out >= low) & (held_out < low + 0.1)
+        if band.sum() >= 100:
+            print(f"  {low:.0%} to {low + 0.1:.0%}: {int(band.sum()):6d}  {held_out[band].mean():.3f}  "
+                  f"{labels[band].mean():.3f}")
+    print(f"done in {time.time() - started:.0f} s")
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     commands = parser.add_subparsers(dest="command", required=True)
-    for name, handler in (("select", select_command), ("test", test_command), ("train", train_command)):
+    handlers = (("select", select_command), ("test", test_command), ("train", train_command),
+                ("nested", nested_command))
+    for name, handler in handlers:
         command = commands.add_parser(name)
         command.add_argument("--archive", type=Path, default=HERE / "archive")
         command.set_defaults(handler=handler)
         if name == "select":
             command.add_argument("--all-labels", action="store_true")
+        elif name == "nested":
+            command.add_argument("--workers", type=int, default=FOLDS, help="outer folds scored at the same time")
         else:
             command.add_argument("--l2", type=float, nargs=3, default=list(TEST_L2 if name == "test" else TRAIN_L2),
                                  metavar=("HEROES", "ALLIES", "COUNTERS"))

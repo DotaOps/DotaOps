@@ -8,7 +8,8 @@ The data, the steps and the results behind the [draft model](draft-model.md), an
 
 - The model learned from 149,999 drafts of public games played in 2015. It is a logistic regression.
 - Its settings were chosen by cross-validation, then a twin model was tested once on 100,000 drafts it never saw.
-- On that test it is right in 60.2 % of drafts. Always saying "Radiant" is right in 51.9 %.
+- The twin is right in 60.2 % of drafts. Nested cross-validation puts the shipped model at 60.7 %. Always saying
+  "Radiant" is right in 51.9 %.
 
 ## The data
 
@@ -32,9 +33,11 @@ The data, the steps and the results behind the [draft model](draft-model.md), an
 | 2. Test once | Train on the 49,999, score the 100,000 | `test` | 60.2 % accuracy |
 | 3. Choose the settings for the final fit | All 149,999, five-fold cross-validation | `select --all-labels` | Pair weights held at 0.005 |
 | 4. Train the model that ships | All 149,999 | `train` | `draft_best.json` |
+| 5. Measure steps 3 and 4 honestly | All 149,999, nested cross-validation | `nested` | 60.7 % accuracy |
 
 Step 1 never reads the test drafts, so step 2 is a fair test. Steps 3 and 4 use them, because the final model
-should learn from all the data. Three times as many drafts need a weaker hold on the weights.
+should learn from all the data. Three times as many drafts need a weaker hold on the weights. Step 5 checks that
+choosing the setting on the same drafts did not flatter the result.
 
 ## Step 1: the settings
 
@@ -84,9 +87,26 @@ inside the train drafts:
 - 0.005 and 0.003 are tied; the firmer one was taken.
 - With three times the data, one well-chosen strength is almost as good as one per group (0.6575 against 0.6573).
   Most of the gain over the earlier model comes from a weaker hold and from training until it converges.
-- The 60.7 % is slightly optimistic, because the setting was chosen on the same drafts. The 60.2 % of step 2 is the
-  cautious number.
 - The fit has no randomness: a rerun gives the same weights.
+
+## Step 5: nested cross-validation
+
+The table above chooses the setting and measures it on the same drafts, which can flatter the result. Nested
+cross-validation removes that: the drafts are cut into five parts, and each part is scored by a model whose setting
+was chosen inside the other four parts only (16 settings, three-fold cross-validation).
+
+| | Accuracy | AUC | Log loss |
+| --- | ---: | ---: | ---: |
+| Always Radiant | 51.9 % | 0.501 | 0.6924 |
+| **The procedure of steps 3 and 4** | **60.7 %** | **0.649** | **0.6573** |
+| 95 % interval | 60.5 to 61.0 % | | 0.6560 to 0.6587 |
+
+- All five parts chose the same setting as step 3: heroes 0.0001, pairs 0.005. So step 3 did not flatter the
+  result, and the nested numbers equal its numbers.
+- The five parts range from 60.3 to 61.2 % accuracy.
+- The chances are honest here, too: in every band of ten points the result is within one point.
+- This is the best estimate of the shipped model on games of 2015. The 60.2 % of step 2 is lower because its twin
+  learned from a third of the data.
 
 ## What changed against the earlier model
 
@@ -118,6 +138,7 @@ python grouped_l2.py select
 python grouped_l2.py test
 python grouped_l2.py select --all-labels
 python grouped_l2.py train
+python grouped_l2.py nested
 Copy-Item models/draft_grouped_l2.json ../frontend/public/models/draft_best.json
 ```
 
