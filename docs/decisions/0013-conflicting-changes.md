@@ -36,6 +36,6 @@ corrects a result while the other finishes the match. There are two different pr
 
 | What | Where |
 | --- | --- |
-| The rules | [match-lifecycle.md](../match-lifecycle.md) |
+| The rules | [match-lifecycle.md](../reference/match-lifecycle.md) |
 | Unique indexes | Migrations V46 (one active team per profile) and V48 (one match per bracket position) |
 | Tests | `MatchActionConcurrencyIntegrationTest`, `RegistrationReviewConcurrencyIntegrationTest`, `BracketConcurrencyIntegrationTest` |

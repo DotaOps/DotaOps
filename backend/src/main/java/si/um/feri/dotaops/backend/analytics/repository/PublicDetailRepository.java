@@ -33,7 +33,7 @@ import si.um.feri.dotaops.backend.tournament.domain.PublicTeamVisibility;
 import si.um.feri.dotaops.backend.tournament.domain.PublicTournamentVisibility;
 
 /**
- * The public hero, player and team pages of the public analytics plan, phase 4 ({@code docs/public-analytics-api.md}
+ * The public hero, player and team pages of the public analytics plan, phase 4 ({@code docs/reference/public-analytics-api.md}
  * sections 15-19). Every number comes from the same counted rows as the stats tables ({@link PublicStatsRepository}),
  * limited to the rows of the page's entity; the {@code row} of a page is the table's own row.
  */
@@ -459,7 +459,7 @@ public class PublicDetailRepository {
      * <p>The lineup check is part of {@code counted}, one index lookup per row, so the bodies read the team's games
      * from {@code counted} alone. Joining {@code counted} back to a CTE of games was planned as a nested loop over
      * {@code counted}, because the planner takes both CTEs for a row or two, and grew with the square of the games
-     * (#168, docs/query-budget.md).
+     * (#168, docs/reference/query-budget.md).
      */
     private <T> List<T> teamQuery(
             PublicStatsQuery query,

@@ -18,7 +18,7 @@ import si.um.feri.dotaops.backend.analytics.domain.PersonalGameFact;
 /**
  * The one population query behind the personal snapshot, recent form (#163, #164) and Hero Analytics V2. Unlike
  * {@link AnalyticsRepository} it reads standalone games ({@code match_games.match_id} null) too, because the actor
- * reads only their own rows here (docs/analytics-source-and-scope.md, section 4).
+ * reads only their own rows here (docs/reference/analytics-source-and-scope.md, section 4).
  */
 @Repository
 public class PersonalAnalyticsRepository {

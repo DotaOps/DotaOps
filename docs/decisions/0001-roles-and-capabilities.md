@@ -34,6 +34,6 @@ Everything else is a capability on one object:
 
 | What | Where |
 | --- | --- |
-| Rule | [Authorization](../architecture/authorization.md), [security-and-role-model.md](../security-and-role-model.md) §2 and §3 |
+| Rule | [Authorization](../architecture/authorization.md), [security-and-role-model.md](../reference/security-and-role-model.md) §2 and §3 |
 | Code | `auth/domain/ProfileRole.java`, `tournament/domain/TournamentStaffRole.java` |
 | Tests | `RoleCapabilityPolicyIntegrationTest`, `SecurityMatrixApiIntegrationTest` |

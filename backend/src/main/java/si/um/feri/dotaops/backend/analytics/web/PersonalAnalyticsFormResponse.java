@@ -4,7 +4,7 @@ import java.math.BigDecimal;
 import java.time.OffsetDateTime;
 import java.util.List;
 
-/** {@code GET /api/me/analytics/form} (#164), as docs/personal-analytics-snapshot-api.md describes it. */
+/** {@code GET /api/me/analytics/form} (#164), as docs/reference/personal-analytics-snapshot-api.md describes it. */
 public record PersonalAnalyticsFormResponse(
         OffsetDateTime asOf,
         PersonalAnalyticsFiltersResponse filters,

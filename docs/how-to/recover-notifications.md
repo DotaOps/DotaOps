@@ -115,5 +115,5 @@ were read from the code.
 ## Related
 
 - [Notifications](../features/notifications.md): events, channels and delivery rules
-- [notifications.md](../notifications.md): the settings and limits of email and Discord
-- [observability.md](../observability.md), section 7: the alerts that lead here
+- [notifications.md](../reference/notifications.md): the settings and limits of email and Discord
+- [observability.md](../reference/observability.md), section 7: the alerts that lead here

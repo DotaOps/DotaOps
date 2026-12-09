@@ -23,7 +23,7 @@ function problemOf(caught: unknown) {
 }
 
 /**
- * Finishes a Discord link (docs/notifications.md): sends the code and state Discord returned to the backend, which
+ * Finishes a Discord link (docs/reference/notifications.md): sends the code and state Discord returned to the backend, which
  * checks that this user started the link, and goes back to the profile.
  */
 export function DiscordCallback() {

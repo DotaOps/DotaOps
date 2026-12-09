@@ -35,6 +35,6 @@ write nothing.
 
 | What | Where |
 | --- | --- |
-| Rule | [Authorization](../architecture/authorization.md), [security-and-role-model.md](../security-and-role-model.md) §7, §8 and §19 |
+| Rule | [Authorization](../architecture/authorization.md), [security-and-role-model.md](../reference/security-and-role-model.md) §7, §8 and §19 |
 | Migrations | V35 (no direct business writes), V50 (least privilege), V51 (column grants) |
 | Tests | `DatabasePolicyIntegrationTest`, `SecurityMatrixDatabaseIntegrationTest` |

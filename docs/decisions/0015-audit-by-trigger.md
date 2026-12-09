@@ -36,6 +36,6 @@ write path: requests, background jobs and the replay loader.
 
 | What | Where |
 | --- | --- |
-| Description | [audit-log.md](../audit-log.md), [Admin tools](../features/admin-tools.md) |
+| Description | [audit-log.md](../reference/audit-log.md), [Admin tools](../features/admin-tools.md) |
 | Code | `common/audit/AuditingTransactionManager.java`, `AuditContext.java` |
 | Tests | `AuditIntegrationTest` |

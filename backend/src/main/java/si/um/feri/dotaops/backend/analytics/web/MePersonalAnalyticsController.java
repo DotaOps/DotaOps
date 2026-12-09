@@ -16,7 +16,7 @@ import si.um.feri.dotaops.backend.analytics.service.HeroAnalyticsService;
 import si.um.feri.dotaops.backend.analytics.service.PersonalAnalyticsService;
 import si.um.feri.dotaops.backend.common.api.ApiResponse;
 
-/** The signed-in player's personal snapshot and recent form (docs/personal-analytics-snapshot-api.md). */
+/** The signed-in player's personal snapshot and recent form (docs/reference/personal-analytics-snapshot-api.md). */
 @RestController
 @RequestMapping("/api/me/analytics")
 public class MePersonalAnalyticsController {
@@ -35,7 +35,7 @@ public class MePersonalAnalyticsController {
         this.heroAnalyticsService = heroAnalyticsService;
     }
 
-    /** The player's own games against OpenDota's per-hero benchmarks (#165, docs/analytics-benchmarks.md). */
+    /** The player's own games against OpenDota's per-hero benchmarks (#165, docs/reference/analytics-benchmarks.md). */
     @GetMapping("/benchmarks")
     ApiResponse<PersonalBenchmarksResponse> benchmarks(
             @RequestParam(required = false) Integer window,
@@ -89,7 +89,7 @@ public class MePersonalAnalyticsController {
     }
 
     /**
-     * Hero Analytics V2 (docs/hero-analytics-v2.md): the hero table, the baseline and the detail of
+     * Hero Analytics V2 (docs/reference/hero-analytics-v2.md): the hero table, the baseline and the detail of
      * {@code selectedHeroId}. {@code heroFilterId} (also read as {@code heroId} or {@code hero_id}) narrows the data;
      * {@code selectedHeroId} only picks the detail and never changes the scope.
      */

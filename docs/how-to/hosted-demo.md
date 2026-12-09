@@ -1,6 +1,6 @@
 # Hosted demo: size, load procedure and defense checklist
 
-Prepared on 4 December 2026 for phase 5 of [analytics-data-plan.md](analytics-data-plan.md), whose exit criterion is: "The full replay loads into the hosted demo within the free-plan size, and every validation check passes." Everything here was measured on the local Supabase stack. Nothing was sent to a hosted project; the steps that touch one wait for the owner's approval (section 6).
+Prepared on 4 December 2026 for phase 5 of [analytics-data-plan.md](../plans/analytics-data-plan.md), whose exit criterion is: "The full replay loads into the hosted demo within the free-plan size, and every validation check passes." Everything here was measured on the local Supabase stack. Nothing was sent to a hosted project; the steps that touch one wait for the owner's approval (section 6).
 
 ## 1. Verdict
 
@@ -205,8 +205,8 @@ The project is new and empty, or one that may be wiped (section 6).
    - the project's `SUPABASE_JWT_ISSUER` / `SUPABASE_JWKS_URI`;
    - `SUPABASE_SERVICE_ROLE_KEY`;
    - the Steam settings in section 5;
-   - the client-address settings for the public API rate limit: `DOTAOPS_TRUSTED_PROXIES` with the host's load balancer range, if the backend runs behind one, and, if the frontend runs on Vercel and the backend somewhere else, the same `DOTAOPS_PROXY_KEY` (32+ random characters) on the backend and in the Vercel environment (server-only, no `NEXT_PUBLIC_` prefix). Without the key, every server-rendered page counts against Vercel's address and guests share one budget ([security model](security-and-role-model.md) §12, rule 9).
-   - monitoring ([observability.md](observability.md) §9): the host's health check path set to `/actuator/health/readiness`, and `DOTAOPS_METRICS_SCRAPE_TOKEN` (32+ random characters) if a Prometheus-compatible service scrapes the metrics. Without the token `/actuator/prometheus` stays closed. The Docker image logs JSON (`DOTAOPS_LOG_FORMAT=ecs`).
+   - the client-address settings for the public API rate limit: `DOTAOPS_TRUSTED_PROXIES` with the host's load balancer range, if the backend runs behind one, and, if the frontend runs on Vercel and the backend somewhere else, the same `DOTAOPS_PROXY_KEY` (32+ random characters) on the backend and in the Vercel environment (server-only, no `NEXT_PUBLIC_` prefix). Without the key, every server-rendered page counts against Vercel's address and guests share one budget ([security model](../reference/security-and-role-model.md) §12, rule 9).
+   - monitoring ([observability.md](../reference/observability.md) §9): the host's health check path set to `/actuator/health/readiness`, and `DOTAOPS_METRICS_SCRAPE_TOKEN` (32+ random characters) if a Prometheus-compatible service scrapes the metrics. Without the token `/actuator/prometheus` stays closed. The Docker image logs JSON (`DOTAOPS_LOG_FORMAT=ecs`).
 
    If the host puts idle services to sleep, as Render's free plan does, also set up the keep-alive job in section 4.5.
 3. **Create the organizer login** (section 5) and look up its profile id in the SQL editor:
@@ -257,7 +257,7 @@ The project is new and empty, or one that may be wiped (section 6).
    ```
 
    On the clean local reference they matched 248,679, 2,426,814 (with all 40,725 win probability minutes) and
-   331,273 values ([analytics-validation-results.md](analytics-validation-results.md)); the hosted copy must match
+   331,273 values ([analytics-validation-results.md](../evidence/analytics-validation-results.md)); the hosted copy must match
    all of them too.
    - The guest Cypress specs against the hosted frontend, from `frontend/` (`API_URL` is the backend the frontend
      calls, with `/api`):
@@ -267,7 +267,7 @@ The project is new and empty, or one that may be wiped (section 6).
    ```
 
    - Latency of the public endpoints, for the thesis table: `tools/replay/latency.py` with `--tournament`, `--game`,
-     `--hero-slug` and `--team-slug` as in [analytics-validation-results.md](analytics-validation-results.md)
+     `--hero-slug` and `--team-slug` as in [analytics-validation-results.md](../evidence/analytics-validation-results.md)
      section 3, but with `--remote` instead of `--base` and the hosted backend's URL in
      `DOTAOPS_LATENCY_REMOTE_BASE` (the tokens go only to a URL from the environment).
 6. **Smoke test in the browser**, against the hosted frontend:
@@ -300,7 +300,7 @@ select cron.schedule(
 );
 ```
 
-The 3-minute timeout lets a ping that finds the backend asleep wait until it has started. The job may keep calling `/actuator/health`; Render's own health check uses `/actuator/health/readiness` ([observability.md](observability.md) §3). Scheduling the same name again replaces the job. To check it, look for successful runs and `200` responses in the last 10 minutes:
+The 3-minute timeout lets a ping that finds the backend asleep wait until it has started. The job may keep calling `/actuator/health`; Render's own health check uses `/actuator/health/readiness` ([observability.md](../reference/observability.md) §3). Scheduling the same name again replaces the job. To check it, look for successful runs and `200` responses in the last 10 minutes:
 
 ```sql
 select status, return_message, start_time from cron.job_run_details
@@ -341,7 +341,7 @@ Rate-limit counters live in the database (`private.rate_limit_counters`, V49), s
 
 The Next.js Steam routes keep the session cookie on the frontend's origin, including when Render and Vercel use different domains. Keep the cookie name at its default, or set the same `STEAM_SESSION_COOKIE_NAME` on both services. For email sign-ups, add the frontend origin plus `/auth/confirm` to the Supabase Auth redirect allowlist.
 
-Email and Discord notifications ([notifications.md](notifications.md)) are optional and off by default. To switch them on, the backend needs:
+Email and Discord notifications ([notifications.md](../reference/notifications.md)) are optional and off by default. To switch them on, the backend needs:
 
 - `DOTAOPS_FRONTEND_BASE_URL` set to the frontend origin, for the links in the messages;
 - email: `RESEND_API_KEY` (a sending-only key), `DOTAOPS_NOTIFICATION_EMAIL_FROM` and `DOTAOPS_NOTIFICATION_EMAIL_ENABLED=true`. With Resend's test sender only the Resend account's own address gets mail;

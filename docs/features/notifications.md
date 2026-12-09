@@ -65,7 +65,7 @@ notification and trigger one processing run through the API.
 | Delivering | `NotificationOutboxWorker.java`, `NotificationOutboxProcessor.java`, the three `*DeliveryProvider` classes |
 | Inbox | `notification/web/NotificationController.java`, `frontend/src/components/notifications/` |
 | Data | `notification_outbox` |
-| Full description: routes, settings, provider setup | [notifications.md](../notifications.md) |
+| Full description: routes, settings, provider setup | [notifications.md](../reference/notifications.md) |
 | Tests | `NotificationOutboxIntegrationTest`, `NotificationDeliveryIntegrationTest`, `NotificationInboxIntegrationTest`, Cypress `player-notifications.cy.ts` |
 
 Related: [Background jobs](../architecture/background-jobs.md),

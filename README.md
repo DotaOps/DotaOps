@@ -128,7 +128,7 @@ Tutorials, in order:
   [Recover notifications](docs/how-to/recover-notifications.md)
 - Run and test: [backend](backend/README.md) · [frontend](frontend/README.md) ·
   [local Supabase](supabase/README.md)
-- Load data: [demo seed](docs/backend-demo-seed.md) · [professional season](tools/replay/README.md)
+- Load data: [demo seed](docs/how-to/backend-demo-seed.md) · [professional season](tools/replay/README.md)
 
 ## Looking things up
 
@@ -138,8 +138,8 @@ Tutorials, in order:
   [Frontend routes](docs/reference/frontend-routes.md)
 - [Database](docs/reference/database.md): tables by area, with a diagram for each, views, enum types and access
 - [Reference](docs/reference/README.md): API contracts, analytics definitions, security and operations
-- [API index](docs/api/README.md) · [Metric dictionary](docs/analytics-metric-dictionary.md) ·
-  [Match lifecycle](docs/match-lifecycle.md)
+- [API index](docs/api/README.md) · [Metric dictionary](docs/reference/analytics-metric-dictionary.md) ·
+  [Match lifecycle](docs/reference/match-lifecycle.md)
 
 ## Checking the claims
 

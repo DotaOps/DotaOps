@@ -20,7 +20,7 @@ import si.um.feri.dotaops.backend.tournament.domain.PublicTeamVisibility;
 import si.um.feri.dotaops.backend.tournament.domain.PublicTournamentVisibility;
 
 /**
- * Reads one public series for the series panel ({@code docs/public-analytics-api.md} section 21): the series, its
+ * Reads one public series for the series panel ({@code docs/reference/public-analytics-api.md} section 21): the series, its
  * games with their import state, and the counted player rows of its imported games. Three statements whatever the
  * series' size; the totals are summed by {@code PublicSeriesService}. Account ids are read only to keep an unlinked
  * player's games together and never leave this class.

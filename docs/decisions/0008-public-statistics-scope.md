@@ -35,7 +35,7 @@ A game outside this scope answers `404`, the same as a game that does not exist.
 
 | What | Where |
 | --- | --- |
-| Exact rule | [public-analytics-api.md](../public-analytics-api.md) §1 |
+| Exact rule | [public-analytics-api.md](../reference/public-analytics-api.md) §1 |
 | Code | `tournament/domain/PublicTournamentVisibility.java`, `analytics/repository/PublicStatsRepository.java` |
 | Tests | `PublicStatsIntegrationTest`, `PublicGamesIntegrationTest`, `PublicTournamentLifecycleDatabaseIntegrationTest` |
-| The plan that introduced it | [public-analytics-plan.md](../public-analytics-plan.md), decision 1 |
+| The plan that introduced it | [public-analytics-plan.md](../plans/public-analytics-plan.md), decision 1 |

@@ -8,7 +8,7 @@ import java.util.UUID;
 import io.swagger.v3.oas.annotations.media.Schema;
 
 /**
- * An insight feed (docs/insights.md, 35. Implementiraj confidence-aware Insight Feed): the insights that passed the
+ * An insight feed (docs/reference/insights.md, 35. Implementiraj confidence-aware Insight Feed): the insights that passed the
  * confidence method, the comparisons that were held back and the rules that could not run. The same data and rule set
  * give the same feed; only {@code asOf} changes between reads.
  */
@@ -127,7 +127,7 @@ public record InsightFeed(
         MEDIUM
     }
 
-    /** The confidence method's factors (docs/insights.md); {@code score} is their product. */
+    /** The confidence method's factors (docs/reference/insights.md); {@code score} is their product. */
     @Schema(name = "InsightConfidence")
     public record Confidence(
             Level level,

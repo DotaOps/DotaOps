@@ -30,7 +30,7 @@ The five things that the course requires at submission and presentation, and whe
 | Database, sign-in and files | A Supabase project |
 
 - [Deployment](../architecture/deployment.md) has the diagram and the limits of the free plans.
-- [Deploy a new version](../how-to/deploy.md) and [hosted-demo.md](../hosted-demo.md) say how it is set up.
+- [Deploy a new version](../how-to/deploy.md) and [hosted-demo.md](../how-to/hosted-demo.md) say how it is set up.
 
 ## 2 and 3. Diagrams
 

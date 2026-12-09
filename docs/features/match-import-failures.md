@@ -62,4 +62,4 @@ All numbers on this page are defaults. See [Import settings](match-import-settin
 | Parse requests | `opendota/service/MatchParseRequester.java` |
 | Tests | `MatchImportProcessorTest`, `MatchParseRequesterTest`, `WorkerRecoveryIntegrationTest` |
 
-Related: [observability.md](../observability.md) for the queue metrics and alerts.
+Related: [observability.md](../reference/observability.md) for the queue metrics and alerts.

@@ -1,6 +1,6 @@
 # Analytics validation results
 
-Phase 5 validation suite from `docs/analytics-data-plan.md`, section 7. Run on 4 December 2026 on the **local
+Phase 5 validation suite from `docs/plans/analytics-data-plan.md`, section 7. Run on 4 December 2026 on the **local
 stack** (Supabase in Docker, backend on the same machine) with the full 2026 pro season replayed: 8 tournaments,
 427 series, 905 games, all parsed.
 
@@ -72,7 +72,7 @@ tests pass (109). The hero sync never stored `primary_attr` and `attack_type`; i
 the local catalog was filled from `heroes.json` in the cache.
 
 **Win probability (6 December 2026, public analytics phase 5).** The model `wp-2026-1`
-([analytics-win-probability.md](analytics-win-probability.md)) was validated by leaving one event out: eight folds,
+([analytics-win-probability.md](../reference/analytics-win-probability.md)) was validated by leaving one event out: eight folds,
 40,725 held-out minutes of 905 games.
 
 | Model | Brier | Log loss | Accuracy |
@@ -110,7 +110,7 @@ database:
 The win probability line matched on all 40,725 minutes, every one exactly. `recompute_details.py` compared 1,006
 hero, 821 player and 184 team pages and followed 11,328 values of its exit check. The reference fingerprint
 (`tools/replay/reports/fingerprint-2026-reference.txt`, 21 parts since V42) is what the hosted load is checked
-against ([hosted-demo.md](hosted-demo.md)).
+against ([hosted-demo.md](../how-to/hosted-demo.md)).
 
 ## 2. Edge-case fixture
 

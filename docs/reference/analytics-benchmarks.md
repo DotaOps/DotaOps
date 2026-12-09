@@ -3,7 +3,7 @@
 A benchmark answers "is this number normal or unusual?" by placing one player's value in a named group of
 comparable players. This file is the method and the API contract. The principles are in
 [analytics-source-and-scope.md](analytics-source-and-scope.md), section 20.2; the cohorts were chosen in
-[analytics-data-plan.md](analytics-data-plan.md), section 5.
+[analytics-data-plan.md](../plans/analytics-data-plan.md), section 5.
 
 ## 1. Decisions (4 December 2026)
 

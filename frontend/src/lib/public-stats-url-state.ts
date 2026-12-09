@@ -7,7 +7,7 @@
  * - `page` in the URL counts from 1, for people; the API counts from 0. The state holds the API's 0-based page.
  * - Defaults (Heroes tab, sort by games descending, first page, the tab's page size, the first column view) are left
  *   out of the URL. The column view only changes which columns are shown, never the request.
- * - The Matches tab lists games (`/api/public/games`, docs/public-analytics-api.md §11). It has a fixed order and no
+ * - The Matches tab lists games (`/api/public/games`, docs/reference/public-analytics-api.md §11). It has a fixed order and no
  *   column views, and takes neither position, minimum games nor search; instead it takes a hero (`heroId`) and a
  *   player (`profileId`), which the tables don't. A parameter a tab doesn't take is dropped from its URL.
  */
@@ -19,7 +19,7 @@ export type StatsSortDirection = "asc" | "desc";
 
 export const STATS_TABS: readonly StatsTab[] = ["heroes", "players", "teams", "matches"];
 
-/** The sort allowlists of the API (docs/public-analytics-api.md, sections 4 to 6). */
+/** The sort allowlists of the API (docs/reference/public-analytics-api.md, sections 4 to 6). */
 export const STATS_SORT_KEYS: Readonly<Record<StatsTableTab, readonly string[]>> = {
   heroes: [
     "name",
@@ -115,7 +115,7 @@ const ASCENDING_FIRST_SORT_KEYS = new Set(["name", "teamName", "mostPlayedPositi
 export const DEFAULT_STATS_SORT = "games";
 export const DEFAULT_STATS_DIRECTION: StatsSortDirection = "desc";
 export const DEFAULT_STATS_PAGE_SIZE = 200;
-/** The games endpoint's own default (docs/public-analytics-api.md §11); a game row is taller than a table row. */
+/** The games endpoint's own default (docs/reference/public-analytics-api.md §11); a game row is taller than a table row. */
 export const DEFAULT_GAMES_PAGE_SIZE = 25;
 /** The largest page every endpoint takes, games included. */
 export const MAX_STATS_PAGE_SIZE = 200;

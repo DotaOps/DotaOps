@@ -27,7 +27,7 @@ import si.um.feri.dotaops.backend.opendota.domain.OpenDotaErrorCode;
  * Gauges of the import queue and the notification outbox (46. Uvedi observability, health, metrics in SLO, #184),
  * read from the database, so every backend instance reports the same numbers and a dead worker shows up as growing
  * age. One snapshot of both tables serves all gauges for {@code dotaops.observability.queue-snapshot-ttl}. If the
- * snapshot fails, the gauges report NaN until the database answers again. Names and meaning: docs/observability.md.
+ * snapshot fails, the gauges report NaN until the database answers again. Names and meaning: docs/reference/observability.md.
  */
 @Component
 public class QueueMetrics implements MeterBinder {

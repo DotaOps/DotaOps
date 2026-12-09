@@ -22,14 +22,14 @@ Three tutorials, in order. Each one starts where the last one ended.
 | Run and test the backend; add a migration | [backend/README.md](../../backend/README.md) |
 | Run and test the frontend | [frontend/README.md](../../frontend/README.md) |
 | Start the local Supabase stack; use the Supabase CLI | [supabase/README.md](../../supabase/README.md) |
-| Work against a hosted Supabase project | [local-supabase-development.md](../local-supabase-development.md) |
-| Run the SonarQube analysis | [sonarqube.md](../sonarqube.md) |
+| Work against a hosted Supabase project | [local-supabase-development.md](local-supabase-development.md) |
+| Run the SonarQube analysis | [sonarqube.md](sonarqube.md) |
 
 ## Load data
 
 | Task | Page |
 | --- | --- |
-| Load, reset and verify the demo seed | [backend-demo-seed.md](../backend-demo-seed.md) (in Slovenian) |
+| Load, reset and verify the demo seed | [backend-demo-seed.md](backend-demo-seed.md) (in Slovenian) |
 | Load a professional season and recompute its statistics | [tools/replay/README.md](../../tools/replay/README.md) |
 
 ## Operate
@@ -43,7 +43,7 @@ Three tutorials, in order. Each one starts where the last one ended.
 | Respond to an incident | [respond-to-an-incident.md](respond-to-an-incident.md) | Health checks only, on a local stack |
 | Recover stuck or failed imports | [recover-stuck-imports.md](recover-stuck-imports.md) | Yes, on a local stack |
 | Recover notifications | [recover-notifications.md](recover-notifications.md) | Yes, on a local stack, without the real providers |
-| Understand an alert | [observability.md](../observability.md), section 7 | |
-| Load and check the hosted demo | [hosted-demo.md](../hosted-demo.md) | |
-| Walk through the demo at the defense | [demo-script.md](../demo-script.md) | |
+| Understand an alert | [observability.md](../reference/observability.md), section 7 | |
+| Load and check the hosted demo | [hosted-demo.md](hosted-demo.md) | |
+| Walk through the demo at the defense | [demo-script.md](demo-script.md) | |
 | Understand what each CI workflow checks | [.github/workflows/README.md](../../.github/workflows/README.md) | |

@@ -19,7 +19,7 @@ import si.um.feri.dotaops.backend.analytics.service.PublicTournamentAnalyticsSer
 import si.um.feri.dotaops.backend.common.api.ApiResponse;
 
 /**
- * Tournament Analytics V1 of one public tournament ({@code docs/public-analytics-api.md} section 22, 32. Implementiraj
+ * Tournament Analytics V1 of one public tournament ({@code docs/reference/public-analytics-api.md} section 22, 32. Implementiraj
  * Tournament Analytics V1). No login; a tournament that is not public answers 404, as in the tournament list.
  */
 @RestController

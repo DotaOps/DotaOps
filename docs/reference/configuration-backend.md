@@ -102,4 +102,4 @@ On an https site the backend refuses to start when the session secret is shorter
 | The source of this page | `backend/src/main/resources/application.properties` |
 | How the two sign-in paths work | [Authentication](../architecture/authentication.md) |
 | Image uploads | [Image uploads](../features/image-uploads.md) |
-| Logs, health and metrics | [observability.md](../observability.md) |
+| Logs, health and metrics | [observability.md](observability.md) |

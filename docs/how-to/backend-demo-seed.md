@@ -6,7 +6,7 @@ BE/DB-27 doda ponovljive realisticne mock podatke za lokalno in razvojno bazo te
 
 Seed ustvari tudi lokalne Supabase Auth email/password uporabnike za demo organizerja in vseh 30 demo igralcev. Auth uporabniki so povezani z obstojecimi deterministcnimi `public.profiles` zapisi prek `profiles.auth_user_id`, email identiteta pa ostane zapisana tudi v `profile_external_accounts`.
 
-> **Samo za lokalni razvoj in teste (dopolnitev 4. 12. 2026).** Gostovani demo za zagovor ne uporablja tega seeda, ampak replay pro sezone 2026 (`tools/replay/README.md`) in igre, ki jih uporabnik sam uvozi. Gostovani demo nima prijav s skupnim geslom iz tega dokumenta. Pravila: [release-baseline.md](release-baseline.md), poglavje 9.1; ozadje: [analytics-data-plan.md](analytics-data-plan.md).
+> **Samo za lokalni razvoj in teste (dopolnitev 4. 12. 2026).** Gostovani demo za zagovor ne uporablja tega seeda, ampak replay pro sezone 2026 (`tools/replay/README.md`) in igre, ki jih uporabnik sam uvozi. Gostovani demo nima prijav s skupnim geslom iz tega dokumenta. Pravila: [release-baseline.md](../archive/release-baseline.md), poglavje 9.1; ozadje: [analytics-data-plan.md](../plans/analytics-data-plan.md).
 
 ## Kaj seed ustvari
 
@@ -67,7 +67,7 @@ $env:DATABASE_URL = "postgresql://USER:PASSWORD@HOST:PORT/postgres"
 ```
 
 Brez lokalnega `psql` lahko seed na lokalnem Supabase stacku zaženete prek Dockerja; ukazi in pričakovani izpis so v
-vodiču [Run DotaOps locally](tutorials/run-locally.md), korak 5.
+vodiču [Run DotaOps locally](../tutorials/run-locally.md), korak 5.
 
 Z resetom pred seedanjem:
 

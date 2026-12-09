@@ -4,7 +4,7 @@ The game page draws Radiant's chance to win at every minute of a game. This line
 or OpenDota value: a logistic regression trained on the replayed 2026 pro season. This file is the method and the
 validation. The API contract (features, model file, score formula, rounding) is
 [public-analytics-api.md](public-analytics-api.md), section 20; the plan is
-[public-analytics-plan.md](public-analytics-plan.md), section 7.
+[public-analytics-plan.md](../plans/public-analytics-plan.md), section 7.
 
 Model `wp-2026-1`, trained on 6 December 2026 by `tools/replay/win_probability.py`.
 
@@ -25,7 +25,7 @@ curves. At minute `m`:
 
 - **Gold is gold earned, not net worth.** OpenDota's `radiant_gold_adv` is the Radiant sum of `gold_t` minus the Dire
   sum, and `gold_t` is total gold earned (it never falls). The payload has no net worth per minute. This is the
-  phase 1 deviation in [public-analytics-plan.md](public-analytics-plan.md) ("Deviations from section 6").
+  phase 1 deviation in [public-analytics-plan.md](../plans/public-analytics-plan.md) ("Deviations from section 6").
 - **Objectives** are the game's stored objectives (`match_game_objectives`, contract section 12): a fallen tower or
   barracks counts for the side that did not own it. The objective features use exactly the importer's mapping
   as `recompute_games.expected_objectives` reproduces it (copied in `win_probability.game_objectives`; on the season

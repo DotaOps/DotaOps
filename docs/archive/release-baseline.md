@@ -1,6 +1,9 @@
 # DotaOps 1.0 Release Baseline and Branch Strategy
 
-Stanje v tem dokumentu je bilo preverjeno 17. avgusta 2026 po `git fetch origin --prune`. Dokument je canonical vir za DotaOps release baseline, strategijo vej in sledljivost deploymentov. Za vloge, privacy model in trust boundary ostaja canonical vir [security-and-role-model.md](security-and-role-model.md).
+> **Archived on 9 December 2026.** This page records the state checked on 17 August 2026 and is not kept up to date.
+> Today's release steps are in [Deploy a new version](../how-to/deploy.md).
+
+Stanje v tem dokumentu je bilo preverjeno 17. avgusta 2026 po `git fetch origin --prune`. Dokument je canonical vir za DotaOps release baseline, strategijo vej in sledljivost deploymentov. Za vloge, privacy model in trust boundary ostaja canonical vir [security-and-role-model.md](../reference/security-and-role-model.md).
 
 ## 1. Namen
 
@@ -182,24 +185,24 @@ Pravila:
 
 ### 9.1 Analytics demo: javni pro podatki pod pravimi imeni
 
-Dopolnitev 4. decembra 2026 po [analytics-data-plan.md](analytics-data-plan.md) (odločitvi 4 in 8, poglavje 11). Velja za gostovani demo projekt za zagovor diplome; ostala pravila tega poglavja ostanejo.
+Dopolnitev 4. decembra 2026 po [analytics-data-plan.md](../plans/analytics-data-plan.md) (odločitvi 4 in 8, poglavje 11). Velja za gostovani demo projekt za zagovor diplome; ostala pravila tega poglavja ostanejo.
 
 - **Dovoljeni podatki.** Demo baza sme vsebovati (1) javne OpenDota podatke pro sezone 2026 (replay iz `tools/replay/`) pod pravimi pro vzdevki in imeni ekip ter (2) podatke, ki jih je uporabnik dema sam izbral za uvoz (»Import my recent matches«, `POST /api/me/match-imports/recent`). Drugih osebnih podatkov ne vsebuje.
-- **Ni sintetičnega seeda.** Stari demo seed iz [backend-demo-seed.md](backend-demo-seed.md) je samo za lokalni razvoj in teste; v gostovani demo se ne nalaga.
+- **Ni sintetičnega seeda.** Stari demo seed iz [backend-demo-seed.md](../how-to/backend-demo-seed.md) je samo za lokalni razvoj in teste; v gostovani demo se ne nalaga.
 - **Pro igralci nimajo prijave.** Replay ustvari profile pro igralcev brez `auth.users` računa; vse zapise replaya pripiše profilu `replay-bot` (vloga `admin`, brez prijave), zato je v audit sledi vidno, kaj je naložil stroj.
 - **Brez prijav z deljenim geslom.** Gostovani demo nima računov z geslom, ki je zapisan v repozitoriju (npr. računi lokalnega seeda). Prijava organizatorja ima geslo, ki ni v repozitoriju; igralec se prijavi s svojim Steam računom.
 - **Account ID-ji se ne prikazujejo.** OpenDota/Steam account ID-ji pro igralcev se v demo vmesniku ne prikazujejo; javno so vidni samo vzdevki in imena ekip. Utemeljitev za objavo pravih imen v diplomi je ta dopolnitev (tveganje »Real names« v poglavju 11 plana).
 
 Stanje 6. decembra 2026: gostovani demo projekt je v pripravi (faza 5). Pravilo o account ID-jih velja tudi v API-ju: javni `GET /api/profiles`, `/api/profiles/{id}` in `/api/profiles/by-nickname/{nickname}` vračajo profil brez `steamId`, `steamId64` in `opendotaAccountId` (`PublicProfileResponse`), `GET /api/analytics/compare/players/candidates` ne vrača `opendotaAccountId`, iskanje kandidatov pa account ID ujame le v celoti (delni vnos ID-ja ne najde igralca). Lastnik svoje ID-je še vedno vidi prek `GET /api/me/profile`.
 
-Dopolnitev 6. decembra 2026 po [public-analytics-plan.md](public-analytics-plan.md) (odločitvi 1 in 6, poglavje 4). Isti podatki so v gostovanem demu vidni tudi brez prijave: tabele herojev, igralcev in ekip ter seznam iger na `/stats`, stran vsake igre ter strani heroja, igralca in ekipe. Gostovani demo se naloži enkrat, v fazi 6 tega plana, ko so te strani že izdelane.
+Dopolnitev 6. decembra 2026 po [public-analytics-plan.md](../plans/public-analytics-plan.md) (odločitvi 1 in 6, poglavje 4). Isti podatki so v gostovanem demu vidni tudi brez prijave: tabele herojev, igralcev in ekip ter seznam iger na `/stats`, stran vsake igre ter strani heroja, igralca in ekipe. Gostovani demo se naloži enkrat, v fazi 6 tega plana, ko so te strani že izdelane.
 
 - **Javne so samo igre javnih turnirjev.** Odločene, ne preklicane igre turnirjev z `is_public` in statusom registration, published, live ali finished, torej replay sezone 2026. Igre, ki jih uporabnik dema uvozi sam (»Import my recent matches«), so standalone in niso nikoli javne.
 - **Imena.** Igralec je prikazan z javnim imenom (display name ali vzdevek), ekipa z imenom in logom. Dota match ID igre je viden, ker označuje igro, ne osebe.
 - **Nikoli javno.** Steam/OpenDota account ID-ji, raw ali normalizirani payloadi, import status, zahtevnik in napake, chat, trenutno članstvo (`team_members`) in igre zasebnih, draft ali archived turnirjev. Stran igre nima povezave na OpenDota, ker tamkajšnje strani igre kažejo account ID-je.
 - **`404` namesto `403`.** Nejavna igra ter igralec ali ekipa brez javne igre vrnejo `404`, zato se njihov obstoj ne razkrije.
 
-Repozitorij že vsebuje lokalne demo/reset pripomočke, opisane v [backend-demo-seed.md](backend-demo-seed.md), vendar njihov obstoj ni dokaz, da je javno okolje čisto. Operativna ločitev in čiščenje sta del taska 47 / [#30](https://github.com/DotaOps/DotaOps/issues/30) ter release nalog 49 / [#185](https://github.com/DotaOps/DotaOps/issues/185), 50 / [#186](https://github.com/DotaOps/DotaOps/issues/186) in 51 / [#187](https://github.com/DotaOps/DotaOps/issues/187).
+Repozitorij že vsebuje lokalne demo/reset pripomočke, opisane v [backend-demo-seed.md](../how-to/backend-demo-seed.md), vendar njihov obstoj ni dokaz, da je javno okolje čisto. Operativna ločitev in čiščenje sta del taska 47 / [#30](https://github.com/DotaOps/DotaOps/issues/30) ter release nalog 49 / [#185](https://github.com/DotaOps/DotaOps/issues/185), 50 / [#186](https://github.com/DotaOps/DotaOps/issues/186) in 51 / [#187](https://github.com/DotaOps/DotaOps/issues/187).
 
 ## 10. Release gates
 

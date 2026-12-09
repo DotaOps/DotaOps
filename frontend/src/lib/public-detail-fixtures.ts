@@ -1,6 +1,6 @@
 /**
  * Test fixtures for the hero, player and team pages: the endpoints' `data` as the contract describes it
- * (docs/public-analytics-api.md §15–19). Used only by the unit tests. Each function returns a fresh object, so a test
+ * (docs/reference/public-analytics-api.md §15–19). Used only by the unit tests. Each function returns a fresh object, so a test
  * may change it.
  */
 

@@ -36,7 +36,7 @@ teamfights and the per-minute series are missing. A player's own recent games ar
 | What | Where |
 | --- | --- |
 | Description | [Stored game data](../features/match-import-data.md) |
-| Meaning, unit and `null` rule of every column | [analytics-metric-dictionary.md](../analytics-metric-dictionary.md) |
+| Meaning, unit and `null` rule of every column | [analytics-metric-dictionary.md](../reference/analytics-metric-dictionary.md) |
 | Code | `opendota/service/AdvancedMetricsExtractor.java`, `opendota/repository/AdvancedMetricsRepository.java` |
 | Tests | `AdvancedMetricsIntegrationTest`, `AnalyticsEdgeCaseIntegrationTest` |
-| The plan that introduced it | [analytics-data-plan.md](../analytics-data-plan.md), decisions 10 and 17; the issue "31. Normaliziraj advanced analytics podatke" |
+| The plan that introduced it | [analytics-data-plan.md](../plans/analytics-data-plan.md), decisions 10 and 17; the issue "31. Normaliziraj advanced analytics podatke" |

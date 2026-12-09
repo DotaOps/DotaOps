@@ -67,7 +67,7 @@ with their slots and games, imports, player rows, heroes, and the notification o
 | What | Where |
 | --- | --- |
 | Outbox and delivery | `notification/repository/`, [Notifications](../features/notifications.md) |
-| The audit trigger, the actor and redaction | [audit-log.md](../audit-log.md), `V53` |
+| The audit trigger, the actor and redaction | [audit-log.md](audit-log.md), `V53` |
 | Sign-out and rate limits | [Authentication](../architecture/authentication.md), `V49` |
 | Refresh of the old views | `AnalyticsRefreshService` |
 

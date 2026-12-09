@@ -38,7 +38,7 @@ The backend has 1,227 test methods in all. Counting commands are at the end of t
 | An endpoint starts to run more SQL statements | `QueryBudgetIntegrationTest` |
 | A statistic counts the wrong games | The analytics integration tests, such as `AnalyticsEdgeCaseIntegrationTest` |
 
-Each rule and its test are listed in [backend-reliability-tests.md](../backend-reliability-tests.md).
+Each rule and its test are listed in [backend-reliability-tests.md](backend-reliability-tests.md).
 
 ## Tests that guard the tests
 
@@ -55,9 +55,9 @@ No test waits for time to pass. A lease ends by moving its timestamp into the pa
 
 | Question | Check | Result page |
 | --- | --- | --- |
-| Do the served statistics equal the raw data? | `tools/replay/recompute.py` and its companions | [analytics-validation-results.md](../analytics-validation-results.md) |
-| Does the win probability line match the model file? | `tools/replay/recompute_games.py` | [analytics-win-probability.md](../analytics-win-probability.md) |
-| Do the endpoints survive parallel clients? | The load test inside the query budget test | [query-budget.md](../query-budget.md) |
+| Do the served statistics equal the raw data? | `tools/replay/recompute.py` and its companions | [analytics-validation-results.md](analytics-validation-results.md) |
+| Does the win probability line match the model file? | `tools/replay/recompute_games.py` | [analytics-win-probability.md](../reference/analytics-win-probability.md) |
+| Do the endpoints survive parallel clients? | The load test inside the query budget test | [query-budget.md](../reference/query-budget.md) |
 | Does the documentation work? | The tutorials were run on a fresh stack | [Page status](../page-status.md) |
 
 ## Not tested

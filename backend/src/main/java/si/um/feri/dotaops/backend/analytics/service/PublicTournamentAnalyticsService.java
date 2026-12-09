@@ -43,7 +43,7 @@ import si.um.feri.dotaops.backend.common.error.BadRequestException;
 import si.um.feri.dotaops.backend.common.error.ResourceNotFoundException;
 
 /**
- * Tournament Analytics V1 ({@code docs/public-analytics-api.md} section 22, 32. Implementiraj Tournament Analytics V1).
+ * Tournament Analytics V1 ({@code docs/reference/public-analytics-api.md} section 22, 32. Implementiraj Tournament Analytics V1).
  * Reads the whole public tournament in five statements and applies the filters here, so the numbers come from the
  * tournament's own series and games only and the statement count does not grow with the tournament.
  *

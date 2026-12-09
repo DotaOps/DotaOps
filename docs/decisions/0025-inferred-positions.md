@@ -45,5 +45,5 @@ The importer works out the position of every player from the lane and the net wo
 | --- | --- |
 | Code | `opendota/service/PositionInference.java`; the filter `CONFIDENT_POSITION` in `PublicStatsRepository` |
 | Tests | `PositionInferenceTest`, `AdvancedMetricsIntegrationTest` |
-| Check against the raw data | `tools/replay/recompute_advanced.py`; [analytics-validation-results.md](../analytics-validation-results.md) |
-| The plan that introduced it | [analytics-data-plan.md](../analytics-data-plan.md), decision 14 and section 5 |
+| Check against the raw data | `tools/replay/recompute_advanced.py`; [analytics-validation-results.md](../evidence/analytics-validation-results.md) |
+| The plan that introduced it | [analytics-data-plan.md](../plans/analytics-data-plan.md), decision 14 and section 5 |

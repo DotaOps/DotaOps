@@ -2,7 +2,7 @@
 
 /**
  * The notification inbox and the header's unread count (36. Implementiraj Notification Inbox in admin diagnostiko,
- * docs/notifications.md). The /me/notifications API is stubbed with a small in-memory server, so read markers survive a
+ * docs/reference/notifications.md). The /me/notifications API is stubbed with a small in-memory server, so read markers survive a
  * reload the way the backend keeps them, and paging, empty and error states can be shown. The last test reads the real
  * backend. Needs the seeded demo player.
  */

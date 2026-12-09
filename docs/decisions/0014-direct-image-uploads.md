@@ -37,6 +37,6 @@ Every upload gets its own path, so an upload never replaces an image that is in 
 
 | What | Where |
 | --- | --- |
-| Description | [Image uploads](../features/image-uploads.md), [backend-storage-upload-api.md](../backend-storage-upload-api.md) |
+| Description | [Image uploads](../features/image-uploads.md), [backend-storage-upload-api.md](../reference/backend-storage-upload-api.md) |
 | Code | `storage/service/StorageUploadService.java`, `StorageCleanupService.java` |
 | Tests | `StorageUploadServiceTest`, `StorageCleanupIntegrationTest` |

@@ -71,7 +71,7 @@ Every action can carry `expectedUpdatedAt`. If the match changed in the meantime
 | --- | --- |
 | Code | `tournament/service/MatchManagementService.java`, `tournament/domain/MatchAction.java` |
 | Endpoints | `/api/organizer/matches/{id}/schedule`, `/start`, `/result`, `/finish`, `/cancel`; `/api/public/matches/{id}` |
-| The full table of actions and conflicts | [match-lifecycle.md](../match-lifecycle.md) |
+| The full table of actions and conflicts | [match-lifecycle.md](../reference/match-lifecycle.md) |
 | Tests | `MatchManagementServiceTest`, `MatchManagementIntegrationTest`, `MatchActionConcurrencyIntegrationTest` |
 
 Previous: [Groups and brackets](groups-and-brackets.md). Next: [Match import](match-import.md).

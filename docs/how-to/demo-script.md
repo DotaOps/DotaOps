@@ -71,14 +71,14 @@ Switch to the PLAYER account (Steam login).
 
 ## 4. How we know the numbers are right (1 minute)
 
-One slide, from [analytics-validation-results.md](analytics-validation-results.md):
+One slide, from [analytics-validation-results.md](../evidence/analytics-validation-results.md):
 
 - Independent Python scripts recompute every public value from the raw OpenDota cache and compare it with the API:
   the tables, every game page (2.4 million values) and every hero, player and team page. All of them match.
 - The win probability line is scored again in Python from the cache: 40,725 of 40,725 minutes match exactly.
 - Latency of the public endpoints, measured locally and on the hosted demo.
 - The model's cross-validated table against three baselines
-  ([analytics-win-probability.md](analytics-win-probability.md)).
+  ([analytics-win-probability.md](../reference/analytics-win-probability.md)).
 
 ## If something goes wrong
 

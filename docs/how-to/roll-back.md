@@ -63,7 +63,7 @@ revert above.
 ## Afterwards
 
 - Record the rollback like a deployment, with the status "rolled-back"
-  ([release-baseline.md](../release-baseline.md), section 6, in Slovenian).
+  ([release-baseline.md](../archive/release-baseline.md), section 6, in Slovenian).
 - Write down what failed and which check would have caught it.
 
 ## What was not tested

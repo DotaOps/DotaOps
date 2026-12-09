@@ -94,11 +94,11 @@ team page whose cost grew with the square of the team's games.
 
 | What | Where |
 | --- | --- |
-| Every recompute run, the edge cases, the latency tables, how to run it again | [analytics-validation-results.md](../analytics-validation-results.md) |
-| Statement budgets, the load test, the two fixed queries | [query-budget.md](../query-budget.md) |
-| Win probability: method and validation | [analytics-win-probability.md](../analytics-win-probability.md) |
+| Every recompute run, the edge cases, the latency tables, how to run it again | [analytics-validation-results.md](analytics-validation-results.md) |
+| Statement budgets, the load test, the two fixed queries | [query-budget.md](../reference/query-budget.md) |
+| Win probability: method and validation | [analytics-win-probability.md](../reference/analytics-win-probability.md) |
 | Draft model: every number and what was tried | [How the draft model was trained](../features/draft-model-training.md) |
-| Each rule and the test that holds it | [backend-reliability-tests.md](../backend-reliability-tests.md), [Testing strategy](testing-strategy.md) |
+| Each rule and the test that holds it | [backend-reliability-tests.md](backend-reliability-tests.md), [Testing strategy](testing-strategy.md) |
 | Scripts and their reports | `tools/replay/`, `tools/replay/reports/` |
 
 Related: [Requirements and their proof](requirements.md), [Known limits](limits.md).

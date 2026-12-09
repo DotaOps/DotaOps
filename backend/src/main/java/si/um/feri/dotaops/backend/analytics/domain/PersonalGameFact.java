@@ -5,7 +5,7 @@ import java.util.UUID;
 
 /**
  * One game of the signed-in player, as the personal snapshot and recent form read it
- * (docs/personal-analytics-snapshot-api.md). {@code gameKey} is the game's {@code match_games.id}, or the match id for
+ * (docs/reference/personal-analytics-snapshot-api.md). {@code gameKey} is the game's {@code match_games.id}, or the match id for
  * a legacy row without a game. {@code won} is null when the outcome is unknown; {@code playedAt} is null when the game
  * has no played-at time.
  */

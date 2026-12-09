@@ -95,7 +95,7 @@ Three more alerts guard no objective of their own: `DotaOpsDbPoolSaturated`, `Do
 | Alert rules and their tests | `ops/observability/prometheus/` |
 | Dashboard | `ops/observability/grafana/dotaops-backend.json` |
 | Settings | [Backend configuration](../reference/configuration-backend.md), "Monitoring" |
-| Every metric, each alert's runbook, the Grafana Cloud setup steps | [observability.md](../observability.md) |
+| Every metric, each alert's runbook, the Grafana Cloud setup steps | [observability.md](../reference/observability.md) |
 | When an alert fires | [Respond to an incident](../how-to/respond-to-an-incident.md) |
 
 Why it is built this way: [monitoring starts from objectives](../decisions/0029-monitoring-as-tested-files.md).

@@ -36,7 +36,7 @@ Ta dokument opisuje dejansko stanje repozitorija. Predlogi so loceni v poglavjih
 | Frontend | Next.js 16.2.6 App Router, React 19.2.5, TypeScript 6 | `frontend/package.json` |
 | Frontend auth | Supabase JS in `@supabase/ssr` | `frontend/src/lib/auth.ts`, `frontend/src/lib/supabase/`, `frontend/src/proxy.ts` |
 | Zunanje integracije | OpenDota API, Steam OpenID in Steam Web API | `OpenDotaClient`, `SteamAuthService`, `SteamOpenIdClient` |
-| Slike | Supabase Storage REST API, legacy server-side upload in signed upload URL flow | `SupabaseImageStorageService`, `StorageUploadService`, `docs/backend-storage-upload-api.md` |
+| Slike | Supabase Storage REST API, legacy server-side upload in signed upload URL flow | `SupabaseImageStorageService`, `StorageUploadService`, `docs/reference/backend-storage-upload-api.md` |
 | Build | Maven Wrapper, npm, Docker multi-stage build | `backend/mvnw.cmd`, `frontend/package.json`, oba `Dockerfile` |
 | CI | GitHub Actions za backend in frontend | `.github/workflows/backend-ci.yml`, `.github/workflows/frontend-ci.yml` |
 
@@ -90,7 +90,7 @@ frontend/src/
 
 Flyway migracije so v `backend/src/main/resources/db/migration/`. Mapa `supabase/` ni lastnik sheme; vsebuje Supabase konfiguracijo in rocni `post_flyway_hardening.sql`.
 
-Demo seed za local/dev/demo okolja je locen od Flyway migracij v `backend/src/main/resources/db/demo/`. Zagon je dokumentiran v `docs/backend-demo-seed.md` in gre prek `scripts/seed-demo.ps1 -ConfirmDemoSeed`, zato se ne izvaja samodejno v produkcijskem runtime-u.
+Demo seed za local/dev/demo okolja je locen od Flyway migracij v `backend/src/main/resources/db/demo/`. Zagon je dokumentiran v `docs/how-to/backend-demo-seed.md` in gre prek `scripts/seed-demo.ps1 -ConfirmDemoSeed`, zato se ne izvaja samodejno v produkcijskem runtime-u.
 
 ## 4. Backend arhitektura
 
@@ -168,7 +168,7 @@ Service razredi ponovno preverjajo lastnistvo in pravice. To je pomembno, ker so
 | Hero sync | `HeroSyncController` | `HeroSyncService` | `heroes` |
 | Dashboard | `DashboardController` | `DashboardService` | profili, ekipe, invitations, registrations, turnirji, match games, imports |
 | Analitika | `PublicAnalyticsController`, `AdminAnalyticsController`, `MeAnalyticsController`, `OrganizerAnalyticsController` | `AnalyticsQueryService`, `AnalyticsRefreshService`, `RoleBasedAnalyticsService` | normalizirane match tabele, analytics view-i in materialized view-i |
-| Insight feed | `InsightController` | `InsightFeedService`, pravila v `analytics/insight` ([insights.md](../insights.md)) | iste igre kot osebna, Team, Tournament in Series analitika; nic ni shranjeno |
+| Insight feed | `InsightController` | `InsightFeedService`, pravila v `analytics/insight` ([insights.md](../reference/insights.md)) | iste igre kot osebna, Team, Tournament in Series analitika; nic ni shranjeno |
 | Audit | `AdminAuditLogController` | `AdminAuditLogService` | `audit_log` |
 | Obvestila | `NotificationController`, `AdminNotificationOutboxController` | `NotificationService`, `NotificationOutboxProcessor` | `notification_outbox` |
 
@@ -413,7 +413,7 @@ Hero sync je locen admin tok prek `POST /api/admin/heroes/sync`. `HeroSyncServic
 
 ### Notification outbox
 
-Outbox je trajen DB zapis. Trenutni dogodki so submission, approval, rejection in match schedule. `IN_APP` provider je implementiran kot obstoj vrstice. Email (Resend HTTP API) in Discord (direktna sporocila bota povezanim racunom) sta implementirana in privzeto izklopljena; glej [notifications.md](../notifications.md). Queued zapise obdeluje `NotificationOutboxWorker`; admin endpoint ostaja rocni sprozilec.
+Outbox je trajen DB zapis. Trenutni dogodki so submission, approval, rejection in match schedule. `IN_APP` provider je implementiran kot obstoj vrstice. Email (Resend HTTP API) in Discord (direktna sporocila bota povezanim racunom) sta implementirana in privzeto izklopljena; glej [notifications.md](../reference/notifications.md). Queued zapise obdeluje `NotificationOutboxWorker`; admin endpoint ostaja rocni sprozilec.
 
 ## 8. Backend <-> frontend povezave
 
@@ -442,7 +442,7 @@ Outbox je trajen DB zapis. Trenutni dogodki so submission, approval, rejection i
 
 | Podrocje | Endpointi |
 | --- | --- |
-| Health in observability | `GET /actuator/health/liveness`, `GET /actuator/health/readiness`, `GET /api/health` (alias readiness), `POST /api/client-errors`; `GET /actuator/prometheus` le z žetonom ([observability.md](../observability.md)) |
+| Health in observability | `GET /actuator/health/liveness`, `GET /actuator/health/readiness`, `GET /api/health` (alias readiness), `POST /api/client-errors`; `GET /actuator/prometheus` le z žetonom ([observability.md](../reference/observability.md)) |
 | Steam vstop | `GET /api/auth/steam/login`, `GET /api/auth/steam/callback` |
 | Profili | `GET /api/profiles`, `GET /api/profiles/{id}`, `GET /api/profiles/by-nickname/{nickname}` |
 | Ekipe | `GET /api/teams`, `GET /api/teams/{id}`, `GET /api/teams/by-slug/{slug}`, javni member/manual-player listi |
@@ -462,7 +462,7 @@ Outbox je trajen DB zapis. Trenutni dogodki so submission, approval, rejection i
 | Ekipe | create/update/image endpointi, signed logo/banner upload-url + confirm endpointi, roster write endpointi, invitations, join requests, `/api/me/team`, `POST /api/teams/{teamId}/transfer-ownership` |
 | Prijave | `POST /api/tournaments/{id}/registrations`, check-in, team registration pregled |
 | Import pregled | `GET /api/match-imports/{id}`, `/by-match/{id}`, `/{id}/events` |
-| Obvestila | `GET /api/me/notifications/inbox` (strani, unread count), `GET /api/me/notifications/unread-count`, mark-read, read-all; stran `/obvestila` ([notifications.md](../notifications.md)) |
+| Obvestila | `GET /api/me/notifications/inbox` (strani, unread count), `GET /api/me/notifications/unread-count`, mark-read, read-all; stran `/obvestila` ([notifications.md](../reference/notifications.md)) |
 | Dashboard | `GET /api/me/dashboard` |
 | Zascitena player analitika | `GET /api/me/analytics`, `GET /api/me/team/analytics`, insight feed `GET /api/me/analytics/insights/v2` in `GET /api/teams/{teamId}/insights` |
 
@@ -496,7 +496,7 @@ Outbox je trajen DB zapis. Trenutni dogodki so submission, approval, rejection i
 
 Endpoint je `ROLE_PLAYER` protected. Servis dodatno preveri, da je actor trenutni captain, novi owner obstaja, ima persisted vlogo `player` in je aktiven clan iste ekipe. Stari owner ostane clan ekipe, globalne profilne vloge se ne spremenijo. Sprememba `teams.captain_profile_id` sprozi obstojeci `audit_teams` trigger; `DatabaseActorContext` zagotovi actor profil v `audit_log`.
 
-Planned oziroma se neimplementirane My Team funkcije ostajajo: Lock Roster in team-specific Audit Logs UI. Leave Team, soft Disband Team in player Profile/Stats backend pogodbe so dokumentirane v `docs/backend-my-team-api.md`.
+Planned oziroma se neimplementirane My Team funkcije ostajajo: Lock Roster in team-specific Audit Logs UI. Leave Team, soft Disband Team in player Profile/Stats backend pogodbe so dokumentirane v `docs/archive/backend-my-team-api.md`.
 
 ### Admin audit API
 
@@ -543,7 +543,7 @@ Najpomembnejsi regresijski testi za prihodnje spremembe:
 - `ApiFlowIntegrationTest`;
 - service testi za registrations, bracket, advancement, team roster in join requests.
 
-Security, concurrency in recovery teste ter to, kar backend CI blokira (preskoceni testi, dodatni krogi race testov, Flyway validacija, Supabase Storage v CI), opisuje [backend-reliability-tests.md](../backend-reliability-tests.md).
+Security, concurrency in recovery teste ter to, kar backend CI blokira (preskoceni testi, dodatni krogi race testov, Flyway validacija, Supabase Storage v CI), opisuje [backend-reliability-tests.md](../evidence/backend-reliability-tests.md).
 
 ### Frontend testi
 
@@ -621,7 +621,7 @@ Zacasni PostgreSQL container je bil po testu odstranjen.
 - `V28` omeji team create na `PLAYER`; organizer nima vec RLS bypassa za team update, roster, invitations ali manual players.
 - Public analytics filtrira samo `tournaments.is_public = true`.
 - Protected analytics loci osebne player/team metrike od organizer agregatov, preveri tournament ownership in podpira standardne FE-15 filtre `tournamentId`, `teamId`, `profileId`, `heroId`, `from`, `to`, `limit`.
-- Analytics lookup in comparison endpointi so dokumentirani v `docs/backend-analytics-api.md`; `/api/analytics/compare/**` je zasciten pred starejsim javnim `/api/analytics/**` matcherjem.
+- Analytics lookup in comparison endpointi so dokumentirani v `docs/reference/backend-analytics-api.md`; `/api/analytics/compare/**` je zasciten pred starejsim javnim `/api/analytics/**` matcherjem.
 - Public view-i so `security_invoker`; od `V41` jih browser vloge ne morejo brati.
 - Raw OpenDota payload ni v javnih DTO-jih.
 - Admin audit DTO ne vraca polnih raw `previous_row` in `new_row`, ampak samo sanitizirano allowlist projekcijo spremenjenih polj; nested tokeni, gesla, secrets, API kljuci, session in webhook vrednosti so redacted.
@@ -762,7 +762,7 @@ Trenutno iz repozitorija ni razvidno, da bi bilo dokoncanje naslednjih delov imp
 1. Outbox nima samodejnega workerja. `POST /api/admin/notifications/outbox/process` je rocni sprozilec.
 2. Outbox `processing` zapis nima vidne recovery logike za crash med obdelavo. Tak zapis lahko ostane obvisel.
 3. `NotificationOutboxWriter` uporablja `REQUIRES_NEW`. To izolira napako, vendar ni klasicna atomarna transactional-outbox vez z outer poslovno transakcijo; ob kasnejsem rollbacku outer transakcije lahko ostane obvestilo.
-4. Email in Discord dostava je preverjena samo proti laznima API-jema v testih; posiljanje z resnicnimi kljuci se ni bilo preizkuseno ([notifications.md](../notifications.md)).
+4. Email in Discord dostava je preverjena samo proti laznima API-jema v testih; posiljanje z resnicnimi kljuci se ni bilo preizkuseno ([notifications.md](../reference/notifications.md)).
 5. CSRF model za cookie-auth mutacije zahteva produkcijsko odlocitev in test.
 6. In-memory rate limiter ni primeren kot edina zascita pri multi-instance deploymentu.
 7. Trust-proxy meja za forwarded IP headere ni eksplicitna.

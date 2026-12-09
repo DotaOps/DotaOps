@@ -77,7 +77,7 @@ Game rows have no foreign key to `items`, `abilities` or `patches`, so an unknow
 | --- | --- |
 | The queue | `MatchImportRepository` |
 | Writing the advanced data | `AdvancedMetricsRepository`, inside the import transaction |
-| Every column of the statistics, with unit and `null` rule | [analytics-metric-dictionary.md](../analytics-metric-dictionary.md) |
+| Every column of the statistics, with unit and `null` rule | [analytics-metric-dictionary.md](analytics-metric-dictionary.md) |
 | Import codes | [Error codes](error-codes.md) |
 | Features | [Match import](../features/match-import.md), [Stored game data](../features/match-import-data.md), [Hero catalog](../features/hero-catalog.md) |
 

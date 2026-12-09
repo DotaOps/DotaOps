@@ -12,7 +12,7 @@ import si.um.feri.dotaops.backend.notification.domain.NotificationType;
 /**
  * One notification in the inbox. The recipient sees the title, the message and the read marker, and the target the
  * notification links to; the outbox payload, channel and delivery fields stay with the admin
- * (docs/security-and-role-model.md §11.2).
+ * (docs/reference/security-and-role-model.md §11.2).
  */
 public record NotificationInboxItem(
         UUID id,

@@ -36,7 +36,7 @@ amended before real people could be shown.
 
 | What | Where |
 | --- | --- |
-| The rule | [release-baseline.md](../release-baseline.md), section 9.1 (in Slovenian) |
+| The rule | [release-baseline.md](../archive/release-baseline.md), section 9.1 (in Slovenian) |
 | Code | `replay/ReplayLoader.java`, `PublicProfileResponse` |
 | Tests | `ProfileControllerTest` (`getProfileByIdWorksWithoutJwtAndHidesAccountIds`), `ReplayLoaderIntegrationTest` |
-| The plans | [analytics-data-plan.md](../analytics-data-plan.md), decisions 4 and 8; [public-analytics-plan.md](../public-analytics-plan.md), decision 6 |
+| The plans | [analytics-data-plan.md](../plans/analytics-data-plan.md), decisions 4 and 8; [public-analytics-plan.md](../plans/public-analytics-plan.md), decision 6 |

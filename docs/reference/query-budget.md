@@ -5,7 +5,7 @@ fixed when the budget was introduced (29. Uvedi analytics query budget in odprav
 
 ## The rule
 
-Every endpoint in [`backend/src/test/resources/query-budget.json`](../backend/src/test/resources/query-budget.json)
+Every endpoint in [`backend/src/test/resources/query-budget.json`](../../backend/src/test/resources/query-budget.json)
 has a budget `max`: the most statements one request may run. A request must also run **the same number of
 statements whether the data is small or ten times larger**. An endpoint that may grow needs a `grows` entry that says
 why; none has one today.

@@ -19,9 +19,9 @@ Pogodba določa:
 Razmejitev avtoritete:
 
 - [security-and-role-model.md](security-and-role-model.md) je canonical za authentication, authorization, vloge, privacy in trust boundary. Ob konfliktu ima security/privacy pogodba prednost.
-- [release-baseline.md](release-baseline.md) je canonical za Git baseline, branch strategijo in deployment traceability.
+- [release-baseline.md](../archive/release-baseline.md) je canonical za Git baseline, branch strategijo in deployment traceability.
 - [backend-analytics-api.md](backend-analytics-api.md) je inventar trenutnih endpointov in DTO-jev, ne drugi semantic source of truth. Ob konfliktu velja ta dokument.
-- [project-current-state-overview.md](archive/project-current-state-overview.md) je časovni audit trenutne implementacije, ne normativna pogodba.
+- [project-current-state-overview.md](../archive/project-current-state-overview.md) je časovni audit trenutne implementacije, ne normativna pogodba.
 
 Besede **MORA**, **NE SME**, **DOVOLJENO** in **IZKLJUČENO** so normativne. Implementacija lahko rezultat dodatno omeji zaradi security/privacy pravila, ne sme pa razširiti tukaj dovoljenega analytics dataseta.
 
@@ -360,7 +360,7 @@ Public Analytics nikoli ne razkrije:
 
 Public Player Analytics je public-eligible aggregate/leaderboard, ne javni osebni history. Public Team, Hero in Tournament Analytics uporabljajo samo application-linked podatke istega eligible tournament parenta. Child fact ne more biti bolj javen od tournament parenta.
 
-Dopolnitev 6. 12. 2026 ([public-analytics-plan.md](public-analytics-plan.md)): odločena, ne preklicana igra javnega turnirja je javno dejstvo. Javna stran igre in seznam takih iger igralca, ekipe ali heroja sta zato javna. To ni javni osebni history: standalone igre ter igre draft, archived ali zasebnih turnirjev se ne pokažejo nikoli, nejavna igra pa vrne `404`, ne `403`.
+Dopolnitev 6. 12. 2026 ([public-analytics-plan.md](../plans/public-analytics-plan.md)): odločena, ne preklicana igra javnega turnirja je javno dejstvo. Javna stran igre in seznam takih iger igralca, ekipe ali heroja sta zato javna. To ni javni osebni history: standalone igre ter igre draft, archived ali zasebnih turnirjev se ne pokažejo nikoli, nejavna igra pa vrne `404`, ne `403`.
 
 Stanje 6. 12. 2026 (#171): vse javne analytics poizvedbe v backendu (javne metrike, javni scope primerjav, iskanje kandidatov za primerjavo in benchmarki) uporabljajo skupni predikat `PublicTournamentVisibility` iz §16.3. Tournament metrike in most-picked heroji štejejo samo odločene igre. Od V40 (task 06 / #145) enako pravilo velja tudi v bazi: `private.can_read_tournament` in javni `v_*` viewi poleg `is_public` preverijo še status, zato draft ali archived turnir ter njegove tekme, igre in vrstice igralcev niso berljivi niti neposredno prek Supabase Data API-ja.
 

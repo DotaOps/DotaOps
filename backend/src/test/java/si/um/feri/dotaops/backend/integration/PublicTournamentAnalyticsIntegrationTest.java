@@ -29,7 +29,7 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 import si.um.feri.dotaops.backend.auth.service.SupabaseJwtTestSupport;
 
 /**
- * Tournament Analytics V1 {@code GET /api/public/tournaments/{id}/analytics} ({@code docs/public-analytics-api.md}
+ * Tournament Analytics V1 {@code GET /api/public/tournaments/{id}/analytics} ({@code docs/reference/public-analytics-api.md}
  * section 22, 32. Implementiraj Tournament Analytics V1) on a real database, without a login. Each test seeds one
  * public, live tournament in a rolled-back transaction that the requests join:
  *

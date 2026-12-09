@@ -1,7 +1,7 @@
 # Replay tools
 
 Python scripts that collect a season of professional Dota 2 games from OpenDota, so the backend can load them
-through the normal import pipeline (see `docs/analytics-data-plan.md`, section 4). They use only the Python
+through the normal import pipeline (see `docs/plans/analytics-data-plan.md`, section 4). They use only the Python
 standard library (3.11 or newer).
 
 Run them with `python -I` from the repository root. `-I` keeps the interpreter from loading modules from the
@@ -191,7 +191,7 @@ python -I tools/replay/win_probability.py train --cache replay-cache --manifest 
 one row per game per minute, leave-one-event-out validation, the baselines and the choice of features, then the final
 fit on the whole season, written as the backend's model file. A rerun gives the same weights; only `createdAtUtc`
 changes. `score --match <id>` prints one cached game's line. The method and the validation numbers are in
-[analytics-win-probability.md](../../docs/analytics-win-probability.md).
+[analytics-win-probability.md](../../docs/reference/analytics-win-probability.md).
 
 ## Demo content
 
@@ -244,7 +244,7 @@ profiles without a login, keyed by their OpenDota account id. The demo organizer
 
 `recompute_advanced.py` checks the advanced metrics of #170 (positions, laning, vision, fights, draft and objectives)
 and the V42 game-page data (patch, gold and XP advantage curves, per-player series, purchases, skill order, kills and
-teamfights; `docs/analytics-metric-dictionary.md`) after a load or reprocess. It recomputes every value from the raw
+teamfights; `docs/reference/analytics-metric-dictionary.md`) after a load or reprocess. It recomputes every value from the raw
 cache with its own code, including the position rules and the kill victims (through `heroes.json`), and compares it
 with the database (read-only, local database only):
 

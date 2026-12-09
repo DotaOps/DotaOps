@@ -4,7 +4,7 @@ Where each part of DotaOps runs.
 
 > **Status:** current · **Verified:** 9 December 2026. The local column was run on that day. The hosted column
 > was read from the settings of the Render service and the Vercel project, and from
-> [hosted-demo.md](../hosted-demo.md).
+> [hosted-demo.md](../how-to/hosted-demo.md).
 
 ## Two environments
 
@@ -87,9 +87,9 @@ Secrets are set in the hosting dashboards and are never in the repository.
 
 | What | Where |
 | --- | --- |
-| Hosted demo: sizes, load procedure, keep-alive | [hosted-demo.md](../hosted-demo.md) |
-| Health, metrics, alerts, the dashboard | [Monitoring](monitoring.md), then [observability.md](../observability.md) |
-| Branches and release rules | [release-baseline.md](../release-baseline.md) (in Slovenian) |
+| Hosted demo: sizes, load procedure, keep-alive | [hosted-demo.md](../how-to/hosted-demo.md) |
+| Health, metrics, alerts, the dashboard | [Monitoring](monitoring.md), then [observability.md](../reference/observability.md) |
+| Branches and release rules | [release-baseline.md](../archive/release-baseline.md) (in Slovenian) |
 | CI workflows | [.github/workflows/README.md](../../.github/workflows/README.md) |
 
 Related decision: [Hosting on free plans](../decisions/0011-hosting.md).

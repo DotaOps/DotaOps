@@ -6,7 +6,7 @@
 From the manifest, the raw cache (payloads read through RawCache.read, which verifies checksums), heroes.json and the
 cached patch constants only, never the database or the Java code, it computes every value of
 
-- GET /api/public/stats/heroes, /players and /teams (docs/public-analytics-api.md): every field of every row,
+- GET /api/public/stats/heroes, /players and /teams (docs/reference/public-analytics-api.md): every field of every row,
   scope.games and scope.gamesWithDraft, page metadata of every page (size=200), the default sort (games desc) and a
   second page size (page=1, size=20) against the same order;
 - GET /api/public/stats/filters: the season's tournaments, patches, teams and heroes with their fields, and each

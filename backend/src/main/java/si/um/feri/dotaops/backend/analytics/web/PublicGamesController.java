@@ -24,7 +24,7 @@ import si.um.feri.dotaops.backend.analytics.service.PublicGamesService.PublicGam
 import si.um.feri.dotaops.backend.common.api.ApiResponse;
 
 /**
- * The login-free games list and game page of the public analytics plan, phase 3 ({@code docs/public-analytics-api.md}
+ * The login-free games list and game page of the public analytics plan, phase 3 ({@code docs/reference/public-analytics-api.md}
  * sections 10-14). Only games of public tournaments are shown; responses may be cached for a minute.
  */
 @Validated

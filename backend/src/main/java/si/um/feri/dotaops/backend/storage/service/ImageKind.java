@@ -8,7 +8,7 @@ import si.um.feri.dotaops.backend.config.properties.SupabaseStorageProperties;
 
 /**
  * The images users upload through signed URLs (41, #180). Every kind has the same lifecycle: upload URL, upload,
- * server-side confirm, cleanup of objects nothing references. See {@code docs/backend-storage-upload-api.md}.
+ * server-side confirm, cleanup of objects nothing references. See {@code docs/reference/backend-storage-upload-api.md}.
  */
 public enum ImageKind {
 

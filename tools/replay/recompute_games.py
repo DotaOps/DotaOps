@@ -6,7 +6,7 @@
 
 From the manifest, the raw cache (payloads read through RawCache.read, which verifies checksums), heroes.json, the
 cached constants (items, item_ids, abilities, ability_ids, patch) and the win probability model file only, never the
-database or the Java code, it computes every value of docs/public-analytics-api.md sections 10 to 14 and 20 that the
+database or the Java code, it computes every value of docs/reference/public-analytics-api.md sections 10 to 14 and 20 that the
 payload and the manifest determine:
 
 - GET /api/public/games/{dotaMatchId} for every game of the season: game number, start, duration, patch (id and the

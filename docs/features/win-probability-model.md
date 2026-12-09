@@ -107,7 +107,7 @@ Each event was scored by a model that was trained on the other seven events.
 | Training and the Python copy of the score | `tools/replay/win_probability.py` |
 | Tests | `WinProbabilityModelTest`, `tools/replay/test_win_probability.py` |
 | Check of the served line against the raw data | `tools/replay/recompute_games.py` |
-| Full method, every validation table, how to retrain | [analytics-win-probability.md](../analytics-win-probability.md) |
+| Full method, every validation table, how to retrain | [analytics-win-probability.md](../reference/analytics-win-probability.md) |
 | Why the project has its own model | [Decision 0009](../decisions/0009-win-probability-model.md) |
 
 ## How this page was checked

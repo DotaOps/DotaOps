@@ -66,7 +66,7 @@ The words that DotaOps, its code and these pages use. Look a word up here when a
 | Insight | A short finding about a player or team, shown with its confidence |
 | Recent form | A player's latest games compared with the ones before |
 
-Every advanced statistic is defined in [analytics-metric-dictionary.md](../analytics-metric-dictionary.md).
+Every advanced statistic is defined in [analytics-metric-dictionary.md](analytics-metric-dictionary.md).
 
 ## Technical terms
 

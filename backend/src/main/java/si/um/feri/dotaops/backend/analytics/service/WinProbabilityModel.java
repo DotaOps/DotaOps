@@ -19,7 +19,7 @@ import si.um.feri.dotaops.backend.analytics.domain.PublicGameDetail.Objective;
 import si.um.feri.dotaops.backend.analytics.domain.PublicGameDetail.WinProbability;
 
 /**
- * The win probability line of the game page ({@code docs/public-analytics-api.md} section 20): a logistic regression
+ * The win probability line of the game page ({@code docs/reference/public-analytics-api.md} section 20): a logistic regression
  * written by {@code tools/replay/win_probability.py} and read from the classpath at startup. A file that is
  * missing, has another version or names a feature this class does not know stops the application from starting,
  * so a line is never scored with a feature left out.

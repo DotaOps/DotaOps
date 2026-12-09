@@ -35,7 +35,7 @@ No participants are recruited.
 
 | What | Where |
 | --- | --- |
-| The decision | [analytics-data-plan.md](../analytics-data-plan.md), decisions 18 and 19 |
-| Results | [analytics-validation-results.md](../analytics-validation-results.md) |
-| Speed | [query-budget.md](../query-budget.md) |
+| The decision | [analytics-data-plan.md](../plans/analytics-data-plan.md), decisions 18 and 19 |
+| Results | [analytics-validation-results.md](../evidence/analytics-validation-results.md) |
+| Speed | [query-budget.md](../reference/query-budget.md) |
 | Scripts | `tools/replay/` |

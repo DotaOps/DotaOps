@@ -35,8 +35,8 @@ payload has no such value.
 
 | What | Where |
 | --- | --- |
-| Method, validation and limits | [analytics-win-probability.md](../analytics-win-probability.md) |
+| Method, validation and limits | [analytics-win-probability.md](../reference/analytics-win-probability.md) |
 | Code | `analytics/service/WinProbabilityModel.java`, `tools/replay/win_probability.py` |
 | Check of the served line | `tools/replay/recompute_games.py` |
 | Tests | `WinProbabilityModelTest` |
-| The plan that introduced it | [public-analytics-plan.md](../public-analytics-plan.md), decision 8 |
+| The plan that introduced it | [public-analytics-plan.md](../plans/public-analytics-plan.md), decision 8 |

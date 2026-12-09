@@ -4,7 +4,7 @@
 > [documentation index](../../README.md).
 
 Notes for picking this work up in a new session. They hold machine-specific paths but no passwords or keys. The
-analytics plan itself stays in [`docs/analytics-data-plan.md`](../../analytics-data-plan.md); read this file next to it.
+analytics plan itself stays in [`docs/plans/analytics-data-plan.md`](../../plans/analytics-data-plan.md); read this file next to it.
 
 ## 1. Status at a glance
 
@@ -31,7 +31,7 @@ from OpenDota through the real importer and adds an opt-in "Import my recent mat
 | `0ccd4fe` | 4 | Team Analytics V1 (#169) with historical rosters |
 | `543444f`, merge `563a1a1` | 5 | Documentation amendments (plan section 8) |
 | `32dbb04`, merge `d301628` | 5 | Validation suite: recompute checks, edge cases, a latency script; fixed two filter bugs (cancelled games, games without a start time) |
-| `bcbb927`, merge `7c2096a` | 5 | Hosted demo preparation: size, load script and checklist ([`hosted-demo.md`](../../hosted-demo.md)) |
+| `bcbb927`, merge `7c2096a` | 5 | Hosted demo preparation: size, load script and checklist ([`hosted-demo.md`](../../how-to/hosted-demo.md)) |
 | `3635604` | 5 | Benchmarks (#165): OpenDota percentiles for a player, position cohorts for a team |
 | `16ba822` | 5 | Docs: endpoint inventory, phase 5 progress |
 | `4222148` | 5 | Steam and OpenDota account IDs removed from public profile and compare-candidate responses |
@@ -62,11 +62,11 @@ The 19 plan decisions are in section 2 of the plan. Decided during this session 
 
 ### 4.1 Phase 5 (plan section 6)
 
-- **Hosted demo: each step needs your approval** ([`hosted-demo.md`](../../hosted-demo.md) section 6): create or resume
+- **Hosted demo: each step needs your approval** ([`hosted-demo.md`](../../how-to/hosted-demo.md) section 6): create or resume
   the project, load the replay, register the organizer login and set the backend secrets, and optionally publish
   the raw cache. Still open: where the backend runs during the defense.
 - **Demo script:** not written yet.
-- **Hosted checks:** the latency table in [`analytics-validation-results.md`](../../analytics-validation-results.md)
+- **Hosted checks:** the latency table in [`analytics-validation-results.md`](../../evidence/analytics-validation-results.md)
   has only a local run, and the phase exit check ("every validation check passes") has to run on the hosted project.
 - **Defense player login:** your Steam account has no Dota games, so "log in with your own Steam as PLAYER" does not
   work as planned. Locally, a test player is linked to a public pro account instead (5.3).
@@ -74,7 +74,7 @@ The 19 plan decisions are in section 2 of the plan. Decided during this session 
 ### 4.2 Known gaps (documented, not fixed)
 
 - Advanced metrics (V39) are stored, but no analytics endpoint returns them yet
-  ([`backend-analytics-api.md`](../../backend-analytics-api.md), "Znane omejitve").
+  ([`backend-analytics-api.md`](../../reference/backend-analytics-api.md), "Znane omejitve").
 - `/api/me/analytics/heroes` and hero mastery read only tournament games and turn missing K/D/A into 0.
 - Organizer operational counts keep their own wider time fallback (#161).
 - Hero pictures: `HeroIcon` tries a bundled file first, so heroes without one (Hoodwink, Dark Willow, Mars,
@@ -103,7 +103,7 @@ The 19 plan decisions are in section 2 of the plan. Decided during this session 
 ### 5.1 Servers
 
 - **Supabase (local, Docker):** database `127.0.0.1:54322` (the local default user `postgres`), API and auth
-  `127.0.0.1:54321`. Setup: [`local-supabase-development.md`](../../local-supabase-development.md) and
+  `127.0.0.1:54321`. Setup: [`local-supabase-development.md`](../../how-to/local-supabase-development.md) and
   `supabase/README.md`.
 - **Backend:** `127.0.0.1:8095`, the launch entry `own-imports-backend` in `.claude/launch.json`. It is up when
   `curl http://127.0.0.1:8095/api/me` answers 401.
@@ -169,14 +169,14 @@ The OpenDota key, if used, comes only from the `OPENDOTA_API_KEY` environment va
 
 | Topic | Document |
 | --- | --- |
-| Plan, decisions, phases, progress | [`analytics-data-plan.md`](../../analytics-data-plan.md) |
-| Sources, scope, retention rules | [`analytics-source-and-scope.md`](../../analytics-source-and-scope.md) |
-| Metric definitions and `null` rules | [`analytics-metric-dictionary.md`](../../analytics-metric-dictionary.md) |
-| Benchmarks method | [`analytics-benchmarks.md`](../../analytics-benchmarks.md) |
-| Validation results and latency | [`analytics-validation-results.md`](../../analytics-validation-results.md) |
-| Analytics endpoints, compare rules | [`backend-analytics-api.md`](../../backend-analytics-api.md) |
-| Team analytics contract | [`team-analytics-api.md`](../../team-analytics-api.md) |
-| Personal snapshot and form contract | [`personal-analytics-snapshot-api.md`](../../personal-analytics-snapshot-api.md) |
-| Roles and access rules | [`security-and-role-model.md`](../../security-and-role-model.md) |
-| Release rules, demo data | [`release-baseline.md`](../../release-baseline.md) |
-| Hosted demo and defense checklist | [`hosted-demo.md`](../../hosted-demo.md) |
+| Plan, decisions, phases, progress | [`analytics-data-plan.md`](../../plans/analytics-data-plan.md) |
+| Sources, scope, retention rules | [`analytics-source-and-scope.md`](../../reference/analytics-source-and-scope.md) |
+| Metric definitions and `null` rules | [`analytics-metric-dictionary.md`](../../reference/analytics-metric-dictionary.md) |
+| Benchmarks method | [`analytics-benchmarks.md`](../../reference/analytics-benchmarks.md) |
+| Validation results and latency | [`analytics-validation-results.md`](../../evidence/analytics-validation-results.md) |
+| Analytics endpoints, compare rules | [`backend-analytics-api.md`](../../reference/backend-analytics-api.md) |
+| Team analytics contract | [`team-analytics-api.md`](../../reference/team-analytics-api.md) |
+| Personal snapshot and form contract | [`personal-analytics-snapshot-api.md`](../../reference/personal-analytics-snapshot-api.md) |
+| Roles and access rules | [`security-and-role-model.md`](../../reference/security-and-role-model.md) |
+| Release rules, demo data | [`release-baseline.md`](../release-baseline.md) |
+| Hosted demo and defense checklist | [`hosted-demo.md`](../../how-to/hosted-demo.md) |

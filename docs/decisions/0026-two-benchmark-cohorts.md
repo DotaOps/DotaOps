@@ -39,7 +39,7 @@ comparable to both.
 
 | What | Where |
 | --- | --- |
-| Method and contract | [analytics-benchmarks.md](../analytics-benchmarks.md) |
+| Method and contract | [analytics-benchmarks.md](../reference/analytics-benchmarks.md) |
 | Code | `analytics/service/BenchmarkService.java`, `analytics/repository/BenchmarkRepository.java` |
 | Tests | `BenchmarkServiceTest`, `BenchmarkIntegrationTest` |
-| The plan that introduced it | [analytics-data-plan.md](../analytics-data-plan.md), decision 15; the issue "26. Dodaj Analytics Benchmarks in Percentiles" |
+| The plan that introduced it | [analytics-data-plan.md](../plans/analytics-data-plan.md), decision 15; the issue "26. Dodaj Analytics Benchmarks in Percentiles" |

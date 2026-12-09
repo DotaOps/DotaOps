@@ -55,7 +55,7 @@ the database must refuse on its own.
 | Object checks | `ensureCanManage` in the services, for example `TournamentService`, `MatchManagementService`, `TeamRosterService` |
 | Database rules | Migrations V35, V36, V50, V51 and V57 |
 | Tests | `SecurityConfigTest`, `SecurityMatrixApiIntegrationTest`, `SecurityMatrixDatabaseIntegrationTest`, `DatabasePolicyIntegrationTest` |
-| Full model, with the matrix of every role and action | [security-and-role-model.md](../security-and-role-model.md) (in Slovenian) |
+| Full model, with the matrix of every role and action | [security-and-role-model.md](../reference/security-and-role-model.md) (in Slovenian) |
 
 Related: [Security overview](security.md), [Roles and permissions](../reference/roles-and-permissions.md). Decisions:
 [Roles and capabilities](../decisions/0001-roles-and-capabilities.md),

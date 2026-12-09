@@ -59,8 +59,8 @@ The filters are in the address of the page, so a filtered view can be shared as 
 | --- | --- |
 | Code | `analytics/service/PublicStatsService.java`, `PublicGamesService.java`, `PublicSeriesService.java`, `PublicTournamentAnalyticsService.java` |
 | Endpoints | `/api/public/stats/...`, `/api/public/games`, `/api/public/tournaments/{id}/analytics` |
-| Exact contract | [public-analytics-api.md](../public-analytics-api.md) |
-| Definitions of the numbers | [analytics-metric-dictionary.md](../analytics-metric-dictionary.md) |
+| Exact contract | [public-analytics-api.md](../reference/public-analytics-api.md) |
+| Definitions of the numbers | [analytics-metric-dictionary.md](../reference/analytics-metric-dictionary.md) |
 | Tests | `PublicStatsIntegrationTest`, `PublicGamesIntegrationTest`, `PublicPagesIntegrationTest`, `QueryBudgetIntegrationTest`, Cypress `public-stats.cy.ts` |
 
 Related decisions: [Public statistics cover public tournaments only](../decisions/0008-public-statistics-scope.md),

@@ -113,8 +113,8 @@ flowchart LR
 | Roles, capabilities and object checks | [Authorization](authorization.md) |
 | Database rights of the browser roles | Migrations V35, V36, V40, V41, V50, V51 and V57 |
 | Rate limits and client addresses | `common/security/RequestRateLimiter.java`, `ClientIpAddressResolver.java` |
-| Audit log | [audit-log.md](../audit-log.md) |
-| The full model: every table, role and field | [security-and-role-model.md](../security-and-role-model.md) (in Slovenian) |
+| Audit log | [audit-log.md](../reference/audit-log.md) |
+| The full model: every table, role and field | [security-and-role-model.md](../reference/security-and-role-model.md) (in Slovenian) |
 
 Why it is built this way: [roles and capabilities](../decisions/0001-roles-and-capabilities.md) ·
 [the backend owns all writes](../decisions/0003-backend-owns-all-writes.md) ·

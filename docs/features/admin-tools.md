@@ -45,7 +45,7 @@ has an admin profile without a login.
 - A view of the notification outbox with requeue.
 - A screen for data-quality problems of imports.
 
-These are open issues. See [open-issues-plan.md](../open-issues-plan.md).
+These are open issues. See [open-issues-plan.md](../plans/open-issues-plan.md).
 
 ## Where to look
 
@@ -53,7 +53,7 @@ These are open issues. See [open-issues-plan.md](../open-issues-plan.md).
 | --- | --- |
 | Audit view | `audit/web/AdminAuditLogController.java`, `frontend/src/components/admin-audit-page.tsx` |
 | Audit actor | `common/audit/AuditingTransactionManager.java`, `AuditContext.java` |
-| Full description of the audit log | [audit-log.md](../audit-log.md) |
+| Full description of the audit log | [audit-log.md](../reference/audit-log.md) |
 | Tests | `AuditIntegrationTest`, `AdminAuditLogControllerTest`, `AdminAuditLogRepositoryIntegrationTest` |
 
 Related: [Hero catalog](hero-catalog.md), [Notifications](notifications.md),

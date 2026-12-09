@@ -31,7 +31,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * The public stats tables ({@code docs/public-analytics-api.md}) on a real database, without a login. A public,
+ * The public stats tables ({@code docs/reference/public-analytics-api.md}) on a real database, without a login. A public,
  * finished tournament P holds one series of team A against team B (A won the series):
  * <ul>
  *   <li>G1: A on Radiant won; patch 60; draft with Radiant (A) banning hero 10;</li>
