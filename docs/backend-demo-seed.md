@@ -59,13 +59,15 @@ Predpogoji:
 - `psql` je na PATH,
 - `DATABASE_URL` kaze na lokalno/dev/demo Postgres bazo.
 
-Windows/PowerShell:
+Windows/PowerShell, iz korena repozitorija:
 
 ```powershell
-cd C:\DataOpsProjekt\DotaOps
 $env:DATABASE_URL = "postgresql://USER:PASSWORD@HOST:PORT/postgres"
 .\scripts\seed-demo.ps1 -ConfirmDemoSeed
 ```
+
+Brez lokalnega `psql` lahko seed na lokalnem Supabase stacku zaženete prek Dockerja; ukazi in pričakovani izpis so v
+vodiču [Run DotaOps locally](tutorials/run-locally.md), korak 5.
 
 Z resetom pred seedanjem:
 

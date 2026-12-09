@@ -35,10 +35,10 @@ Organizers move a tournament through its lifecycle with `publish`, `start`, `fin
 | Tournament list | `GET /public/tournaments?search&page&size` | `PageResponse<PublicTournamentListItemResponse>` | `tournament-data.getPublicTournaments` (tournament list, home page, player analytics filter) |
 | Tournament detail | `GET /public/tournaments/{idOrSlug}` | `PublicTournamentOverviewResponse` | `tournament-data.getPublicTournamentPageBySlug` (`/turnirji/[slug]`, which also reads the embedded groups, schedule and teams with their rosters from it) |
 | Approved teams | `GET /public/tournaments/{id}/teams` | `List<PublicTeamResponse>` with `roster`, the approved roster snapshot | — (also embedded in the detail) |
-| Groups with teams | `GET /public/tournaments/{id}/groups` | `List<PublicTournamentGroupResponse>` | � (the page uses the copy embedded in the detail, #168) |
+| Groups with teams | `GET /public/tournaments/{id}/groups` | `List<PublicTournamentGroupResponse>` | — (the page uses the copy embedded in the detail, #168) |
 | Standings, all groups | `GET /public/tournaments/{id}/standings` | `List<PublicGroupStandingResponse>` | `tournament-group-data.getPublicTournamentStandings` |
 | Standings, one group | `GET /public/tournament-groups/{groupId}/standings` | `List<GroupStandingResponse>` | — |
-| Schedule and results | `GET /public/tournaments/{id}/matches` | `List<PublicTournamentMatchResponse>` | � (the page uses the copy embedded in the detail, #168) |
+| Schedule and results | `GET /public/tournaments/{id}/matches` | `List<PublicTournamentMatchResponse>` | — (the page uses the copy embedded in the detail, #168) |
 | Bracket | `GET /public/tournaments/{id}/bracket?stageName` | `PublicBracketResponse` (rounds of matches with slots; `bracketType` `double_elimination` with a round per `bracketSection` and round number, V54) | `tournament-bracket-data.getPublicTournamentBracket` |
 | Tournament metrics | `GET /public/tournaments/{id}/metrics` | `PublicTournamentMetricsResponse` | — (embedded in the detail) |
 | Tournament analytics | `GET /public/tournaments/{id}/analytics?stage&groupId&teamId&heroId&from&to` | `PublicTournamentAnalytics`: series, coverage, overview, sides, team records, hero meta and stage splits (`docs/public-analytics-api.md` section 22) | `public-tournament-analytics-data.getTournamentAnalytics` (the Analytics tab of `/turnirji/[slug]`) |

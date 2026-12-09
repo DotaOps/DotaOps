@@ -1,0 +1,73 @@
+# Groups and brackets
+
+How the approved teams become a schedule of matches.
+
+> **Status:** current · **Verified:** 9 December 2026 against the code at `f24a113`
+
+## In short
+
+- A **group** is a set of teams that all play each other.
+- A **bracket** is a single-elimination tree. The winner of a match moves to the next one automatically.
+- Seeds decide who meets whom. The same input always gives the same bracket.
+
+## Groups
+
+1. The organizer creates the groups and assigns approved teams to them. A team is in one group.
+2. The organizer generates the fixtures: every team in a group plays every other team once.
+3. The standings are computed from the finished matches.
+
+In a `round_robin` tournament there is one group, and its standings are the final result.
+
+## Brackets
+
+1. The organizer asks for the bracket of a stage (by default `Playoffs`).
+2. The backend takes the participants in seed order.
+   - `groups_playoff`: the best two teams of each group, once the group stage is complete.
+   - Other formats: all approved teams.
+3. The bracket size is the next power of two. Missing opponents become **byes**.
+4. A team with a bye moves to the next round at once.
+
+```mermaid
+flowchart LR
+  m1["Semifinal 1<br/>seed 1 vs seed 4"] -->|"winner"| f["Final"]
+  m2["Semifinal 2<br/>seed 2 vs seed 3"] -->|"winner"| f
+```
+
+## Slots
+
+Each match has two slots. A slot says where its team comes from.
+
+| `source_type` | The team is |
+| --- | --- |
+| `seed` | The team with that seed |
+| `bye` | Nobody; the opponent advances |
+| `winner` | The winner of another match |
+| `loser` | The loser of another match |
+| `manual` | Put there by the organizer |
+
+## Advancement
+
+When a match finishes, its winner is written into the slot that points to it.
+
+- Every move adds a row to `match_advancement_audit_logs`.
+- A locked slot or a manually filled slot is never overwritten.
+- If the next match has already started, the move is refused and the organizer must resolve it.
+
+## Rules
+
+- A stage has one bracket. A second request is refused unless it asks to regenerate.
+- A bracket cannot be regenerated once a result or a linked game exists.
+- Two registrations with the same seed stop the generation.
+- The database allows one match per stage, round and bracket position.
+- Groups cannot be changed after the playoffs are generated.
+
+## Where to look
+
+| What | Where |
+| --- | --- |
+| Code | `tournament/service/TournamentGroupService.java`, `TournamentBracketService.java`, `MatchAdvancementService.java` |
+| Endpoints | `/api/organizer/tournaments/{id}/groups`, `/api/organizer/tournament-groups/{id}/...`, `/api/organizer/tournaments/{id}/bracket/generate`, `/api/public/tournaments/{id}/bracket` |
+| Data | `tournament_groups`, `tournament_group_teams`, `match_slots`, `match_advancement_audit_logs` |
+| Tests | `TournamentBracketServiceTest`, `TournamentBracketGenerationIntegrationTest`, `BracketConcurrencyIntegrationTest`, `TournamentGroupStandingsIntegrationTest`, `MatchAdvancementServiceTest` |
+
+Previous: [Registration and check-in](registration-and-check-in.md). Next: [Matches and results](matches-and-results.md).

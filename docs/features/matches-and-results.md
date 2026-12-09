@@ -1,0 +1,77 @@
+# Matches and results
+
+How a series is scheduled, played and closed.
+
+> **Status:** current · **Verified:** 9 December 2026 against the code at `f24a113`
+
+## In short
+
+- A **match** is a series between two teams: best of 1, 3 or 5. A **game** is one Dota game inside it.
+- The organizer schedules, starts and finishes a match, and enters the score.
+- Games can be linked to real Dota matches. Their data then comes from OpenDota.
+
+## Lifecycle
+
+```mermaid
+stateDiagram-v2
+  [*] --> scheduled
+  scheduled --> live: start
+  live --> finished: finish
+  scheduled --> cancelled: cancel
+  live --> cancelled: cancel
+```
+
+The status `ready` also exists. It allows the same actions as `scheduled`; the backend never sets it itself.
+
+| Action | Allowed from | Also needs |
+| --- | --- | --- |
+| Schedule | `scheduled`, `ready` | A time |
+| Start | `scheduled`, `ready` | Both teams; the scheduled time has passed |
+| Submit result | Any status except `cancelled` | A valid score |
+| Finish | `scheduled`, `ready`, `live` | A valid stored result |
+| Cancel | `scheduled`, `ready`, `live` | Nothing; a reason can be given |
+
+No action is allowed once the tournament is finished or archived.
+
+## A valid result
+
+- The winner has exactly the wins that the series needs: 1 of 1, 2 of 3, 3 of 5.
+- The winner is one of the two teams and matches the score.
+- `0:0` and draws are refused.
+- The score cannot contradict wins already recorded from imported games.
+
+## Who can do what
+
+| Action | Who |
+| --- | --- |
+| Manage a match | The tournament's managers, its referees, or an admin |
+| Link a game to a series | The same |
+| Read a match | Anyone, when the tournament is public |
+
+## What else happens
+
+- **Finishing** moves the winner into the next bracket match. See [Groups and brackets](groups-and-brackets.md).
+- **Scheduling** sends a notification to both captains.
+- **Correcting** a finished result is allowed, but not when it would change teams in a match that already started.
+
+Every action can carry `expectedUpdatedAt`. If the match changed in the meantime, the answer is
+`409 STALE_STATE` and nothing changes.
+
+## Data
+
+| Table | Holds |
+| --- | --- |
+| `matches` | Teams, status, times, `best_of`, score, winner, round and bracket position |
+| `match_slots` | Where each of the two teams comes from |
+| `match_games` | One row per game of the series |
+
+## Where to look
+
+| What | Where |
+| --- | --- |
+| Code | `tournament/service/MatchManagementService.java`, `tournament/domain/MatchAction.java` |
+| Endpoints | `/api/organizer/matches/{id}/schedule`, `/start`, `/result`, `/finish`, `/cancel`; `/api/public/matches/{id}` |
+| The full table of actions and conflicts | [match-lifecycle.md](../match-lifecycle.md) |
+| Tests | `MatchManagementServiceTest`, `MatchManagementIntegrationTest`, `MatchActionConcurrencyIntegrationTest` |
+
+Previous: [Groups and brackets](groups-and-brackets.md). Next: [Match import](match-import.md).

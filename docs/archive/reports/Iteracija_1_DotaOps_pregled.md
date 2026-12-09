@@ -1,5 +1,8 @@
 # DotaOps
 
+> **Status:** historical · report of the first course iteration, 13 May 2026 · not updated. Start at the
+> [documentation index](../../README.md).
+
 ## Poročilo 1. iteracije
 
 **Datum:** 13. maj 2026  
