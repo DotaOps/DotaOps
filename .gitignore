@@ -20,8 +20,7 @@ frontend/cypress/videos/
 # production
 /build
 
-# prediction-models
-/DotaOps-prediction
+# draft model: the training code is tracked; DotaOps-prediction/.gitignore keeps its data and models out
 
 # dota-2 icons
 /dota2_hero_icons
