@@ -5,7 +5,7 @@
  * use, each side's own sample, and clear empty and small-sample states.
  *
  * The player tests stub the lookups and `/api/analytics/compare/players` to the contract in
- * docs/backend-analytics-api.md. The team tests run in the admin drilldown (organizers get no analytics since
+ * docs/reference/backend-analytics-api.md. The team tests run in the admin drilldown (organizers get no analytics since
  * 6 December 2026), so they need CYPRESS_DEMO_ADMIN_EMAIL and a tournament with analysed games (the replayed 2026 season
  * works) and skip themselves without it; one of them stubs `/api/analytics/compare/teams` for the empty state.
  */

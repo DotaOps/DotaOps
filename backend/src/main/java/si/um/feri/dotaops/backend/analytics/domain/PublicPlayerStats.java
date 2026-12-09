@@ -4,7 +4,7 @@ import java.math.BigDecimal;
 import java.util.UUID;
 
 /**
- * A row of the public players table ({@code docs/public-analytics-api.md}, section 5): one linked profile. The team is
+ * A row of the public players table ({@code docs/reference/public-analytics-api.md}, section 5): one linked profile. The team is
  * the one the player has the most counted rows for in scope; the name is the only profile field shown.
  */
 public record PublicPlayerStats(

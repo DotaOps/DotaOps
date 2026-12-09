@@ -9,7 +9,7 @@ import si.um.feri.dotaops.backend.analytics.domain.PublicGameRefs.PlayerRef;
 import si.um.feri.dotaops.backend.analytics.domain.PublicGameRefs.TeamRef;
 
 /**
- * A public player page ({@code docs/public-analytics-api.md} section 17): the public name, the player's own bio, the
+ * A public player page ({@code docs/reference/public-analytics-api.md} section 17): the public name, the player's own bio, the
  * table row, the teams as played, the hero pool and the positions. Nothing else of the profile is shown.
  */
 public record PublicPlayerDetail(

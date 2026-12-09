@@ -1,6 +1,6 @@
 /**
  * Test fixtures for the public game page: the endpoint's `data` as the contract describes it
- * (docs/public-analytics-api.md sections 10, 12 and 20). Used only by the unit tests. Each function returns a fresh object,
+ * (docs/reference/public-analytics-api.md sections 10, 12 and 20). Used only by the unit tests. Each function returns a fresh object,
  * so a test may change it.
  */
 

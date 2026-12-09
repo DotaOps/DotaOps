@@ -28,7 +28,7 @@ import org.springframework.test.web.servlet.ResultActions;
 import si.um.feri.dotaops.backend.auth.service.SupabaseJwtTestSupport;
 
 /**
- * The series panel {@code GET /api/public/matches/{matchId}/analytics} ({@code docs/public-analytics-api.md} section
+ * The series panel {@code GET /api/public/matches/{matchId}/analytics} ({@code docs/reference/public-analytics-api.md} section
  * 21, 34. Implementiraj Match Analytics V1) on a real database, without a login. Each test seeds its own series in a
  * public, finished tournament between team A and team B, inside a rolled-back transaction that the request joins.
  */

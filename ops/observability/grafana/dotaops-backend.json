@@ -1,7 +1,7 @@
 {
   "title": "DotaOps backend",
   "uid": "dotaops-backend",
-  "description": "HTTP, database pool, import, notification and frontend metrics of the DotaOps backend (#184). SLOs and runbooks: docs/observability.md.",
+  "description": "HTTP, database pool, import, notification and frontend metrics of the DotaOps backend (#184). SLOs and runbooks: docs/reference/observability.md.",
   "tags": [
     "dotaops"
   ],

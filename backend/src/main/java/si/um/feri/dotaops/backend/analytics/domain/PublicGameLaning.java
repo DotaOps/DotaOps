@@ -7,7 +7,7 @@ import si.um.feri.dotaops.backend.analytics.domain.PublicGameDetail.Lane;
 import si.um.feri.dotaops.backend.analytics.domain.PublicGameDetail.Laning;
 
 /**
- * The lane cards of the game page ({@code docs/public-analytics-api.md} section 12, {@code laning}). A player is in a
+ * The lane cards of the game page ({@code docs/reference/public-analytics-api.md} section 12, {@code laning}). A player is in a
  * map lane when OpenDota's {@code lane} is 3 (top), 2 (mid) or 1 (bottom) and the player is not roaming; everyone else
  * is listed apart. The verdict rule is the phase 3 default recorded in the metric dictionary.
  */

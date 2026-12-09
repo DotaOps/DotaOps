@@ -673,8 +673,8 @@ class DatabasePolicyIntegrationTest extends PostgresIntegrationTestSupport {
                 "public.tournament_registrations", "public.tournament_staff", "public.tournaments");
 
         Map<String, List<String>> hidden = Map.of(
-                "profiles", List.of("auth_user_id", "role", "steam_profile_synced_at", "opendota_profile_synced_at",
-                        "opendota_last_failure_at"),
+                "profiles", List.of("auth_user_id", "role", "steam_id", "opendota_account_id",
+                        "steam_profile_synced_at", "opendota_profile_synced_at", "opendota_last_failure_at"),
                 "teams", List.of("created_by"),
                 "team_manual_players", List.of("note"),
                 "tournament_registration_members", List.of("manual_note"),
@@ -727,6 +727,8 @@ class DatabasePolicyIntegrationTest extends PostgresIntegrationTestSupport {
 
         for (String refused : List.of(
                 "select auth_user_id from public.profiles limit 1",
+                "select steam_id from public.profiles limit 1",
+                "select opendota_account_id from public.profiles limit 1",
                 "select created_by from public.teams limit 1",
                 "select note from public.team_manual_players limit 1",
                 "select contact_email from public.tournament_registrations limit 1",

@@ -15,7 +15,7 @@ import si.um.feri.dotaops.backend.analytics.service.PublicSeriesService;
 import si.um.feri.dotaops.backend.common.api.ApiResponse;
 
 /**
- * The series panel of one public match ({@code docs/public-analytics-api.md} section 21, 34. Implementiraj Match
+ * The series panel of one public match ({@code docs/reference/public-analytics-api.md} section 21, 34. Implementiraj Match
  * Analytics V1). No login; a series outside a public tournament is 404.
  */
 @RestController

@@ -11,7 +11,7 @@ import si.um.feri.dotaops.backend.analytics.domain.PublicGameRefs.TeamRef;
 import si.um.feri.dotaops.backend.analytics.domain.PublicGameRefs.TournamentRef;
 
 /**
- * One public series ({@code matches} row) as a whole, for the series panel ({@code docs/public-analytics-api.md}
+ * One public series ({@code matches} row) as a whole, for the series panel ({@code docs/reference/public-analytics-api.md}
  * section 21, 34. Implementiraj Match Analytics V1). Only the series' own games count, never a standalone game. A
  * value without data is null, never zero; advanced values come only from parsed games.
  */

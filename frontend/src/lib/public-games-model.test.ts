@@ -20,7 +20,7 @@ function hero(dotaHeroId: number, name: string) {
   return { dotaHeroId, iconUrl: `https://cdn.example/${dotaHeroId}.png`, id: `hero-${dotaHeroId}`, imageUrl: null, name, slug: null };
 }
 
-/** A game as the API sends it (docs/public-analytics-api.md §11). */
+/** A game as the API sends it (docs/reference/public-analytics-api.md §11). */
 function apiGame(overrides: Record<string, unknown> = {}) {
   return {
     dire: { players: [], score: 22, team: {} },

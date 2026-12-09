@@ -35,7 +35,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-/** The benchmark arithmetic of #165 on a deterministic set (docs/analytics-benchmarks.md). */
+/** The benchmark arithmetic of #165 on a deterministic set (docs/reference/analytics-benchmarks.md). */
 class BenchmarkServiceTest {
 
     private static final OffsetDateTime NOW = OffsetDateTime.of(2026, 12, 4, 20, 0, 0, 0, ZoneOffset.UTC);

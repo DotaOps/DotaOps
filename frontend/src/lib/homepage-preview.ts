@@ -5,7 +5,7 @@ import { formatStatsDuration, formatStatsValue } from "./public-stats-table.ts";
 
 /**
  * The home page's analytics preview: the season's most played hero, the team with the most wins and the average game
- * length, with the same numbers and formats as /stats (docs/public-analytics-api.md). Pure, so it is unit-tested
+ * length, with the same numbers and formats as /stats (docs/reference/public-analytics-api.md). Pure, so it is unit-tested
  * directly; the page only lays the cards out.
  */
 

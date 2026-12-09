@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-Loads and checks the hosted demo database (docs/hosted-demo.md).
+Loads and checks the hosted demo database (docs/how-to/hosted-demo.md).
 
 .DESCRIPTION
 Reference  Builds a clean local copy of the demo in its own database on the local Supabase stack (fresh migrations,
@@ -148,7 +148,7 @@ function Invoke-Replay([string] $JdbcUrl, [string] $User, [string] $Password, [b
 function Get-HostedTarget {
     foreach ($name in "DOTAOPS_HOSTED_DB_URL", "DOTAOPS_HOSTED_DB_USER", "DOTAOPS_HOSTED_DB_PASSWORD") {
         if (-not [Environment]::GetEnvironmentVariable($name, "Process")) {
-            throw "$name is not set. The hosted connection comes only from the environment (docs/hosted-demo.md)."
+            throw "$name is not set. The hosted connection comes only from the environment (docs/how-to/hosted-demo.md)."
         }
     }
     $url = $env:DOTAOPS_HOSTED_DB_URL

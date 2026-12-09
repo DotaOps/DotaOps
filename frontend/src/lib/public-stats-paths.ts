@@ -1,5 +1,5 @@
 /**
- * Addresses of the public hero, player and team pages (docs/public-analytics-api.md §15). A link from a /stats table
+ * Addresses of the public hero, player and team pages (docs/reference/public-analytics-api.md §15). A link from a /stats table
  * carries the table's scope (tournament, patch, time range), so the page opens on the same games; links from a game
  * page carry none. Pure, so it is unit-tested directly.
  */

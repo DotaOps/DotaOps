@@ -51,7 +51,7 @@ function apiUrl(): Cypress.Chainable<string> {
   return cy.env(["API_URL"]).then((env) => String(env.API_URL || DEFAULT_API_URL).replace(/\/+$/, ""));
 }
 
-/** The first of `ids` whose game is FULL and has a win chance line (docs/public-analytics-api.md §12, §20). */
+/** The first of `ids` whose game is FULL and has a win chance line (docs/reference/public-analytics-api.md §12, §20). */
 function firstWithWinChance(api: string, ids: readonly string[]): Cypress.Chainable<WinChanceGame> {
   if (ids.length === 0) {
     throw new Error(`No parsed game with a win chance line on the first page of /stats?tab=matches (${api}).`);

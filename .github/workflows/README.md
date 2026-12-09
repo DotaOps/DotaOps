@@ -1,85 +1,61 @@
-# GitHub Actions CI Workflows
+# GitHub Actions workflows
 
-This directory contains the CI/CD workflows for the DotaOps project.
+What each workflow runs and what a green run proves. The workflow files are the source of truth for the steps.
 
-## Workflows
+> **Status:** current · **Verified:** 9 December 2026 at `f24a113`
 
-### backend-ci.yml
-Runs backend tests on every PR and push to `main` and `development` branches.
+All four workflows run on pull requests and pushes to `main` and `development`. On `main`, branch protection
+requires the checks "Backend test, build and migration smoke" and "Frontend checks", for admins too.
 
-**Jobs:**
-1. **unit-tests** — Runs unit tests against H2 in-memory database (always runs).
-   - Uses `application-test.properties` with H2 profile
-   - Fast feedback, no external dependencies
-   
-2. **integration-tests** — Runs integration tests against Supabase (only if secrets are configured).
-   - Uses `application-integration.properties` with Supabase credentials
-   - Skips automatically on forks (where secrets are not available)
-   - Tests database connectivity, migrations, and health endpoints
+## backend-ci.yml
 
-**Required Repository Secrets for integration tests:**
-- `SUPABASE_DB_URL`
-- `SUPABASE_DB_USER`
-- `SUPABASE_DB_PASSWORD`
-- `SUPABASE_SERVICE_ROLE_KEY`
-- `SUPABASE_JWT_SECRET`
+One job, "Backend test, build and migration smoke". It needs no repository secret: it starts its own PostgreSQL and
+generates the password for it.
 
-**OpenAPI (#182):** the unit test run includes `OpenApiDocumentTest`. It fails when `docs/api/openapi.json` differs from the backend, when the document is invalid, or when its documented access does not match real requests. The generated document is uploaded as the `openapi` artifact.
+| Step | A pass proves |
+| --- | --- |
+| Test the Prometheus alert rules | `promtool` accepts `ops/observability/prometheus/dotaops-rules.yml`, and every simulated failure in `dotaops-rules.test.yml` (a stuck job, pool saturation, an error spike) fires its alert at the right time. See [observability.md](../../docs/reference/observability.md) §8. |
+| Run backend tests | The unit tests pass on H2 (profile `test`). Two of them guard the project itself: `OpenApiDocumentTest` fails when `docs/api/openapi.json` differs from the code or its documented access does not match real requests, and `TestSuiteHygieneTest` fails on sleeps, disabled tests and assumptions in the test code. |
+| Build backend package | The application builds into a jar. |
+| Generate the SBOM and audit the dependencies | `osv-scanner` finds no known vulnerability in the runtime dependencies. |
+| Start PostgreSQL and bootstrap it | A fresh PostgreSQL 16 gets what the migrations expect from Supabase: the roles `anon`, `authenticated` and `service_role`, `auth.users` with `auth.uid()`, and minimal Storage tables. |
+| Run Postgres integration tests | Flyway migrates the empty database, and every `*IntegrationTest` class passes on it (profile `integration`). `MigrationIntegrationTest` compares the applied history with the migration files. `QueryBudgetIntegrationTest` fails when an endpoint runs more SQL statements than `backend/src/test/resources/query-budget.json` allows, more statements at ten times the data, or answers anything but 200 under 32 concurrent clients; see [query-budget.md](../../docs/reference/query-budget.md). |
+| Check that no integration test was skipped | `.github/scripts/check_integration_reports.py` finds no skipped test and no `*IntegrationTest` class without a report. |
+| Repeat the concurrency and recovery tests | The race and worker-recovery classes pass five more times on the same database, each round followed by the report check. |
 
-**Alert rules (#184):** before the Java steps, `promtool` from the `prom/prometheus:v3.16.0` image checks `ops/observability/prometheus/dotaops-rules.yml` and runs its unit tests (`dotaops-rules.test.yml`). Each test simulates a failure, such as a stuck job, pool saturation or an error spike, and fails when the alert does not fire or fires too early. The backend tests also check that every metric the rules and the dashboard read is exported; see [docs/observability.md](../../docs/observability.md) §8.
+The run uploads three artifacts: `openapi` (the generated document), `backend-dependency-audit` (the SBOM and the
+scanner report) and `query-budget` (the statement counts and the load report).
 
-**Query budget (#168):** the integration test run includes `QueryBudgetIntegrationTest`. It fails when an endpoint runs more SQL statements than `backend/src/test/resources/query-budget.json` allows, runs more statements at ten times the data, or gets a non-200 answer under 32 concurrent clients. The reports are uploaded as the `query-budget` artifact; see [docs/query-budget.md](../../docs/query-budget.md).
+[Backend security, concurrency and recovery tests](../../docs/evidence/backend-reliability-tests.md) maps these steps to the
+guarantees they hold. [backend/README.md](../../backend/README.md) has the commands for a local run.
 
-### frontend-ci.yml
-Frontend checks run on Node.js 24 for PRs and pushes to `main` and `development`. The job audits production
-dependencies, runs lint, type checking and `npm test`, then builds and serves the candidate frontend for an Electron
-Cypress smoke. The server reads public data from the hosted API. The public specs cover guest navigation, protected
-routes, Stats keyboard navigation and the draft picker. They require no account or database credentials.
+## frontend-ci.yml
 
-After deploying, run **frontend-ci** from `main` using **Run workflow** to check hosted email sign-in. The hosted
-Cypress job verifies that an organizer can open their tournament list and that a player who captains a team can open
-team management. Store the dedicated accounts in the `CYPRESS_HOSTED_ORGANIZER_EMAIL`,
-`CYPRESS_HOSTED_ORGANIZER_PASSWORD`, `CYPRESS_HOSTED_PLAYER_EMAIL` and `CYPRESS_HOSTED_PLAYER_PASSWORD`
-repository secrets. The spec leaves tournaments and teams untouched.
+**Frontend checks** runs on Node.js 24. It installs the dependencies without lifecycle scripts, audits the production
+dependencies (`npm audit --omit=dev --audit-level=high`), runs lint, type checking and `npm test`, builds the app, and
+serves that build for a Cypress smoke in Electron. The served app reads public data from the hosted API. The three
+public specs cover guest navigation, protected routes, keyboard navigation on the statistics pages and the draft
+picker. They need no account and no database credentials.
 
-### sonarqube.yml
-**SonarQube Server scan** is marked skipped when the run lacks the `SONAR_HOST_URL` variable or `SONAR_TOKEN`
-secret. See **SonarQube configuration** for the reason. The GitHub SonarCloud check reports separately.
+**Hosted Cypress sign-in smoke** runs only when someone starts the workflow by hand from `main` (**Run workflow**).
+Run it after a deployment. It signs in on the hosted app and checks that an organizer can open their tournament list
+and that a player who captains a team can open team management. It changes no tournament and no team. The dedicated
+accounts are the repository secrets `CYPRESS_HOSTED_ORGANIZER_EMAIL`, `CYPRESS_HOSTED_ORGANIZER_PASSWORD`,
+`CYPRESS_HOSTED_PLAYER_EMAIL` and `CYPRESS_HOSTED_PLAYER_PASSWORD`.
 
-## Setup Instructions
+## sonarqube.yml
 
-1. **Add repository secrets** (Settings → Secrets → Actions):
-   - Go to your GitHub repository settings
-   - Navigate to Secrets and Variables → Actions
-   - Create secrets for:
-     - `SUPABASE_DB_URL` — JDBC connection string (e.g., `jdbc:postgresql://...`)
-     - `SUPABASE_DB_USER` — Database user
-     - `SUPABASE_DB_PASSWORD` — Database password
-     - `SUPABASE_SERVICE_ROLE_KEY` — Service role JWT token
-     - `SUPABASE_JWT_SECRET` — JWT secret
+**SonarQube Server scan** is skipped when the run has no `SONAR_HOST_URL` variable or no `SONAR_TOKEN` secret; the job
+**SonarQube configuration** says which one is missing. The SonarCloud check that GitHub shows on a pull request is
+reported separately. Setup and a local scan are in [sonarqube.md](../../docs/how-to/sonarqube.md).
 
-2. **Branch Protection** (Settings → Branches → Add rule for `main`):
-   - Enable "Require a pull request before merging"
-   - Check "Require status checks to pass before merging"
-   - Select:
-     - `backend-ci / unit-tests`
-     - `backend-ci / integration-tests` (if using Supabase)
-     - `frontend-ci / test`
+## docs-check.yml
 
-3. **Run workflows locally** (optional):
-   ```bash
-   # Backend unit tests (H2)
-   cd backend && ./mvnw -B test -Dspring.profiles.active=test
-   
-   # Backend integration tests (requires env vars)
-   export SUPABASE_DB_URL=...
-   export SUPABASE_DB_USER=...
-   export SUPABASE_DB_PASSWORD=...
-   cd backend && ./mvnw -B test -Dspring.profiles.active=integration
-   ```
+**Documentation links and encoding** runs `.github/scripts/check_markdown_links.py`. A pass proves that every
+Markdown file is valid UTF-8 and that every relative link, image and heading anchor resolves in a fresh clone, with
+the same upper and lower case. Links to other sites are not opened, and the frozen pages under `docs/archive/` are
+checked for encoding only. Run the same check before a commit:
 
-## Notes
-
-- **Unit tests** use H2 in-memory database and run for every PR/push.
-- **Integration tests** are skipped on forks (where secrets unavailable) and only run if `SUPABASE_DB_URL` is set.
-- Both workflows cache Maven and npm dependencies for faster builds.
+```powershell
+python .github/scripts/check_markdown_links.py
+```

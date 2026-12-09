@@ -52,7 +52,7 @@ import si.um.feri.dotaops.backend.analytics.repository.PublicStatsRepository.Sql
 import si.um.feri.dotaops.backend.tournament.domain.PublicTeamVisibility;
 
 /**
- * The public games list and game page of the public analytics plan, phase 3 ({@code docs/public-analytics-api.md}
+ * The public games list and game page of the public analytics plan, phase 3 ({@code docs/reference/public-analytics-api.md}
  * sections 10-14). A game is public exactly when the stats tables count it ({@link PublicStatsRepository#PUBLIC_ROWS})
  * and it has a Dota match id; any other game is not found. Only public fields are read: no account ids, payloads or
  * import data.

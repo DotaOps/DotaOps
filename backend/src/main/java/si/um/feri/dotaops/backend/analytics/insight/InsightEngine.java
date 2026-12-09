@@ -10,7 +10,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Runs the confidence method over the rules' candidates and builds the feed (docs/insights.md). Pure and deterministic:
+ * Runs the confidence method over the rules' candidates and builds the feed (docs/reference/insights.md). Pure and deterministic:
  * the same candidates give the same feed in the same order.
  */
 public final class InsightEngine {

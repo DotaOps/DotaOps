@@ -42,7 +42,7 @@ import si.um.feri.dotaops.backend.tournament.repository.TournamentRepository;
  * Team Analytics V1 (#169): one team's results, form, series, hero pool, player contributions and tournament splits,
  * from application-linked games only. Players are counted for the team they played for in each game, so a roster
  * change does not rewrite history. Members read their own team; admins read a team inside one tournament; organizers
- * get no analytics (docs/analytics-source-and-scope.md, section 9).
+ * get no analytics (docs/reference/analytics-source-and-scope.md, section 9).
  */
 @Service
 public class TeamAnalyticsService {

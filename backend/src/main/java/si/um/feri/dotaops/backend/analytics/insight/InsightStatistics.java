@@ -3,7 +3,7 @@ package si.um.feri.dotaops.backend.analytics.insight;
 import java.util.List;
 
 /**
- * The tests behind an insight's stability factor (docs/insights.md, "Confidence"). Every test returns a z value: the
+ * The tests behind an insight's stability factor (docs/reference/insights.md, "Confidence"). Every test returns a z value: the
  * proportion tests use the normal approximation, and the mean tests turn Student's t into the z value with the same
  * two-sided p, so a small sample needs a larger difference. {@code |z|} is capped at {@link #Z_CAP}.
  */

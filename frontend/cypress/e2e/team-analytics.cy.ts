@@ -2,7 +2,7 @@
 
 /**
  * Team Analytics V1 (#169) on the player's Team tab. `/me/team/analytics` (which team) and `/teams/{id}/analytics`
- * (the numbers) are stubbed to the contract in docs/team-analytics-api.md. Needs the seeded demo player.
+ * (the numbers) are stubbed to the contract in docs/reference/team-analytics-api.md. Needs the seeded demo player.
  */
 
 const demoPassword = String(Cypress.env("DEMO_PASSWORD"));

@@ -24,7 +24,7 @@ import si.um.feri.dotaops.backend.common.error.BadRequestException;
 import si.um.feri.dotaops.backend.common.error.ResourceNotFoundException;
 
 /**
- * The login-free stats tables and the hero, player and team pages ({@code docs/public-analytics-api.md}). Checks what
+ * The login-free stats tables and the hero, player and team pages ({@code docs/reference/public-analytics-api.md}). Checks what
  * bean validation cannot (sort key, direction, time range) and applies the per-table defaults before the repository
  * runs. A page exists only for an entity with a public trace; anything else is a {@code 404}, so private profiles and
  * teams are never revealed.
