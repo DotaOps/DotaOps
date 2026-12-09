@@ -65,7 +65,7 @@ flowchart LR
 | --- | --- |
 | Nickname, display name, avatar, team, results in public tournaments | Anyone |
 | Email address | Only Supabase Auth holds it; the backend reads it to send a notification |
-| Steam id, OpenDota account id | The owner, through the API. The database grant is wider; see "Not done" |
+| Steam id, OpenDota account id | The owner. The public key cannot read the two columns either (V57) |
 | Linked Discord account | The owner |
 | Invitation email, registration contact, join-request message | The captain and the tournament's managers |
 | A player's own imported games and personal statistics | The owner |
@@ -97,8 +97,6 @@ flowchart LR
 
 - **No outside review.** The checks are the project's own tests and scanners. No penetration test is recorded.
 - **No Content-Security-Policy header** is set by the frontend or the backend.
-- **Steam ids in the database grant.** The public key can read `steam_id` and `opendota_account_id` of every
-  profile through the data API (V50, V51), although the API returns them only to their owner.
 - **One manual step:** closing Flyway's history table to the data API is a script that the owner runs on a hosted
   project (`supabase/post_flyway_hardening.sql`).
 - **Not rehearsed:** secret rotation and rollback were never tried on the hosted demo.
@@ -113,7 +111,7 @@ flowchart LR
 | Route rules | `config/SecurityConfig.java` |
 | Sign-in | [Authentication](authentication.md) |
 | Roles, capabilities and object checks | [Authorization](authorization.md) |
-| Database rights of the browser roles | Migrations V35, V36, V40, V41, V50 and V51 |
+| Database rights of the browser roles | Migrations V35, V36, V40, V41, V50, V51 and V57 |
 | Rate limits and client addresses | `common/security/RequestRateLimiter.java`, `ClientIpAddressResolver.java` |
 | Audit log | [audit-log.md](../audit-log.md) |
 | The full model: every table, role and field | [security-and-role-model.md](../security-and-role-model.md) (in Slovenian) |

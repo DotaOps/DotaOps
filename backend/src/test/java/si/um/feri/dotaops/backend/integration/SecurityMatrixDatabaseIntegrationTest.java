@@ -107,8 +107,8 @@ class SecurityMatrixDatabaseIntegrationTest extends PostgresIntegrationTestSuppo
     @Test
     void signedInUsersDoNotReadPrivateColumns() {
         Map<String, List<String>> hidden = Map.of(
-                "profiles", List.of("auth_user_id", "role", "steam_profile_synced_at", "opendota_profile_synced_at",
-                        "opendota_last_failure_at"),
+                "profiles", List.of("auth_user_id", "role", "steam_id", "opendota_account_id",
+                        "steam_profile_synced_at", "opendota_profile_synced_at", "opendota_last_failure_at"),
                 "teams", List.of("created_by"),
                 "team_manual_players", List.of("note"),
                 "tournament_registration_members", List.of("manual_note"),
@@ -126,6 +126,10 @@ class SecurityMatrixDatabaseIntegrationTest extends PostgresIntegrationTestSuppo
         upsertProfile(authUserId, "player");
         assertThat(sqlStateOf(() -> asAuthenticated(authUserId, () -> jdbcTemplate.queryForList(
                 "select auth_user_id from public.profiles limit 1")))).isEqualTo(INSUFFICIENT_PRIVILEGE);
+        // V57: the game ids of a profile are not public columns either.
+        assertThat(sqlStateOf(() -> asAuthenticated(authUserId, () -> jdbcTemplate.queryForList(
+                "select steam_id, opendota_account_id from public.profiles limit 1"))))
+                .isEqualTo(INSUFFICIENT_PRIVILEGE);
         UUID profileId = jdbcTemplate.queryForObject(
                 "select id from public.profiles where auth_user_id = ?", UUID.class, authUserId);
         assertThat(asAuthenticated(authUserId, () -> jdbcTemplate.queryForObject(

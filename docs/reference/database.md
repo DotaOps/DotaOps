@@ -3,13 +3,13 @@
 What exists in the database: schemas, tables by area, views and access. For the ideas behind it, read
 [Data model](../architecture/data-model.md) first.
 
-> **Status:** current · **Verified:** 9 December 2026 against a local database at migration V55 and the text of V56
+> **Status:** current · **Verified:** 9 December 2026 against a local database at migration V55 and the text of V56 and V57
 
 ## In short
 
 - One PostgreSQL database with 34 tables: 31 in `public` and 3 in `private`.
 - The backend is the only writer. The browser's key has no write right on any table.
-- 56 forward-only migrations define everything on these pages.
+- 57 forward-only migrations define everything on these pages.
 
 ## Pages
 
@@ -30,7 +30,7 @@ What exists in the database: schemas, tables by area, views and access. For the 
 | Views | 6, and 4 materialized views |
 | Row policies | 82, on 31 tables |
 | Tables with the audit trigger | 20 |
-| Migrations | 56 (`V1` to `V56`) |
+| Migrations | 57 (`V1` to `V57`) |
 
 ## Schemas
 
@@ -43,7 +43,7 @@ What exists in the database: schemas, tables by area, views and access. For the 
 ## What the browser's key can read
 
 Row level security is on for every table. On top of it, the two browser roles (`anon`, `authenticated`) have
-`SELECT` only, and on many tables only on a list of columns (V50, V51).
+`SELECT` only, and on many tables only on a list of columns (V50, V51, V57).
 
 | Access for a guest | Tables |
 | --- | --- |
@@ -54,16 +54,15 @@ Row level security is on for every table. On top of it, the two browser roles (`
 - A policy then limits the rows, for example to public tournaments.
 - A signed-in user can read some tables of the last line as far as a policy allows, for example their own
   notifications.
-- **Known mismatch:** the column list of `profiles` includes `steam_id` and `opendota_account_id`, and its policy
-  allows every row. The API returns these two only to their owner; see
-  [Security overview](../architecture/security.md).
+- The list of `profiles` leaves out the login link, the role, the Steam id and the OpenDota account id. The last
+  two were public until V57.
 
 ## Where to look
 
 | What | Where |
 | --- | --- |
 | Migrations | `backend/src/main/resources/db/migration/` |
-| Grants and policies of the browser roles | `V35`, `V36`, `V40`, `V41`, `V50`, `V51` |
+| Grants and policies of the browser roles | `V35`, `V36`, `V40`, `V41`, `V50`, `V51`, `V57` |
 | Tests of grants and policies | `SecurityMatrixDatabaseIntegrationTest`, `DatabasePolicyIntegrationTest` |
 | The meaning of every statistics column | [analytics-metric-dictionary.md](../analytics-metric-dictionary.md) |
 | How to change the schema | [Data model](../architecture/data-model.md), section "Changing the schema" |
