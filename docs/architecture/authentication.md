@@ -76,5 +76,6 @@ A signed-in user can also attach Steam to an existing profile with `POST /api/au
 | Frontend side | `frontend/src/proxy.ts`, `frontend/src/app/api/steam/[...parts]/route.ts` |
 | Tests | `SupabaseJwtVerifierTest`, `SteamAuthServiceTest`, `SteamSessionTokenServiceTest`, `SecurityConfigTest` |
 
-Related: [One profile for two sign-in paths](../decisions/0004-two-sign-in-paths-one-profile.md),
+Related: [Security overview](security.md),
+[One profile for two sign-in paths](../decisions/0004-two-sign-in-paths-one-profile.md),
 [security-and-role-model.md](../security-and-role-model.md) §4 and §18 (in Slovenian).

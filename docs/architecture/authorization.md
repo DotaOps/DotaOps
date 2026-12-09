@@ -57,5 +57,6 @@ the database must refuse on its own.
 | Tests | `SecurityConfigTest`, `SecurityMatrixApiIntegrationTest`, `SecurityMatrixDatabaseIntegrationTest`, `DatabasePolicyIntegrationTest` |
 | Full model, with the matrix of every role and action | [security-and-role-model.md](../security-and-role-model.md) (in Slovenian) |
 
-Related decisions: [Roles and capabilities](../decisions/0001-roles-and-capabilities.md),
+Related: [Security overview](security.md). Decisions:
+[Roles and capabilities](../decisions/0001-roles-and-capabilities.md),
 [The backend owns all writes](../decisions/0003-backend-owns-all-writes.md).
