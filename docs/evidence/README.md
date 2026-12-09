@@ -9,6 +9,7 @@ Back to the [documentation map](../../README.md).
 | Question | Page |
 | --- | --- |
 | What must the system do, and what proves each point? | [Requirements and their proof](requirements.md) (draft) |
+| Does the project meet the course's submission requirements? | [Submission requirements](submission-requirements.md) |
 | What was measured, and what were the results? | [Evaluation results](evaluation-results.md) |
 | What does each kind of test prove, and what is not tested? | [Testing strategy](testing-strategy.md) |
 | What does the system not do? | [Known limits](limits.md) |

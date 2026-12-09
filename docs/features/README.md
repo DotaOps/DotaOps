@@ -27,6 +27,7 @@ where the code and tests are.
 ## Running a tournament
 
 Read these four in order: they follow a tournament from start to end.
+[A tournament from start to finish](tournament-flow.md) shows the same path in one diagram.
 
 | # | Page | In one line |
 | --- | --- | --- |

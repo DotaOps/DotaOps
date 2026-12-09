@@ -304,6 +304,7 @@ docs/
     README.md                      overview and the context diagram
     backend.md   frontend.md   data-model.md   security.md   authentication.md   authorization.md
     background-jobs.md   api-conventions.md   deployment.md   monitoring.md
+    use-cases.md   diagrams.md
   features/                        what it does, one page per part of the application
     README.md                      the list, grouped by area
     accounts-and-profiles.md   teams.md   dashboard.md
@@ -333,6 +334,7 @@ docs/
   evidence/
     README.md                      list of the evidence and the records
     requirements.md                evaluation-results.md   testing-strategy.md   limits.md
+    submission-requirements.md
   page-status.md                   how current each page is, known problems, what is not written
   archive/                         plans, reviews, reports, old diagrams, snapshots
   api/                             stays where it is: the generated OpenAPI document and its index

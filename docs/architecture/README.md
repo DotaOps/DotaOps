@@ -55,5 +55,7 @@ Each of these is a recorded decision. See [the decision records](../decisions/RE
 | [API conventions](api-conventions.md) | What do all endpoints have in common? |
 | [Deployment](deployment.md) | Where does each part run? |
 | [Monitoring](monitoring.md) | How do you see that it is healthy? |
+| [Use cases](use-cases.md) | Who uses it, and for what? |
+| [Diagrams](diagrams.md) | Where is each diagram, by kind? |
 
 For what the application does, part by part, see [Features](../features/README.md).
