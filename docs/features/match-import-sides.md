@@ -60,3 +60,5 @@ A link request looks like this. `gameNumber` and `radiantTeamId` are optional.
 | Tests | `GameSideResolverTest`, `LinkedMatchImportIntegrationTest`, Cypress `organizer-linked-games.cy.ts` |
 
 Related: [Matches and results](matches-and-results.md), [Failures and retries](match-import-failures.md).
+
+Why it is built this way: [the import does not guess the sides](../decisions/0022-sides-are-not-guessed.md).

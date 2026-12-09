@@ -75,3 +75,5 @@ Every action can carry `expectedUpdatedAt`. If the match changed in the meantime
 | Tests | `MatchManagementServiceTest`, `MatchManagementIntegrationTest`, `MatchActionConcurrencyIntegrationTest` |
 
 Previous: [Groups and brackets](groups-and-brackets.md). Next: [Match import](match-import.md).
+
+Why it is built this way: [a game is a record of its own inside a series](../decisions/0020-series-and-games.md).

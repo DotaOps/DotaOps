@@ -81,3 +81,5 @@ See [match-lifecycle.md](../match-lifecycle.md).
 | Tests | `TournamentRegistrationServiceTest`, `RegistrationReviewConcurrencyIntegrationTest`, `TournamentDatabaseFlowIntegrationTest` |
 
 Previous: [Tournaments](tournaments.md). Next: [Groups and brackets](groups-and-brackets.md).
+
+Why it is built this way: [a registration keeps a snapshot of the roster](../decisions/0018-roster-snapshot.md).

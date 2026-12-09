@@ -91,3 +91,5 @@ On 8 December 2026 the backend, frontend and SonarQube workflows passed on `main
 | What every CI step proves | [.github/workflows/README.md](../../.github/workflows/README.md) |
 | Running the backend tests locally | [backend/README.md](../../backend/README.md) |
 | Running the frontend and Cypress tests | [frontend/README.md](../../frontend/README.md) |
+
+Why it is built this way: [rules are tested on a real PostgreSQL](../decisions/0030-rules-tested-on-postgresql.md).

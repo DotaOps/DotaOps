@@ -60,3 +60,5 @@ The hosted demo has one more job: a `pg_cron` task in the database calls the bac
 
 Related: [Match import](../features/match-import.md), [Notifications](../features/notifications.md),
 [observability.md](../observability.md), [Imports run in a background worker](../decisions/0006-import-worker.md).
+
+Why it is built this way: [PostgreSQL is the only service that keeps state](../decisions/0024-postgresql-only-stateful-service.md).

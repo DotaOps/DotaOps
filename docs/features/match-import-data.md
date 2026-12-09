@@ -56,3 +56,5 @@ database otherwise.
 | Meaning, unit and `null` rule of every column | [analytics-metric-dictionary.md](../analytics-metric-dictionary.md) |
 | Which stored games count in which statistics | [analytics-source-and-scope.md](../analytics-source-and-scope.md) (in Slovenian) |
 | Tests | `OpenDotaMatchNormalizationServiceTest`, `AdvancedMetricsExtractorTest`, `AdvancedMetricsIntegrationTest`, `RawRetentionPolicyTest` |
+
+Why it is built this way: [typed columns and `null`](../decisions/0017-typed-columns-and-null.md).
