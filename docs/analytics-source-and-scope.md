@@ -21,7 +21,7 @@ Razmejitev avtoritete:
 - [security-and-role-model.md](security-and-role-model.md) je canonical za authentication, authorization, vloge, privacy in trust boundary. Ob konfliktu ima security/privacy pogodba prednost.
 - [release-baseline.md](release-baseline.md) je canonical za Git baseline, branch strategijo in deployment traceability.
 - [backend-analytics-api.md](backend-analytics-api.md) je inventar trenutnih endpointov in DTO-jev, ne drugi semantic source of truth. Ob konfliktu velja ta dokument.
-- [project-current-state-overview.md](project-current-state-overview.md) je časovni audit trenutne implementacije, ne normativna pogodba.
+- [project-current-state-overview.md](archive/project-current-state-overview.md) je časovni audit trenutne implementacije, ne normativna pogodba.
 
 Besede **MORA**, **NE SME**, **DOVOLJENO** in **IZKLJUČENO** so normativne. Implementacija lahko rezultat dodatno omeji zaradi security/privacy pravila, ne sme pa razširiti tukaj dovoljenega analytics dataseta.
 

@@ -219,7 +219,7 @@ Tests compare these with the API: counts must match exactly, and means must matc
 | --- | --- |
 | [release-baseline.md](release-baseline.md) | The demo environment may hold public OpenDota pro data under real handles, plus data that its users chose to import. No shared-password logins on the hosted demo. |
 | [analytics-source-and-scope.md](analytics-source-and-scope.md) | §2: cache-backed raw retention for replayed games. §20.2: the two benchmark cohorts. New: position inference, confidence and `null` rules. |
-| [AGENTS.md](../AGENTS.md) | Exception to "preserve `raw_player`": replayed games keep raw data in the versioned cache, with the hash in the database. |
+| `AGENTS.md` | Exception to "preserve `raw_player`": replayed games keep raw data in the versioned cache, with the hash in the database. |
 | [backend-analytics-api.md](backend-analytics-api.md) | Inventory of the new endpoints, as built. |
 | [backend-demo-seed.md](backend-demo-seed.md) | The old seed is for local development and tests; the hosted demo uses the replay. |
 | New: replay dataset guide | How to start the local stack, build the manifest, fetch, replay, verify and reset. Documents the `replay-bot` profile and the derived roster rules. |

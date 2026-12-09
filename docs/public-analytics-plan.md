@@ -238,7 +238,7 @@ Phase 1 comes before the pages because the hosted load depends on it, and becaus
 | [analytics-validation-results.md](analytics-validation-results.md) | New recompute counts, latency and model numbers. |
 | [hosted-demo.md](hosted-demo.md) | Size after V42 and the new load order. |
 | [analytics-data-plan.md](analytics-data-plan.md) | Phase 5 note: the hosted load now follows this plan. |
-| [AGENTS.md](../AGENTS.md) | A V42 section next to the V39 one. |
+| `AGENTS.md` | A V42 section next to the V39 one. |
 | [tools/replay/README.md](../tools/replay/README.md) | Constants in the cache and the new recompute checks. |
 
 ## 11. Not copied from datdota

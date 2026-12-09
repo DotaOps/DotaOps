@@ -50,6 +50,10 @@ Use the private window, so the audience sees what any visitor sees.
 
 ## 2. Organizer (3 minutes)
 
+> [!WARNING]
+> This section was written before 6 December 2026. Since then, only players and admins can open analytics
+> (`SecurityConfig`), so an organizer account cannot follow these steps. The section needs a new walk-through.
+
 Sign in as the organizer in the normal window.
 
 1. Organizer analytics lists the 8 events.
