@@ -56,7 +56,6 @@ Each has a short English page in front of it: see [Features](features/README.md)
 | --- | --- |
 | Contribution statement: who built what | [Evidence](evidence/README.md) |
 | How-to guides: add an endpoint, run with Docker | [How-to guides](how-to/README.md) |
-| Diagrams: one data model diagram per area | `architecture/` |
 
 ## Rules for a page
 

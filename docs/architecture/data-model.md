@@ -56,5 +56,6 @@ erDiagram
 Migrations are forward-only SQL files in `backend/src/main/resources/db/migration/`. Flyway applies them when the
 backend starts. An applied migration is never edited.
 
-Related: [Flyway and plain SQL](../decisions/0005-flyway-and-plain-sql.md),
+Related: [Database reference](../reference/database.md) for every table, its rules and a diagram for each area,
+[Flyway and plain SQL](../decisions/0005-flyway-and-plain-sql.md),
 [analytics-metric-dictionary.md](../analytics-metric-dictionary.md) for the meaning of every statistics column.

@@ -131,6 +131,9 @@ Tutorials, in order:
 
 - [Glossary](docs/reference/glossary.md): the words these pages use
 - [Configuration](docs/reference/configuration.md): every environment variable
+- [Roles and permissions](docs/reference/roles-and-permissions.md) · [Error codes](docs/reference/error-codes.md) ·
+  [Frontend routes](docs/reference/frontend-routes.md)
+- [Database](docs/reference/database.md): tables by area, with a diagram for each, views, enum types and access
 - [Reference](docs/reference/README.md): API contracts, analytics definitions, security and operations
 - [API index](docs/api/README.md) · [Metric dictionary](docs/analytics-metric-dictionary.md) ·
   [Match lifecycle](docs/match-lifecycle.md)
