@@ -2,6 +2,7 @@ import { ArrowRight } from "lucide-react";
 import Link from "next/link";
 
 import { DashboardLead, DashboardStat, type DashboardNextStep } from "@/components/dashboard/dashboard-blocks";
+import { QuietImage } from "@/components/public/quiet-image";
 import type {
   MeDashboardCapabilities,
   MeDashboardCurrentTeam,
@@ -144,6 +145,12 @@ function TeamCard({
 
   return (
     <Link className="ui-card dash-team" href="/ekipe">
+      <QuietImage
+        className="dash-team-banner"
+        fill
+        sizes="(max-width: 860px) 100vw, 67vw"
+        src={team.bannerUrl}
+      />
       <div className="dash-team-head">
         <div>
           <span className="ui-label">Your team</span>
@@ -156,6 +163,7 @@ function TeamCard({
       </div>
 
       <div className="dash-team-roster">
+        <QuietImage className="dash-team-logo" height={34} src={team.logoUrl} width={34} />
         <ul aria-label="Roster" className="dash-avatars">
           {visible.map((person) => (
             <li key={person.id} title={person.name}>
