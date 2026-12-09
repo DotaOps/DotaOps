@@ -57,3 +57,5 @@ The analytics that a signed-in player reads about their own games and their team
 
 Related: [Public statistics](public-statistics.md),
 [Analytics read live SQL](../decisions/0002-analytics-on-live-sql.md).
+
+Why it is built this way: [inferred positions](../decisions/0025-inferred-positions.md) · [two benchmark cohorts](../decisions/0026-two-benchmark-cohorts.md).

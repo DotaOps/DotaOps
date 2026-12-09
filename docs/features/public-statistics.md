@@ -65,3 +65,5 @@ The filters are in the address of the page, so a filtered view can be shared as 
 
 Related decisions: [Public statistics cover public tournaments only](../decisions/0008-public-statistics-scope.md),
 [Analytics read live SQL](../decisions/0002-analytics-on-live-sql.md).
+
+Why it is built this way: [real handles, no accounts](../decisions/0027-real-names-no-accounts.md).

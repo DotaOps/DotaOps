@@ -483,7 +483,7 @@ The architecture page is the one a grader reads most carefully. Keep it under fi
 
 A decision record is one page: the context, the decision, the options that were rejected, and the consequences. It is written once and never edited; a new decision supersedes it.
 
-State on 9 December 2026: sixteen records are written in [decisions/](decisions/README.md). Their numbers differ from the table below, which is the first proposal; rows 1 to 12 are all covered, and four were added (conflicting changes, direct image uploads, audit by trigger, the replayed season). The reasons in them were taken from the code, the migration comments and the two plans. Read each one and correct any reason that is not yours.
+State on 9 December 2026: thirty records are written in [decisions/](decisions/README.md); records 17 to 30 were added the same day from the feature pages, the plans and the migration comments. Their numbers differ from the table below, which is the first proposal; rows 1 to 12 are all covered, and four were added (conflicting changes, direct image uploads, audit by trigger, the replayed season). The reasons in them were taken from the code, the migration comments and the two plans. Read each one and correct any reason that is not yours.
 
 | # | Decision | Where it is recorded today |
 | --- | --- | --- |
@@ -848,7 +848,7 @@ State on 9 December 2026:
 - **Phase 1** is done. Three rows of §4.4 stay open: the redirect value in `.env.example`, the release page and the sizes of the hosted demo.
 - **Phase 3**: the three tutorials are done and were run in the browser. Four how-to guides are written: back up and restore was tested on a local stack; deploy was written from the hosting settings; roll back and rotate a secret are drafts that were not run. The runbooks for imports and notifications were tested on a local stack; the incident guide was tested for its health checks only. The configuration reference (three pages) and the glossary are done.
 - **Phase 2**: started. The context, deployment, sign-in, import and outbox diagrams exist in the pages they explain. Open: one data model diagram per area, and the trust boundary.
-- **Phase 5**: the architecture pages, sixteen decision records, the testing strategy and the limits page are done.
+- **Phase 5**: the architecture pages, thirty decision records, the testing strategy and the limits page are done.
 - **Phase 6**: the requirements table is a draft that waits for the thesis proposal. Open: the contribution statement.
 - **New:** the feature pages (one per part of the application) are done. They were not a phase of the first plan.
 - **Phase 8** is new. It follows from decision 1 (English).

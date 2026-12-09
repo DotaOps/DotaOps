@@ -67,3 +67,5 @@ An invitation or a request can also be declined or cancelled. An invitation can 
 
 Related: [backend-my-team-api.md](../backend-my-team-api.md) (in Slovenian) for the contract of `/api/me/team`,
 [Registration and check-in](registration-and-check-in.md).
+
+Why it is built this way: [teams and memberships are closed, not deleted](../decisions/0021-closed-not-deleted.md).

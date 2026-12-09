@@ -70,3 +70,5 @@ notification and trigger one processing run through the API.
 
 Related: [Background jobs](../architecture/background-jobs.md),
 [Notifications go through an outbox](../decisions/0007-notification-outbox.md).
+
+Why it is built this way: [the choice of channels](../decisions/0023-notification-channels.md).

@@ -71,3 +71,5 @@ When a match finishes, its winner is written into the slot that points to it.
 | Tests | `TournamentBracketServiceTest`, `TournamentBracketGenerationIntegrationTest`, `BracketConcurrencyIntegrationTest`, `TournamentGroupStandingsIntegrationTest`, `MatchAdvancementServiceTest` |
 
 Previous: [Registration and check-in](registration-and-check-in.md). Next: [Matches and results](matches-and-results.md).
+
+Why it is built this way: [a bracket is stored as slots](../decisions/0019-bracket-slots.md).

@@ -80,18 +80,32 @@ Why it is built this way, one page per decision. Start with the [list](docs/deci
 - Security: [roles and capabilities](docs/decisions/0001-roles-and-capabilities.md) ·
   [the backend owns all writes](docs/decisions/0003-backend-owns-all-writes.md) ·
   [two sign-in paths](docs/decisions/0004-two-sign-in-paths-one-profile.md) ·
-  [audit by trigger](docs/decisions/0015-audit-by-trigger.md)
+  [audit by trigger](docs/decisions/0015-audit-by-trigger.md) ·
+  [real handles, no accounts](docs/decisions/0027-real-names-no-accounts.md)
 - Data: [Flyway and plain SQL](docs/decisions/0005-flyway-and-plain-sql.md) ·
   [conflicting changes](docs/decisions/0013-conflicting-changes.md) ·
-  [direct image uploads](docs/decisions/0014-direct-image-uploads.md)
+  [direct image uploads](docs/decisions/0014-direct-image-uploads.md) ·
+  [closed, not deleted](docs/decisions/0021-closed-not-deleted.md)
+- Tournaments and games: [roster snapshot](docs/decisions/0018-roster-snapshot.md) ·
+  [bracket slots](docs/decisions/0019-bracket-slots.md) ·
+  [series and games](docs/decisions/0020-series-and-games.md) ·
+  [sides are not guessed](docs/decisions/0022-sides-are-not-guessed.md)
 - Background work: [import worker](docs/decisions/0006-import-worker.md) ·
-  [notification outbox](docs/decisions/0007-notification-outbox.md)
+  [notification outbox](docs/decisions/0007-notification-outbox.md) ·
+  [notification channels](docs/decisions/0023-notification-channels.md) ·
+  [PostgreSQL keeps all state](docs/decisions/0024-postgresql-only-stateful-service.md)
 - Analytics: [live SQL](docs/decisions/0002-analytics-on-live-sql.md) ·
   [public scope](docs/decisions/0008-public-statistics-scope.md) ·
   [win probability](docs/decisions/0009-win-probability-model.md) ·
-  [replayed season](docs/decisions/0016-replayed-season-as-dataset.md)
+  [replayed season](docs/decisions/0016-replayed-season-as-dataset.md) ·
+  [typed columns and `null`](docs/decisions/0017-typed-columns-and-null.md) ·
+  [inferred positions](docs/decisions/0025-inferred-positions.md) ·
+  [benchmark cohorts](docs/decisions/0026-two-benchmark-cohorts.md) ·
+  [draft model as experiment](docs/decisions/0028-draft-model-as-experiment.md)
 - Delivery: [generated API contract](docs/decisions/0010-generated-api-contract.md) ·
-  [hosting](docs/decisions/0011-hosting.md) · [technical evaluation](docs/decisions/0012-technical-evaluation.md)
+  [hosting](docs/decisions/0011-hosting.md) · [technical evaluation](docs/decisions/0012-technical-evaluation.md) ·
+  [monitoring](docs/decisions/0029-monitoring-as-tested-files.md) ·
+  [tests on PostgreSQL](docs/decisions/0030-rules-tested-on-postgresql.md)
 
 ## Doing things
 
