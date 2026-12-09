@@ -9,7 +9,7 @@ How the [draft simulation](draft-simulation.md) turns ten picked heroes into a c
 
 - One logistic regression. Its inputs are the heroes, the pairs of allies and the pairs of opponents.
 - It was trained on public games from 2015, so it knows 110 heroes and an old version of the game.
-- It names the winner in about 60 % of drafts. Always saying "Radiant" is right in 52 %. Treat it as an illustration.
+- It names the winner in about 60 % of drafts. Always saying "Radiant" is right in 52 %. Treat it as a draft tool, not a prediction model.
 
 ## The inputs
 
