@@ -81,35 +81,54 @@ What each part of the application does. Start with the [list](docs/features/READ
 
 Why it is built this way, one page per decision. Start with the [list](docs/decisions/README.md).
 
-- Security: [roles and capabilities](docs/decisions/0001-roles-and-capabilities.md) ·
-  [the backend owns all writes](docs/decisions/0003-backend-owns-all-writes.md) ·
-  [two sign-in paths](docs/decisions/0004-two-sign-in-paths-one-profile.md) ·
-  [audit by trigger](docs/decisions/0015-audit-by-trigger.md) ·
-  [real handles, no accounts](docs/decisions/0027-real-names-no-accounts.md)
-- Data: [Flyway and plain SQL](docs/decisions/0005-flyway-and-plain-sql.md) ·
-  [conflicting changes](docs/decisions/0013-conflicting-changes.md) ·
-  [direct image uploads](docs/decisions/0014-direct-image-uploads.md) ·
-  [closed, not deleted](docs/decisions/0021-closed-not-deleted.md)
-- Tournaments and games: [roster snapshot](docs/decisions/0018-roster-snapshot.md) ·
-  [bracket slots](docs/decisions/0019-bracket-slots.md) ·
-  [series and games](docs/decisions/0020-series-and-games.md) ·
-  [sides are not guessed](docs/decisions/0022-sides-are-not-guessed.md)
-- Background work: [import worker](docs/decisions/0006-import-worker.md) ·
-  [notification outbox](docs/decisions/0007-notification-outbox.md) ·
-  [notification channels](docs/decisions/0023-notification-channels.md) ·
+**Security**
+
+- [Roles and capabilities](docs/decisions/0001-roles-and-capabilities.md) ·
+  [The backend owns all writes](docs/decisions/0003-backend-owns-all-writes.md) ·
+  [Two sign-in paths](docs/decisions/0004-two-sign-in-paths-one-profile.md)
+- [Audit by trigger](docs/decisions/0015-audit-by-trigger.md) ·
+  [Real handles, no accounts](docs/decisions/0027-real-names-no-accounts.md)
+
+**Data**
+
+- [Flyway and plain SQL](docs/decisions/0005-flyway-and-plain-sql.md) ·
+  [Conflicting changes](docs/decisions/0013-conflicting-changes.md)
+- [Direct image uploads](docs/decisions/0014-direct-image-uploads.md) ·
+  [Closed, not deleted](docs/decisions/0021-closed-not-deleted.md)
+
+**Tournaments and games**
+
+- [Roster snapshot](docs/decisions/0018-roster-snapshot.md) · [Bracket slots](docs/decisions/0019-bracket-slots.md)
+- [Series and games](docs/decisions/0020-series-and-games.md) ·
+  [Sides are not guessed](docs/decisions/0022-sides-are-not-guessed.md)
+
+**Background work**
+
+- [Import worker](docs/decisions/0006-import-worker.md) ·
   [PostgreSQL keeps all state](docs/decisions/0024-postgresql-only-stateful-service.md)
-- Analytics: [live SQL](docs/decisions/0002-analytics-on-live-sql.md) ·
-  [public scope](docs/decisions/0008-public-statistics-scope.md) ·
-  [win probability](docs/decisions/0009-win-probability-model.md) ·
-  [replayed season](docs/decisions/0016-replayed-season-as-dataset.md) ·
-  [typed columns and `null`](docs/decisions/0017-typed-columns-and-null.md) ·
-  [inferred positions](docs/decisions/0025-inferred-positions.md) ·
-  [benchmark cohorts](docs/decisions/0026-two-benchmark-cohorts.md) ·
-  [draft model as experiment](docs/decisions/0028-draft-model-as-experiment.md)
-- Delivery: [generated API contract](docs/decisions/0010-generated-api-contract.md) ·
-  [hosting](docs/decisions/0011-hosting.md) · [technical evaluation](docs/decisions/0012-technical-evaluation.md) ·
-  [monitoring](docs/decisions/0029-monitoring-as-tested-files.md) ·
-  [tests on PostgreSQL](docs/decisions/0030-rules-tested-on-postgresql.md)
+- [Notification outbox](docs/decisions/0007-notification-outbox.md) ·
+  [Notification channels](docs/decisions/0023-notification-channels.md)
+
+**Statistics**
+
+- [Analytics on live SQL](docs/decisions/0002-analytics-on-live-sql.md) ·
+  [Scope of the public statistics](docs/decisions/0008-public-statistics-scope.md)
+- [Replayed season as the dataset](docs/decisions/0016-replayed-season-as-dataset.md) ·
+  [Typed columns and `null`](docs/decisions/0017-typed-columns-and-null.md)
+- [Inferred positions](docs/decisions/0025-inferred-positions.md) ·
+  [Two benchmark cohorts](docs/decisions/0026-two-benchmark-cohorts.md)
+
+**Models**
+
+- [Win probability model](docs/decisions/0009-win-probability-model.md) ·
+  [Draft model as an experiment](docs/decisions/0028-draft-model-as-experiment.md)
+
+**Delivery**
+
+- [Generated API contract](docs/decisions/0010-generated-api-contract.md) ·
+  [Hosting](docs/decisions/0011-hosting.md) · [Technical evaluation](docs/decisions/0012-technical-evaluation.md)
+- [Monitoring as tested files](docs/decisions/0029-monitoring-as-tested-files.md) ·
+  [Rules tested on PostgreSQL](docs/decisions/0030-rules-tested-on-postgresql.md)
 
 ## Doing things
 
