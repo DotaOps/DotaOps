@@ -79,7 +79,7 @@ Secrets are set in the hosting dashboards and are never in the repository.
 | What | Where |
 | --- | --- |
 | Hosted demo: sizes, load procedure, keep-alive | [hosted-demo.md](../hosted-demo.md) |
-| Health, metrics, alerts | [observability.md](../observability.md) |
+| Health, metrics, alerts, the dashboard | [Monitoring](monitoring.md), then [observability.md](../observability.md) |
 | Branches and release rules | [release-baseline.md](../release-baseline.md) (in Slovenian) |
 | CI workflows | [.github/workflows/README.md](../../.github/workflows/README.md) |
 

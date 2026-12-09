@@ -19,7 +19,8 @@ Dated measurements and reviews. Each describes the commit that it names and is n
 | Question | Page | Date |
 | --- | --- | --- |
 | Are the statistics correct? | [analytics-validation-results.md](../analytics-validation-results.md) | 6 Dec 2026 |
-| Is the win probability model sound? | [analytics-win-probability.md](../analytics-win-probability.md) | 6 Dec 2026 |
+| Is the win probability model sound? | [Win probability model](../features/win-probability-model.md), then [analytics-win-probability.md](../analytics-win-probability.md) | 6 Dec 2026 |
+| How good is the draft model? | [Draft model](../features/draft-model.md), then [how it was trained](../features/draft-model-training.md) | 9 Dec 2026 |
 | Are the endpoints fast enough? | [query-budget.md](../query-budget.md) | 8 Dec 2026 |
 | Which test holds which security, concurrency and recovery rule? | [backend-reliability-tests.md](../backend-reliability-tests.md) | 8 Dec 2026 |
 | Does the season fit the hosted database? | [hosted-demo.md](../hosted-demo.md), sections 1 and 2 | 6 Dec 2026 |

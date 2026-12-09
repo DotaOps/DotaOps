@@ -32,7 +32,7 @@ How the system is put together. Start with the [overview](docs/architecture/READ
   [Data model](docs/architecture/data-model.md)
 - [Authentication](docs/architecture/authentication.md) · [Authorization](docs/architecture/authorization.md)
 - [Background jobs](docs/architecture/background-jobs.md) · [API conventions](docs/architecture/api-conventions.md)
-- [Deployment](docs/architecture/deployment.md)
+- [Deployment](docs/architecture/deployment.md) · [Monitoring](docs/architecture/monitoring.md)
 
 ## Features
 
@@ -62,6 +62,11 @@ What each part of the application does. Start with the [list](docs/features/READ
 - [Public statistics](docs/features/public-statistics.md) · [Game page](docs/features/game-page.md) ·
   [Player and team analytics](docs/features/player-and-team-analytics.md) ·
   [Draft simulation](docs/features/draft-simulation.md)
+
+**Models**
+
+- [Win probability model](docs/features/win-probability-model.md) · [Draft model](docs/features/draft-model.md) ·
+  [How the draft model was trained](docs/features/draft-model-training.md)
 
 **Around the edges**
 

@@ -28,7 +28,7 @@ page with the detail.
 | --- | --- | --- |
 | The win probability model learned from 905 professional games | For amateur tournaments the line is a rough guide | [analytics-win-probability.md](../analytics-win-probability.md), section 8 |
 | The model has few inputs: no draft, items or buybacks | It reacts to gold, experience and objectives only | Same page |
-| The draft simulation was not evaluated | Its number is an illustration, and the demo does not show it | [Draft simulation](../features/draft-simulation.md) |
+| The draft model learned from public games of 2015 and can score 6.7 % of the stored professional drafts | Its number is an illustration, newer heroes get no estimate, and the demo does not show it | [Draft model](../features/draft-model.md) |
 
 ## Product
 

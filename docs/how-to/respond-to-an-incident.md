@@ -94,6 +94,7 @@ The steps on Render, Vercel and Supabase were written from their settings and fr
 
 ## Related
 
+- [Monitoring](../architecture/monitoring.md): the signals, the objectives and the dashboard on one page
 - [observability.md](../observability.md): logs, metrics, the alerts and what each means
 - [Deployment](../architecture/deployment.md): which part runs where
 - [Deploy a new version](deploy.md), [Roll back a release](roll-back.md)

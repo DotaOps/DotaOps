@@ -28,7 +28,7 @@ Back to the [documentation map](../../README.md).
 | [insights.md](../insights.md) | The insight feed: rules and confidence |
 | [analytics-benchmarks.md](../analytics-benchmarks.md) | Benchmarks against a cohort |
 | [analytics-metric-dictionary.md](../analytics-metric-dictionary.md) | Every advanced metric: definition, unit and `null` rule |
-| [analytics-win-probability.md](../analytics-win-probability.md) | The win probability model: method and validation |
+| [analytics-win-probability.md](../analytics-win-probability.md) | The win probability model: full method and validation. Short version: [Win probability model](../features/win-probability-model.md) |
 | [analytics-source-and-scope.md](../analytics-source-and-scope.md) | Which games count in which statistics (in Slovenian) |
 | [backend-analytics-api.md](../backend-analytics-api.md) | The older contract of all analytics endpoints (in Slovenian) |
 
@@ -38,7 +38,7 @@ Back to the [documentation map](../../README.md).
 | --- | --- |
 | [security-and-role-model.md](../security-and-role-model.md) | Roles, permissions, privacy rules, trust boundary (in Slovenian) |
 | [audit-log.md](../audit-log.md) | What the audit log records, who the actor is, what is redacted |
-| [observability.md](../observability.md) | Request ids, logs, health endpoints, metrics, alerts |
+| [observability.md](../observability.md) | Request ids, logs, health endpoints, metrics, alerts. Short version: [Monitoring](../architecture/monitoring.md) |
 | [query-budget.md](../query-budget.md) | The limit of SQL statements for each endpoint |
 | [release-baseline.md](../release-baseline.md) | Branch and release rules (in Slovenian) |
 
