@@ -3,7 +3,7 @@
 Steps for one task each. They assume that you know what the part is; if not, read its
 [feature page](../features/README.md) first.
 
-Back to the [documentation map](../README.md).
+Back to the [documentation map](../../README.md).
 
 ## Learn by doing
 

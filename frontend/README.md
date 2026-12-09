@@ -70,4 +70,4 @@ Run these from `frontend/`. CI runs the first four on Node.js 24.
 | `src/proxy.ts` | Refreshes the Supabase session cookies on each request |
 | `cypress/e2e/` | End-to-end specs |
 
-More documentation: the [documentation index](../docs/README.md).
+More documentation: the [documentation map](../README.md).

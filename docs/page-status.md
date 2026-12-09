@@ -2,7 +2,7 @@
 
 How current the pages are, what is known to be wrong, and what is missing.
 
-Back to the [documentation map](README.md).
+Back to the [documentation map](../README.md).
 
 ## How to read "current"
 
