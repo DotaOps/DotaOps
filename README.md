@@ -48,7 +48,7 @@ What each part of the application does. Start with the [list](docs/features/READ
 
 **Running a tournament**
 
-- [A tournament from start to finish](docs/features/tournament-flow.md): the whole flow in one diagram
+- [A tournament from start to finish](docs/features/tournament-flow.md): the whole flow in two diagrams
 - [Tournaments](docs/features/tournaments.md) →
   [Registration and check-in](docs/features/registration-and-check-in.md) →
   [Groups and brackets](docs/features/groups-and-brackets.md) →

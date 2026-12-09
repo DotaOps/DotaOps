@@ -7,7 +7,7 @@ source is in the repository and GitHub draws it.
 
 ## In short
 
-- 21 diagrams, in the five kinds that a submission must show, plus state diagrams.
+- 22 diagrams, in the five kinds that a submission must show, plus state diagrams.
 - A diagram lives next to the text it belongs to. This page only finds it.
 - Mermaid has no use case, activity or deployment diagram of its own. Those three are flowcharts drawn by the same
   rules; each page says so.
@@ -32,7 +32,8 @@ source is in the repository and GitHub draws it.
 
 | Diagram | Page |
 | --- | --- |
-| A tournament from start to finish, in three lanes | [Tournament flow](../features/tournament-flow.md#the-flow) |
+| A tournament before its first match | [Tournament flow](../features/tournament-flow.md#before-the-first-match) |
+| Every match, from schedule to advancement | [Tournament flow](../features/tournament-flow.md#every-match) |
 | How members join a team | [Teams](../features/teams.md#how-members-join) |
 | How a bracket advances | [Groups and brackets](../features/groups-and-brackets.md#brackets) |
 
