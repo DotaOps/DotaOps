@@ -23,6 +23,7 @@ import {
 } from "@/components/team-management/team-shared";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { EmptyState, PageHeader, initials } from "@/components/ui/ui";
+import { clearCachedMeDashboard } from "@/lib/me-dashboard-data";
 import {
   acceptTeamInvitation,
   acceptTeamJoinRequest,
@@ -124,6 +125,7 @@ export function TeamManagementPage({ initialData }: { initialData?: TeamManageme
   /** After a save in the settings panel: reload this page and the cached ones, then say what changed. */
   async function settingsChanged(message: string) {
     setError(null);
+    clearCachedMeDashboard();
     await refresh();
     router.refresh();
     setNotice(message);
