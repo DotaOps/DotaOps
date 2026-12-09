@@ -34,7 +34,7 @@ import si.um.feri.dotaops.backend.common.error.BadRequestException;
 
 /**
  * The signed-in player's personal snapshot (#163) and recent form with splits (#164). Both read one population, the
- * player's own games, standalone ones included, and follow docs/personal-analytics-snapshot-api.md.
+ * player's own games, standalone ones included, and follow docs/reference/personal-analytics-snapshot-api.md.
  */
 @Service
 public class PersonalAnalyticsService {

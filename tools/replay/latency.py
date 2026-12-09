@@ -44,7 +44,7 @@ ENDPOINTS = [
     ("public heroes", "/api/public/analytics/heroes", {"tournamentId": "{tournament}", "limit": "100"}, PUBLIC),
     ("public tournaments", "/api/public/analytics/tournaments", {"limit": "100"}, PUBLIC),
     ("public tournament summary", "/api/public/analytics/tournaments/{tournament}", {}, PUBLIC),
-    # The public stats tables (docs/public-analytics-api.md): whole dataset, then one tournament.
+    # The public stats tables (docs/reference/public-analytics-api.md): whole dataset, then one tournament.
     ("stats heroes", "/api/public/stats/heroes", {}, PUBLIC),
     ("stats players", "/api/public/stats/players", {}, PUBLIC),
     ("stats teams", "/api/public/stats/teams", {}, PUBLIC),
@@ -52,7 +52,7 @@ ENDPOINTS = [
     ("stats players (tournament)", "/api/public/stats/players", {"tournamentId": "{tournament}"}, PUBLIC),
     ("stats teams (tournament)", "/api/public/stats/teams", {"tournamentId": "{tournament}"}, PUBLIC),
     ("stats filters", "/api/public/stats/filters", {}, PUBLIC),
-    # The public games (docs/public-analytics-api.md sections 11 and 12): newest page, one tournament, one game page.
+    # The public games (docs/reference/public-analytics-api.md sections 11 and 12): newest page, one tournament, one game page.
     ("games list", "/api/public/games", {}, PUBLIC),
     ("games list (tournament)", "/api/public/games", {"tournamentId": "{tournament}", "size": "200"}, PUBLIC),
     ("game page", "/api/public/games/{game}", {}, PUBLIC),

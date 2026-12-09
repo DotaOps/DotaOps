@@ -38,7 +38,7 @@ tests' in-memory database does not run the migrations, and a mocked repository c
 
 | What | Where |
 | --- | --- |
-| Description | [Testing strategy](../evidence/testing-strategy.md), [backend-reliability-tests.md](../backend-reliability-tests.md) |
+| Description | [Testing strategy](../evidence/testing-strategy.md), [backend-reliability-tests.md](../evidence/backend-reliability-tests.md) |
 | Guards | `TestSuiteHygieneTest`, `.github/scripts/check_integration_reports.py`, `MigrationIntegrationTest` |
 | Workflow | `.github/workflows/backend-ci.yml` |
 | How to run them | [backend/README.md](../../backend/README.md) |

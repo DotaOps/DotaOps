@@ -39,4 +39,4 @@ A request only writes a row to `match_imports`. One background worker does every
 | Description | [Match import](../features/match-import.md), [Failures and retries](../features/match-import-failures.md) |
 | Code | `opendota/repository/MatchImportRepository.java` (`claimNext`), `opendota/service/MatchImportProcessor.java` |
 | Tests | `MatchImportRepositoryIntegrationTest`, `WorkerRecoveryIntegrationTest` |
-| The plan that introduced it | [analytics-data-plan.md](../analytics-data-plan.md), decisions 5 and 9 |
+| The plan that introduced it | [analytics-data-plan.md](../plans/analytics-data-plan.md), decisions 5 and 9 |

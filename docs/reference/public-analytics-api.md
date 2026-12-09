@@ -1,7 +1,7 @@
 # Public stats and games API
 
 Contract of the login-free stats and games endpoints of the public analytics plan
-([public-analytics-plan.md](public-analytics-plan.md), phases 2 to 4). The page `/stats`, the game page
+([public-analytics-plan.md](../plans/public-analytics-plan.md), phases 2 to 4). The page `/stats`, the game page
 `/stats/matches/{dotaMatchId}` and the hero, player and team pages read them; `tools/replay/recompute_stats.py`,
 `recompute_games.py` and `recompute_details.py` check them against the raw cache. The older `/api/public/analytics/*` endpoints keep their own shape
 ([backend-analytics-api.md](backend-analytics-api.md)).

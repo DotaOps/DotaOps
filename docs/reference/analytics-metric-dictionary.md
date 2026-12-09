@@ -2,7 +2,7 @@
 
 Typed metrics that the OpenDota importer stores since normalizer version 2 (migration V39). They are the input for
 Tournament, Organizer, Match and Insight analytics (#171–#174) and for the benchmarks (#165). Normalizer version 3
-(migration V42) adds the data of the public game page ([public-analytics-plan.md](public-analytics-plan.md) §6): the
+(migration V42) adds the data of the public game page ([public-analytics-plan.md](../plans/public-analytics-plan.md) §6): the
 patch, per-minute curves, per-player series and builds, kills and teamfights, and the item, ability and patch
 catalogs. Production queries read these columns, never paths inside `raw_response` or `raw_player`.
 

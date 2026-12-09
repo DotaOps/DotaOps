@@ -2,7 +2,7 @@
 
 Issue "46. Uvedi observability, health, metrics in SLO" (#184). This page describes what the backend and frontend
 report, the service level objectives (SLOs) with their sources and action thresholds, and what to do when an alert
-fires. The alert rules and the dashboard are files in [`ops/observability`](../ops/observability); loading them into a
+fires. The alert rules and the dashboard are files in [`ops/observability`](../../ops/observability); loading them into a
 hosted tool is the owner's step (section 9).
 
 | Piece | Where |
@@ -175,7 +175,7 @@ dashboard, then the logs (filter by `correlationId`, `job`, `importId` or `notif
 No series from the backend has arrived for 5 minutes, so the scrape is failing. The alert reads the backend's own
 `process_uptime_seconds` rather than `up`, whose job label depends on the scraper. Check the hosting platform: is the
 service running, did a deploy fail, did the free plan put it to sleep (the keep-alive job in
-[hosted-demo.md](hosted-demo.md) §4.5)? `GET /actuator/health/liveness` tells a broken process apart from one that is
+[hosted-demo.md](../how-to/hosted-demo.md) §4.5)? `GET /actuator/health/liveness` tells a broken process apart from one that is
 only not ready. A wrong or missing `DOTAOPS_METRICS_SCRAPE_TOKEN` also
 looks like this: the scrape gets 401.
 

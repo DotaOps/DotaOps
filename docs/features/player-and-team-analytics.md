@@ -51,8 +51,8 @@ The analytics that a signed-in player reads about their own games and their team
 | --- | --- |
 | Code | `analytics/service/PersonalAnalyticsService.java`, `TeamAnalyticsService.java`, `HeroAnalyticsService.java`, `BenchmarkService.java`, `InsightFeedService.java`, `AnalyticsComparisonService.java` |
 | Insight rules | `analytics/insight/` |
-| Contracts | [personal-analytics-snapshot-api.md](../personal-analytics-snapshot-api.md), [team-analytics-api.md](../team-analytics-api.md), [hero-analytics-v2.md](../hero-analytics-v2.md), [analytics-benchmarks.md](../analytics-benchmarks.md), [insights.md](../insights.md) |
-| Older contract of all analytics endpoints | [backend-analytics-api.md](../backend-analytics-api.md) (in Slovenian) |
+| Contracts | [personal-analytics-snapshot-api.md](../reference/personal-analytics-snapshot-api.md), [team-analytics-api.md](../reference/team-analytics-api.md), [hero-analytics-v2.md](../reference/hero-analytics-v2.md), [analytics-benchmarks.md](../reference/analytics-benchmarks.md), [insights.md](../reference/insights.md) |
+| Older contract of all analytics endpoints | [backend-analytics-api.md](../reference/backend-analytics-api.md) (in Slovenian) |
 | Tests | `PersonalAnalyticsIntegrationTest`, `TeamAnalyticsIntegrationTest`, `BenchmarkIntegrationTest`, `InsightFeedIntegrationTest`, `AnalyticsComparisonIntegrationTest` |
 
 Related: [Public statistics](public-statistics.md),

@@ -150,7 +150,7 @@ Every one of the 18 rows must show `t` in the last column:
 ```
 
 The seed creates 32 profiles (30 players, an organizer and an admin), 6 teams, two public tournaments and 12 games
-with their player statistics. [backend-demo-seed.md](../backend-demo-seed.md) lists all of it (in Slovenian).
+with their player statistics. [backend-demo-seed.md](../how-to/backend-demo-seed.md) lists all of it (in Slovenian).
 
 ## 6. Start the frontend
 
@@ -243,7 +243,7 @@ This tutorial does not set up the following. Each needs more lines in `.env`; `.
 | --- | --- |
 | Image uploads (avatar, team logo, team banner) | `SUPABASE_SERVICE_ROLE_KEY`; `status -o env` prints it as `SERVICE_ROLE_KEY` |
 | Sign-in with Steam | The `STEAM_*` settings |
-| Email and Discord notifications | The settings in [notifications.md](../notifications.md) |
+| Email and Discord notifications | The settings in [notifications.md](../reference/notifications.md) |
 
 The local stack also leaves Flyway's history table readable through the Supabase REST API. That matters on a hosted
 project, not on your machine; [supabase/README.md](../../supabase/README.md) has the command that closes it.

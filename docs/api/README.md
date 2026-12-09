@@ -29,18 +29,18 @@ the reasons behind them.
 
 | Area | Page | Language |
 | --- | --- | --- |
-| Sign-in, roles and what each role may reach | [security-and-role-model.md](../security-and-role-model.md) | Slovenian |
+| Sign-in, roles and what each role may reach | [security-and-role-model.md](../reference/security-and-role-model.md) | Slovenian |
 | Tournaments, groups, brackets, schedules, matches and games; the error and paging contract; the deprecated routes | [tournament-match-api.md](tournament-match-api.md) | English |
-| Allowed match actions per status | [match-lifecycle.md](../match-lifecycle.md) | English |
-| Team profile, roster, invitations, join requests | [backend-my-team-api.md](../backend-my-team-api.md) | Slovenian |
-| Image uploads for avatars, team logos and banners | [backend-storage-upload-api.md](../backend-storage-upload-api.md) | Slovenian |
+| Allowed match actions per status | [match-lifecycle.md](../reference/match-lifecycle.md) | English |
+| Team profile, roster, invitations, join requests | [backend-my-team-api.md](../archive/backend-my-team-api.md) | Slovenian |
+| Image uploads for avatars, team logos and banners | [backend-storage-upload-api.md](../reference/backend-storage-upload-api.md) | Slovenian |
 | Match imports: queue, worker, linking a game to a series | [Match import](../features/match-import.md) | English |
-| Public statistics and game pages | [public-analytics-api.md](../public-analytics-api.md) | English |
-| Signed-in analytics: filters, lookups, comparisons, the admin refresh | [backend-analytics-api.md](../backend-analytics-api.md) | Slovenian |
-| Team analytics | [team-analytics-api.md](../team-analytics-api.md) | English |
-| Personal analytics snapshot | [personal-analytics-snapshot-api.md](../personal-analytics-snapshot-api.md) | English |
-| Notifications: inbox, email, Discord, the admin routes | [notifications.md](../notifications.md) | English |
-| The audit log | [audit-log.md](../audit-log.md) | English |
+| Public statistics and game pages | [public-analytics-api.md](../reference/public-analytics-api.md) | English |
+| Signed-in analytics: filters, lookups, comparisons, the admin refresh | [backend-analytics-api.md](../reference/backend-analytics-api.md) | Slovenian |
+| Team analytics | [team-analytics-api.md](../reference/team-analytics-api.md) | English |
+| Personal analytics snapshot | [personal-analytics-snapshot-api.md](../reference/personal-analytics-snapshot-api.md) | English |
+| Notifications: inbox, email, Discord, the admin routes | [notifications.md](../reference/notifications.md) | English |
+| The audit log | [audit-log.md](../reference/audit-log.md) | English |
 
 Where one of these pages and `openapi.json` disagree about a route or a field, `openapi.json` is right: CI checks it
 against the code on every run.

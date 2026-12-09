@@ -41,7 +41,7 @@ Run these from `backend/`.
 
 - A class named `*IntegrationTest` is skipped unless the shell has `SUPABASE_DB_URL`, so the first command never
   touches a database.
-- [Backend security, concurrency and recovery tests](../docs/backend-reliability-tests.md) says what CI runs and which
+- [Backend security, concurrency and recovery tests](../docs/evidence/backend-reliability-tests.md) says what CI runs and which
   test holds which guarantee.
 - `OpenApiDocumentTest` fails when [`docs/api/openapi.json`](../docs/api/openapi.json) differs from the code. The
   [API index](../docs/api/README.md) has the command that regenerates the file.
@@ -52,7 +52,7 @@ Run these from `backend/`.
   hand in a hosted database.
 - Never edit a migration that was already applied: Flyway compares checksums and refuses to start.
 - Demo data for local use is in `src/main/resources/db/demo/`; see the
-  [demo seed guide](../docs/backend-demo-seed.md) (in Slovenian).
+  [demo seed guide](../docs/how-to/backend-demo-seed.md) (in Slovenian).
 
 ## Where things are
 

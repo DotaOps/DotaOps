@@ -56,7 +56,7 @@ Every error has the same shape.
 
 An organizer's action can say which version of the record it saw (`expectedUpdatedAt` or `expectedStatus`). If the
 record changed in the meantime, the answer is `409 STALE_STATE` and nothing changes.
-See [match-lifecycle.md](../match-lifecycle.md).
+See [match-lifecycle.md](../reference/match-lifecycle.md).
 
 ## Request ids
 

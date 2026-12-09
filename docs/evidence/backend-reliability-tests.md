@@ -1,8 +1,8 @@
 # Backend security, concurrency and recovery tests
 
 Issue "44. Razširi backend security, concurrency in recovery teste" (#183). This page lists what CI runs and which test
-holds each acceptance criterion. The role matrix itself is in [security-and-role-model.md](security-and-role-model.md)
-§20; the audit actor in [audit-log.md](audit-log.md); the outbox in [notifications.md](notifications.md).
+holds each acceptance criterion. The role matrix itself is in [security-and-role-model.md](../reference/security-and-role-model.md)
+§20; the audit actor in [audit-log.md](../reference/audit-log.md); the outbox in [notifications.md](../reference/notifications.md).
 
 ## What CI runs
 

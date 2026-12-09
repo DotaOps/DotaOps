@@ -48,4 +48,4 @@ Every variable has a default. Set one only to change the behavior.
 Tests and the replay loader turn the worker off and run the processor themselves.
 
 Related: [Failures and retries](match-import-failures.md), [Stored game data](match-import-data.md),
-[hosted-demo.md](../hosted-demo.md) for the settings of the hosted demo.
+[hosted-demo.md](../how-to/hosted-demo.md) for the settings of the hosted demo.

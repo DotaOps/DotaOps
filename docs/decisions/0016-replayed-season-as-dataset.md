@@ -36,8 +36,8 @@ splits by tournament or benchmarks between players.
 
 | What | Where |
 | --- | --- |
-| The decision | [analytics-data-plan.md](../analytics-data-plan.md), decisions 1 to 7 |
+| The decision | [analytics-data-plan.md](../plans/analytics-data-plan.md), decisions 1 to 7 |
 | How to load it | [tools/replay/README.md](../../tools/replay/README.md) |
-| What the validation found | [analytics-validation-results.md](../analytics-validation-results.md) |
+| What the validation found | [analytics-validation-results.md](../evidence/analytics-validation-results.md) |
 | Code | `replay/ReplayLoader.java`, `opendota/service/CachedMatchPayloadSource.java` |
 | Tests | `ReplayLoaderIntegrationTest`, `CachedMatchPayloadSourceTest` |

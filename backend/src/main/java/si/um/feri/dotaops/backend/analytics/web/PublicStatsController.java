@@ -33,7 +33,7 @@ import si.um.feri.dotaops.backend.common.api.ApiResponse;
 
 /**
  * The login-free stats tables and the hero, player and team pages of the public analytics plan, phases 2 and 4
- * ({@code docs/public-analytics-api.md}). Only games of public tournaments are counted; responses may be cached by
+ * ({@code docs/reference/public-analytics-api.md}). Only games of public tournaments are counted; responses may be cached by
  * browsers and proxies for a minute.
  */
 @Validated

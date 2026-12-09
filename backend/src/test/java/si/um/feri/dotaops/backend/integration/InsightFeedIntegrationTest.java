@@ -25,7 +25,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * The insight feeds (docs/insights.md, 35. Implementiraj confidence-aware Insight Feed) on a real database: the personal
+ * The insight feeds (docs/reference/insights.md, 35. Implementiraj confidence-aware Insight Feed) on a real database: the personal
  * feed counts the player's standalone games, the team feed has the Team Analytics access rules and never sees a
  * standalone game, and the public feeds answer without a login and hide a tournament that is not public. Each test
  * runs in a rolled-back transaction that the requests join.

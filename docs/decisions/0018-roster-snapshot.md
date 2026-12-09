@@ -38,4 +38,4 @@ profile, the membership row, the role, and whether the player is a starter.
 | Code | `tournament/service/TournamentRegistrationService.java`, `tournament/repository/TournamentRegistrationRepository.java` |
 | Readers | `analytics/repository/PublicDetailRepository.java`, `opendota/repository/LinkedGameRepository.java` |
 | Tests | `TournamentRegistrationServiceTest`, `PublicPagesIntegrationTest`, `ReplayLoaderIntegrationTest` |
-| The plan that relies on it | [analytics-data-plan.md](../analytics-data-plan.md), decision 11 |
+| The plan that relies on it | [analytics-data-plan.md](../plans/analytics-data-plan.md), decision 11 |

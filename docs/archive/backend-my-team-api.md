@@ -1,5 +1,8 @@
 # My Team backend API
 
+> **Archived on 9 December 2026.** This page was last revised in June 2026 and is not kept up to date. The routes are in
+> [the OpenAPI document](../api/README.md); the feature is described on [Teams](../features/teams.md).
+
 Ta dokument opisuje backend pogodbo za My Team UI. Team captain oziroma owner je
 team-level koncept prek `teams.captain_profile_id`; uporabnik pri tem ostane
 globalni `PLAYER`.

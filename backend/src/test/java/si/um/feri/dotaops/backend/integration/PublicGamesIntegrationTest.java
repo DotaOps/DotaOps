@@ -32,7 +32,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * The public games list and game page ({@code docs/public-analytics-api.md} sections 10-14) on a real database,
+ * The public games list and game page ({@code docs/reference/public-analytics-api.md} sections 10-14) on a real database,
  * without a login. A public, finished tournament P holds one series of team A against team B (A won the series):
  * <ul>
  *   <li>G1, ten hours ago: A on Radiant won; parsed with the V42 data (timelines, kills, teamfights, lanes, items);</li>

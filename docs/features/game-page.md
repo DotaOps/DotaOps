@@ -48,8 +48,8 @@ labels them "not parsed".
 | --- | --- |
 | Code | `analytics/service/PublicGamesService.java`, `WinProbabilityModel.java` |
 | Frontend | `frontend/src/components/stats/game/`, `frontend/src/lib/public-game-*.ts` |
-| Exact contract | [public-analytics-api.md](../public-analytics-api.md) §10 to §14 and §20 |
-| The model, its method and validation | [analytics-win-probability.md](../analytics-win-probability.md) |
+| Exact contract | [public-analytics-api.md](../reference/public-analytics-api.md) §10 to §14 and §20 |
+| The model, its method and validation | [analytics-win-probability.md](../reference/analytics-win-probability.md) |
 | Tests | `PublicGamesIntegrationTest`, `WinProbabilityModelTest`, `PublicGameLaningTest`, Cypress `public-stats-game.cy.ts` |
 
 Related: [Public statistics](public-statistics.md), [Stored game data](match-import-data.md),

@@ -13,7 +13,7 @@ rejection (to the team captain) and a scheduled match (to both captains), inside
 
 The player half of the issue: the signed-in user's in-app notifications, an unread count in the header and read
 markers that the backend keeps. The admin half (outbox diagnostics and requeue) is not built yet; see
-[open-issues-plan.md](open-issues-plan.md).
+[open-issues-plan.md](../plans/open-issues-plan.md).
 
 The inbox lists the rows with `channel = 'in_app'`. Email and Discord rows of the same event are never listed here.
 

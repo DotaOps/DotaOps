@@ -4,7 +4,7 @@ import java.math.BigDecimal;
 import java.util.UUID;
 
 /**
- * A row of the public heroes table ({@code docs/public-analytics-api.md}, section 4). Rates are percentages; rates and
+ * A row of the public heroes table ({@code docs/reference/public-analytics-api.md}, section 4). Rates are percentages; rates and
  * averages are rounded to two decimals, and null when nothing was measured. {@code bans}, {@code banRate} and
  * {@code contestRate} are null when the table is filtered by position.
  */

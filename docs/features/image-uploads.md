@@ -67,7 +67,7 @@ are refused. The key never reaches the frontend.
 | Code | `storage/service/StorageUploadService.java`, `ImageKind.java`, `ImageFormat.java`, `StorageCleanupService.java` |
 | Endpoints | `/api/me/avatar/upload-url`, `/api/me/avatar/confirm`, `/api/teams/{id}/logo/...`, `/api/teams/{id}/banner/...` |
 | Frontend | `frontend/src/lib/signed-upload.ts`, `signed-upload-client.ts` |
-| Full contract | [backend-storage-upload-api.md](../backend-storage-upload-api.md) (in Slovenian) |
+| Full contract | [backend-storage-upload-api.md](../reference/backend-storage-upload-api.md) (in Slovenian) |
 | Tests | `StorageUploadServiceTest`, `StorageCleanupIntegrationTest` |
 
 Related decision: [Images upload directly to storage](../decisions/0014-direct-image-uploads.md).

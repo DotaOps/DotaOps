@@ -74,7 +74,7 @@ with the reason against each, and the **consequences**, including the costs.
 - A record is not edited when the system changes. A new decision gets a new record that says which one it
   replaces.
 - Two older documents hold the numbered decisions of the analytics work in full:
-  [analytics-data-plan.md](../analytics-data-plan.md) and [public-analytics-plan.md](../public-analytics-plan.md).
+  [analytics-data-plan.md](../plans/analytics-data-plan.md) and [public-analytics-plan.md](../plans/public-analytics-plan.md).
 
 ## Adding a record
 

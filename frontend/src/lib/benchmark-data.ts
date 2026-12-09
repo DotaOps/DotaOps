@@ -9,7 +9,7 @@ import { teamAnalyticsQuery, type TeamAnalyticsFilters } from "@/lib/team-analyt
 
 /**
  * Benchmarks (#165): `GET /api/me/analytics/benchmarks` and `GET /api/teams/{teamId}/benchmarks`.
- * Method and contract: docs/analytics-benchmarks.md. Percentiles are whole numbers where higher is always better
+ * Method and contract: docs/reference/analytics-benchmarks.md. Percentiles are whole numbers where higher is always better
  * (deaths already inverted); below a minimum they are `null`, never `0`.
  */
 

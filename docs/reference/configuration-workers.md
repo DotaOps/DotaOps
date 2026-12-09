@@ -82,7 +82,7 @@ What each setting changes is explained in [Import settings](../features/match-im
 | `DISCORD_CONNECT_TIMEOUT`, `DISCORD_READ_TIMEOUT` | `2s`, `5s` | Timeouts of one call |
 
 A channel is off unless its switch is `true` and its settings are complete. Details are in
-[notifications.md](../notifications.md).
+[notifications.md](notifications.md).
 
 ## Season loader
 

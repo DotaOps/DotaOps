@@ -98,14 +98,14 @@ The number of migrations is that of 9 December 2026.
 
 ## The hosted demo
 
-- **Season data** needs no backup. The load in [hosted-demo.md](../hosted-demo.md), section 4, builds it again
+- **Season data** needs no backup. The load in [hosted-demo.md](hosted-demo.md), section 4, builds it again
   from the replay cache in 5 to 10 minutes.
 - **Everything else** (accounts, teams and tournaments that people created) exists only in the database. Back it up
   with the same two commands, with `--db-url "<connection string>"` in place of `--local`. The CLI wants the
   password percent-encoded.
 - Set the connection string in the shell for one session. Never write it into a file of the repository.
 - After a restore into a new project, create the keep-alive job again
-  ([hosted-demo.md](../hosted-demo.md), section 4.5) and copy the image files separately.
+  ([hosted-demo.md](hosted-demo.md), section 4.5) and copy the image files separately.
 
 ## How this page was checked
 

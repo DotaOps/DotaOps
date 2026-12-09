@@ -65,5 +65,5 @@ The advancement log accepts only `winner` and `loser` as its source, by a check.
 | What | Where |
 | --- | --- |
 | The Java side | The `domain` package of each area, such as `tournament/domain/TournamentStatus.java` |
-| Which match action each status allows | [match-lifecycle.md](../match-lifecycle.md) |
+| Which match action each status allows | [match-lifecycle.md](match-lifecycle.md) |
 | The words in plain language | [Glossary](glossary.md) |

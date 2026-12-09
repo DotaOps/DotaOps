@@ -1,7 +1,7 @@
 /**
  * The one image upload flow (41. Konsolidiraj in utrdi storage upload pipeline): ask the backend for a signed URL,
  * send the file straight to Supabase Storage, then let the backend check the stored object and save it. Nothing is
- * referenced until the confirm succeeds. See docs/backend-storage-upload-api.md.
+ * referenced until the confirm succeeds. See docs/reference/backend-storage-upload-api.md.
  */
 
 /** What `POST <endpoint>/upload-url` returns. */

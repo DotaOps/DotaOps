@@ -4,7 +4,7 @@ import java.math.BigDecimal;
 import java.util.UUID;
 
 /**
- * A row of the public teams table ({@code docs/public-analytics-api.md}, section 6). Only complete games (all ten
+ * A row of the public teams table ({@code docs/reference/public-analytics-api.md}, section 6). Only complete games (all ten
  * player rows) count; the per-game averages are means over games of the sum over the team's five rows.
  */
 public record PublicTeamStats(

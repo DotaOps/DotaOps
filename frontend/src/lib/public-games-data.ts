@@ -2,7 +2,7 @@ import { getPagedApi } from "@/lib/api";
 import { mapPublicGamesPage, type PublicGameListItem, type PublicGamesPage } from "@/lib/public-games-model";
 import { MAX_STATS_PAGE_SIZE } from "@/lib/public-stats-url-state";
 
-/** Requests of the public games list (`GET /api/public/games`, docs/public-analytics-api.md §11). */
+/** Requests of the public games list (`GET /api/public/games`, docs/reference/public-analytics-api.md §11). */
 
 /** One page of games; `path` is the endpoint with its query, relative to the API base URL. */
 export async function getPublicGamesPage(path: string, size: number, signal?: AbortSignal): Promise<PublicGamesPage> {

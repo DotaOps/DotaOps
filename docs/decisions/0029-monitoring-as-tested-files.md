@@ -39,7 +39,7 @@ failed request.
 
 | What | Where |
 | --- | --- |
-| Description | [Monitoring](../architecture/monitoring.md), [observability.md](../observability.md) |
+| Description | [Monitoring](../architecture/monitoring.md), [observability.md](../reference/observability.md) |
 | Files | `ops/observability/prometheus/dotaops-rules.yml`, `dotaops-rules.test.yml`, `ops/observability/grafana/dotaops-backend.json` |
 | Tests | `ObservabilityIntegrationTest`, `ObservabilityEndpointsTest`; `promtool` in the backend CI workflow |
 | The issue | "46. Uvedi observability, health, metrics in SLO" |

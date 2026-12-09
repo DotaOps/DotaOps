@@ -16,7 +16,7 @@ import org.springframework.test.context.ActiveProfiles;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * #149: the database half of the security matrix in {@code docs/security-and-role-model.md} §20, run as the real
+ * #149: the database half of the security matrix in {@code docs/reference/security-and-role-model.md} §20, run as the real
  * Supabase roles. The inventory of grants is in {@link DatabasePolicyIntegrationTest}; this class tries the refused
  * statements themselves.
  */

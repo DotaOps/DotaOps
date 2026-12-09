@@ -13,7 +13,7 @@ Back to the [documentation map](../README.md).
 - For any other page, the date of its last commit says when it was last correct:
 
   ```powershell
-  git log -1 --format=%cs -- docs/observability.md
+  git log -1 --format=%cs -- docs/reference/observability.md
   ```
 
 - If a page and the code disagree, the code is right.
@@ -23,10 +23,9 @@ Back to the [documentation map](../README.md).
 
 | Page | Problem |
 | --- | --- |
-| [demo-script.md](demo-script.md), section 2 | Written before analytics was closed to organizers. The section is marked |
-| [hosted-demo.md](hosted-demo.md), section 1 | The sizes were measured with 42 migrations. The schema has grown since |
-| [backend-my-team-api.md](backend-my-team-api.md), [sonarqube.md](sonarqube.md) | Not revised since June 2026 |
-| [release-baseline.md](release-baseline.md), sections 2 to 4 and 7 | A snapshot of 17 August 2026, not current rules |
+| [demo-script.md](how-to/demo-script.md), section 2 | Written before analytics was closed to organizers. The section is marked |
+| [hosted-demo.md](how-to/hosted-demo.md), section 1 | The sizes were measured with 42 migrations. The schema has grown since |
+| [sonarqube.md](how-to/sonarqube.md) | Not revised since June 2026 |
 | [Roll back a release](how-to/roll-back.md), [Rotate a secret](how-to/rotate-a-secret.md) | Drafts: no step was run |
 | [Requirements and their proof](evidence/requirements.md) | Draft: the rows are not yet compared with the thesis proposal |
 | [Respond to an incident](how-to/respond-to-an-incident.md) | Only the health checks were tested; the steps on the hosts were not |
@@ -37,14 +36,12 @@ Back to the [documentation map](../README.md).
 
 They are translated when they are next revised.
 
-- [security-and-role-model.md](security-and-role-model.md)
-- [analytics-source-and-scope.md](analytics-source-and-scope.md)
-- [backend-analytics-api.md](backend-analytics-api.md)
-- [backend-my-team-api.md](backend-my-team-api.md)
-- [backend-storage-upload-api.md](backend-storage-upload-api.md)
-- [backend-demo-seed.md](backend-demo-seed.md)
-- [release-baseline.md](release-baseline.md)
-- [FINAL_PROJECT_AUDIT_2026-12-07_65dd464.md](FINAL_PROJECT_AUDIT_2026-12-07_65dd464.md) (dated evidence; it stays
+- [security-and-role-model.md](reference/security-and-role-model.md)
+- [analytics-source-and-scope.md](reference/analytics-source-and-scope.md)
+- [backend-analytics-api.md](reference/backend-analytics-api.md)
+- [backend-storage-upload-api.md](reference/backend-storage-upload-api.md)
+- [backend-demo-seed.md](how-to/backend-demo-seed.md)
+- [FINAL_PROJECT_AUDIT_2026-12-07_65dd464.md](evidence/FINAL_PROJECT_AUDIT_2026-12-07_65dd464.md) (dated evidence; it stays
   as it is)
 
 Each has a short English page in front of it: see [Features](features/README.md) and

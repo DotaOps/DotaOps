@@ -40,5 +40,5 @@ All three are on free plans. A `pg_cron` job in the database calls the backend's
 
 | What | Where |
 | --- | --- |
-| Sizes, limits and the keep-alive job | [hosted-demo.md](../hosted-demo.md) |
+| Sizes, limits and the keep-alive job | [hosted-demo.md](../how-to/hosted-demo.md) |
 | Description | [Deployment](../architecture/deployment.md) |

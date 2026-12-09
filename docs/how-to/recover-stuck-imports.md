@@ -123,4 +123,4 @@ The Retry button in the interface and the provider errors (`RATE_LIMITED` and th
 
 - [Failures and retries](../features/match-import-failures.md): what each error code means
 - [Import settings](../features/match-import-settings.md): attempts, delays and the claim time
-- [observability.md](../observability.md), section 7: the alerts that lead here
+- [observability.md](../reference/observability.md), section 7: the alerts that lead here

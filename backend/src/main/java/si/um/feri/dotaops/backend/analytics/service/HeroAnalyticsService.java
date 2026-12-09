@@ -50,7 +50,7 @@ import si.um.feri.dotaops.backend.auth.domain.ProfileRole;
 import si.um.feri.dotaops.backend.auth.service.CurrentUserProvider;
 
 /**
- * Hero Analytics V2 (27. Nadgradi Hero Analytics na različico V2, {@code docs/hero-analytics-v2.md}). Reads the
+ * Hero Analytics V2 (27. Nadgradi Hero Analytics na različico V2, {@code docs/reference/hero-analytics-v2.md}). Reads the
  * player's own games once, the population of the personal snapshot (standalone imports included, missing values kept
  * null), and computes the hero table, the baseline, the selected hero's detail, its recent form and the mastery
  * verdict from them.

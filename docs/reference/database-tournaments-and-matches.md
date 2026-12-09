@@ -77,7 +77,7 @@ erDiagram
 | What | Where |
 | --- | --- |
 | Repositories | `tournament/repository/` in the backend; it holds the matches too |
-| Which action each match status allows | [match-lifecycle.md](../match-lifecycle.md) |
+| Which action each match status allows | [match-lifecycle.md](match-lifecycle.md) |
 | Features | [Tournaments](../features/tournaments.md), [Registration and check-in](../features/registration-and-check-in.md), [Groups and brackets](../features/groups-and-brackets.md), [Matches and results](../features/matches-and-results.md) |
 
 Why it is built this way: [roster snapshot](../decisions/0018-roster-snapshot.md),

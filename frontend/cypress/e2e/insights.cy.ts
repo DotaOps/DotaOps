@@ -2,7 +2,7 @@
 
 /**
  * Insight feed (35. Implementiraj confidence-aware Insight Feed): the Insights tab of /analitika and the panel above
- * Team Analytics. The feeds are stubbed to the contract in docs/insights.md. Needs the seeded demo player.
+ * Team Analytics. The feeds are stubbed to the contract in docs/reference/insights.md. Needs the seeded demo player.
  */
 
 const demoPassword = String(Cypress.env("DEMO_PASSWORD"));

@@ -58,4 +58,4 @@ backend starts. An applied migration is never edited.
 
 Related: [Database reference](../reference/database.md) for every table, its rules and a diagram for each area,
 [Flyway and plain SQL](../decisions/0005-flyway-and-plain-sql.md),
-[analytics-metric-dictionary.md](../analytics-metric-dictionary.md) for the meaning of every statistics column.
+[analytics-metric-dictionary.md](../reference/analytics-metric-dictionary.md) for the meaning of every statistics column.

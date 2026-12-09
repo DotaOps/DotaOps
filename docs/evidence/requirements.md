@@ -91,6 +91,6 @@ Feature pages: [Notifications](../features/notifications.md), [Admin tools](../f
 | What | Where |
 | --- | --- |
 | What each kind of test proves | [Testing strategy](testing-strategy.md) |
-| The rule that each reliability test holds | [backend-reliability-tests.md](../backend-reliability-tests.md) |
+| The rule that each reliability test holds | [backend-reliability-tests.md](backend-reliability-tests.md) |
 | What is not built or limited | [Known limits](limits.md) |
 | The two walked flows, step by step | [Run a tournament](../tutorials/run-a-tournament.md), [Import a match](../tutorials/import-a-match.md) |

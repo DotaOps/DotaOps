@@ -10,6 +10,8 @@ For the documentation of the system as it is now, start at the [documentation in
 | --- | --- | --- | --- |
 | [project-current-state-overview.md](project-current-state-overview.md) | Slovenian | 3 June 2026 | A snapshot of the whole project: stack, architecture, database, flows, tests and risks |
 | [backend-guide.md](backend-guide.md) | Slovenian | until 9 December 2026 | The index of the backend documents |
+| [backend-my-team-api.md](backend-my-team-api.md) | Slovenian | June 2026 | The team routes of the signed-in player. Not revised since; the routes are in [the OpenAPI document](../api/README.md) and on [Teams](../features/teams.md) |
+| [release-baseline.md](release-baseline.md) | Slovenian | 17 August 2026 | The release baseline and branch strategy as checked on that day. Today's steps are in [Deploy a new version](../how-to/deploy.md) |
 | [reports/DotaOps-project-review-2026-12-04.md](reports/DotaOps-project-review-2026-12-04.md) | English | 4 December 2026 | A review of commit `219ed4b` |
 | [reports/DotaOps-session-handoff-2026-12-06.md](reports/DotaOps-session-handoff-2026-12-06.md) | English | 4–6 December 2026 | Working notes on the analytics data work |
 | [reports/Iteracija_1_DotaOps_pregled.md](reports/Iteracija_1_DotaOps_pregled.md) | Slovenian | 13 May 2026 | The report of the first course iteration |

@@ -15,7 +15,7 @@ import si.um.feri.dotaops.backend.common.error.BadRequestException;
 import si.um.feri.dotaops.backend.common.error.ResourceNotFoundException;
 
 /**
- * The public games list and game page ({@code docs/public-analytics-api.md} sections 10-14). A game that is missing
+ * The public games list and game page ({@code docs/reference/public-analytics-api.md} sections 10-14). A game that is missing
  * and a game that is not public both answer "not found", so a private game's existence is not revealed.
  */
 @Service

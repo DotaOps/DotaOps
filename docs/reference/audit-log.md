@@ -56,7 +56,7 @@ No role may update, delete or truncate `audit_log`:
 - `service_role` lost UPDATE, DELETE and TRUNCATE (V53);
 - a trigger refuses the change even for the table owner.
 
-A deliberate cleanup, such as the hosted-demo trim in [hosted-demo.md](hosted-demo.md) §2.4, runs in one transaction that first calls `select set_config('dotaops.audit_maintenance', 'on', true);`.
+A deliberate cleanup, such as the hosted-demo trim in [hosted-demo.md](../how-to/hosted-demo.md) §2.4, runs in one transaction that first calls `select set_config('dotaops.audit_maintenance', 'on', true);`.
 
 Only admins read the log (`GET /api/admin/audit-logs`, and the `audit_log` RLS policy).
 

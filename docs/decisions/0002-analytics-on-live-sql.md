@@ -34,6 +34,6 @@ A test holds the line: each endpoint has a budget of SQL statements, and the num
 
 | What | Where |
 | --- | --- |
-| Measurements and the budget rule | [query-budget.md](../query-budget.md) |
+| Measurements and the budget rule | [query-budget.md](../reference/query-budget.md) |
 | Test | `QueryBudgetIntegrationTest`, `backend/src/test/resources/query-budget.json` |
 | Code | `analytics/repository/` |

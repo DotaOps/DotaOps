@@ -1,5 +1,5 @@
 /*
- * Paths, links and texts of the insight feeds (docs/insights.md). Pure and without `@/` imports, so it is unit-tested
+ * Paths, links and texts of the insight feeds (docs/reference/insights.md). Pure and without `@/` imports, so it is unit-tested
  * directly.
  */
 import { tournamentAnalyticsQuery, type TournamentAnalyticsFilters } from "./public-tournament-analytics-model.ts";

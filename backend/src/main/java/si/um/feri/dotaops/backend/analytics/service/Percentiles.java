@@ -6,7 +6,7 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Objects;
 
-/** The benchmark arithmetic of #165 (docs/analytics-benchmarks.md): mid-rank percentiles and medians. */
+/** The benchmark arithmetic of #165 (docs/reference/analytics-benchmarks.md): mid-rank percentiles and medians. */
 final class Percentiles {
 
     private Percentiles() {

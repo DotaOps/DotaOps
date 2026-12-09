@@ -85,6 +85,6 @@ A signed-in user without a profile has the role `visitor` and can only create th
 | Object checks | The service of each area, such as `TeamService` and `TournamentRegistrationService` |
 | Tests of the whole matrix | `SecurityMatrixApiIntegrationTest`, `SecurityMatrixDatabaseIntegrationTest`, `RoleCapabilityPolicyIntegrationTest` |
 | What the frontend shows to whom | [Frontend routes](frontend-routes.md) |
-| The older, longer matrix, field by field | [security-and-role-model.md](../security-and-role-model.md), section 9 (in Slovenian) |
+| The older, longer matrix, field by field | [security-and-role-model.md](security-and-role-model.md), section 9 (in Slovenian) |
 
 Why it is built this way: [roles and capabilities](../decisions/0001-roles-and-capabilities.md).

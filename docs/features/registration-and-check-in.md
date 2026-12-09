@@ -63,7 +63,7 @@ Checking in is not a status: it sets `checked_in_at` on an approved registration
 | A registration is approved or rejected | The team's captain |
 
 A review can carry `expectedStatus`. If someone else decided in the meantime, the answer is `409 STALE_STATE`.
-See [match-lifecycle.md](../match-lifecycle.md).
+See [match-lifecycle.md](../reference/match-lifecycle.md).
 
 ## Data
 

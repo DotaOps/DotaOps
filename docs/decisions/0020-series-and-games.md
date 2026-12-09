@@ -38,4 +38,4 @@ schema had one Dota match id on the series, which fits a best of 1 and nothing e
 | Code | `opendota/service/LinkedMatchImportService.java`, `tournament/service/MatchManagementService.java` |
 | Pages | `frontend/src/app/stats/matches/[dotaMatchId]/`, `frontend/src/app/stats/series/[matchId]/` |
 | Tests | `LinkedMatchImportIntegrationTest`, `MatchManagementIntegrationTest` |
-| The plans | The issue "18. Poveži OpenDota import s planirano DotaOps tekmo"; [public-analytics-plan.md](../public-analytics-plan.md), decision 2 |
+| The plans | The issue "18. Poveži OpenDota import s planirano DotaOps tekmo"; [public-analytics-plan.md](../plans/public-analytics-plan.md), decision 2 |

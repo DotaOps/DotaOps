@@ -64,7 +64,7 @@ Row level security is on for every table. On top of it, the two browser roles (`
 | Migrations | `backend/src/main/resources/db/migration/` |
 | Grants and policies of the browser roles | `V35`, `V36`, `V40`, `V41`, `V50`, `V51`, `V57` |
 | Tests of grants and policies | `SecurityMatrixDatabaseIntegrationTest`, `DatabasePolicyIntegrationTest` |
-| The meaning of every statistics column | [analytics-metric-dictionary.md](../analytics-metric-dictionary.md) |
+| The meaning of every statistics column | [analytics-metric-dictionary.md](analytics-metric-dictionary.md) |
 | How to change the schema | [Data model](../architecture/data-model.md), section "Changing the schema" |
 
 Why it is built this way: [Flyway and plain SQL](../decisions/0005-flyway-and-plain-sql.md),

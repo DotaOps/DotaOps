@@ -36,6 +36,6 @@ The writer refuses to run outside a transaction, so this cannot be skipped by ac
 
 | What | Where |
 | --- | --- |
-| Description | [Notifications](../features/notifications.md), [notifications.md](../notifications.md) |
+| Description | [Notifications](../features/notifications.md), [notifications.md](../reference/notifications.md) |
 | Code | `notification/service/NotificationOutboxWriter.java`, `NotificationOutboxProcessor.java` |
 | Tests | `NotificationOutboxIntegrationTest`, `NotificationDeliveryIntegrationTest` |

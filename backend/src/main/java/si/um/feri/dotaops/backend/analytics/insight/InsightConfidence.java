@@ -1,7 +1,7 @@
 package si.um.feri.dotaops.backend.analytics.insight;
 
 /**
- * The confidence method {@value #METHOD} (docs/insights.md and docs/analytics-metric-dictionary.md, "Insight
+ * The confidence method {@value #METHOD} (docs/reference/insights.md and docs/reference/analytics-metric-dictionary.md, "Insight
  * confidence"). A comparison becomes an insight only when its sample reaches the rule's minimum, at least
  * {@value #MINIMUM_COVERAGE} of its games have the metric, its |z| reaches the Bonferroni bound for the rule's
  * comparisons and the product of the three factors reaches {@value #MEDIUM}.

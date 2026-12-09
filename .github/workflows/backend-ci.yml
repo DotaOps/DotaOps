@@ -19,7 +19,7 @@ jobs:
       - uses: actions/checkout@v4
 
       # The alert rules (#184): promtool checks their syntax and runs their unit tests, which simulate a stuck job,
-      # pool saturation, an error spike and the other failures and expect each alert to fire (docs/observability.md §8).
+      # pool saturation, an error spike and the other failures and expect each alert to fire (docs/reference/observability.md §8).
       - name: Test the Prometheus alert rules
         working-directory: ops/observability/prometheus
         run: |

@@ -4,7 +4,7 @@ import java.time.OffsetDateTime;
 import java.util.UUID;
 
 /**
- * A validated request for the public games list ({@code docs/public-analytics-api.md} section 11). Every filter is
+ * A validated request for the public games list ({@code docs/reference/public-analytics-api.md} section 11). Every filter is
  * optional; the order is fixed (newest first).
  */
 public record PublicGameQuery(

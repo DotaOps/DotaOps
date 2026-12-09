@@ -62,7 +62,7 @@ The first request after a sleep of the free plan can take minutes. Wait once bef
 | Pages load, but sign-in fails | The Supabase project's auth settings, and the token settings in [Configuration](../reference/configuration-backend.md) |
 | Imports stay queued or fail | [Recover stuck or failed imports](recover-stuck-imports.md) |
 | Notifications are not sent | [Recover notifications](recover-notifications.md) |
-| The site answers slowly | [observability.md](../observability.md), "API slow" and "DB pool" |
+| The site answers slowly | [observability.md](../reference/observability.md), "API slow" and "DB pool" |
 | The frontend shows an error page, the API is fine | The last deployment on Vercel; [roll back](roll-back.md) |
 | Data is missing or wrong | Stop and do not write. [Back up](back-up-and-restore.md) first, then investigate |
 
@@ -90,11 +90,11 @@ On a local stack, the database container was stopped while the backend ran:
 - After the database started again, readiness answered `200` within seconds. The backend was not restarted.
 
 The steps on Render, Vercel and Supabase were written from their settings and from
-[observability.md](../observability.md). No incident was simulated on the hosted demo.
+[observability.md](../reference/observability.md). No incident was simulated on the hosted demo.
 
 ## Related
 
 - [Monitoring](../architecture/monitoring.md): the signals, the objectives and the dashboard on one page
-- [observability.md](../observability.md): logs, metrics, the alerts and what each means
+- [observability.md](../reference/observability.md): logs, metrics, the alerts and what each means
 - [Deployment](../architecture/deployment.md): which part runs where
 - [Deploy a new version](deploy.md), [Roll back a release](roll-back.md)

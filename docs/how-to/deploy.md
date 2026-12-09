@@ -31,7 +31,7 @@ A push to `development` does not change the demo. Vercel may build a preview of 
 4. **Wait.** Render starts a few minutes after the merge, when the checks on `main` have passed.
 5. **Check the result** with the table below.
 6. **Record the deployment:** environment, component, commit, time and status.
-   [release-baseline.md](../release-baseline.md), section 6, lists the fields (in Slovenian).
+   [release-baseline.md](../archive/release-baseline.md), section 6, lists the fields (in Slovenian).
 
 ## Check the result
 
@@ -66,7 +66,7 @@ Secrets are covered in [Rotate a secret](rotate-a-secret.md).
 
 ## Not covered
 
-- Creating the hosting projects from nothing. [hosted-demo.md](../hosted-demo.md) has the database part.
+- Creating the hosting projects from nothing. [hosted-demo.md](hosted-demo.md) has the database part.
 - Deploying with `docker-compose.yml`. The file exists, and that path was not tested.
 
 Related: [Deployment](../architecture/deployment.md), [Hosting decision](../decisions/0011-hosting.md),

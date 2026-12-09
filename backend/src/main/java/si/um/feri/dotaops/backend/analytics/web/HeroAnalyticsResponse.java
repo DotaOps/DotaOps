@@ -9,7 +9,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 
 /**
  * {@code GET /api/me/analytics/heroes/v2}: Hero Analytics V2 (27. Nadgradi Hero Analytics na različico V2,
- * {@code docs/hero-analytics-v2.md}). One response for the hero table, the selected hero's detail, its recent form,
+ * {@code docs/reference/hero-analytics-v2.md}). One response for the hero table, the selected hero's detail, its recent form,
  * the comparison with the player's own baseline and the mastery verdict. Every metric carries its sample: the games
  * with a value, their share of the sample, their time window and whether they are enough. A value without data is
  * null, never zero.

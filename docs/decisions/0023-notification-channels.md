@@ -36,7 +36,7 @@ to be added: Discord and email. The hosted backend runs on Render's free plan.
 
 | What | Where |
 | --- | --- |
-| Description | [Notifications](../features/notifications.md), [notifications.md](../notifications.md) |
+| Description | [Notifications](../features/notifications.md), [notifications.md](../reference/notifications.md) |
 | Code | `EmailNotificationDeliveryProvider`, `DiscordNotificationDeliveryProvider` in `notification/service/` |
 | Tests | `NotificationDeliveryIntegrationTest` |
-| Where it was decided | [open-issues-plan.md](../open-issues-plan.md), the section on the issue "37. Implementiraj email in Discord notification providerja" |
+| Where it was decided | [open-issues-plan.md](../plans/open-issues-plan.md), the section on the issue "37. Implementiraj email in Discord notification providerja" |

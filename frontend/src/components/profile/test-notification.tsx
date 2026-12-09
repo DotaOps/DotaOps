@@ -6,7 +6,7 @@ import { sendTestNotification } from "@/lib/notification-data";
 import { testNotificationSummary } from "@/lib/notification-model";
 
 /**
- * Admin only (docs/notifications.md): queues a test notification for the signed-in admin on every channel that
+ * Admin only (docs/reference/notifications.md): queues a test notification for the signed-in admin on every channel that
  * reaches them, to check email and Discord delivery after the settings change. The backend refuses anyone else.
  */
 export function TestNotification({
