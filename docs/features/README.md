@@ -5,6 +5,17 @@ What DotaOps does, one page per part of the application.
 Every page has the same shape: what the part is for, who can do what, how it works, its rules, its tables, and
 where the code and tests are.
 
+## Who uses it
+
+| Who | What they do | Start with |
+| --- | --- | --- |
+| Visitor | Browses public tournaments and statistics, opens game pages, tries the draft simulation | [Public statistics](public-statistics.md) |
+| Player | Signs in with email or Steam, keeps a profile, reads personal statistics, imports recent games | [Accounts and profiles](accounts-and-profiles.md) |
+| Captain | Manages a team's roster, invitations and join requests, and registers the team for a tournament | [Teams](teams.md) |
+| Organizer | Creates a tournament, reviews registrations, generates groups and brackets, reports results, links games | [Tournaments](tournaments.md) |
+| Admin | Reads the audit log and runs maintenance requests | [Admin tools](admin-tools.md) |
+| Background workers | Import games from OpenDota and deliver notifications | [Match import](match-import.md), [Notifications](notifications.md) |
+
 ## Accounts and teams
 
 | Page | In one line |

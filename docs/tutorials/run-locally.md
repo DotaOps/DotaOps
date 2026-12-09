@@ -235,7 +235,7 @@ Where to go next:
 - [Run a tournament](run-a-tournament.md) is the next tutorial: it uses this setup.
 - [backend/README.md](../../backend/README.md) and [frontend/README.md](../../frontend/README.md) show how to run
   the tests.
-- The [documentation map](../README.md) lists every other page.
+- The [documentation map](../../README.md) lists every other page.
 
 This tutorial does not set up the following. Each needs more lines in `.env`; `.env.example` describes them.
 

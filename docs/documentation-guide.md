@@ -33,7 +33,7 @@ The official documentation has three readers. Every page is written for one of t
 
 Design the set for these reading paths:
 
-- **15 minutes (grader):** README → documentation index → architecture page with the context and deployment diagrams → requirements table → live demo.
+- **15 minutes (grader):** README (the documentation map) → architecture page with the context and deployment diagrams → requirements table → live demo.
 - **1 hour (grader):** adds the security model, the database diagram, the analytics validation, the test strategy and the limits.
 - **Study path (student):** the fourteen traces in §7, one area at a time.
 
@@ -174,7 +174,7 @@ Keep these and build on them. None needs rewriting.
 5. **Two languages without a rule.** The Slovenian README is written mostly without č, š and ž (`kasnejso`, `Ce`, `zazeni`).
 6. **Nothing checks the documents.** Of 304 relative links in 43 Markdown files (not counting this guide), 5 are broken, and one file is not valid UTF-8.
 
-State on 9 December 2026: problems 1, 3 and 6 are closed (the new README files, the archive, the link check in `docs-check.yml`), and problem 2 is closed by [README.md](README.md). Of the gaps in 4, the tutorial exists. Problem 5 is decided (English) but the Slovenian pages are not translated yet.
+State on 9 December 2026: problems 1, 3 and 6 are closed (the new README files, the archive, the link check in `docs-check.yml`), and problem 2 is closed by [README.md](../README.md). Of the gaps in 4, the tutorial exists. Problem 5 is decided (English) but the Slovenian pages are not translated yet.
 
 ### 4.3 Inventory
 
@@ -184,7 +184,7 @@ Every tracked document, what it is today and what to do with it. "Last change" i
 
 | Document | Language | Last change | What it is today | Action |
 | --- | --- | --- | --- | --- |
-| [README.md](../README.md) | EN | 9 Dec | The front door, with a short Slovenian summary | **Done** on 9 December; the import sections moved to [features/match-import.md](features/match-import.md) and its five sub-pages |
+| [README.md](../README.md) | EN | 9 Dec | The intro and the documentation map | **Done** on 9 December; the Slovenian summary moved to [about.md](about.md); the import sections moved to [features/match-import.md](features/match-import.md) and its five sub-pages |
 | [backend/README.md](../backend/README.md) | EN | 9 Dec | One screen: run, test, change the database, where things are | **Done** on 9 December |
 | [frontend/README.md](../frontend/README.md) | EN | 9 Dec | One screen: run, variables, test, where things are | **Done** on 9 December |
 | [.github/workflows/README.md](../.github/workflows/README.md) | EN | 9 Dec | What each workflow runs and what a pass proves | **Done** on 9 December, from the workflow files |
@@ -237,7 +237,7 @@ Every tracked document, what it is today and what to do with it. "Last change" i
 | [analytics-validation-results.md](analytics-validation-results.md) | EN | 6 Dec | Independent recompute, edge cases, latency, rerun steps | **Keep** as dated evidence |
 | [FINAL_PROJECT_AUDIT_2026-12-07_65dd464.md](FINAL_PROJECT_AUDIT_2026-12-07_65dd464.md) | SL | 9 Dec | Audit at `65dd464`: scores, requirements matrix (§C), committee questions (§I), limits (§J, §K) | **Keep** as dated evidence; reuse §C, §I and §J. Its dead links are fixed |
 | [project-current-state-overview.md](archive/project-current-state-overview.md) | SL | 9 Dec | State snapshot written on 3 June 2026 | **Archived** on 9 December; the architecture page and the index replace it |
-| [backend-guide.md](archive/backend-guide.md) | SL | 9 Dec | Index of six backend documents and the reports | **Archived** on 9 December; [README.md](README.md) replaces it |
+| [backend-guide.md](archive/backend-guide.md) | SL | 9 Dec | Index of six backend documents and the reports | **Archived** on 9 December; [README.md](../README.md) replaces it |
 | [release-baseline.md](release-baseline.md) | SL | 6 Dec | Branch and release rules that other pages cite as canonical (§5, §6, §8 to §10), and a release snapshot of 17 August 2026 (§2 to §4, §7) | **Split**: keep the rules as a reference page, move the snapshot to the archive |
 | [open-issues-plan.md](open-issues-plan.md) | EN | 8 Dec | Plan for the open issues | **Keep** as a project record, outside the official set |
 | [analytics-data-plan.md](analytics-data-plan.md), [public-analytics-plan.md](public-analytics-plan.md) | EN | 9 Dec | Plans with numbered decisions | **Keep in place** until the decision records exist (§6.6), then archive. The comments of migrations V37 and V42 name these paths, and an applied migration is never edited, so leave a pointer file behind when they move |
@@ -296,9 +296,10 @@ Two findings are gaps and not errors:
 ### 5.1 The tree
 
 ```text
-README.md                          front door (§6.1)
+README.md                          the intro and the documentation map (§6.1)
 docs/
-  README.md                        the map: links to every section and page, nothing else
+  README.md                        what each folder holds; it points to the map
+  about.md                         the thesis, the license, the Slovenian summary
   architecture/                    how it is built, one page per concern
     README.md                      overview and the context diagram
     backend.md   frontend.md   data-model.md   authentication.md   authorization.md
@@ -346,7 +347,7 @@ older flat pages stay where they are, behind the three list pages, until they ar
 
 Do not move everything at once. Each step leaves the repository in a consistent state.
 
-1. **Add `docs/README.md`.** Done on 9 December 2026. It lists every existing document under its type and reader, with its status. No file moves. This alone gives the grader a map.
+1. **Add `docs/README.md`.** Done on 9 December 2026. It lists every existing document under its type and reader, with its status. No file moves. This alone gives the grader a map. Since the same day the map itself is the root README (§6.1), and `docs/README.md` only says what each folder holds.
 2. **Archive the historical pages** (done on 9 December 2026, except the two plans and the release page) with `git mv`, which keeps their history. Put one line at the top of each: what it was, its date, and the page that replaces it.
 3. **Write new pages in `architecture/`, `features/` and `decisions/`.** Done on 9 December 2026 for the pages listed in §5.1.
 4. **Split a mixed document when you touch it.** The README comes first.
@@ -367,38 +368,49 @@ Each table says what the page is for, where its content comes from today, and wh
 
 ### 6.1 README
 
-The README answers three questions in one screen each: what is this, how do I run it, where do I go next. Everything else is a link.
+The README is the intro and the documentation map, and nothing else. This is the author's decision of 9 December
+2026; it replaced a README with sections on what the app does, how it is built and how to run it.
 
 ```markdown
 # DotaOps
 
-DotaOps is a web app for running Dota 2 tournaments (teams, registrations, brackets, results) and for
-analyzing the games played in them with data from OpenDota.
+<two sentences: what it is>
 
 <one screenshot>
 
 **Live demo:** <frontend URL> · **API health:** <backend URL>/api/health
 
-## What it does          5–7 bullets by role: visitor, player, captain, organizer, admin
-## How it is built       the context diagram and four lines; link to the architecture page
-## Run it locally        prerequisites with versions; the shortest tested path; the expected result
-## Try it                a demo login of the local seed, three things to click, one curl call
-## Documentation         link to docs/README.md and to the five pages read most
-## Status and limits     what is finished, what is not, link to the limits page
-## Authors               who built what; link to the contribution statement
-## License
+<two sentences: the stack, the thesis, a link to docs/about.md>
+
+## Start here            a table: what the reader wants, and the page that gives it
+## Architecture          links to every architecture page
+## Features              links to every feature page, grouped by area
+## Decisions             links to every decision record, grouped by theme
+## Doing things          the tutorials in order, then the how-to guides
+## Looking things up     the glossary, the configuration, the reference list
+## Checking the claims   requirements, testing strategy, limits, evidence
+## About these pages     about the project, page status, this guide
 ```
+
+What the earlier sections said now lives in the pages:
+
+| Earlier section | Now in |
+| --- | --- |
+| What it does | [features/README.md](features/README.md), "Who uses it" |
+| How it is built | [architecture/README.md](architecture/README.md) |
+| Run it locally, Try it | [tutorials/run-locally.md](tutorials/run-locally.md) |
+| Status and limits | [evidence/limits.md](evidence/limits.md) |
+| Project, Povzetek | [about.md](about.md) |
 
 **Done when:**
 
-- it fits in about 150 lines and contains no number that can go stale;
-- every command was run on a clean clone;
-- nothing in it repeats another page;
-- none of the errors in §4.4 remains.
+- every page of the documentation is reachable from it in one click, or in two through a list page;
+- it contains no number that can go stale and no instructions;
+- `docs/README.md` does not repeat it: that page only says what each folder holds.
 
 The component READMEs (`backend/`, `frontend/`, `.github/workflows/`) shrink to one screen each: what the directory is, how to run and test it, and links into `docs/`.
 
-State on 9 December 2026: the README and the three component READMEs are written. "Authors" and "License" are one neutral section, "Project", until decisions 7 and 8 of §11 are made.
+State on 9 December 2026: the README and the three component READMEs are written. The authors and the license are stated neutrally in [about.md](about.md) until decisions 7 and 8 of §11 are made.
 
 ### 6.2 Tutorials
 

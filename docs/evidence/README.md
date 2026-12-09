@@ -2,7 +2,7 @@
 
 How you can check what the other pages claim, and how the project got here.
 
-Back to the [documentation map](../README.md).
+Back to the [documentation map](../../README.md).
 
 ## For the committee
 

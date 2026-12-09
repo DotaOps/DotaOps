@@ -76,4 +76,4 @@ response types), `service`, `repository` (SQL through `JdbcTemplate`) and `domai
 | `common` | Shared code: API response and error types, the audit context, observability, validation |
 | `web` | The health endpoint and client error reports |
 
-More documentation: the [documentation index](../docs/README.md).
+More documentation: the [documentation map](../README.md).

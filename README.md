@@ -7,150 +7,126 @@ games played in them with data from OpenDota.
 
 **Live demo:** <https://dotaops-frontend.vercel.app> · **API health:** <https://dotaops.onrender.com/api/health>
 
-## What it does
+The frontend is Next.js, the backend is Spring Boot, and the data lives in Supabase PostgreSQL. DotaOps is a diploma
+thesis project at UM FERI; see [About the project](docs/about.md).
 
-- **Visitor.** Browses public tournaments with their matches, standings and brackets. Reads statistics of heroes,
-  players, teams and games, and opens a page for each game with its draft, scoreboard and timeline. Tries the draft
-  simulation.
-- **Player.** Signs in with email or Steam, keeps a profile, sees personal statistics, queues an import of recent
-  games and receives notifications.
-- **Team owner.** Creates a team, manages its roster, invitations and join requests, and registers the team for a
-  tournament.
-- **Organizer.** Creates a tournament, reviews registrations, seeds teams, generates groups and brackets, schedules
-  matches, reports results and links OpenDota games to a series. A reported result moves the winner to the next
-  match.
-- **Admin.** Reads the audit log and runs maintenance actions through the admin API.
-- **In the background.** A worker imports games from OpenDota and stores them as rows that the statistics read. A
-  second worker delivers notifications in the app, by email and as Discord messages.
+The rest of this page is the map of the documentation. Every page covers one topic and fits on about two screens.
 
-## How it is built
+## Start here
 
-```mermaid
-flowchart LR
-    user([Visitor, player, organizer, admin]) --> web[Next.js frontend]
-    web -->|REST and JSON| api[Spring Boot backend]
-    web -->|email sign-in| auth[Supabase Auth]
-    api -->|SQL| db[(Supabase PostgreSQL)]
-    api -->|images| storage[Supabase Storage]
-    api -->|games and heroes| opendota[OpenDota API]
-    api -->|Steam sign-in| steam[Steam OpenID]
-    api -->|notifications| notify[Resend and Discord]
-```
-
-- **Frontend:** Next.js with React and TypeScript, in [frontend/](frontend/README.md). The demo runs on Vercel.
-- **Backend:** Spring Boot on Java 21, in [backend/](backend/README.md). It makes every business write, owns the
-  database schema through Flyway migrations and runs the background jobs. The demo runs on Render.
-- **Data:** Supabase provides PostgreSQL, the sign-in service and file storage.
-- **CI:** GitHub Actions build and test both parts on every pull request to `main` and `development`; see
-  [.github/workflows/](.github/workflows/README.md).
-
-## Run it locally
-
-You need Git, Docker Desktop, Node.js 22 or newer and JDK 21 or newer. The commands are for PowerShell.
-
-Start the local Supabase stack and the backend:
-
-```powershell
-git clone https://github.com/DotaOps/DotaOps.git
-cd DotaOps
-npx --yes supabase@2.122.1 start -x edge-runtime,realtime,imgproxy,vector,logflare,supavisor,postgres-meta,studio,mailpit,inbucket
-New-Item .env -Value "NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:54321"
-cd backend
-.\mvnw.cmd spring-boot:run
-```
-
-When the log shows `Started BackendApplication`, open a second terminal in the repository root and load the demo
-data:
-
-```powershell
-docker cp backend/src/main/resources/db/demo/demo-seed.sql supabase_db_dotaops:/tmp/demo-seed.sql
-docker exec supabase_db_dotaops psql -U postgres -v ON_ERROR_STOP=1 -f /tmp/demo-seed.sql
-```
-
-Then start the frontend:
-
-```powershell
-cd frontend
-Copy-Item .env.example .env.local
-```
-
-In `frontend/.env.local`, set `NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:54321` and set
-`NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` to the `PUBLISHABLE_KEY` value that
-`npx --yes supabase@2.122.1 status -o env` prints. Then:
-
-```powershell
-npm ci --ignore-scripts
-npm run dev
-```
-
-Open <http://localhost:3000>. The home page lists two demo tournaments.
-
-The tutorial [Run DotaOps locally](docs/tutorials/run-locally.md) has the same steps with the expected output of
-each one and a table of what to do when a step fails.
-
-## Try it
-
-Sign in on the local app with a demo account of the seed:
-
-| Field | Value |
+| If you want to | Read |
 | --- | --- |
-| Email | `demo.player1@dotaops.local` |
-| Password | `DotaOpsDemo123!` |
+| See it running | The [hosted demo](https://dotaops-frontend.vercel.app) |
+| Run it yourself | [Run DotaOps locally](docs/tutorials/run-locally.md) |
+| Try it as an organizer | [Run a tournament](docs/tutorials/run-a-tournament.md), then [Import a match](docs/tutorials/import-a-match.md) |
+| Understand how it is built | [Architecture](docs/architecture/README.md) |
+| Learn what one part does | [Features](docs/features/README.md) |
+| Know why it is built this way | [Decisions](docs/decisions/README.md) |
+| Check that it works | [Evidence](docs/evidence/README.md) |
 
-This password works only in a database that you seeded yourself. It is not a login of the hosted demo.
+## Architecture
 
-Three things to open:
+How the system is put together. Start with the [overview](docs/architecture/README.md).
 
-1. **Tournaments**, then Ljubljana Summer Circuit 2026: the matches, the standings and the playoff bracket.
-2. **Stats**: the tables of heroes, players, teams and matches, computed from the demo games.
-3. **Dashboard** after sign-in: the team Ljubljana Wardens and its tournament registration.
+- [Backend](docs/architecture/backend.md) · [Frontend](docs/architecture/frontend.md) ·
+  [Data model](docs/architecture/data-model.md)
+- [Authentication](docs/architecture/authentication.md) · [Authorization](docs/architecture/authorization.md)
+- [Background jobs](docs/architecture/background-jobs.md) · [API conventions](docs/architecture/api-conventions.md)
+- [Deployment](docs/architecture/deployment.md)
 
-The API answers without a login for public data:
+## Features
 
-```powershell
-curl.exe http://localhost:8080/api/public/tournaments
-```
+What each part of the application does. Start with the [list](docs/features/README.md).
 
-## Documentation
+**Accounts and teams**
 
-Start at the [documentation map](docs/README.md). Every page covers one topic and is short.
+- [Accounts and profiles](docs/features/accounts-and-profiles.md) · [Teams](docs/features/teams.md) ·
+  [Dashboard](docs/features/dashboard.md)
 
-| Section | What it answers |
-| --- | --- |
-| [Run DotaOps locally](docs/tutorials/run-locally.md) | How do I get a working copy with demo data? |
-| [Architecture](docs/architecture/README.md) | How is the system put together? |
-| [Features](docs/features/README.md) | What does each part of the application do? |
-| [Decisions](docs/decisions/README.md) | Why is it built this way? |
-| [Reference](docs/reference/README.md) | Which endpoints, fields and rules exist exactly? |
-| [Evidence](docs/evidence/README.md) | How do you know that it works? |
+**Running a tournament**
 
-## Status and limits
+- [Tournaments](docs/features/tournaments.md) →
+  [Registration and check-in](docs/features/registration-and-check-in.md) →
+  [Groups and brackets](docs/features/groups-and-brackets.md) →
+  [Matches and results](docs/features/matches-and-results.md)
 
-The app is deployed as a demo and is under development. No release has been tagged yet.
+**Game data**
 
-- The pull-request checks of the backend and the frontend are required on `main`.
-- The admin console, the operations overview for organizers and the admin view of notifications are not built yet.
-- The demo seed is fictional. The hosted demo shows professional games that were imported from OpenDota.
-- The statistics depend on OpenDota. A game that OpenDota has not parsed has no advanced data, and the app shows
-  that data as missing, not as zero.
+- [Match import](docs/features/match-import.md) · [Failures and retries](docs/features/match-import-failures.md) ·
+  [Sides of a linked game](docs/features/match-import-sides.md)
+- [Stored game data](docs/features/match-import-data.md) · [Import settings](docs/features/match-import-settings.md) ·
+  [Hero catalog](docs/features/hero-catalog.md)
 
-Every known limit is listed in [docs/evidence/limits.md](docs/evidence/limits.md).
+**Statistics**
 
-The open work is listed in the [GitHub issues](https://github.com/DotaOps/DotaOps/issues) and planned in
-[docs/open-issues-plan.md](docs/open-issues-plan.md). The latest full review of the project is the
-[audit of 7 December 2026](docs/FINAL_PROJECT_AUDIT_2026-12-07_65dd464.md).
+- [Public statistics](docs/features/public-statistics.md) · [Game page](docs/features/game-page.md) ·
+  [Player and team analytics](docs/features/player-and-team-analytics.md) ·
+  [Draft simulation](docs/features/draft-simulation.md)
 
-## Project
+**Around the edges**
 
-DotaOps is a diploma thesis project at the Faculty of Electrical Engineering and Computer Science of the University
-of Maribor (UM FERI), 2026. The commit history shows who contributed.
+- [Notifications](docs/features/notifications.md) · [Image uploads](docs/features/image-uploads.md) ·
+  [Admin tools](docs/features/admin-tools.md)
 
-The repository has no license file, so no license for reuse is granted. Dota 2 and its hero art are the property of
-Valve Corporation. DotaOps is not affiliated with Valve.
+## Decisions
 
-## Povzetek
+Why it is built this way, one page per decision. Start with the [list](docs/decisions/README.md).
 
-DotaOps je spletna aplikacija za organizacijo turnirjev v igri Dota 2 (ekipe, prijave, žrebi, rezultati) in za
-analizo odigranih iger s podatki iz storitve OpenDota. Sestavljajo jo odjemalec Next.js, zaledje Spring Boot in
-podatkovna baza Supabase PostgreSQL. Dokumentacija je v angleščini; starejše strani v slovenščini so označene v
-[kazalu dokumentacije](docs/README.md).
+- Security: [roles and capabilities](docs/decisions/0001-roles-and-capabilities.md) ·
+  [the backend owns all writes](docs/decisions/0003-backend-owns-all-writes.md) ·
+  [two sign-in paths](docs/decisions/0004-two-sign-in-paths-one-profile.md) ·
+  [audit by trigger](docs/decisions/0015-audit-by-trigger.md)
+- Data: [Flyway and plain SQL](docs/decisions/0005-flyway-and-plain-sql.md) ·
+  [conflicting changes](docs/decisions/0013-conflicting-changes.md) ·
+  [direct image uploads](docs/decisions/0014-direct-image-uploads.md)
+- Background work: [import worker](docs/decisions/0006-import-worker.md) ·
+  [notification outbox](docs/decisions/0007-notification-outbox.md)
+- Analytics: [live SQL](docs/decisions/0002-analytics-on-live-sql.md) ·
+  [public scope](docs/decisions/0008-public-statistics-scope.md) ·
+  [win probability](docs/decisions/0009-win-probability-model.md) ·
+  [replayed season](docs/decisions/0016-replayed-season-as-dataset.md)
+- Delivery: [generated API contract](docs/decisions/0010-generated-api-contract.md) ·
+  [hosting](docs/decisions/0011-hosting.md) · [technical evaluation](docs/decisions/0012-technical-evaluation.md)
+
+## Doing things
+
+Tutorials, in order:
+
+1. [Run DotaOps locally](docs/tutorials/run-locally.md)
+2. [Run a tournament](docs/tutorials/run-a-tournament.md)
+3. [Import a match](docs/tutorials/import-a-match.md)
+
+[How-to guides](docs/how-to/README.md), one task each:
+
+- Release: [Deploy a new version](docs/how-to/deploy.md) · [Roll back a release](docs/how-to/roll-back.md) ·
+  [Rotate a secret](docs/how-to/rotate-a-secret.md) · [Back up and restore](docs/how-to/back-up-and-restore.md)
+- When something breaks: [Respond to an incident](docs/how-to/respond-to-an-incident.md) ·
+  [Recover imports](docs/how-to/recover-stuck-imports.md) ·
+  [Recover notifications](docs/how-to/recover-notifications.md)
+- Run and test: [backend](backend/README.md) · [frontend](frontend/README.md) ·
+  [local Supabase](supabase/README.md)
+- Load data: [demo seed](docs/backend-demo-seed.md) · [professional season](tools/replay/README.md)
+
+## Looking things up
+
+- [Glossary](docs/reference/glossary.md): the words these pages use
+- [Configuration](docs/reference/configuration.md): every environment variable
+- [Reference](docs/reference/README.md): API contracts, analytics definitions, security and operations
+- [API index](docs/api/README.md) · [Metric dictionary](docs/analytics-metric-dictionary.md) ·
+  [Match lifecycle](docs/match-lifecycle.md)
+
+## Checking the claims
+
+- [Requirements and their proof](docs/evidence/requirements.md): what the system must do, and the test behind each
+  row
+- [Testing strategy](docs/evidence/testing-strategy.md) · [Known limits](docs/evidence/limits.md) ·
+  [What CI checks](.github/workflows/README.md)
+- [Evidence](docs/evidence/README.md): the audit, the validation results, the reliability tests, the measurements
+- [Records](docs/evidence/README.md#records): plans and the [archive](docs/archive/README.md)
+
+## About these pages
+
+- [About the project](docs/about.md): the thesis, the license, and a summary in Slovenian (povzetek)
+- [Page status](docs/page-status.md): how current each page is, known problems, and what is not written yet
+- [Documentation guide](docs/documentation-guide.md): how the documentation is organized and written
+- New pages are in English. A few older pages are still in Slovenian; the lists mark them.

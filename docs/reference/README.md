@@ -3,7 +3,7 @@
 Exact facts to look up: routes, fields, definitions and rules. For an introduction to a part, read its
 [feature page](../features/README.md) first.
 
-Back to the [documentation map](../README.md).
+Back to the [documentation map](../../README.md).
 
 ## API
 
