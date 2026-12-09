@@ -39,7 +39,7 @@ import type { TeamAnalyticsFilters } from "@/lib/team-analytics-data";
 import "./insights.css";
 
 /*
- * The insight feed (35. Implementiraj confidence-aware Insight Feed, docs/insights.md): what passed the confidence
+ * The insight feed (35. Implementiraj confidence-aware Insight Feed, docs/reference/insights.md): what passed the confidence
  * check, with its evidence and a link to the numbers; what was held back and why; and the rules that could not run.
  */
 

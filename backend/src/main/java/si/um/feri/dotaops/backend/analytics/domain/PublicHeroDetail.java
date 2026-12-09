@@ -8,7 +8,7 @@ import si.um.feri.dotaops.backend.analytics.domain.PublicGameRefs.PlayerRef;
 import si.um.feri.dotaops.backend.analytics.domain.PublicGameRefs.TeamRef;
 
 /**
- * A public hero page ({@code docs/public-analytics-api.md} section 16): the hero, its table row, results by position,
+ * A public hero page ({@code docs/reference/public-analytics-api.md} section 16): the hero, its table row, results by position,
  * the players with most games on it and the teams that picked or banned it most.
  */
 public record PublicHeroDetail(

@@ -38,7 +38,7 @@ import si.um.feri.dotaops.backend.tournament.domain.Tournament;
 import si.um.feri.dotaops.backend.tournament.repository.TournamentRepository;
 
 /**
- * Benchmarks (#165, docs/analytics-benchmarks.md): the player's own games against OpenDota's per-hero percentiles, and
+ * Benchmarks (#165, docs/reference/analytics-benchmarks.md): the player's own games against OpenDota's per-hero percentiles, and
  * a team's players against the DotaOps cohort at their position, with mid-rank percentiles.
  */
 @Service

@@ -3,7 +3,7 @@ import { heroAnalyticsApiPath } from "@/lib/hero-analytics-model";
 import { mapHeroAnalytics, mapHeroCatalog } from "@/lib/hero-analytics-parse";
 
 /**
- * Hero Analytics V2 (`GET /api/me/analytics/heroes/v2`, docs/hero-analytics-v2.md): the hero table, the selected
+ * Hero Analytics V2 (`GET /api/me/analytics/heroes/v2`, docs/reference/hero-analytics-v2.md): the hero table, the selected
  * hero's detail, its recent form, the comparison with the player's own baseline and the mastery verdict, in one
  * answer. Every metric carries its sample. A `null` number means no data, never zero.
  */

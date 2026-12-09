@@ -2,7 +2,7 @@ import { getPagedApi } from "@/lib/api";
 import { mapPublicGame } from "@/lib/public-game-parse";
 
 /**
- * One public game (`GET /api/public/games/{dotaMatchId}`, docs/public-analytics-api.md sections 10, 12–14 and 20).
+ * One public game (`GET /api/public/games/{dotaMatchId}`, docs/reference/public-analytics-api.md sections 10, 12–14 and 20).
  * Every number may be `null`: missing is never zero, and the page shows a dash. A `PARTIAL` game has no timeline, no
  * builds and no kills or deaths at minute 10; an unparsed one also has no advanced values and no laning.
  */
@@ -211,7 +211,7 @@ export interface GameTeamfight {
 }
 
 /**
- * Radiant's estimated chance to win at each minute (docs/public-analytics-api.md section 20). A DotaOps model, not a
+ * Radiant's estimated chance to win at each minute (docs/reference/public-analytics-api.md section 20). A DotaOps model, not a
  * Valve or OpenDota value.
  */
 export interface GameWinProbability {

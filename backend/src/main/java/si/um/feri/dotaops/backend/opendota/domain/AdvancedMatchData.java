@@ -5,7 +5,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Advanced metrics of one game (#170 and the public game page, {@code docs/analytics-metric-dictionary.md}).
+ * Advanced metrics of one game (#170 and the public game page, {@code docs/reference/analytics-metric-dictionary.md}).
  * Everything except the benchmarks and the patch is empty when OpenDota has not parsed the game
  * ({@link #parseVersion()} is null): missing is never zero.
  *

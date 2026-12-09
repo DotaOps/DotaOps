@@ -2,7 +2,7 @@ import { deleteApiAuthenticated, getApiAuthenticated, postApiAuthenticated } fro
 import { DISCORD_LINK_PATH, mapAuthorizationUrl, mapDiscordLink, type DiscordLink } from "@/lib/discord-link";
 
 /**
- * Calls for the signed-in user's Discord link (docs/notifications.md). The backend acts on the caller's own profile
+ * Calls for the signed-in user's Discord link (docs/reference/notifications.md). The backend acts on the caller's own profile
  * only, and never returns Discord's id of the account or any token.
  */
 

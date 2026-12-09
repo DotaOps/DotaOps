@@ -19,7 +19,7 @@ import si.um.feri.dotaops.backend.analytics.domain.PersonalBenchmarkValue;
 import si.um.feri.dotaops.backend.analytics.domain.TeamBenchmarkMetric;
 import si.um.feri.dotaops.backend.tournament.domain.PublicTournamentVisibility;
 
-/** The two benchmark populations of #165 (docs/analytics-benchmarks.md, sections 3 and 4). */
+/** The two benchmark populations of #165 (docs/reference/analytics-benchmarks.md, sections 3 and 4). */
 @Repository
 public class BenchmarkRepository {
 

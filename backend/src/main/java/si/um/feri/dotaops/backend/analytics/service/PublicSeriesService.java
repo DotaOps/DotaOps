@@ -34,7 +34,7 @@ import si.um.feri.dotaops.backend.analytics.repository.PublicSeriesRepository.Se
 import si.um.feri.dotaops.backend.common.error.ResourceNotFoundException;
 
 /**
- * The series panel ({@code docs/public-analytics-api.md} section 21, 34. Implementiraj Match Analytics V1). A series
+ * The series panel ({@code docs/reference/public-analytics-api.md} section 21, 34. Implementiraj Match Analytics V1). A series
  * that is missing and one whose tournament is not public both answer "not found". Totals are sums over the counted
  * rows of the series' imported games; a value with no data is null, never zero, and averages are rounded half away
  * from zero to two decimals, as in the stats tables.

@@ -17,7 +17,7 @@ import si.um.feri.dotaops.backend.analytics.repository.PublicSeriesRepository.Se
 import si.um.feri.dotaops.backend.analytics.repository.PublicSeriesRepository.SeriesPlayerRow;
 
 /**
- * The match rules (docs/insights.md): the imported games of one public series that have all ten player rows, the games
+ * The match rules (docs/reference/insights.md): the imported games of one public series that have all ten player rows, the games
  * of the series panel. An unlinked player counts in the other players' baseline but is never a subject.
  */
 public final class MatchInsightRules {

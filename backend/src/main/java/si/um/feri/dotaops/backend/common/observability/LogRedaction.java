@@ -7,7 +7,7 @@ import java.util.regex.Pattern;
 /**
  * Removes secrets and personal data from text that goes into the logs (#184): bearer, bot and basic credentials,
  * JWTs, provider keys, secret query and form parameters, secret JSON fields, cookies and email addresses. The rules
- * are deliberately broad; a redacted harmless value costs less than a leaked token. See docs/observability.md.
+ * are deliberately broad; a redacted harmless value costs less than a leaked token. See docs/reference/observability.md.
  */
 public final class LogRedaction {
 

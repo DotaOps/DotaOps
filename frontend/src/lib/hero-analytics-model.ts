@@ -8,7 +8,7 @@ import type {
 } from "./hero-analytics-data";
 
 /*
- * Paths, labels and texts of Hero Analytics V2 (docs/hero-analytics-v2.md). Pure and without value imports, so it is
+ * Paths, labels and texts of Hero Analytics V2 (docs/reference/hero-analytics-v2.md). Pure and without value imports, so it is
  * unit-tested directly.
  */
 

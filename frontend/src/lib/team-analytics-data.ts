@@ -2,7 +2,7 @@ import { getApiAuthenticated } from "@/lib/api";
 import { personalAnalyticsState, type PersonalAnalyticsState } from "@/lib/personal-analytics-data";
 
 /**
- * Team Analytics V1 (#169): `GET /api/teams/{teamId}/analytics`. Contract: docs/team-analytics-api.md.
+ * Team Analytics V1 (#169): `GET /api/teams/{teamId}/analytics`. Contract: docs/reference/team-analytics-api.md.
  *
  * Counts only tournament games, and each player for the team they played for in that game, so a roster change does
  * not rewrite history. A missing value is `null`, never `0`.

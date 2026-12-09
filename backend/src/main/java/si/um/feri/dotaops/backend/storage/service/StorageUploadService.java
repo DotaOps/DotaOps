@@ -35,7 +35,7 @@ import si.um.feri.dotaops.backend.team.web.TeamResponse;
 /**
  * The one upload pipeline for avatars, team logos and team banners (41, #180): a signed upload URL for a new unique
  * path, the browser's upload, then a confirm that checks the object on the server before the database references it.
- * See {@code docs/backend-storage-upload-api.md}.
+ * See {@code docs/reference/backend-storage-upload-api.md}.
  */
 @Service
 public class StorageUploadService {

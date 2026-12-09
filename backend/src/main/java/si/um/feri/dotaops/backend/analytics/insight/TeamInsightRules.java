@@ -15,7 +15,7 @@ import si.um.feri.dotaops.backend.analytics.insight.InsightEngine.RuleResult;
 import si.um.feri.dotaops.backend.analytics.insight.InsightRules.Frame;
 
 /**
- * The team rules (docs/insights.md): the team's application-linked games with a winner and all ten player rows, in the
+ * The team rules (docs/reference/insights.md): the team's application-linked games with a winner and all ten player rows, in the
  * time range, the same games as Team Analytics. Standalone games never count.
  */
 public final class TeamInsightRules {

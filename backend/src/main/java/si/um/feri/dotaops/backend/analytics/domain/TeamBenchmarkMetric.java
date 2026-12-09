@@ -1,7 +1,7 @@
 package si.um.feri.dotaops.backend.analytics.domain;
 
 /**
- * The metrics of the DotaOps team benchmark cohort (#165, docs/analytics-benchmarks.md section 4). Each one knows how
+ * The metrics of the DotaOps team benchmark cohort (#165, docs/reference/analytics-benchmarks.md section 4). Each one knows how
  * a cohort member's value is built from their game rows: a time-weighted rate (a per-minute stat averaged by minutes
  * played), a total per minute, or a plain mean over the games that have the value.
  */

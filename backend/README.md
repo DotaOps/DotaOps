@@ -1,132 +1,79 @@
-# DotaOps Backend
+# DotaOps backend
 
-Spring Boot API za upravljanje turnirjev, prijav ekip, in uvoz podatkov.
+The Spring Boot REST API of DotaOps. It performs every business write, owns the database schema through Flyway
+migrations, and runs three background jobs: the match import worker, the notification outbox worker and the storage
+cleanup job.
 
-## Zagon (lokalno)
+> **Status:** current · **Verified:** 9 December 2026 at `f24a113`
 
-1. Nazadnje poskrbite, da imate v korenu projekta datoteko `.env` (kopirajte iz `.env.example`) in nastavite Supabase povezavo:
+## Run it
 
-```
-SUPABASE_DB_URL=jdbc:postgresql://...:5432/postgres
-SUPABASE_DB_USER=postgres
-SUPABASE_DB_PASSWORD=your_password
-```
+You need Java 21 and a PostgreSQL database that has the Supabase schemas.
+[Run DotaOps locally](../docs/tutorials/run-locally.md) sets up both.
 
-2. Iz terminala v mapi `backend/` zaženite aplikacijo z Maven wrapperjem:
+From the repository root, in PowerShell:
 
-```bash
-./mvnw clean package -DskipTests
-java -jar target/*.jar
-```
-
-Ali za razvoj (live reload):
-
-```bash
-./mvnw spring-boot:run
+```powershell
+cd backend
+.\mvnw.cmd spring-boot:run
 ```
 
-3. Aplikacija bo privzeto na `http://localhost:8080` (nastavite `SERVER_PORT` v `.env`, če želite drugače).
+On Linux and macOS use `./mvnw` in place of `.\mvnw.cmd`.
 
-## Zagon z Dockerjem
+- The API answers on `http://localhost:8080/api`. Check it with `curl.exe http://localhost:8080/api/health`.
+- At startup Flyway applies the migrations in `src/main/resources/db/migration/` to the configured database.
+- Configuration comes from environment variables. The backend also reads the file `.env` in the repository root.
+  `src/main/resources/application.properties` names every variable and its default;
+  [`.env.example`](../.env.example) explains the common ones.
 
-Za gradnjo slike in zagon lokalno:
+## Test it
 
-```bash
-docker build -t dotaops-backend ./backend
-docker run --env-file .env -p 8080:8080 dotaops-backend
-```
+Run these from `backend/`.
 
-Ali uporabite `docker-compose up --build` iz korena projekta (priporočeno, če imate tudi frontend):
+| Command | What runs | Needs |
+| --- | --- | --- |
+| `.\mvnw.cmd test "-Dspring.profiles.active=test"` | The unit tests, on an in-memory H2 database | Nothing |
+| `.\mvnw.cmd "-Dtest=*IntegrationTest" test "-Dspring.profiles.active=integration"` | The integration tests, on PostgreSQL with Flyway | `SUPABASE_DB_URL`, `SUPABASE_DB_USER` and `SUPABASE_DB_PASSWORD` set in the shell |
 
-```bash
-docker-compose up --build
-```
+> [!WARNING]
+> The integration tests write to the database that `SUPABASE_DB_URL` names. Point it at a local database, never at a
+> hosted one.
 
-## Baza podatkov
+- A class named `*IntegrationTest` is skipped unless the shell has `SUPABASE_DB_URL`, so the first command never
+  touches a database.
+- [Backend security, concurrency and recovery tests](../docs/evidence/backend-reliability-tests.md) says what CI runs and which
+  test holds which guarantee.
+- `OpenApiDocumentTest` fails when [`docs/api/openapi.json`](../docs/api/openapi.json) differs from the code. The
+  [API index](../docs/api/README.md) has the command that regenerates the file.
 
-Projekt uporablja Supabase Postgres; Flyway migracije se sprožijo ob zagonu aplikacije. Poskrbite, da so v `.env` pravilne vrednosti za `SUPABASE_DB_URL`, `SUPABASE_DB_USER` in `SUPABASE_DB_PASSWORD`.
+## Change the database
 
-## Testiranje
+- The backend owns the schema. Change it with a new Flyway migration in `src/main/resources/db/migration/`, never by
+  hand in a hosted database.
+- Never edit a migration that was already applied: Flyway compares checksums and refuses to start.
+- Demo data for local use is in `src/main/resources/db/demo/`; see the
+  [demo seed guide](../docs/how-to/backend-demo-seed.md) (in Slovenian).
 
-Projekt ima dve vrsti testov, ki preverjata različne nivoje aplikacije:
+## Where things are
 
-### Lokalni zagon testov
+The code is in `src/main/java/si/um/feri/dotaops/backend/`. Most packages have the layers `web` (controllers and
+response types), `service`, `repository` (SQL through `JdbcTemplate`) and `domain`.
 
-Zaženite vse teste lokalno:
+| Package | Contents |
+| --- | --- |
+| `auth` | Supabase token verification, Steam OpenID login and the Steam session |
+| `profile` | User profiles and linked accounts |
+| `team` | Teams, rosters, invitations and join requests |
+| `tournament` | Tournaments, registrations, groups, brackets, matches and results |
+| `opendota` | The OpenDota client, the match import queue and worker, the hero catalog |
+| `analytics` | Statistics, comparisons, insights and the win probability model |
+| `notification` | The outbox, its worker, and in-app, email and Discord delivery |
+| `audit` | The admin view of the audit log |
+| `storage` | Image uploads and the cleanup job |
+| `dashboard` | The dashboard endpoints |
+| `replay` | The loader for the replay dataset ([`tools/replay/README.md`](../tools/replay/README.md)) |
+| `config` | `SecurityConfig` and the other Spring configuration |
+| `common` | Shared code: API response and error types, the audit context, observability, validation |
+| `web` | The health endpoint and client error reports |
 
-```bash
-./mvnw clean test
-```
-
-To privzeto zažene samo **unit teste** (profil `test`), ker integration testi zahtevajo Supabase dostop.
-
-### Vrste testov
-
-#### 1. **Unit testi** (profil `test` - H2 baza)
-
-- **Datoteka**: `src/test/java/si/um/feri/dotaops/backend/BasicContextTest.java`
-- **Namen**: Preverjajo delovanje aplikacije v izolaciji brez zunanje baze
-- **Baza**: H2 (v-memorijska baza, ustvarjena ob zagonu, izbrisana ob zaključku)
-- **Trajanje**: Hitra (<<1s)
-- **Zagon lokalno**: `./mvnw clean test` (privzeto)
-- **Kaj je testirano**: Spring Boot kontekst se uspešno naložen; osnovne komponentne so dostopne
-
-#### 2. **Integracyjski testi** (profil `integration` - Supabase PostgreSQL)
-
-- **Datoteka**: `src/test/java/si/um/feri/dotaops/backend/SupabaseIntegrationTest.java`
-- **Namen**: Preverjajo povezavo z resnično Supabase podatkovno bazo in pravilno izvajanje Flyway migracij
-- **Baza**: Supabase PostgreSQL (prava baza - **spremembe se shranijo!**)
-- **Trajanje**: Počasnejša (~5-10s, odvisno od mrežne povezave)
-- **Zagon lokalno**: Avtomatski preskoči, ker ni `SUPABASE_DB_URL` okoljske spremenljivke
-- **Zagon z Supabase dostopom**: 
-  ```bash
-  export SUPABASE_DB_URL=jdbc:postgresql://...
-  export SUPABASE_DB_USER=postgres
-  export SUPABASE_DB_PASSWORD=...
-  ./mvnw clean test -Dspring.profiles.active=integration
-  ```
-- **Kaj je testirano**: 
-  - Povezava do Supabase se uspe vzpostavi
-  - Datasource je pravilno konfiguriran
-  - Flyway migracije se izvedejo brez napak
-  - Spring Boot kontekst se naloži z integracijanim profilom
-
-### Testni profili (application-*.properties)
-
-- **application-test.properties**: H2 v-memorijska baza, Flyway disabled (ker H2 ne potrebuje zunaj), avtomatsko brise tabele
-- **application-integration.properties**: Supabase PostgreSQL, Flyway enabled (izvaja migracije), tabele ostanejo za pregled
-
-### Uporaba v CI/CD (GitHub Actions)
-
-V GitHub Actions (`backend-ci.yml`) tečeta dve povsem loči delovni opravili:
-
-1. **unit-tests (vedno zažene)**
-   - Potek: `./mvnw clean test` z `test` profilom
-   - H2 baza, ni potrebnih skrivnosti
-   - Mora uspeti za merge v main vejo
-
-2. **integration-tests (samo s Supabase skrivnostmi)**
-   - Potek: `./mvnw clean test -Dspring.profiles.active=integration` z integration profilom
-   - Potrebuje: SUPABASE_DB_URL, SUPABASE_DB_USER, SUPABASE_DB_PASSWORD (iz GitHub Actions skrivnosti)
-   - Avtomatski preskoči, če skrivnosti niso nastavljene (lokalno razvojno okolje)
-   - Mora uspeti za merge v main vejo
-
-### Hitri pregled kaj se dogaja
-
-```
-./mvnw clean test
-    ├─ BasicContextTest (H2) ✅ PASS (vedno)
-    └─ SupabaseIntegrationTest (Supabase) ⏭️ SKIP (brez SUPABASE_DB_URL)
-
-GitHub Actions CI:
-    ├─ unit-tests job
-    │   ├─ BasicContextTest (H2) ✅ PASS
-    │   └─ SupabaseIntegrationTest (Supabase) ⏭️ SKIP
-    └─ integration-tests job (s skrivnostmi)
-        └─ SupabaseIntegrationTest (Supabase) ✅ PASS (z Supabase dostopom)
-```
-
-## Napotki
-
-- Če uporabljate Supabase v oblaku, uporabite povezavo iz Supabase dashboarda.
-- Za razvoj je priporočljivo uporabljati lokalno `.env` datoteko in preveriti, da baza dovoljuje povezave od vaše okolice.
+More documentation: the [documentation map](../README.md).

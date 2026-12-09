@@ -17,7 +17,7 @@ import si.um.feri.dotaops.backend.tournament.domain.PublicTeamVisibility;
 import si.um.feri.dotaops.backend.tournament.domain.PublicTournamentVisibility;
 
 /**
- * Reads one public tournament for Tournament Analytics V1 ({@code docs/public-analytics-api.md} section 22): the
+ * Reads one public tournament for Tournament Analytics V1 ({@code docs/reference/public-analytics-api.md} section 22): the
  * tournament, its series, their games with the import state, the counted player rows and the bans of the imported
  * games. Five statements whatever the tournament's size; the filters and totals are applied by
  * {@code PublicTournamentAnalyticsService}, so no statement runs per series, game or team.

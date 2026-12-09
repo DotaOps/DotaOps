@@ -1273,7 +1273,9 @@ select
   case when p.slot_order >= 4 then 2200 + (p.slot_order * 250) else 250 end,
   case when p.team_key = g.winner_team_key then 24 else 18 end,
   g.duration_seconds,
-  p.member_role,
+  -- match_players.lane_role holds OpenDota's lane role since V39: positions 1 and 5 share the safe lane,
+  -- position 2 plays mid, positions 3 and 4 the off lane.
+  case p.slot_order when 1 then 'safe' when 2 then 'mid' when 3 then 'off' when 4 then 'off' else 'safe' end,
   array[50 + p.slot_order, 100 + p.slot_order, 150 + p.slot_order],
   jsonb_build_object('item_0', 50 + p.slot_order, 'item_1', 100 + p.slot_order, 'item_2', 150 + p.slot_order),
   jsonb_build_object('demo', true, 'laneEfficiency', case when p.team_key = g.winner_team_key then 'high' else 'contested' end),
@@ -1347,7 +1349,8 @@ values
     'support'::public.dotaops_team_member_role,
     'pending'::public.dotaops_invitation_status,
     null,
-    timestamptz '2026-06-20 12:00:00+00'
+    -- Relative to the day of the seed: a fixed date in the past breaks team_invitations_expiry_after_create.
+    now() + interval '14 days'
   )
 on conflict (id) do update
 set team_id = excluded.team_id,

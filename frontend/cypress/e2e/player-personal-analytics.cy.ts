@@ -2,8 +2,8 @@
 
 /**
  * The player's Analytics page: the Me tab (phase 3: #162, #163, #164), the Heroes tab (Hero Analytics V2, 27. Nadgradi
- * Hero Analytics na različico V2, docs/hero-analytics-v2.md), tab links and the filter bar.
- * `/me/analytics/snapshot` and `/me/analytics/form` are stubbed to the contract in docs/personal-analytics-snapshot-api.md,
+ * Hero Analytics na različico V2, docs/reference/hero-analytics-v2.md), tab links and the filter bar.
+ * `/me/analytics/snapshot` and `/me/analytics/form` are stubbed to the contract in docs/reference/personal-analytics-snapshot-api.md,
  * so most tests run without imported games. Me is rendered on the server for a direct visit, where `cy.intercept` can't
  * reach, so the stubbed tests open Team first and switch to Me in the browser. Needs the seeded demo player.
  */

@@ -11,7 +11,7 @@ import si.um.feri.dotaops.backend.analytics.domain.PublicGameRefs.HeroRef;
 import si.um.feri.dotaops.backend.analytics.domain.PublicGameRefs.TeamRef;
 
 /**
- * Tournament Analytics V1 ({@code docs/public-analytics-api.md} section 22, 32. Implementiraj Tournament Analytics V1):
+ * Tournament Analytics V1 ({@code docs/reference/public-analytics-api.md} section 22, 32. Implementiraj Tournament Analytics V1):
  * one public tournament as a whole, counted only over its own series and their games, never a standalone game. Series
  * and game results come from the tournament's records; durations, sides, kills and heroes from the imported games (the
  * sample), with {@link Coverage} saying how much of the tournament that is. A value without data is null, never zero.

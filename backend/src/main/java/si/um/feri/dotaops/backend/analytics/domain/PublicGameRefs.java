@@ -3,7 +3,7 @@ package si.um.feri.dotaops.backend.analytics.domain;
 import java.util.UUID;
 
 /**
- * The small objects that the public games list and game page share ({@code docs/public-analytics-api.md} section 10
+ * The small objects that the public games list and game page share ({@code docs/reference/public-analytics-api.md} section 10
  * and 12). Each carries only public fields: no account ids, no payloads.
  */
 public final class PublicGameRefs {

@@ -2,7 +2,7 @@ import { parseIsRecord as isRecord, parseText as text } from "./public-game-pars
 
 /**
  * The signed-in user's Discord link (37. Implementiraj email in Discord notification providerja,
- * docs/notifications.md): the account the DotaOps bot sends that user's notifications to as direct messages.
+ * docs/reference/notifications.md): the account the DotaOps bot sends that user's notifications to as direct messages.
  * This module has the parts with no network in them, so they are tested on their own.
  */
 

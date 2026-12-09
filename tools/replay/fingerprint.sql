@@ -1,4 +1,4 @@
--- Fingerprint of the replayed season (docs/hosted-demo.md, "Prove the hosted load").
+-- Fingerprint of the replayed season (docs/how-to/hosted-demo.md, "Prove the hosted load").
 --
 -- Read-only. Prints one row per table: the row count and an MD5 over the replay's business columns, in a fixed
 -- order. Generated ids, timestamps of the load and raw provenance are left out, so two databases loaded from the same

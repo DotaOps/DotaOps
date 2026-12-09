@@ -5,7 +5,7 @@ import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.UUID;
 
-/** {@code GET /api/teams/{teamId}/analytics} (#169), as docs/team-analytics-api.md describes it. */
+/** {@code GET /api/teams/{teamId}/analytics} (#169), as docs/reference/team-analytics-api.md describes it. */
 public record TeamAnalyticsResponse(
         OffsetDateTime asOf,
         TeamRef team,

@@ -6,7 +6,7 @@ the API.
 
 From the manifest, the raw cache (payloads read through RawCache.read, which verifies checksums), heroes.json and the
 cached patch constants only, never the database or the Java code, it computes every value of
-docs/public-analytics-api.md sections 15 to 19:
+docs/reference/public-analytics-api.md sections 15 to 19:
 
 - GET /api/public/stats/heroes/{slug}: hero (HeroRef with primaryAttr, attackType and roles), scope, row (the heroes
   table item), positions and unassignedGames, players (the ten with the most games on the hero, each with the team of
