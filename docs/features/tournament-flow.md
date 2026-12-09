@@ -1,61 +1,62 @@
 # A tournament from start to finish
 
-One activity diagram of the main process: who does what, in which order, from creating a tournament to its last
+Two activity diagrams of the main process: who does what, in which order, from creating a tournament to its last
 result.
 
 > **Status:** current · **Verified:** 9 December 2026 against the feature pages it links to, at `5f3f257`
 
 ## In short
 
-- Three lanes: the organizer with their referees, the captain, and the backend.
-- The diagram shows one common order. Games can also be linked after a result is entered.
+- Three actors: the organizer with their referees, the captain, and the backend.
+- The diagrams show one common order. Games can also be linked after a result is entered.
 - Every box has its own page with the rules; the table below leads to it.
 
-## The flow
+## Before the first match
 
 ```mermaid
 flowchart TB
     start(["Start"])
-
-    subgraph org["Organizer or referee"]
-        create["Create the tournament"]
-        publish["Publish it"]
-        review{"Approve the registration?"}
-        build["Seed the teams, create groups,<br/>generate the bracket"]
-        begin["Start the tournament"]
-        run["Schedule and start a match"]
-        linkgames["Link the games of the series"]
-        pick["Pick the sides"]
-        result["Enter the result,<br/>finish the match"]
-        finish["Finish the tournament"]
-    end
-
-    subgraph cap["Captain"]
-        register["Register the team"]
-        checkin["Check in"]
-    end
-
-    subgraph sys["Backend"]
-        snapshot["Store the roster snapshot,<br/>notify the organizer"]
-        notify["Notify the captain"]
-        importgame["Import each game from OpenDota"]
-        sides{"Sides decided?"}
-        store["Store the game data"]
-        advance["Put the winner into the next match,<br/>write the advancement log"]
-        more{"Matches left?"}
-    end
-
+    create["Organizer:<br/>create the tournament"]
+    publish["Organizer:<br/>publish it"]
+    register["Captain:<br/>register the team"]
+    snapshot["Backend:<br/>store the roster snapshot, notify the organizer"]
+    review{"Organizer:<br/>approve?"}
     out(["The team waits or is out"])
-    stop(["End: results and statistics are public"])
+    notify["Backend:<br/>notify the captain"]
+    checkin["Captain:<br/>check in"]
+    build["Organizer:<br/>seed the teams, create groups, generate the bracket"]
+    begin["Organizer:<br/>start the tournament"]
+    matches(["The matches begin"])
 
     start --> create --> publish --> register --> snapshot --> review
-    review -->|"yes"| notify --> checkin --> build --> begin --> run --> linkgames --> importgame --> sides
     review -->|"no: reject or waitlist"| out
-    sides -->|"yes"| store --> result --> advance --> more
+    review -->|"yes"| notify --> checkin --> build --> begin --> matches
+```
+
+## Every match
+
+```mermaid
+flowchart TB
+    run["Organizer or referee:<br/>schedule and start the match"]
+    linkgames["Organizer or referee:<br/>link the games of the series"]
+    importgame["Backend:<br/>import each game from OpenDota"]
+    sides{"Sides decided?"}
+    pick["Organizer or referee:<br/>pick the sides"]
+    store["Backend:<br/>store the game data"]
+    result["Organizer or referee:<br/>enter the result, finish the match"]
+    advance["Backend:<br/>put the winner into the next match, write the advancement log"]
+    more{"Matches left?"}
+    finish["Organizer:<br/>finish the tournament"]
+    stop(["End: results and statistics are public"])
+
+    run --> linkgames --> importgame --> sides
     sides -->|"no"| pick --> importgame
+    sides -->|"yes"| store --> result --> advance --> more
     more -->|"yes"| run
     more -->|"no"| finish --> stop
 ```
+
+Each box starts with who acts. These are activity diagrams drawn as Mermaid flowcharts.
 
 ## The steps
 
@@ -73,7 +74,7 @@ flowchart TB
 | Put the winner into the next match | A locked slot is not overwritten; every move is logged | [Groups and brackets](groups-and-brackets.md) |
 | Notify | The notification is written in the same transaction and sent later | [Notifications](notifications.md) |
 
-## What the diagram leaves out
+## What the diagrams leave out
 
 - Cancelling a match, and changing a result after the fact.
 - An import that fails; see [Failures and retries](match-import-failures.md).

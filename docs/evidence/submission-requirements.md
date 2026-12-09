@@ -38,7 +38,7 @@ The five things that the course requires at submission and presentation, and whe
 | --- | --- | --- |
 | Use case | [Use cases](../architecture/use-cases.md): two diagrams | Flowchart with actors and a system frame |
 | Sequence | [Authentication](../architecture/authentication.md), [Image uploads](../features/image-uploads.md), [Notifications](../features/notifications.md): four diagrams | Sequence diagram |
-| Activity | [Tournament flow](../features/tournament-flow.md), in three lanes | Flowchart with lanes and decisions |
+| Activity | [Tournament flow](../features/tournament-flow.md): two diagrams | Flowchart with the actor in each box, and decisions |
 | Deployment | [Deployment](../architecture/deployment.md) | Flowchart with hosts and protocols |
 | ER diagram or schema | [Data model](../architecture/data-model.md) and three pages of the [database reference](../reference/database.md) | ER diagram |
 
