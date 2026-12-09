@@ -14,6 +14,7 @@ import numpy as np
 
 MODEL_VERSION = 2
 UNKNOWN_HERO_ID = 0
+DEFAULT_MODEL_PATH = "models/draft_logreg.json"
 DEFAULT_ROLE_COLUMNS = [
     "gold_per_min",
     "xp_per_min",
@@ -152,35 +153,48 @@ def validate_draft(team_a: list[int], team_b: list[int]) -> None:
         raise ValueError(f"Heroes cannot appear on both teams: {sorted(overlap)}")
 
 
-def load_draft_table(
+def known_hero_id(hero_id: int, hero_id_set: set[int]) -> tuple[int, bool]:
+    """The hero id to use for a player, and whether it counts as an unknown hero."""
+    if hero_id == UNKNOWN_HERO_ID:
+        return hero_id, True
+    if hero_id not in hero_id_set:
+        return UNKNOWN_HERO_ID, True
+    return hero_id, False
+
+
+def read_drafts(
     players_csvs: list[Path],
     labels: dict[int, int] | None,
-    hero_ids: list[int],
-) -> DraftTable:
-    hero_id_set = set(hero_ids)
+    hero_id_set: set[int],
+) -> tuple[dict[int, tuple[list[int], list[int]]], int]:
+    """The radiant and dire heroes of every labelled match, and how many player rows had an unknown hero."""
     drafts: dict[int, tuple[list[int], list[int]]] = {}
     unknown_hero_rows = 0
-
     for players_csv in players_csvs:
         with players_csv.open(newline="", encoding="utf-8") as file:
             for row in csv.DictReader(file):
                 match_id = int(row["match_id"])
                 if labels is not None and match_id not in labels:
                     continue
-
-                hero_id = int(row["hero_id"])
-                player_slot = int(row["player_slot"])
-                if hero_id == UNKNOWN_HERO_ID:
-                    unknown_hero_rows += 1
-                elif hero_id not in hero_id_set:
-                    hero_id = UNKNOWN_HERO_ID
-                    unknown_hero_rows += 1
-
+                hero_id, unknown = known_hero_id(int(row["hero_id"]), hero_id_set)
+                unknown_hero_rows += unknown
                 radiant, dire = drafts.setdefault(match_id, ([], []))
-                if player_slot < 128:
-                    radiant.append(hero_id)
-                else:
-                    dire.append(hero_id)
+                team = radiant if int(row["player_slot"]) < 128 else dire
+                team.append(hero_id)
+    return drafts, unknown_hero_rows
+
+
+def is_complete_draft(radiant: list[int], dire: list[int]) -> bool:
+    """Five different heroes on each side."""
+    return len(radiant) == 5 and len(dire) == 5 and len(set(radiant)) == 5 and len(set(dire)) == 5
+
+
+def load_draft_table(
+    players_csvs: list[Path],
+    labels: dict[int, int] | None,
+    hero_ids: list[int],
+) -> DraftTable:
+    drafts, unknown_hero_rows = read_drafts(players_csvs, labels, set(hero_ids))
 
     match_ids: list[int] = []
     radiant_rows: list[list[int]] = []
@@ -190,10 +204,7 @@ def load_draft_table(
 
     for match_id in sorted(drafts):
         radiant, dire = drafts[match_id]
-        if len(radiant) != 5 or len(dire) != 5:
-            bad_match_count += 1
-            continue
-        if len(set(radiant)) != 5 or len(set(dire)) != 5:
+        if not is_complete_draft(radiant, dire):
             bad_match_count += 1
             continue
 
@@ -367,7 +378,6 @@ def draft_feature_entries(
     team_b: np.ndarray | list[int],
     space: FeatureSpace,
 ) -> tuple[list[int], list[float]]:
-    hero_count = len(space.hero_ids)
     unknown_position = space.hero_to_position[UNKNOWN_HERO_ID]
     team_a_positions = [
         space.hero_to_position.get(int(hero_id), unknown_position) for hero_id in team_a
@@ -379,52 +389,83 @@ def draft_feature_entries(
     values: list[float] = []
 
     if space.config.use_heroes:
-        for position in team_a_positions:
-            indices.append(space.hero_offset + position)
-            values.append(1.0)
-        for position in team_b_positions:
-            indices.append(space.hero_offset + position)
-            values.append(-1.0)
-
+        add_hero_entries(team_a_positions, team_b_positions, space, indices, values)
     if space.config.use_ally_pairs:
-        for first, second in combinations(team_a_positions, 2):
-            if first == second:
-                continue
-            indices.append(
-                space.ally_pair_offset + unordered_pair_index(first, second, hero_count)
-            )
-            values.append(1.0)
-        for first, second in combinations(team_b_positions, 2):
-            if first == second:
-                continue
-            indices.append(
-                space.ally_pair_offset + unordered_pair_index(first, second, hero_count)
-            )
-            values.append(-1.0)
-
+        add_ally_pair_entries(team_a_positions, team_b_positions, space, indices, values)
     if space.config.use_counters:
-        for team_a_position in team_a_positions:
-            for team_b_position in team_b_positions:
-                indices.append(
-                    space.counter_offset + team_a_position * hero_count + team_b_position
-                )
-                values.append(1.0)
-                indices.append(
-                    space.counter_offset + team_b_position * hero_count + team_a_position
-                )
-                values.append(-1.0)
-
+        add_counter_entries(team_a_positions, team_b_positions, space, indices, values)
     if space.config.use_roles:
-        role_values = (
-            space.role_profiles[team_a_positions].sum(axis=0)
-            - space.role_profiles[team_b_positions].sum(axis=0)
-        )
-        for role_index, role_value in enumerate(role_values):
-            if abs(role_value) > 0.0:
-                indices.append(space.role_offset + role_index)
-                values.append(float(role_value))
+        add_role_entries(team_a_positions, team_b_positions, space, indices, values)
 
     return indices, values
+
+
+def add_hero_entries(
+    team_a_positions: list[int],
+    team_b_positions: list[int],
+    space: FeatureSpace,
+    indices: list[int],
+    values: list[float],
+) -> None:
+    for positions, sign in ((team_a_positions, 1.0), (team_b_positions, -1.0)):
+        for position in positions:
+            indices.append(space.hero_offset + position)
+            values.append(sign)
+
+
+def add_ally_pair_entries(
+    team_a_positions: list[int],
+    team_b_positions: list[int],
+    space: FeatureSpace,
+    indices: list[int],
+    values: list[float],
+) -> None:
+    hero_count = len(space.hero_ids)
+    for positions, sign in ((team_a_positions, 1.0), (team_b_positions, -1.0)):
+        for first, second in combinations(positions, 2):
+            if first == second:
+                continue
+            indices.append(
+                space.ally_pair_offset + unordered_pair_index(first, second, hero_count)
+            )
+            values.append(sign)
+
+
+def add_counter_entries(
+    team_a_positions: list[int],
+    team_b_positions: list[int],
+    space: FeatureSpace,
+    indices: list[int],
+    values: list[float],
+) -> None:
+    hero_count = len(space.hero_ids)
+    for team_a_position in team_a_positions:
+        for team_b_position in team_b_positions:
+            indices.append(
+                space.counter_offset + team_a_position * hero_count + team_b_position
+            )
+            values.append(1.0)
+            indices.append(
+                space.counter_offset + team_b_position * hero_count + team_a_position
+            )
+            values.append(-1.0)
+
+
+def add_role_entries(
+    team_a_positions: list[int],
+    team_b_positions: list[int],
+    space: FeatureSpace,
+    indices: list[int],
+    values: list[float],
+) -> None:
+    role_values = (
+        space.role_profiles[team_a_positions].sum(axis=0)
+        - space.role_profiles[team_b_positions].sum(axis=0)
+    )
+    for role_index, role_value in enumerate(role_values):
+        if abs(role_value) > 0.0:
+            indices.append(space.role_offset + role_index)
+            values.append(float(role_value))
 
 
 def build_sparse_rows(table: DraftTable, space: FeatureSpace) -> SparseRows:
@@ -881,6 +922,33 @@ def model_to_feature_space(model: dict[str, object]) -> FeatureSpace:
     )
 
 
+def hero_only_raw_probability(
+    model: dict[str, object],
+    team_a: list[int],
+    team_b: list[int],
+    team_a_side: str,
+) -> float:
+    """The probability from a version 1 model, which has one weight per hero."""
+    hero_ids = [int(hero_id) for hero_id in model["hero_ids"]]
+    hero_to_column = {hero_id: index for index, hero_id in enumerate(hero_ids)}
+    unknown_column = hero_to_column[UNKNOWN_HERO_ID]
+    features = np.zeros(len(hero_ids), dtype=np.float64)
+    for hero_id in team_a:
+        features[hero_to_column.get(hero_id, unknown_column)] += 1.0
+    for hero_id in team_b:
+        features[hero_to_column.get(hero_id, unknown_column)] -= 1.0
+    weights = np.array(model["weights"], dtype=np.float64)
+    bias = float(model["bias"])
+    if team_a_side == "radiant":
+        return float(sigmoid(features.dot(weights) + bias))
+    if team_a_side == "dire":
+        radiant_probability = float(sigmoid((-features).dot(weights) + bias))
+        return 1.0 - radiant_probability
+    if team_a_side == "neutral":
+        return float(sigmoid(features.dot(weights)))
+    raise ValueError(f"Unsupported side: {team_a_side}")
+
+
 def model_raw_probability(
     model: dict[str, object],
     team_a: list[int],
@@ -902,24 +970,7 @@ def model_raw_probability(
         return weighted_probability / total_weight
 
     if model.get("model_version") == 1:
-        hero_ids = [int(hero_id) for hero_id in model["hero_ids"]]
-        hero_to_column = {hero_id: index for index, hero_id in enumerate(hero_ids)}
-        unknown_column = hero_to_column[UNKNOWN_HERO_ID]
-        features = np.zeros(len(hero_ids), dtype=np.float64)
-        for hero_id in team_a:
-            features[hero_to_column.get(hero_id, unknown_column)] += 1.0
-        for hero_id in team_b:
-            features[hero_to_column.get(hero_id, unknown_column)] -= 1.0
-        weights = np.array(model["weights"], dtype=np.float64)
-        bias = float(model["bias"])
-        if team_a_side == "radiant":
-            return float(sigmoid(features.dot(weights) + bias))
-        if team_a_side == "dire":
-            radiant_probability = float(sigmoid((-features).dot(weights) + bias))
-            return 1.0 - radiant_probability
-        if team_a_side == "neutral":
-            return float(sigmoid(features.dot(weights)))
-        raise ValueError(f"Unsupported side: {team_a_side}")
+        return hero_only_raw_probability(model, team_a, team_b, team_a_side)
 
     space = model_to_feature_space(model)
     indices, values = draft_feature_entries(team_a, team_b, space)
@@ -1460,7 +1511,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     train = subparsers.add_parser("train", help="Train and save a draft model.")
     train.add_argument("--archive", default="archive")
-    train.add_argument("--output", default="models/draft_logreg.json")
+    train.add_argument("--output", default=DEFAULT_MODEL_PATH)
     train.add_argument(
         "--feature-set",
         choices=["heroes", "pairs", "pairs_roles"],
@@ -1478,13 +1529,13 @@ def build_parser() -> argparse.ArgumentParser:
     train.set_defaults(func=train_command)
 
     evaluate = subparsers.add_parser("evaluate", help="Evaluate a saved model.")
-    evaluate.add_argument("--model", default="models/draft_logreg.json")
+    evaluate.add_argument("--model", default=DEFAULT_MODEL_PATH)
     evaluate.add_argument("--players", default="archive/test_player.csv")
     evaluate.add_argument("--labels", default="archive/test_labels.csv")
     evaluate.set_defaults(func=evaluate_command)
 
     predict = subparsers.add_parser("predict", help="Predict Team A win probability.")
-    predict.add_argument("--model", default="models/draft_logreg.json")
+    predict.add_argument("--model", default=DEFAULT_MODEL_PATH)
     predict.add_argument("--team-a", required=True, help="Comma-separated 5 hero names or IDs.")
     predict.add_argument("--team-b", required=True, help="Comma-separated 5 hero names or IDs.")
     predict.add_argument(
@@ -1495,7 +1546,7 @@ def build_parser() -> argparse.ArgumentParser:
     predict.set_defaults(func=predict_command)
 
     heroes = subparsers.add_parser("heroes", help="List heroes known by the model.")
-    heroes.add_argument("--model", default="models/draft_logreg.json")
+    heroes.add_argument("--model", default=DEFAULT_MODEL_PATH)
     heroes.set_defaults(func=heroes_command)
 
     experiment = subparsers.add_parser("experiment", help="Try feature/model upgrades.")

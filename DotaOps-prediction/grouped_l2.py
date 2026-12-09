@@ -102,6 +102,43 @@ def scores(weights: np.ndarray, bias: float, indices: np.ndarray, values: np.nda
     return (weights[indices] * values).sum(axis=1) + bias
 
 
+def lbfgs_direction(gradient: np.ndarray, steps: list[np.ndarray], changes: list[np.ndarray]) -> np.ndarray:
+    """The L-BFGS search direction from the stored steps and gradient changes (two-loop recursion)."""
+    direction = gradient.copy()
+    alphas = []
+    for step, change in reversed(list(zip(steps, changes))):
+        alpha = step.dot(direction) / change.dot(step)
+        alphas.append(alpha)
+        direction -= alpha * change
+    if steps:
+        direction *= steps[-1].dot(changes[-1]) / changes[-1].dot(changes[-1])
+    for (step, change), alpha in zip(zip(steps, changes), reversed(alphas)):
+        direction += step * (alpha - change.dot(direction) / change.dot(step))
+    return -direction
+
+
+def backtracking_line_search(objective, x: np.ndarray, direction: np.ndarray, loss: float,
+                             slope: float) -> tuple[float, float, np.ndarray]:
+    """Halves the step until the Armijo condition holds. Returns the step length and the new loss and gradient."""
+    length = 1.0
+    while True:
+        new_loss, new_gradient = objective(x + length * direction)
+        if new_loss <= loss + 1e-4 * length * slope or length < 1e-10:
+            return length, new_loss, new_gradient
+        length *= 0.5
+
+
+def remember_step(steps: list[np.ndarray], changes: list[np.ndarray], step: np.ndarray, change: np.ndarray,
+                  memory: int) -> None:
+    """Keeps the last `memory` pairs whose curvature is positive."""
+    if change.dot(step) > 1e-12:
+        steps.append(step)
+        changes.append(change)
+        if len(steps) > memory:
+            steps.pop(0)
+            changes.pop(0)
+
+
 def fit(indices: np.ndarray, values: np.ndarray, labels: np.ndarray, l2: np.ndarray, size: int,
         *, iterations: int = 300, tolerance: float = 1e-7, memory: int = 12) -> tuple[np.ndarray, float]:
     """Minimizes the mean log loss plus 0.5 * sum(l2 * weight^2) with L-BFGS. The bias is not penalized."""
@@ -122,34 +159,13 @@ def fit(indices: np.ndarray, values: np.ndarray, labels: np.ndarray, l2: np.ndar
     steps: list[np.ndarray] = []
     changes: list[np.ndarray] = []
     for _ in range(iterations):
-        direction = gradient.copy()
-        alphas = []
-        for step, change in reversed(list(zip(steps, changes))):
-            alpha = step.dot(direction) / change.dot(step)
-            alphas.append(alpha)
-            direction -= alpha * change
-        if steps:
-            direction *= steps[-1].dot(changes[-1]) / changes[-1].dot(changes[-1])
-        for (step, change), alpha in zip(zip(steps, changes), reversed(alphas)):
-            direction += step * (alpha - change.dot(direction) / change.dot(step))
-        direction = -direction
+        direction = lbfgs_direction(gradient, steps, changes)
         slope = gradient.dot(direction)
         if slope > 0:
             direction, slope, steps, changes = -gradient, -gradient.dot(gradient), [], []
-        length = 1.0
-        while True:
-            new_loss, new_gradient = objective(x + length * direction)
-            if new_loss <= loss + 1e-4 * length * slope or length < 1e-10:
-                break
-            length *= 0.5
+        length, new_loss, new_gradient = backtracking_line_search(objective, x, direction, loss, slope)
         step = length * direction
-        change = new_gradient - gradient
-        if change.dot(step) > 1e-12:
-            steps.append(step)
-            changes.append(change)
-            if len(steps) > memory:
-                steps.pop(0)
-                changes.pop(0)
+        remember_step(steps, changes, step, new_gradient - gradient, memory)
         converged = loss - new_loss < tolerance * max(1.0, abs(loss))
         x, loss, gradient = x + step, new_loss, new_gradient
         if converged:
