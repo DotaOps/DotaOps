@@ -22,7 +22,7 @@ The rest of this page is the map of the documentation. Every page covers one top
 | Understand how it is built | [Architecture](docs/architecture/README.md) |
 | Learn what one part does | [Features](docs/features/README.md) |
 | Know why it is built this way | [Decisions](docs/decisions/README.md) |
-| Check that it works | [Evidence](docs/evidence/README.md) |
+| Check that it works | [Evaluation results](docs/evidence/evaluation-results.md), then [Evidence](docs/evidence/README.md) |
 
 ## Architecture
 
@@ -30,7 +30,8 @@ How the system is put together. Start with the [overview](docs/architecture/READ
 
 - [Backend](docs/architecture/backend.md) · [Frontend](docs/architecture/frontend.md) ·
   [Data model](docs/architecture/data-model.md)
-- [Authentication](docs/architecture/authentication.md) · [Authorization](docs/architecture/authorization.md)
+- [Security overview](docs/architecture/security.md) · [Authentication](docs/architecture/authentication.md) ·
+  [Authorization](docs/architecture/authorization.md)
 - [Background jobs](docs/architecture/background-jobs.md) · [API conventions](docs/architecture/api-conventions.md)
 - [Deployment](docs/architecture/deployment.md) · [Monitoring](docs/architecture/monitoring.md)
 
@@ -138,6 +139,7 @@ Tutorials, in order:
 
 - [Requirements and their proof](docs/evidence/requirements.md): what the system must do, and the test behind each
   row
+- [Evaluation results](docs/evidence/evaluation-results.md): what was measured, and what each number proves
 - [Testing strategy](docs/evidence/testing-strategy.md) · [Known limits](docs/evidence/limits.md) ·
   [What CI checks](.github/workflows/README.md)
 - [Evidence](docs/evidence/README.md): the audit, the validation results, the reliability tests, the measurements

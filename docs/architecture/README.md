@@ -48,6 +48,7 @@ Each of these is a recorded decision. See [the decision records](../decisions/RE
 | [Backend](backend.md) | How is the backend code organized? |
 | [Frontend](frontend.md) | How is the frontend organized, and how does it reach the API? |
 | [Data model](data-model.md) | Which tables exist, and how do they relate? |
+| [Security overview](security.md) | What is protected, from whom, and with what? |
 | [Authentication](authentication.md) | How does a request prove who sent it? |
 | [Authorization](authorization.md) | Who may do what, and where is that decided? |
 | [Background jobs](background-jobs.md) | What runs without a request? |

@@ -302,7 +302,7 @@ docs/
   about.md                         the thesis, the license, the Slovenian summary
   architecture/                    how it is built, one page per concern
     README.md                      overview and the context diagram
-    backend.md   frontend.md   data-model.md   authentication.md   authorization.md
+    backend.md   frontend.md   data-model.md   security.md   authentication.md   authorization.md
     background-jobs.md   api-conventions.md   deployment.md   monitoring.md
   features/                        what it does, one page per part of the application
     README.md                      the list, grouped by area
@@ -330,7 +330,7 @@ docs/
     configuration.md               configuration-backend.md   configuration-workers.md   glossary.md
   evidence/
     README.md                      list of the evidence and the records
-    requirements.md                testing-strategy.md   limits.md
+    requirements.md                evaluation-results.md   testing-strategy.md   limits.md
   page-status.md                   how current each page is, known problems, what is not written
   archive/                         plans, reviews, reports, old diagrams, snapshots
   api/                             stays where it is: the generated OpenAPI document and its index
