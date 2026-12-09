@@ -23,7 +23,7 @@ import type {
 } from "./public-detail-data";
 
 /**
- * Turns the detail endpoints' `data` into typed pages (docs/public-analytics-api.md §15–19). Pure and without value
+ * Turns the detail endpoints' `data` into typed pages (docs/reference/public-analytics-api.md §15–19). Pure and without value
  * imports, so it is unit-tested directly. A value of the wrong type becomes `null` (never 0), a list of the wrong type
  * an empty list, and list entries keep the API's order. Throws only when the answer is not a page of that kind at all.
  */

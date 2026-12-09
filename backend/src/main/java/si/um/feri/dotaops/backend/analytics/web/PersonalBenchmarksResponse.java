@@ -5,7 +5,7 @@ import java.time.OffsetDateTime;
 import java.util.List;
 
 /**
- * The player's own games against OpenDota's per-hero benchmarks (#165, docs/analytics-benchmarks.md section 3).
+ * The player's own games against OpenDota's per-hero benchmarks (#165, docs/reference/analytics-benchmarks.md section 3).
  *
  * @param gamesWithoutBenchmarks the player's own games with a played-at time but no benchmarks object
  */

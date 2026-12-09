@@ -4,7 +4,7 @@ import { mapTournamentAnalytics } from "@/lib/public-tournament-analytics-parse"
 import { tournamentAnalyticsApiPath, type TournamentAnalyticsFilters } from "@/lib/public-tournament-analytics-model";
 
 /**
- * Tournament Analytics V1 (`GET /api/public/tournaments/{id}/analytics`, docs/public-analytics-api.md section 22).
+ * Tournament Analytics V1 (`GET /api/public/tournaments/{id}/analytics`, docs/reference/public-analytics-api.md section 22).
  * Series and game results come from the tournament's records; durations, sides, kills and heroes from the imported
  * games (the sample). A `null` number means unavailable, never zero.
  */

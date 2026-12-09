@@ -23,7 +23,7 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 import si.um.feri.dotaops.backend.auth.service.SupabaseJwtTestSupport;
 
 /**
- * Hero Analytics V2 {@code GET /api/me/analytics/heroes/v2} ({@code docs/hero-analytics-v2.md}) on a real database.
+ * Hero Analytics V2 {@code GET /api/me/analytics/heroes/v2} ({@code docs/reference/hero-analytics-v2.md}) on a real database.
  * Each test seeds, in a rolled-back transaction that the requests join, the player's games:
  *
  * <ul>

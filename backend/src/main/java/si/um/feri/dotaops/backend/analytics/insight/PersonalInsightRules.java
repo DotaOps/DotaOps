@@ -17,7 +17,7 @@ import si.um.feri.dotaops.backend.analytics.insight.InsightRules.Frame;
 import si.um.feri.dotaops.backend.analytics.insight.InsightRules.Statement;
 
 /**
- * The personal rules (docs/insights.md): the player's own games, standalone ones included, with a known outcome and in
+ * The personal rules (docs/reference/insights.md): the player's own games, standalone ones included, with a known outcome and in
  * the time range, the same population as Hero Analytics V2.
  */
 public final class PersonalInsightRules {

@@ -47,7 +47,7 @@ import si.um.feri.dotaops.backend.team.domain.Team;
 import si.um.feri.dotaops.backend.team.repository.TeamRepository;
 
 /**
- * The insight feeds (docs/insights.md, 35. Implementiraj confidence-aware Insight Feed). Each feed reads exactly the
+ * The insight feeds (docs/reference/insights.md, 35. Implementiraj confidence-aware Insight Feed). Each feed reads exactly the
  * data and access rules of the analytics it comes from: the personal feed the player's own games like Hero Analytics
  * V2, the team feed the games of Team Analytics behind the same member or organizer check, and the tournament and
  * match feeds the public selections of the tournament tab and the series panel.

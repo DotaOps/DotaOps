@@ -31,7 +31,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * #149: the API half of the security matrix in {@code docs/security-and-role-model.md} §20. Every row is one role
+ * #149: the API half of the security matrix in {@code docs/reference/security-and-role-model.md} §20. Every row is one role
  * calling one endpoint on a fresh fixture, with the status the matrix allows. Organizers and captains get the same
  * endpoint on their own object and on someone else's, so a lost ownership check fails here.
  */

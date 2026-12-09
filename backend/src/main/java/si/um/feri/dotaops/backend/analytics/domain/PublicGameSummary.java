@@ -10,7 +10,7 @@ import si.um.feri.dotaops.backend.analytics.domain.PublicGameRefs.SeriesRef;
 import si.um.feri.dotaops.backend.analytics.domain.PublicGameRefs.TeamRef;
 import si.um.feri.dotaops.backend.analytics.domain.PublicGameRefs.TournamentRef;
 
-/** One row of the public games list ({@code docs/public-analytics-api.md} section 11). */
+/** One row of the public games list ({@code docs/reference/public-analytics-api.md} section 11). */
 public record PublicGameSummary(
         String dotaMatchId,
         Integer gameNumber,

@@ -4,7 +4,7 @@ import java.time.OffsetDateTime;
 import java.util.UUID;
 
 /**
- * One application-linked game of a team (docs/analytics-source-and-scope.md, section 9). The team is the one recorded
+ * One application-linked game of a team (docs/reference/analytics-source-and-scope.md, section 9). The team is the one recorded
  * on the game's player rows at the time, so a later roster change does not move the game. {@code won} is null while
  * the game has no winner; {@code seriesWon} is null until the parent match is finished with a winner.
  */

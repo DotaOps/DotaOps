@@ -28,7 +28,7 @@ import si.um.feri.dotaops.backend.opendota.domain.OpenDotaRawPlayerResponse;
 import si.um.feri.dotaops.backend.opendota.domain.PayloadProvenance;
 
 /**
- * Reads the advanced metrics of {@code docs/analytics-metric-dictionary.md} from an OpenDota match payload. Provider
+ * Reads the advanced metrics of {@code docs/reference/analytics-metric-dictionary.md} from an OpenDota match payload. Provider
  * values are validated: a value that is absent, of the wrong type or outside its valid range becomes null, never zero.
  * A list is valid only as a whole (one bad entry makes the whole series or build null); kills and teamfights skip a
  * bad entry instead. Only the benchmarks and the patch are read from unparsed games.

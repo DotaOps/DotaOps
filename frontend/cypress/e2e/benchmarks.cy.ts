@@ -2,7 +2,7 @@
 
 /**
  * Benchmarks (#165): the personal panel on the overview and the "Benchmarks by position" panel on the Team tab.
- * Both endpoints are stubbed to the contract in docs/analytics-benchmarks.md. Needs the seeded demo player.
+ * Both endpoints are stubbed to the contract in docs/reference/analytics-benchmarks.md. Needs the seeded demo player.
  */
 
 const demoPassword = String(Cypress.env("DEMO_PASSWORD"));

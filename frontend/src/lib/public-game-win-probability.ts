@@ -9,7 +9,7 @@ import {
 } from "./public-game-timeline.ts";
 
 /**
- * The win probability strip under the game's lead chart (docs/public-analytics-api.md section 20): Radiant's estimated
+ * The win probability strip under the game's lead chart (docs/reference/public-analytics-api.md section 20): Radiant's estimated
  * chance to win at each minute on a 0–100 % scale, above the 50 % line when Radiant is favored and below it when Dire
  * is. It takes the lead chart's width, minute axis and plot height, so a minute has the same x in both charts and the
  * two plots are the same size. A DotaOps model, not a Valve or OpenDota value, and the page says so. Pure, so it is

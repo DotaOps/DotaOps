@@ -21,7 +21,7 @@ import si.um.feri.dotaops.backend.analytics.service.PublicTournamentAnalyticsSer
 import si.um.feri.dotaops.backend.common.api.ApiResponse;
 
 /**
- * The insight feeds (docs/insights.md, 35. Implementiraj confidence-aware Insight Feed): personal, team, tournament and
+ * The insight feeds (docs/reference/insights.md, 35. Implementiraj confidence-aware Insight Feed): personal, team, tournament and
  * match. Each route has the access rules of the analytics its data comes from.
  */
 @RestController

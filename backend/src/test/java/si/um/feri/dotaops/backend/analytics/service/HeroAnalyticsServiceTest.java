@@ -34,7 +34,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-/** The rules of Hero Analytics V2 (docs/hero-analytics-v2.md) on hand-made games. */
+/** The rules of Hero Analytics V2 (docs/reference/hero-analytics-v2.md) on hand-made games. */
 class HeroAnalyticsServiceTest {
 
     private static final OffsetDateTime NOW = OffsetDateTime.of(2026, 12, 8, 12, 0, 0, 0, ZoneOffset.UTC);

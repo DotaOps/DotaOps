@@ -9,7 +9,7 @@ import {
 
 /**
  * The public hero, player and team pages (`GET /api/public/stats/heroes/{slug}`, `/players/{profileId}`,
- * `/teams/{slug}`, docs/public-analytics-api.md §15–19). Every number may be `null`: missing is never zero, and the page
+ * `/teams/{slug}`, docs/reference/public-analytics-api.md §15–19). Every number may be `null`: missing is never zero, and the page
  * shows a dash. A key that is not public answers 404, as does an unknown one.
  */
 

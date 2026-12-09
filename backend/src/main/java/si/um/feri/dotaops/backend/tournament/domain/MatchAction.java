@@ -7,7 +7,7 @@ import java.util.Set;
 
 /**
  * The organizer's match actions and the statuses each is allowed from (#151). This table is the one place that
- * decides; {@code docs/match-lifecycle.md} shows the same table.
+ * decides; {@code docs/reference/match-lifecycle.md} shows the same table.
  *
  * <pre>
  *                scheduled  ready  live  finished  cancelled

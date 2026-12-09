@@ -6,7 +6,7 @@ import { discordLinkPill, discordLinkSummary, type DiscordLink } from "@/lib/dis
 import { getDiscordLink, startDiscordLink, unlinkDiscord } from "@/lib/discord-link-data";
 
 /**
- * The Discord row of the profile's connections (docs/notifications.md): link the account the DotaOps bot sends this
+ * The Discord row of the profile's connections (docs/reference/notifications.md): link the account the DotaOps bot sends this
  * user's notifications to, or remove the link. Linking leaves the site for Discord's consent page and comes back
  * through /auth/discord/callback.
  */
