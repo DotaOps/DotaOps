@@ -59,7 +59,7 @@ The words that DotaOps, its code and these pages use. Look a word up here when a
 | Deny | Killing an own creep, so that the enemy gets no gold for it |
 | Hero damage, tower damage | Damage dealt to enemy heroes, and to buildings |
 | Gold advantage | Radiant's earned gold minus Dire's, minute by minute. Earned gold, not net worth |
-| Win probability | Radiant's chance to win at a minute, from DotaOps's own model |
+| Win probability | Radiant's chance to win at a minute, from DotaOps's own [model](../features/win-probability-model.md) |
 | Parsed game | A game whose replay OpenDota analyzed. Only parsed games have advanced data |
 | Benchmark | A player's number compared with a group of similar games |
 | Cohort | That group: the games a number is compared with |

@@ -53,5 +53,6 @@ Each of these is a recorded decision. See [the decision records](../decisions/RE
 | [Background jobs](background-jobs.md) | What runs without a request? |
 | [API conventions](api-conventions.md) | What do all endpoints have in common? |
 | [Deployment](deployment.md) | Where does each part run? |
+| [Monitoring](monitoring.md) | How do you see that it is healthy? |
 
 For what the application does, part by part, see [Features](../features/README.md).

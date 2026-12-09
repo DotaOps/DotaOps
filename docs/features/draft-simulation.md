@@ -7,12 +7,14 @@ A public page that estimates which side wins a draft: `/draft-simulation`.
 ## In short
 
 - The user picks five heroes for each side. The page shows a win probability for both.
-- It runs entirely in the frontend. The backend and the tournament data are not involved.
-- The quality of the model was not evaluated in this project. Treat the number as an illustration.
+- The scoring runs in the frontend. The backend only supplies the hero catalog; the tournament data is not used.
+- The model was trained on public games from 2015 and can score few current drafts. Treat the number as an
+  illustration.
 
 ## How it works
 
-1. The page loads the hero list from the route handler `GET /api/draft-simulation/heroes`.
+1. The page loads the hero list from the route handler `GET /api/draft-simulation/heroes`. The handler reads the
+   backend's hero catalog and marks the heroes that the model knows; the others show "No prediction".
 2. When both sides have five heroes, it sends them to `POST /api/draft-simulation/predict`.
 3. The route handler scores the draft with a model file and returns the two probabilities.
 
@@ -23,11 +25,12 @@ Both route handlers are part of the Next.js application. They keep no state and 
 | | |
 | --- | --- |
 | File | `frontend/public/models/draft_best.json` |
-| Kind | Sparse logistic regression, or an average of several such models |
+| Kind | One sparse logistic regression. The code also reads an average of several such models |
 | Input | Which heroes each side picked; the features are the heroes, pairs on one side and pairs across sides |
 | Output | The probability that the first side wins |
 
-The code that trained the model is not in this repository.
+The code that trained the model is in `DotaOps-prediction/`; its data is not in the repository.
+[Draft model](draft-model.md) explains the inputs, the formula, the training data and how good the model is.
 
 ## How it differs from the win probability of a game
 
@@ -35,11 +38,14 @@ The code that trained the model is not in this repository.
 | --- | --- | --- |
 | Input | The ten picked heroes | The gold and experience curves and the objectives of a played game |
 | Runs in | The frontend | The backend |
-| Validated here | No | Yes, see [analytics-win-probability.md](../analytics-win-probability.md) |
+| Trained on | Public games from 2015 | 905 professional games of 2026 |
+| Tested on held-out data | Yes, 60.2 % accuracy | Yes, 72.7 % accuracy |
+| Explained in | [Draft model](draft-model.md) | [Win probability model](win-probability-model.md) |
 
 ## Limits
 
 - Its only input is the ten heroes. It knows nothing about the players or the order of picks and bans.
+- A draft with a hero that the model does not know gets no estimate.
 - The issue "52. Validiraj in nadgradi Draft Simulation ter predictive analytics" was closed as not planned.
 - The demo script does not show this page.
 

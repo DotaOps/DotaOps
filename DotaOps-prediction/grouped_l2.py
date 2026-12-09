@@ -35,7 +35,9 @@ from draft_model import UNKNOWN_HERO_ID, collect_hero_ids, load_draft_table, loa
 HERE = Path(__file__).resolve().parent
 # L2 for heroes, ally pairs and counters, chosen on 9 December 2026:
 TEST_L2 = (1e-4, 0.01, 0.01)  # by `select`, inside the 49,999 train drafts
-TRAIN_L2 = (1e-4, 0.005, 0.005)  # by `select --all-labels`, over all 149,999 labeled drafts
+# by `select --all-labels`, over all 149,999 labeled drafts: 0.003 and 0.005 are tied within 0.0001 of log loss,
+# and the firmer one was taken
+TRAIN_L2 = (1e-4, 0.005, 0.005)
 FOLDS = 5
 SEED = 20261209
 

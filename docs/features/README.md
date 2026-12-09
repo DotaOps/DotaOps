@@ -55,6 +55,14 @@ Read these four in order: they follow a tournament from start to end.
 | [Player and team analytics](player-and-team-analytics.md) | What a signed-in player reads about their own games |
 | [Draft simulation](draft-simulation.md) | An experimental estimate for a draft |
 
+## Models
+
+| Page | In one line |
+| --- | --- |
+| [Win probability model](win-probability-model.md) | How the chance to win a played game is computed, and how good it is |
+| [Draft model](draft-model.md) | How ten picked heroes become a chance to win, and why it is only an illustration |
+| [How the draft model was trained](draft-model-training.md) | The data, the steps, the results and what did not work |
+
 ## Around the edges
 
 | Page | In one line |

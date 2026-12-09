@@ -303,7 +303,7 @@ docs/
   architecture/                    how it is built, one page per concern
     README.md                      overview and the context diagram
     backend.md   frontend.md   data-model.md   authentication.md   authorization.md
-    background-jobs.md   api-conventions.md   deployment.md
+    background-jobs.md   api-conventions.md   deployment.md   monitoring.md
   features/                        what it does, one page per part of the application
     README.md                      the list, grouped by area
     accounts-and-profiles.md   teams.md   dashboard.md
@@ -311,6 +311,7 @@ docs/
     match-import.md   match-import-failures.md   match-import-sides.md
     match-import-data.md   match-import-settings.md   hero-catalog.md
     public-statistics.md   game-page.md   player-and-team-analytics.md   draft-simulation.md
+    win-probability-model.md   draft-model.md   draft-model-training.md
     notifications.md   image-uploads.md   admin-tools.md
   decisions/                       why it is built this way, one page per decision
     README.md                      the list, grouped by theme
