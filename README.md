@@ -28,6 +28,8 @@ The rest of this page is the map of the documentation. Every page covers one top
 
 How the system is put together. Start with the [overview](docs/architecture/README.md).
 
+- [Use cases](docs/architecture/use-cases.md) · [All diagrams](docs/architecture/diagrams.md): by kind, with a link
+  to each
 - [Backend](docs/architecture/backend.md) · [Frontend](docs/architecture/frontend.md) ·
   [Data model](docs/architecture/data-model.md)
 - [Security overview](docs/architecture/security.md) · [Authentication](docs/architecture/authentication.md) ·
@@ -46,6 +48,7 @@ What each part of the application does. Start with the [list](docs/features/READ
 
 **Running a tournament**
 
+- [A tournament from start to finish](docs/features/tournament-flow.md): the whole flow in one diagram
 - [Tournaments](docs/features/tournaments.md) →
   [Registration and check-in](docs/features/registration-and-check-in.md) →
   [Groups and brackets](docs/features/groups-and-brackets.md) →
@@ -142,6 +145,8 @@ Tutorials, in order:
 
 - [Requirements and their proof](docs/evidence/requirements.md): what the system must do, and the test behind each
   row
+- [Submission requirements](docs/evidence/submission-requirements.md): the five things the course requires, and
+  where each is met
 - [Evaluation results](docs/evidence/evaluation-results.md): what was measured, and what each number proves
 - [Testing strategy](docs/evidence/testing-strategy.md) · [Known limits](docs/evidence/limits.md) ·
   [What CI checks](.github/workflows/README.md)

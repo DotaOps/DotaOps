@@ -27,10 +27,10 @@ Both hosts build from the `main` branch. [Deploy a new version](../how-to/deploy
 flowchart LR
   user["Browser"]
   subgraph vercel["Vercel"]
-    web["Next.js frontend"]
+    web["Next.js frontend<br/>built from the main branch"]
   end
-  subgraph render["Render"]
-    api["Spring Boot backend"]
+  subgraph render["Render, Frankfurt"]
+    api["Spring Boot backend<br/>Docker image from backend/Dockerfile"]
   end
   subgraph supabase["Supabase project"]
     auth["Auth"]
@@ -38,14 +38,23 @@ flowchart LR
     storage["Storage"]
     cron["pg_cron keep-alive"]
   end
-  user --> web
-  user --> auth
-  user --> api
-  web --> api
-  api --> db
-  api --> storage
+  subgraph outside["Outside services"]
+    opendota["OpenDota"]
+    steam["Steam OpenID"]
+    out["Resend and Discord"]
+  end
+  user -->|"HTTPS"| web
+  user -->|"HTTPS"| auth
+  user -->|"HTTPS"| api
+  web -->|"HTTPS"| api
+  api -->|"JDBC"| db
+  api -->|"HTTPS"| storage
+  api -->|"HTTPS"| outside
   cron -->|"health check every 10 minutes"| api
 ```
+
+This is the deployment diagram of the hosted demo: a frame is a host, a box is what runs on it, and an arrow is a
+connection with its protocol.
 
 ## What the free plans mean
 
