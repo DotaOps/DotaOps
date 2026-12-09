@@ -296,7 +296,7 @@ def compute_role_profiles(
     known_mask = counts > 0
     column_means = means[known_mask].mean(axis=0)
     column_stds = means[known_mask].std(axis=0)
-    column_stds[column_stds == 0.0] = 1.0
+    column_stds[column_stds <= 0.0] = 1.0
     profiles = (means - column_means) / column_stds
     profiles[~known_mask] = 0.0
     profiles[hero_to_position[UNKNOWN_HERO_ID]] = 0.0
@@ -420,7 +420,7 @@ def draft_feature_entries(
             - space.role_profiles[team_b_positions].sum(axis=0)
         )
         for role_index, role_value in enumerate(role_values):
-            if role_value != 0.0:
+            if abs(role_value) > 0.0:
                 indices.append(space.role_offset + role_index)
                 values.append(float(role_value))
 
@@ -1066,7 +1066,6 @@ def train_sparse_model(
                 verbose=verbose,
             )
         else:
-            rows = build_sparse_rows(training_table, space)
             weights, bias = split_weights, split_bias
     else:
         rows = build_sparse_rows(table, space)

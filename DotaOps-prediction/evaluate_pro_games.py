@@ -14,7 +14,7 @@ from pathlib import Path
 
 import numpy as np
 
-REPO = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(__file__).resolve().parent.parent
+REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO / "tools" / "replay"))
 from cache import RawCache  # noqa: E402
 
@@ -81,7 +81,7 @@ def report(name, p, y):
     acc = np.mean((p >= 0.5) == (y == 1)); ll = -np.mean(y * np.log(p) + (1 - y) * np.log(1 - p)); br = np.mean((p - y) ** 2)
     print(f"{name:<46} n={len(y):4d} acc={acc:.4f} auc={auc(p, y):.4f} logloss={ll:.4f} brier={br:.4f}")
 
-known = set(i for i in model["hero_ids"] if i > 0)
+known = {i for i in model["hero_ids"] if i > 0}
 all_heroes = sorted({h for g in games for h in g[2] + g[3]})
 print("heroes seen in 2026:", len(all_heroes), "| known to the shipped model:", len(known & set(all_heroes)))
 covered = [g for g in games if all(h in known for h in g[2] + g[3])]
