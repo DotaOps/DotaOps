@@ -9,6 +9,8 @@ Back to the [documentation map](../../README.md).
 
 | Page | Content |
 | --- | --- |
+| [Error codes](error-codes.md) | Every code of an API error and of a failed import |
+| [Frontend routes](frontend-routes.md) | Every address of the web application, who can open it, what it reads |
 | [api/README.md](../api/README.md) | Index of the API; how the OpenAPI file is generated and checked |
 | [api/openapi.json](../api/openapi.json) | Every route with its request and response. Generated |
 | [api/tournament-match-api.md](../api/tournament-match-api.md) | Tournament and match routes |
@@ -16,6 +18,17 @@ Back to the [documentation map](../../README.md).
 | [backend-my-team-api.md](../backend-my-team-api.md) | Team routes of the signed-in player (in Slovenian) |
 | [backend-storage-upload-api.md](../backend-storage-upload-api.md) | Image upload routes (in Slovenian) |
 | [notifications.md](../notifications.md) | Inbox routes; email and Discord delivery and their settings |
+
+## Database
+
+| Page | Content |
+| --- | --- |
+| [Database](database.md) | Schemas, counts, what the browser's key can read |
+| [Identity and teams](database-identity-and-teams.md) | Seven tables, their diagram and rules |
+| [Tournaments and matches](database-tournaments-and-matches.md) | Ten tables, their diagram and rules |
+| [Game data](database-game-data.md) | Imports, player rows, game details and catalogs |
+| [System tables and views](database-system.md) | Notifications, audit log, internal tables, views |
+| [Enum types](database-enums.md) | Every status and role type with its values |
 
 ## Analytics
 
@@ -36,6 +49,7 @@ Back to the [documentation map](../../README.md).
 
 | Page | Content |
 | --- | --- |
+| [Roles and permissions](roles-and-permissions.md) | Who may do what, one table for each area |
 | [security-and-role-model.md](../security-and-role-model.md) | Roles, permissions, privacy rules, trust boundary (in Slovenian) |
 | [audit-log.md](../audit-log.md) | What the audit log records, who the actor is, what is redacted |
 | [observability.md](../observability.md) | Request ids, logs, health endpoints, metrics, alerts. Short version: [Monitoring](../architecture/monitoring.md) |

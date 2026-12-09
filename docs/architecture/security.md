@@ -65,7 +65,8 @@ flowchart LR
 | --- | --- |
 | Nickname, display name, avatar, team, results in public tournaments | Anyone |
 | Email address | Only Supabase Auth holds it; the backend reads it to send a notification |
-| Steam id, OpenDota account id, linked Discord account | The owner |
+| Steam id, OpenDota account id | The owner, through the API. The database grant is wider; see "Not done" |
+| Linked Discord account | The owner |
 | Invitation email, registration contact, join-request message | The captain and the tournament's managers |
 | A player's own imported games and personal statistics | The owner |
 | Notifications | The recipient |
@@ -96,6 +97,8 @@ flowchart LR
 
 - **No outside review.** The checks are the project's own tests and scanners. No penetration test is recorded.
 - **No Content-Security-Policy header** is set by the frontend or the backend.
+- **Steam ids in the database grant.** The public key can read `steam_id` and `opendota_account_id` of every
+  profile through the data API (V50, V51), although the API returns them only to their owner.
 - **One manual step:** closing Flyway's history table to the data API is a script that the owner runs on a hosted
   project (`supabase/post_flyway_hardening.sql`).
 - **Not rehearsed:** secret rotation and rollback were never tried on the hosted demo.

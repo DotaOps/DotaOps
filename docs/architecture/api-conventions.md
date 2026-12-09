@@ -78,7 +78,7 @@ See [The API contract is generated](../decisions/0010-generated-api-contract.md)
 | What | Where |
 | --- | --- |
 | Envelope and paging | `common/api/ApiResponse.java`, `common/pagination/` |
-| Error mapping | `common/error/GlobalExceptionHandler.java`, `ApiErrorCode.java` |
+| Error mapping | `common/error/GlobalExceptionHandler.java`, `ApiErrorCode.java`; every code: [Error codes](../reference/error-codes.md) |
 | Request id | `common/audit/CorrelationIdFilter.java` |
 | Rate limit | `common/security/PublicApiRateLimitInterceptor.java` |
 | Tests | `GlobalExceptionHandlerTest`, `PublicApiRateLimitTest`, `OpenApiDocumentTest` |

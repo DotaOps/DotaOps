@@ -66,4 +66,5 @@ Server-rendered pages use `NEXT_SERVER_API_URL`; the browser uses `NEXT_PUBLIC_A
 | End-to-end tests | `frontend/cypress/e2e/` |
 | How to run and test | [frontend/README.md](../../frontend/README.md) |
 
-Related: [Authentication](authentication.md), [API conventions](api-conventions.md).
+Related: [Authentication](authentication.md), [API conventions](api-conventions.md),
+[every route](../reference/frontend-routes.md).

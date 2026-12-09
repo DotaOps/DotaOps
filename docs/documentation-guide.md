@@ -328,6 +328,8 @@ docs/
   reference/
     README.md                      list of the reference pages; the older ones are still flat files in docs/
     configuration.md               configuration-backend.md   configuration-workers.md   glossary.md
+    roles-and-permissions.md       error-codes.md   frontend-routes.md
+    database.md                    database-*.md: one page per area, and the enum types
   evidence/
     README.md                      list of the evidence and the records
     requirements.md                evaluation-results.md   testing-strategy.md   limits.md
