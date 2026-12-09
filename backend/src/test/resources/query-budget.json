@@ -1,5 +1,5 @@
 {
-  "description": "SQL statements per request (#168, 29. Uvedi analytics query budget in odpravi N+1). QueryBudgetIntegrationTest seeds the fixture at scale 8 and at scale 80 and calls each endpoint once at each. A request may run at most `max` statements, and it must run the same number at both scales unless `grows` says why it may not. Placeholders in braces are ids from the fixture. See docs/query-budget.md.",
+  "description": "SQL statements per request (#168, 29. Uvedi analytics query budget in odpravi N+1). QueryBudgetIntegrationTest seeds the fixture at scale 8 and at scale 80 and calls each endpoint once at each. A request may run at most `max` statements, and it must run the same number at both scales unless `grows` says why it may not. Placeholders in braces are ids from the fixture. See docs/reference/query-budget.md.",
   "endpoints": [
     { "path": "/api/public/tournaments?size=100", "auth": "anonymous", "max": 3 },
     { "path": "/api/public/tournaments/{tournament}", "auth": "anonymous", "max": 13 },

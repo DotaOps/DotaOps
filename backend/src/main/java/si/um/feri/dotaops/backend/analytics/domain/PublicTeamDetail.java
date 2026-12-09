@@ -9,7 +9,7 @@ import si.um.feri.dotaops.backend.analytics.domain.PublicGameRefs.PlayerRef;
 import si.um.feri.dotaops.backend.analytics.domain.PublicGameRefs.TeamRef;
 
 /**
- * A public team page ({@code docs/public-analytics-api.md} section 18), counted over the team's complete games: the
+ * A public team page ({@code docs/reference/public-analytics-api.md} section 18), counted over the team's complete games: the
  * table row, the players as they played, the hero pool and what opponents picked and banned against the team.
  */
 public record PublicTeamDetail(

@@ -4,7 +4,7 @@ import { teamPagePath, type StatsDetailScope } from "./public-stats-paths.ts";
 import { formatStatsValue } from "./public-stats-table.ts";
 
 /**
- * The public games list (`GET /api/public/games`, docs/public-analytics-api.md §10, §11): types, response mapping and
+ * The public games list (`GET /api/public/games`, docs/reference/public-analytics-api.md §10, §11): types, response mapping and
  * the view model of a row, for the Matches tab of /stats and the game links of the tournament page. Pure, with only
  * `.ts`-suffixed value imports, so it is unit-tested directly. Every value the API sends may be `null`; the rows keep
  * `null` and the page shows a dash.

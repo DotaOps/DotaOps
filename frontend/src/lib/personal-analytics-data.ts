@@ -2,7 +2,7 @@ import { getApiAuthenticated } from "@/lib/api";
 
 /**
  * The signed-in player's own analytics (phase 3, #163/#164): `GET /api/me/analytics/snapshot` and
- * `GET /api/me/analytics/form`. Contract: docs/personal-analytics-snapshot-api.md.
+ * `GET /api/me/analytics/form`. Contract: docs/reference/personal-analytics-snapshot-api.md.
  *
  * Mappers are defensive: a value the backend did not send (or sent with the wrong type) becomes `null`, never `0`,
  * because a missing value is not a zero (analytics-source-and-scope.md, section 15).

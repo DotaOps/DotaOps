@@ -35,7 +35,7 @@ tests:
               slo: availability
             exp_annotations:
               summary: "Over 7.2 % of API requests fail with 5xx; the month's error budget would be gone in two days."
-              runbook: "docs/observability.md#api-errors"
+              runbook: "docs/reference/observability.md#api-errors"
 
   # Failing probes alone are no API errors, and one failed request on an idle demo pages nobody.
   - name: probes and a lone failure on an idle backend do not page
@@ -72,7 +72,7 @@ tests:
               slo: latency
             exp_annotations:
               summary: "Over 10 % of API requests take longer than 1 s (the SLO allows 5 %)."
-              runbook: "docs/observability.md#api-slow"
+              runbook: "docs/reference/observability.md#api-slow"
 
   # A stuck job: from minute 11 one import stays processing after its lease ended.
   - name: stuck import
@@ -95,7 +95,7 @@ tests:
               slo: import-freshness
             exp_annotations:
               summary: "An import is processing with an expired lease and no worker takes it back."
-              runbook: "docs/observability.md#imports-stuck"
+              runbook: "docs/reference/observability.md#imports-stuck"
 
   - name: stuck notification
     interval: 1m
@@ -111,7 +111,7 @@ tests:
               slo: notification-delivery
             exp_annotations:
               summary: "A notification is processing with an expired lease and no worker takes it back."
-              runbook: "docs/observability.md#notifications-stuck"
+              runbook: "docs/reference/observability.md#notifications-stuck"
 
   # Pool saturation: from minute 11 three requests wait for a connection; from minute 16 some give up.
   - name: database pool saturation
@@ -133,7 +133,7 @@ tests:
               slo: availability
             exp_annotations:
               summary: "Requests have been waiting for a database connection for 5 minutes."
-              runbook: "docs/observability.md#db-pool"
+              runbook: "docs/reference/observability.md#db-pool"
       - eval_time: 10m
         alertname: DotaOpsDbPoolTimeouts
         exp_alerts: []
@@ -145,7 +145,7 @@ tests:
               slo: availability
             exp_annotations:
               summary: "Requests failed because no database connection became free in time."
-              runbook: "docs/observability.md#db-pool"
+              runbook: "docs/reference/observability.md#db-pool"
 
   - name: queues fall behind
     interval: 1m
@@ -166,7 +166,7 @@ tests:
               slo: notification-delivery
             exp_annotations:
               summary: "A due notification has waited over 5 minutes for the worker."
-              runbook: "docs/observability.md#notifications-behind"
+              runbook: "docs/reference/observability.md#notifications-behind"
       - eval_time: 20m
         alertname: DotaOpsImportQueueBehind
         exp_alerts: []
@@ -178,7 +178,7 @@ tests:
               slo: import-freshness
             exp_annotations:
               summary: "A due import has waited over 10 minutes for the worker."
-              runbook: "docs/observability.md#imports-behind"
+              runbook: "docs/reference/observability.md#imports-behind"
 
   - name: import failures outnumber successes
     interval: 1m
@@ -201,7 +201,7 @@ tests:
               slo: import-freshness
             exp_annotations:
               summary: "In the last hour more imports failed than succeeded."
-              runbook: "docs/observability.md#imports-failing"
+              runbook: "docs/reference/observability.md#imports-failing"
 
   - name: notification dead letters
     interval: 1m
@@ -223,7 +223,7 @@ tests:
               slo: notification-delivery
             exp_annotations:
               summary: "Notifications were given up on in the last hour."
-              runbook: "docs/observability.md#notifications-failed"
+              runbook: "docs/reference/observability.md#notifications-failed"
 
   - name: frontend error spike
     interval: 1m
@@ -242,7 +242,7 @@ tests:
               slo: frontend
             exp_annotations:
               summary: "Browsers reported over 20 errors in 10 minutes."
-              runbook: "docs/observability.md#frontend-errors"
+              runbook: "docs/reference/observability.md#frontend-errors"
 
   # The last scrape answers at minute 5. The job name is the one Grafana Cloud's Metrics Endpoint gives, and there is no
   # `up` series: the rule does not need one.
@@ -267,7 +267,7 @@ tests:
               slo: availability
             exp_annotations:
               summary: "The backend has not answered the metrics scrape for 5 minutes."
-              runbook: "docs/observability.md#backend-down"
+              runbook: "docs/reference/observability.md#backend-down"
 
   # Two missed scrapes (minutes 6 and 7) are not an outage.
   - name: a short scrape gap does not page
@@ -302,4 +302,4 @@ tests:
               slo: availability
             exp_annotations:
               summary: "The backend has not answered the metrics scrape for 5 minutes."
-              runbook: "docs/observability.md#backend-down"
+              runbook: "docs/reference/observability.md#backend-down"

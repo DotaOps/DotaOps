@@ -14,7 +14,7 @@ import {
 
 /**
  * The signed-in user's notification inbox (36. Implementiraj Notification Inbox in admin diagnostiko,
- * docs/notifications.md): one page of their in-app notifications, newest first, the unread count for the header,
+ * docs/reference/notifications.md): one page of their in-app notifications, newest first, the unread count for the header,
  * and the read markers. The backend only ever returns the caller's own rows.
  */
 

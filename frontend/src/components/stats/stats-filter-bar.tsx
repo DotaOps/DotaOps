@@ -32,7 +32,7 @@ const SEARCH_PLACEHOLDERS: Record<StatsTableTab, string> = {
   teams: "Team name or tag"
 };
 
-/** The endpoints' own minimum when the filter is empty (docs/public-analytics-api.md, section 2). */
+/** The endpoints' own minimum when the filter is empty (docs/reference/public-analytics-api.md, section 2). */
 const DEFAULT_MIN_GAMES: Record<StatsTableTab, number> = {
   heroes: 0,
   players: 1,

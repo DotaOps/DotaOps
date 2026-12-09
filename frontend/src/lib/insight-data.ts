@@ -11,7 +11,7 @@ import type { TournamentAnalyticsFilters } from "@/lib/public-tournament-analyti
 import type { TeamAnalyticsFilters } from "@/lib/team-analytics-data";
 
 /*
- * Insight feeds (35. Implementiraj confidence-aware Insight Feed, docs/insights.md): descriptive comparisons that
+ * Insight feeds (35. Implementiraj confidence-aware Insight Feed, docs/reference/insights.md): descriptive comparisons that
  * passed the confidence method, the ones it held back and the rules that could not run. Personal and team feeds need a
  * login; tournament and series feeds are public.
  */

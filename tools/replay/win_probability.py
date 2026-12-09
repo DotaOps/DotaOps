@@ -5,7 +5,7 @@
         [--report tools/replay/reports/win-probability-2026.json] [--l2 0.001]
     python -I tools/replay/win_probability.py score --match <dota match id> [--cache ...] [--model ...]
 
-The contract is docs/public-analytics-api.md section 20; the method is in docs/analytics-win-probability.md. Reads
+The contract is docs/reference/public-analytics-api.md section 20; the method is in docs/reference/analytics-win-probability.md. Reads
 only the raw cache (RawCache.read, which verifies checksums) and the manifest; numpy is the only dependency.
 
 Rows. One row per game per minute m = 0..n-1, n the shorter length of radiant_gold_adv and radiant_xp_adv; the

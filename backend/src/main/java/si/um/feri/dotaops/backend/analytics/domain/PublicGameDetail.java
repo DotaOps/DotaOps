@@ -14,7 +14,7 @@ import si.um.feri.dotaops.backend.analytics.domain.PublicGameRefs.TeamRef;
 import si.um.feri.dotaops.backend.analytics.domain.PublicGameRefs.TournamentRef;
 
 /**
- * One public game for the game page ({@code docs/public-analytics-api.md} section 12). {@code state} is {@code FULL}
+ * One public game for the game page ({@code docs/reference/public-analytics-api.md} section 12). {@code state} is {@code FULL}
  * when the game has the V42 data, else {@code PARTIAL}; sections without data are null, never zero.
  */
 public record PublicGameDetail(

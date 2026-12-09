@@ -1,7 +1,7 @@
 /**
  * Short explanations of the numbers on the stats and analytics pages, for the hover tooltip (TooltipLayer). Keys are
  * labels as shown in table headers and stat labels, compared in lower case without punctuation; see `glossaryTip`.
- * Definitions follow docs/analytics-metric-dictionary.md.
+ * Definitions follow docs/reference/analytics-metric-dictionary.md.
  */
 const GLOSSARY: Record<string, { text: string; title?: string }> = {
   a: { text: "Assists per game: kills you helped with.", title: "Assists" },

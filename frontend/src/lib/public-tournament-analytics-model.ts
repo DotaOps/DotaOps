@@ -1,5 +1,5 @@
 /*
- * Filters, paths and texts of Tournament Analytics V1 (docs/public-analytics-api.md section 22). Pure and without value
+ * Filters, paths and texts of Tournament Analytics V1 (docs/reference/public-analytics-api.md section 22). Pure and without value
  * imports, so it is unit-tested directly.
  */
 

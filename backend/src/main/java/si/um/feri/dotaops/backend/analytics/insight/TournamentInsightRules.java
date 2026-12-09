@@ -15,7 +15,7 @@ import si.um.feri.dotaops.backend.analytics.repository.PublicTournamentAnalytics
 import si.um.feri.dotaops.backend.analytics.repository.PublicTournamentAnalyticsRepository.PlayerRow;
 
 /**
- * The tournament rules (docs/insights.md): the imported games of a public tournament under the tab's filters, the same
+ * The tournament rules (docs/reference/insights.md): the imported games of a public tournament under the tab's filters, the same
  * selection as Tournament Analytics. The completeness factor is the share of the played games in scope that are
  * imported.
  */

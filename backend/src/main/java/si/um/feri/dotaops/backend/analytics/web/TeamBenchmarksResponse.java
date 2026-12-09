@@ -6,7 +6,7 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * A team's players against the DotaOps cohort at their position (#165, docs/analytics-benchmarks.md section 4).
+ * A team's players against the DotaOps cohort at their position (#165, docs/reference/analytics-benchmarks.md section 4).
  * Holds only the team's own players; other cohort members appear only as a cohort size and median.
  */
 public record TeamBenchmarksResponse(

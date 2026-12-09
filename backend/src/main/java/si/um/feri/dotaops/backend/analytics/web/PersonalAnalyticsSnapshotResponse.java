@@ -5,7 +5,7 @@ import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.UUID;
 
-/** {@code GET /api/me/analytics/snapshot} (#163), as docs/personal-analytics-snapshot-api.md describes it. */
+/** {@code GET /api/me/analytics/snapshot} (#163), as docs/reference/personal-analytics-snapshot-api.md describes it. */
 public record PersonalAnalyticsSnapshotResponse(
         OffsetDateTime asOf,
         PersonalAnalyticsFiltersResponse filters,

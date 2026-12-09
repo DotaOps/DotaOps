@@ -11,7 +11,7 @@ import {
 } from "@/lib/public-stats-url-state";
 
 /**
- * The login-free stats tables (`/api/public/stats/*`, docs/public-analytics-api.md) and, on the Matches tab, the games
+ * The login-free stats tables (`/api/public/stats/*`, docs/reference/public-analytics-api.md) and, on the Matches tab, the games
  * list (`/api/public/games`, public-games-model.ts). Every number the API sends may be `null` (missing is never zero),
  * so the rows keep `null` and the page shows a dash.
  */

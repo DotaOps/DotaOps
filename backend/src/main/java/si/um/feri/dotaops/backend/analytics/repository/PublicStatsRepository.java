@@ -26,7 +26,7 @@ import si.um.feri.dotaops.backend.tournament.domain.PublicTeamVisibility;
 import si.um.feri.dotaops.backend.tournament.domain.PublicTournamentVisibility;
 
 /**
- * The login-free stats tables of the public analytics plan, phase 2 ({@code docs/public-analytics-api.md}). Every
+ * The login-free stats tables of the public analytics plan, phase 2 ({@code docs/reference/public-analytics-api.md}). Every
  * query starts from the same dataset: player rows of a live game in a live series of a public tournament, with a known
  * outcome ({@link AnalyticsRepository#ROW_OUTCOME_JOIN}). Standalone games, private and draft tournaments, games
  * without a winner and cancelled games never appear.
@@ -111,7 +111,7 @@ public class PublicStatsRepository {
             "avgDurationLossesSeconds", "avg_duration_losses_seconds");
 
     /**
-     * The from and where clauses of the public dataset ({@code docs/public-analytics-api.md} section 1): counted player
+     * The from and where clauses of the public dataset ({@code docs/reference/public-analytics-api.md} section 1): counted player
      * rows {@code mp} of a live game {@code mg} in a live series {@code m} of a public tournament {@code t}, with a
      * known outcome ({@code outcome.won}). The stats tables and the public games use it, so a game is listed and opens
      * exactly when the tables count it. Callers may append further {@code and} conditions.
@@ -162,7 +162,7 @@ public class PublicStatsRepository {
     }
 
     /**
-     * The {@code row} of a hero page ({@code docs/public-analytics-api.md} section 15): the item the table would
+     * The {@code row} of a hero page ({@code docs/reference/public-analytics-api.md} section 15): the item the table would
      * list for this hero with the same filters (null when it would not), and the table's scope.
      */
     public ScopedRow<PublicHeroStats> findHeroRow(PublicStatsQuery query, UUID id) {
@@ -294,7 +294,7 @@ public class PublicStatsRepository {
     }
 
     /**
-     * The {@code row} of a player page ({@code docs/public-analytics-api.md} section 15): the item the table would
+     * The {@code row} of a player page ({@code docs/reference/public-analytics-api.md} section 15): the item the table would
      * list for this player with the same filters (null when it would not), and the table's scope.
      */
     public ScopedRow<PublicPlayerStats> findPlayerRow(PublicStatsQuery query, UUID id) {
@@ -378,7 +378,7 @@ public class PublicStatsRepository {
     }
 
     /**
-     * The {@code row} of a team page ({@code docs/public-analytics-api.md} section 15): the item the table would
+     * The {@code row} of a team page ({@code docs/reference/public-analytics-api.md} section 15): the item the table would
      * list for this team with the same filters (null when it would not), and the table's scope.
      */
     public ScopedRow<PublicTeamStats> findTeamRow(PublicStatsQuery query, UUID id) {
@@ -392,7 +392,7 @@ public class PublicStatsRepository {
         appendCountedAndScope(sql, query);
         // A game counts only with its full lineup. The check runs once per team game against the index on
         // match_players.match_game_id; a join to a CTE of complete games was planned as a nested loop over counted,
-        // which grew with the square of the games (#168, docs/query-budget.md).
+        // which grew with the square of the games (#168, docs/reference/query-budget.md).
         sql.append("""
                 , team_games as (
                   select

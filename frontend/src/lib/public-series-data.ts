@@ -3,7 +3,7 @@ import type { GameHeroRef, GamePlayerRef, GameSide, GameTeamRef, GameTournamentR
 import { mapPublicSeries } from "@/lib/public-series-parse";
 
 /**
- * One public series as a whole (`GET /api/public/matches/{matchId}/analytics`, docs/public-analytics-api.md
+ * One public series as a whole (`GET /api/public/matches/{matchId}/analytics`, docs/reference/public-analytics-api.md
  * section 21). Totals count only the series' imported games; every number may be `null`, which means unavailable,
  * never zero. Advanced values (wards, stuns, towers, Roshan, teamfights) come only from parsed games.
  */

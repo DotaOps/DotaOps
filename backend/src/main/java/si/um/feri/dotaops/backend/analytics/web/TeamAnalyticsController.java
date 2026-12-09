@@ -52,7 +52,7 @@ public class TeamAnalyticsController {
         return ApiResponse.of(teamAnalyticsService.teamAnalytics(teamId, filters));
     }
 
-    /** The team's players against the cohort at their position (#165, docs/analytics-benchmarks.md). */
+    /** The team's players against the cohort at their position (#165, docs/reference/analytics-benchmarks.md). */
     @GetMapping("/{teamId}/benchmarks")
     ApiResponse<TeamBenchmarksResponse> teamBenchmarks(
             @PathVariable UUID teamId,
