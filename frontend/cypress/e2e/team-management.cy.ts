@@ -41,6 +41,35 @@ describe("Team management", () => {
     cy.get('[role="dialog"]').should("not.exist");
   });
 
+  it("displays the team's saved images or the roster fallback on the dashboard", () => {
+    login(captainEmail);
+    openMyTeam();
+    cy.contains("button", "Edit team").click();
+
+    cy.get('[role="dialog"]').then(($settings) => {
+      const logoUrl = $settings.find(".mt-logo-edit img").attr("src");
+      const banner = $settings.find<HTMLElement>(".mt-banner-preview")[0];
+      const bannerUrl = banner?.style.backgroundImage.match(/^url\("(.*)"\)$/)?.[1];
+
+      cy.visit("/dashboard");
+      cy.contains(".dash-team", "Your team").within(() => {
+        if (bannerUrl) {
+          cy.get(".dash-team-banner").should("have.attr", "src", bannerUrl);
+        } else {
+          cy.get(".dash-team-banner").should("not.exist");
+        }
+
+        if (logoUrl) {
+          cy.get(".dash-team-logo").should("have.attr", "src", logoUrl);
+          cy.get(".dash-avatars").should("not.be.visible");
+        } else {
+          cy.get(".dash-team-logo").should("not.exist");
+          cy.get(".dash-avatars li").first().should("be.visible");
+        }
+      });
+    });
+  });
+
   it("lets the captain add, edit and remove a player without an account", () => {
     const name = `Cypress Sub ${Date.now()}`;
 
