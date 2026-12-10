@@ -53,12 +53,6 @@ function sideLabel(side: DraftTeamSide) {
   return side === "neutral" ? null : side.charAt(0).toUpperCase() + side.slice(1);
 }
 
-function modelDate(value: string | null) {
-  return value
-    ? new Intl.DateTimeFormat("en-US", { dateStyle: "medium" }).format(new Date(value))
-    : null;
-}
-
 async function readResponseMessage(response: Response, fallback: string) {
   try {
     const payload = (await response.json()) as { message?: unknown };
@@ -217,7 +211,6 @@ export function DraftSimulationPage({ initialData }: { initialData?: DraftHeroes
   }
 
   const teamBSide = opposingSide(teamASide);
-  const version = model ? [model.version ? `Model v${model.version}` : "Model", modelDate(model.createdAt)].filter(Boolean).join(" · ") : null;
 
   return (
     <div className="ui-page ui-page-full ds">
@@ -273,8 +266,6 @@ export function DraftSimulationPage({ initialData }: { initialData?: DraftHeroes
             teamBSide={teamBSide}
             unsupportedPicks={unsupportedPicks}
           />
-
-          {version ? <p className="ds-model">{version}</p> : null}
         </div>
 
         <TeamDraft
