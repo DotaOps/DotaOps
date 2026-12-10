@@ -113,6 +113,23 @@
 }
 
 /* Team card */
+.dash-team {
+  position: relative;
+  isolation: isolate;
+}
+
+.dash-team:has(> .dash-team-banner) {
+  --ops-muted: var(--ops-muted-strong);
+}
+
+.dash-team-banner {
+  z-index: -1;
+  border-radius: inherit;
+  object-fit: cover;
+  opacity: 0.24;
+  pointer-events: none;
+}
+
 .dash-team-head {
   display: flex;
   align-items: flex-start;
@@ -141,6 +158,18 @@
   align-items: center;
   flex-wrap: wrap;
   gap: 12px;
+}
+
+.dash-team-logo {
+  flex: none;
+  border: 2px solid var(--ops-surface);
+  border-radius: 50%;
+  background: var(--ops-surface-elevated);
+  object-fit: contain;
+}
+
+.dash-team-logo + .dash-avatars {
+  display: none;
 }
 
 .dash-avatars {

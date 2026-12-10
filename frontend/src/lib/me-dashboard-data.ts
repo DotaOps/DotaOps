@@ -16,9 +16,11 @@ export interface MeDashboardCapabilities {
 }
 
 export interface MeDashboardTeam {
+  bannerUrl: string | null;
   captainNickname: string | null;
   captainProfileId: string | null;
   id: string;
+  logoUrl: string | null;
   name: string;
   slug: string;
   tag: string | null;
@@ -151,9 +153,11 @@ function mapTeam(value: unknown): MeDashboardTeam | null {
   }
 
   return {
+    bannerUrl: asNullableString(value.bannerUrl),
     captainNickname: asNullableString(value.captainNickname),
     captainProfileId: asNullableString(value.captainProfileId),
     id: value.id,
+    logoUrl: asNullableString(value.logoUrl),
     name: value.name,
     slug: asString(value.slug),
     tag: asNullableString(value.tag)
