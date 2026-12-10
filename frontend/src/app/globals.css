@@ -231,16 +231,6 @@ p {
   border-bottom: 1px solid var(--pb-line);
 }
 
-.app-header .pb-nav {
-  gap: 8px clamp(16px, 2.1vw, 34px);
-}
-
-.app-header .pb-nav a {
-  position: relative;
-  padding: 6px 0;
-  font-size: 0.8125rem;
-}
-
 .app-header .pb-nav a.is-active {
   color: var(--pb-bone);
 }
