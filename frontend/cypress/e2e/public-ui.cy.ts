@@ -31,6 +31,7 @@ describe("public draft and stats controls", () => {
     cy.get('[aria-label="Draft"] .ds-slot.is-empty').should("have.length", 10);
     cy.get('[aria-label="Draft"] .ds-slots button').should("not.exist");
     cy.get('#draft-hero-coverage').should("contain.text", "This model version supports");
+    cy.get(".ds-result").should("not.contain.text", "Model v");
     cy.get('[aria-label="Search heroes"]')
       .should("have.attr", "aria-describedby", "draft-hero-coverage")
       .type("no-such-dota-hero");
