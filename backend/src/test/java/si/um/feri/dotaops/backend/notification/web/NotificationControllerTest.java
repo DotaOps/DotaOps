@@ -102,7 +102,7 @@ class NotificationControllerTest {
                 .andExpect(jsonPath("$.data[0].id").value(NOTIFICATION_ID.toString()))
                 .andExpect(jsonPath("$.data[0].type").value("team_application_approved"))
                 .andExpect(jsonPath("$.data[0].channel").value("in_app"))
-                .andExpect(jsonPath("$.data[0].title").value("Ekipa odobrena"));
+                .andExpect(jsonPath("$.data[0].title").value("Team approved"));
     }
 
     @Test
@@ -253,8 +253,8 @@ class NotificationControllerTest {
                 NOTIFICATION_ID,
                 NotificationType.TEAM_APPLICATION_APPROVED,
                 NotificationChannel.IN_APP,
-                "Ekipa odobrena",
-                "Tvoja ekipa je bila odobrena.",
+                "Team approved",
+                "Your team was approved.",
                 Map.of("teamId", "radiant"),
                 NotificationStatus.DELIVERED,
                 NOW,
@@ -265,8 +265,8 @@ class NotificationControllerTest {
         return new NotificationInboxItem(
                 NOTIFICATION_ID,
                 NotificationType.TEAM_APPLICATION_APPROVED,
-                "Ekipa odobrena",
-                "Tvoja ekipa je bila odobrena.",
+                "Team approved",
+                "Your team was approved.",
                 null,
                 NOW.minusMinutes(5),
                 new NotificationInboxItem.Target(null, "winter-cup", null));

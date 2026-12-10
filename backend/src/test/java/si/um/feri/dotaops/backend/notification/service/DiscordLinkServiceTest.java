@@ -8,7 +8,9 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
+import java.util.ArrayList;
 import java.util.Base64;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -17,7 +19,11 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.InOrder;
 import org.springframework.http.HttpStatus;
+import org.springframework.transaction.support.SimpleTransactionStatus;
+import org.springframework.transaction.support.TransactionCallback;
+import org.springframework.transaction.support.TransactionOperations;
 import org.springframework.web.util.UriComponentsBuilder;
 
 import si.um.feri.dotaops.backend.auth.service.CurrentUserProvider;
@@ -41,6 +47,7 @@ import static org.assertj.core.api.Assertions.tuple;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -69,6 +76,7 @@ class DiscordLinkServiceTest {
 
     private final FakeHttpApi discord = new FakeHttpApi();
     private final DiscordAccountRepository accounts = mock(DiscordAccountRepository.class);
+    private final NotificationOutboxService notifications = mock(NotificationOutboxService.class);
     private final CurrentUserProvider currentUser = mock(CurrentUserProvider.class);
     private final RequestRateLimiter rateLimiter = mock(RequestRateLimiter.class);
     private final ObjectMapper objectMapper = new ObjectMapper();
@@ -127,11 +135,45 @@ class DiscordLinkServiceTest {
         assertThat(join.header("Authorization")).isEqualTo("Bot " + BOT_TOKEN);
         assertThat(objectMapper.readTree(join.body()).path("access_token").asText()).isEqualTo(USER_ACCESS_TOKEN);
 
-        verify(accounts).link(PROFILE_ID, DISCORD_USER_ID, "Čuki");
+        InOrder saved = inOrder(accounts, notifications);
+        saved.verify(accounts).link(PROFILE_ID, DISCORD_USER_ID, "Čuki");
+        saved.verify(notifications).createDiscordLinkedNotification(PROFILE_ID, NOW.plusSeconds(60));
         assertThat(status.linked()).isTrue();
         assertThat(status.available()).isTrue();
         assertThat(status.displayName()).isEqualTo("Čuki");
         verify(rateLimiter, times(2)).checkDiscordLink(PROFILE_ID);
+    }
+
+    /**
+     * The link and its welcome message are written in one transaction, which starts only after Discord has answered:
+     * no database connection waits on Discord, and a link that rolls back queues no message.
+     */
+    @Test
+    void theLinkAndItsWelcomeMessageAreWrittenInOneTransactionAfterDiscordAnswered() {
+        discord.respond(this::working);
+        String state = startedState();
+        List<String> events = new ArrayList<>();
+        TransactionOperations recording = new TransactionOperations() {
+            @Override
+            public <T> T execute(TransactionCallback<T> action) {
+                events.add("begin after " + discord.requests().size() + " Discord calls");
+                T result = action.doInTransaction(new SimpleTransactionStatus());
+                events.add("commit");
+                return result;
+            }
+        };
+        doAnswer(invocation -> {
+            events.add("link");
+            return null;
+        }).when(accounts).link(PROFILE_ID, DISCORD_USER_ID, "Čuki");
+        when(notifications.createDiscordLinkedNotification(PROFILE_ID, NOW)).thenAnswer(invocation -> {
+            events.add("welcome");
+            return true;
+        });
+
+        service(NOW, recording).complete("code-from-discord", state);
+
+        assertThat(events).containsExactly("begin after 3 Discord calls", "link", "welcome", "commit");
     }
 
     /** 204: the user was in the DotaOps server already. */
@@ -253,6 +295,7 @@ class DiscordLinkServiceTest {
         assertUnavailable(() -> service(NOW).complete("code-from-discord", startedState()));
 
         verify(accounts, never()).link(any(), any(), any());
+        verify(notifications, never()).createDiscordLinkedNotification(any(), any());
     }
 
     @Test
@@ -291,6 +334,8 @@ class DiscordLinkServiceTest {
                 ConflictException.class, () -> service(NOW).complete("code-from-discord", startedState()));
 
         assertThat(conflict).hasMessage("This Discord account is already connected to another DotaOps profile.");
+        // The bot would otherwise greet the account's owner on behalf of another profile.
+        verify(notifications, never()).createDiscordLinkedNotification(any(), any());
     }
 
     @Test
@@ -331,8 +376,8 @@ class DiscordLinkServiceTest {
     @Test
     void linkingIsUnavailableUntilTheChannelIsComplete() {
         DiscordLinkService notSetUp = new DiscordLinkService(
-                NotificationChannelProperties.defaults(), null, accounts, currentUser, rateLimiter,
-                Clock.fixed(NOW, ZoneOffset.UTC));
+                NotificationChannelProperties.defaults(), null, accounts, notifications, currentUser, rateLimiter,
+                TransactionOperations.withoutTransaction(), Clock.fixed(NOW, ZoneOffset.UTC));
 
         assertThat(notSetUp.status().available()).isFalse();
         ApiException start = assertUnavailable(notSetUp::start);
@@ -403,6 +448,10 @@ class DiscordLinkServiceTest {
     }
 
     private DiscordLinkService service(Instant now) {
+        return service(now, TransactionOperations.withoutTransaction());
+    }
+
+    private DiscordLinkService service(Instant now, TransactionOperations transactions) {
         NotificationChannelProperties properties = new NotificationChannelProperties(
                 "https://dotaops.example",
                 null,
@@ -415,8 +464,10 @@ class DiscordLinkServiceTest {
                 new DiscordApiClient(properties, NotificationConfig.restClientBuilder(
                         properties.discord().connectTimeout(), properties.discord().readTimeout())),
                 accounts,
+                notifications,
                 currentUser,
                 rateLimiter,
+                transactions,
                 Clock.fixed(now, ZoneOffset.UTC));
     }
 
