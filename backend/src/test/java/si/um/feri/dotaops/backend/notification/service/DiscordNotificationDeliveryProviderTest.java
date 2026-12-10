@@ -107,11 +107,11 @@ class DiscordNotificationDeliveryProviderTest {
         JsonNode message = objectMapper.readTree(discord.requests().get(1).body());
         assertThat(message.path("embeds")).hasSize(1);
         JsonNode embed = message.path("embeds").get(0);
-        assertThat(embed.path("title").asText()).isEqualTo("Ekipa odobrena");
+        assertThat(embed.path("title").asText()).isEqualTo("Team approved");
         assertThat(embed.path("url").asText()).isEqualTo("https://dotaops.example/turnirji/zabji-pokal");
         assertThat(embed.path("description").asText())
-                .isEqualTo("Tvoja ekipa Čuki Šiške je bila odobrena za turnir Žabji pokal.\n\n"
-                        + "[Odpri turnir](https://dotaops.example/turnirji/zabji-pokal)");
+                .isEqualTo("Your team Čuki Šiške was approved for the tournament Žabji pokal.\n\n"
+                        + "[Open tournament](https://dotaops.example/turnirji/zabji-pokal)");
         // No plain content: nothing outside the embed could ping or be read as a command.
         assertThat(message.has("content")).isFalse();
         assertThat(message.path("allowed_mentions").path("parse").isArray()).isTrue();
@@ -403,8 +403,8 @@ class DiscordNotificationDeliveryProviderTest {
                 PROFILE_ID,
                 NotificationType.TEAM_APPLICATION_APPROVED,
                 NotificationChannel.DISCORD,
-                "Ekipa odobrena",
-                "Tvoja ekipa Čuki Šiške je bila odobrena za turnir Žabji pokal.",
+                "Team approved",
+                "Your team Čuki Šiške was approved for the tournament Žabji pokal.",
                 Map.of("tournamentSlug", "zabji-pokal"),
                 NotificationStatus.PROCESSING,
                 0,

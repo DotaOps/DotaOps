@@ -324,7 +324,7 @@ public class MatchManagementService {
     private void notifyMatchScheduled(TournamentMatch match) {
         String tournamentTitle = tournamentRepository.findById(match.tournamentId())
                 .map(Tournament::title)
-                .orElse("DotaOps turnir");
+                .orElse("DotaOps tournament");
         matchRepository.findTeamCaptainsByMatchId(match.id())
                 .forEach(recipient -> notificationOutboxService.createMatchScheduledNotification(
                         match,
