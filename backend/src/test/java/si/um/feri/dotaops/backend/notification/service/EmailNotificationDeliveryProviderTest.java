@@ -75,11 +75,11 @@ class EmailNotificationDeliveryProviderTest {
         assertThat(body.path("from").asText()).isEqualTo(SENDER);
         assertThat(body.path("to")).hasSize(1);
         assertThat(body.path("to").get(0).asText()).isEqualTo(ADDRESS);
-        assertThat(body.path("subject").asText()).isEqualTo("DotaOps: Ekipa odobrena");
-        // Slovene letters arrive as written: the body is sent as UTF-8.
+        assertThat(body.path("subject").asText()).isEqualTo("DotaOps: Team approved");
+        // Slovene letters in team and tournament names arrive as written: the body is sent as UTF-8.
         assertThat(body.path("text").asText())
-                .startsWith("Tvoja ekipa Čuki Šiške je bila odobrena za turnir Žabji pokal.")
-                .contains("Odpri turnir: https://dotaops.example/turnirji/zabji-pokal");
+                .startsWith("Your team Čuki Šiške was approved for the tournament Žabji pokal.")
+                .contains("Open tournament: https://dotaops.example/turnirji/zabji-pokal");
         assertThat(body.path("html").asText()).contains("Čuki Šiške").contains("Žabji pokal");
         assertThat(body.has("cc")).isFalse();
         assertThat(body.has("bcc")).isFalse();
@@ -338,8 +338,8 @@ class EmailNotificationDeliveryProviderTest {
                 PROFILE_ID,
                 NotificationType.TEAM_APPLICATION_APPROVED,
                 NotificationChannel.EMAIL,
-                "Ekipa odobrena",
-                "Tvoja ekipa Čuki Šiške je bila odobrena za turnir Žabji pokal.",
+                "Team approved",
+                "Your team Čuki Šiške was approved for the tournament Žabji pokal.",
                 Map.of("tournamentSlug", "zabji-pokal"),
                 NotificationStatus.PROCESSING,
                 0,

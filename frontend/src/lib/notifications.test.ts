@@ -28,10 +28,10 @@ function item(overrides: Record<string, unknown> = {}) {
   return {
     createdAt: "2026-12-08T11:55:00Z",
     id: "n-1",
-    message: "Ekipa Radiant je bila odobrena.",
+    message: "Your team Radiant was approved for the tournament Winter Cup.",
     readAt: null,
     target: { matchId: null, tournamentId: TOURNAMENT, tournamentSlug: "winter-cup" },
-    title: "Prijava odobrena",
+    title: "Team approved",
     type: "team_application_approved",
     ...overrides
   };

@@ -1,5 +1,6 @@
 package si.um.feri.dotaops.backend.notification.service;
 
+import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Optional;
@@ -54,7 +55,8 @@ class NotificationOutboxServiceTest {
         assertThat(captor.getValue().recipientProfileId()).isEqualTo(ORGANIZER_PROFILE_ID);
         assertThat(captor.getValue().type()).isEqualTo(NotificationType.TEAM_APPLICATION_SUBMITTED);
         assertThat(captor.getValue().channel()).isEqualTo(NotificationChannel.IN_APP);
-        assertThat(captor.getValue().title()).isEqualTo("Nova prijava ekipe");
+        assertThat(captor.getValue().title()).isEqualTo("New team application");
+        assertThat(captor.getValue().message()).isEqualTo("Team Radiant Five applied to the tournament Mid Wars Open.");
         assertThat(captor.getValue().payload()).containsEntry("registrationId", REGISTRATION_ID.toString());
     }
 
@@ -98,7 +100,9 @@ class NotificationOutboxServiceTest {
         assertThat(captor.getAllValues()).extracting(CreateNotificationCommand::eventKey).doesNotContainNull()
                 .containsOnly(captor.getAllValues().get(0).eventKey());
         assertThat(captor.getAllValues()).extracting(CreateNotificationCommand::title)
-                .containsOnly("Ekipa odobrena");
+                .containsOnly("Team approved");
+        assertThat(captor.getAllValues()).extracting(CreateNotificationCommand::message)
+                .containsOnly("Your team Radiant Five was approved for the tournament Mid Wars Open.");
         // The address and the Discord id are looked up when the row is sent, never copied into its payload.
         assertThat(captor.getAllValues()).allSatisfy(command ->
                 assertThat(command.payload().toString())
@@ -183,11 +187,52 @@ class NotificationOutboxServiceTest {
         assertThat(captor.getAllValues()).allSatisfy(command -> {
             assertThat(command.recipientProfileId()).isEqualTo(CAPTAIN_PROFILE_ID);
             assertThat(command.type()).isEqualTo(NotificationType.SYSTEM);
-            assertThat(command.title()).isEqualTo("Testno obvestilo");
+            assertThat(command.title()).isEqualTo("Test notification");
         });
         // Each call is its own event, so a second test is not swallowed as a duplicate of the first.
         assertThat(captor.getAllValues().get(0).eventKey()).isEqualTo(captor.getAllValues().get(1).eventKey());
         assertThat(captor.getAllValues().get(2).eventKey()).isNotEqualTo(captor.getAllValues().get(0).eventKey());
+    }
+
+    /**
+     * Linking Discord sends one direct message: on Discord only, with no Discord id in the row, and its own event per
+     * link, so linking again greets the user again.
+     */
+    @Test
+    void aLinkedDiscordAccountGetsOneWelcomeMessageOnDiscordOnly() {
+        NotificationRecipientRepository recipients = mock(NotificationRecipientRepository.class);
+        when(notificationOutboxWriter.enqueue(any(CreateNotificationCommand.class)))
+                .thenAnswer(invocation -> Optional.of(mock(NotificationOutbox.class)));
+        NotificationOutboxService withChannels =
+                new NotificationOutboxService(notificationOutboxWriter, channels(true, true), recipients);
+        Instant linkedAt = NOW.toInstant();
+
+        assertThat(withChannels.createDiscordLinkedNotification(CAPTAIN_PROFILE_ID, linkedAt)).isTrue();
+        withChannels.createDiscordLinkedNotification(CAPTAIN_PROFILE_ID, linkedAt.plusSeconds(30));
+
+        ArgumentCaptor<CreateNotificationCommand> captor = ArgumentCaptor.forClass(CreateNotificationCommand.class);
+        verify(notificationOutboxWriter, times(2)).enqueue(captor.capture());
+        CreateNotificationCommand welcome = captor.getAllValues().get(0);
+        assertThat(welcome.recipientProfileId()).isEqualTo(CAPTAIN_PROFILE_ID);
+        assertThat(welcome.channel()).isEqualTo(NotificationChannel.DISCORD);
+        assertThat(welcome.type()).isEqualTo(NotificationType.SYSTEM);
+        assertThat(welcome.title()).isEqualTo("Discord connected");
+        assertThat(welcome.message()).isEqualTo("Your Discord account is now connected to DotaOps. Notifications "
+                + "about your teams and tournaments will arrive here.");
+        assertThat(welcome.payload()).isEmpty();
+        assertThat(welcome.eventKey()).isEqualTo("discord_linked:at:2026-05-29T12:00:00Z");
+        assertThat(captor.getAllValues().get(1).eventKey()).isNotEqualTo(welcome.eventKey());
+        // The address book is not read: the user has just linked, and the provider reads the id when it sends.
+        verify(recipients, never()).findContact(any());
+    }
+
+    @Test
+    void noWelcomeMessageIsQueuedWhileTheBotCannotSend() {
+        assertThat(new NotificationOutboxService(
+                notificationOutboxWriter, channels(true, false), mock(NotificationRecipientRepository.class))
+                .createDiscordLinkedNotification(CAPTAIN_PROFILE_ID, NOW.toInstant())).isFalse();
+
+        verify(notificationOutboxWriter, never()).enqueue(any(CreateNotificationCommand.class));
     }
 
     /** A row the database already has for this event (a retried request) is not reported as queued again. */

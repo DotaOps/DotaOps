@@ -81,10 +81,10 @@ class NotificationDeliveryIntegrationTest extends NotificationChannelsIntegratio
             assertThat(email.path("from").asText()).isEqualTo(EMAIL_SENDER);
             assertThat(email.path("to")).hasSize(1);
             assertThat(email.path("to").get(0).asText()).isEqualTo(captain.email());
-            assertThat(email.path("subject").asText()).isEqualTo("DotaOps: Ekipa odobrena");
+            assertThat(email.path("subject").asText()).isEqualTo("DotaOps: Team approved");
             assertThat(email.path("text").asText())
-                    .contains("Tvoja ekipa Čuki Šiške je bila odobrena za turnir Žabji pokal.")
-                    .contains("Odpri turnir: " + SITE + "/turnirji/zabji-pokal");
+                    .contains("Your team Čuki Šiške was approved for the tournament Žabji pokal.")
+                    .contains("Open tournament: " + SITE + "/turnirji/zabji-pokal");
 
             Row discordRow = row(captain.profileId(), "discord");
             List<Request> opened = DISCORD.requests().stream()
@@ -95,7 +95,7 @@ class NotificationDeliveryIntegrationTest extends NotificationChannelsIntegratio
             assertThat(opened.get(0).header("Authorization")).isEqualTo("Bot " + BOT_TOKEN);
             List<JsonNode> messages = messagesFor(discordRow.id());
             assertThat(messages).hasSize(1);
-            assertThat(messages.get(0).path("embeds").get(0).path("title").asText()).isEqualTo("Ekipa odobrena");
+            assertThat(messages.get(0).path("embeds").get(0).path("title").asText()).isEqualTo("Team approved");
             assertThat(messages.get(0).path("embeds").get(0).path("url").asText())
                     .isEqualTo(SITE + "/turnirji/zabji-pokal");
             assertThat(messages.get(0).path("enforce_nonce").asBoolean()).isTrue();
@@ -138,11 +138,11 @@ class NotificationDeliveryIntegrationTest extends NotificationChannelsIntegratio
             assertThat(emails).hasSize(1);
             JsonNode email = objectMapper.readTree(emails.get(0).body());
             assertThat(email.path("to").get(0).asText()).isEqualTo(authUserId + "@integration.test");
-            assertThat(email.path("subject").asText()).isEqualTo("DotaOps: Testno obvestilo");
-            assertThat(email.path("text").asText()).contains("To je testno obvestilo iz DotaOps.");
+            assertThat(email.path("subject").asText()).isEqualTo("DotaOps: Test notification");
+            assertThat(email.path("text").asText()).contains("This is a test notification from DotaOps.");
             List<JsonNode> messages = messagesFor(row(profileId, "discord").id());
             assertThat(messages).hasSize(1);
-            assertThat(messages.get(0).path("embeds").get(0).path("title").asText()).isEqualTo("Testno obvestilo");
+            assertThat(messages.get(0).path("embeds").get(0).path("title").asText()).isEqualTo("Test notification");
 
             // Asking again is a new event, not a duplicate of the first.
             mockMvc.perform(post("/api/admin/notifications/test").header("Authorization", bearer(authUserId)))
