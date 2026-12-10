@@ -54,7 +54,7 @@
   display: flex;
   flex: 1;
   flex-wrap: wrap;
-  gap: 8px clamp(18px, 2.6vw, 40px);
+  gap: 8px clamp(16px, 2.1vw, 34px);
 }
 
 .pb-nav a,
@@ -72,6 +72,12 @@
 .pb-account-link:hover,
 .pb-footer-nav a:hover {
   color: #fff;
+}
+
+.pb-nav a {
+  position: relative;
+  padding: 6px 0;
+  font-size: 0.8125rem;
 }
 
 .pb-account {
@@ -197,10 +203,6 @@
     flex: none;
     order: 3;
     width: 100%;
-  }
-
-  .pb-nav a {
-    font-size: 0.8125rem;
   }
 
   .pb-account {
