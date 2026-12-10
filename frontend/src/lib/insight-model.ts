@@ -9,7 +9,6 @@ import type {
   InsightLevel,
   InsightLink,
   InsightNotEvaluatedReason,
-  InsightWithheldReason,
   WithheldInsight
 } from "./insight-data";
 
@@ -146,33 +145,35 @@ export function windowText(window: { from: string | null; to: string | null } | 
   return `${from} – ${to}`;
 }
 
-const WITHHELD_TEXT: Record<InsightWithheldReason, string> = {
-  COVERAGE_TOO_LOW: "too many games lack the value",
-  DIFFERENCE_NOT_STABLE: "the difference is not stable enough",
-  LOW_CONFIDENCE: "too few games for a confident statement",
-  SAMPLE_TOO_SMALL: "too few games"
-};
+/*
+ * Why an insight was held back, in player-facing words (issue #207): no z-scores or test names, only what is missing.
+ * The backend decides what is held back; these strings only describe it.
+ */
+const NEEDS_MORE_MATCHES = "Needs more matches to confirm a trend";
+const NEEDS_RECENT_GAMES = "Not enough recent games to spot a clear pattern";
+const RECENT_FORM_RULES = new Set(["personal.recent-form", "team.recent-form"]);
 
-export function withheldReasonText(reason: InsightWithheldReason) {
-  return WITHHELD_TEXT[reason];
+/** The plain reason an insight was held back; recent-form rules talk about recent games. */
+export function withheldReasonText(entry: Pick<WithheldInsight, "reason" | "rule">) {
+  if (entry.reason === "COVERAGE_TOO_LOW") {
+    return "Too many matches are missing this stat";
+  }
+  return RECENT_FORM_RULES.has(entry.rule.id) ? NEEDS_RECENT_GAMES : NEEDS_MORE_MATCHES;
 }
 
-/** What the withheld insight lacked, for example " (|z| 2.24 of 3.20 needed)", or "" when there is nothing to add. */
+/** How many games are still missing, for example " (3 of 5 games so far)", or "" when that is not the reason. */
 function withheldShortfall(entry: WithheldInsight) {
-  if (entry.reason === "DIFFERENCE_NOT_STABLE" && entry.z !== null && entry.requiredZ !== null) {
-    return ` (|z| ${entry.z.toFixed(2)} of ${entry.requiredZ.toFixed(2)} needed)`;
-  }
   if (entry.reason === "SAMPLE_TOO_SMALL" && entry.sample.minimum !== null) {
-    return ` (${entry.sample.games} of ${entry.sample.minimum} needed)`;
+    return ` (${entry.sample.games} of ${entry.sample.minimum} games so far)`;
   }
   return "";
 }
 
-/** "Hero 7 · Win rate: the difference is not stable enough (|z| 2.24 of 3.20 needed)". */
+/** "Tiny · Win rate — Needs more matches to confirm a trend". */
 export function withheldText(entry: WithheldInsight) {
   const subject = entry.subject.type === "SELF" ? null : entry.subject.name;
   const head = subject ? `${subject} · ${entry.metric.label}` : entry.metric.label;
-  return `${head}: ${withheldReasonText(entry.reason)}${withheldShortfall(entry)}`;
+  return `${head} — ${withheldReasonText(entry)}${withheldShortfall(entry)}`;
 }
 
 const TEST_TEXT: Record<string, string> = {
