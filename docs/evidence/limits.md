@@ -39,7 +39,6 @@ page with the detail.
 | No admin console | An admin has the audit page; other admin actions are API calls | [Admin tools](../features/admin-tools.md) |
 | The planned operations overview for organizers is not built | The analytics page shows organizers an older staff view | Issue "33. Implementiraj Organizer Analytics V1" |
 | Users cannot choose notification channels or events | A linked Discord account and an email address each get every event | [notifications.md](../reference/notifications.md) |
-| Notification texts are Slovenian; the interface is English | A message mixes two languages for an English reader | [notifications.md](../reference/notifications.md) |
 | With Resend's test sender, email reaches only the Resend account's own address | Email to other people needs a verified sender domain | [notifications.md](../reference/notifications.md) |
 
 ## Operations

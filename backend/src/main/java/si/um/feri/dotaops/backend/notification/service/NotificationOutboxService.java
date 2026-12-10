@@ -1,5 +1,6 @@
 package si.um.feri.dotaops.backend.notification.service;
 
+import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
@@ -58,8 +59,8 @@ public class NotificationOutboxService {
                 tournament.organizerProfileId(),
                 NotificationType.TEAM_APPLICATION_SUBMITTED,
                 NotificationChannel.IN_APP,
-                "Nova prijava ekipe",
-                "Ekipa %s se je prijavila na turnir %s.".formatted(
+                "New team application",
+                "Team %s applied to the tournament %s.".formatted(
                         registration.teamName(),
                         registration.tournamentTitle()),
                 payload(
@@ -77,8 +78,8 @@ public class NotificationOutboxService {
     public void createTeamApplicationApprovedNotification(TournamentRegistration registration) {
         enqueueTeamApplicationReviewNotification(
                 NotificationType.TEAM_APPLICATION_APPROVED,
-                "Ekipa odobrena",
-                "Tvoja ekipa %s je bila odobrena za turnir %s.".formatted(
+                "Team approved",
+                "Your team %s was approved for the tournament %s.".formatted(
                         registration.teamName(),
                         registration.tournamentTitle()),
                 registration);
@@ -87,8 +88,8 @@ public class NotificationOutboxService {
     public void createTeamApplicationRejectedNotification(TournamentRegistration registration) {
         enqueueTeamApplicationReviewNotification(
                 NotificationType.TEAM_APPLICATION_REJECTED,
-                "Ekipa zavrnjena",
-                "Tvoja ekipa %s je bila zavrnjena za turnir %s.".formatted(
+                "Team rejected",
+                "Your team %s was rejected for the tournament %s.".formatted(
                         registration.teamName(),
                         registration.tournamentTitle()),
                 registration);
@@ -107,8 +108,8 @@ public class NotificationOutboxService {
                 recipient.captainProfileId(),
                 NotificationType.MATCH_SCHEDULED,
                 NotificationChannel.IN_APP,
-                "Tekma razporejena",
-                "Tvoja ekipa %s ima razporejeno tekmo v turnirju %s.".formatted(
+                "Match scheduled",
+                "Your team %s has a match scheduled in the tournament %s.".formatted(
                         recipient.teamName(),
                         tournamentTitle),
                 payload(
@@ -135,11 +136,36 @@ public class NotificationOutboxService {
                 recipientProfileId,
                 NotificationType.SYSTEM,
                 NotificationChannel.IN_APP,
-                "Testno obvestilo",
-                "To je testno obvestilo iz DotaOps. Če ga vidiš, ta kanal deluje.",
+                "Test notification",
+                "This is a test notification from DotaOps. If you can see it, this channel works.",
                 Map.of(),
                 now(),
                 "test_notification:" + UUID.randomUUID()));
+    }
+
+    /**
+     * The bot's first direct message to a user who has just linked a Discord account: it shows at once that the bot
+     * can reach them. Discord only, since it is about Discord; the inbox and email get nothing. Written in the link's
+     * transaction, so a link that rolls back sends nothing. Each completed link is its own event, so linking again
+     * sends another message. The event key carries no Discord id: the recipient and the audit log can read it.
+     *
+     * @return whether a row was queued; none when the Discord channel cannot send
+     */
+    public boolean createDiscordLinkedNotification(UUID recipientProfileId, Instant linkedAt) {
+        if (!channels.discord().deliveryReady()) {
+            return false;
+        }
+
+        return notificationOutboxWriter.enqueue(new CreateNotificationCommand(
+                recipientProfileId,
+                NotificationType.SYSTEM,
+                NotificationChannel.DISCORD,
+                "Discord connected",
+                "Your Discord account is now connected to DotaOps. Notifications about your teams and tournaments "
+                        + "will arrive here.",
+                Map.of(),
+                now(),
+                "discord_linked:at:" + linkedAt)).isPresent();
     }
 
     private void enqueueTeamApplicationReviewNotification(

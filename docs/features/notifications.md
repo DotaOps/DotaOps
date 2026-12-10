@@ -17,6 +17,7 @@ How users learn that something happened to their team or tournament.
 | A team applies to a tournament | The tournament's organizer |
 | The application is approved or rejected | The team's captain |
 | A match is scheduled | Both captains |
+| A user links a Discord account | That user, as a Discord message only |
 
 ## How a notification travels
 
