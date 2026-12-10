@@ -1,19 +1,12 @@
 "use client";
 
-import dynamic from "next/dynamic";
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 
 import { dashboardPathForRole, getCurrentUserProfile, loginWithEmailPassword } from "@/lib/auth";
 import { safeLocalRedirectPath } from "@/lib/route-access";
 import { STEAM_API_PATH } from "@/lib/steam-session";
-
-// The sign-in animation (and GSAP with it) only loads once someone submits the form.
-const loadPortalOverlay = () => import("@/components/auth/login-portal-overlay");
-const LoginPortalOverlay = dynamic(() => loadPortalOverlay().then((module) => module.LoginPortalOverlay), {
-  ssr: false
-});
 
 const steamLoginErrors = new Map([
   ["failed", "Steam sign-in was not completed. Please try again."],
@@ -40,12 +33,7 @@ export function LoginForm({
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
-  const [portalDestination, setPortalDestination] = useState<string | null>(null);
-  const [portalRole, setPortalRole] = useState<string | null>(null);
-
-  const enterWorkspace = useCallback((destination: string) => {
-    window.location.replace(destination);
-  }, []);
+  const [isEntering, setIsEntering] = useState(false);
 
   const callbackError = steamLoginErrors.get(steamLogin ?? "") ?? emailConfirmationErrors.get(emailConfirmation ?? "");
 
@@ -77,24 +65,21 @@ export function LoginForm({
     setIsLoading(true);
 
     try {
-      void loadPortalOverlay();
       const result = await loginWithEmailPassword({ email, password, remember });
       setNotice(result.message ?? "Logged in.");
-      const destination = getRedirectTarget(result.dashboardPath);
-      setPortalRole(result.role ?? null);
-      setPortalDestination(destination);
+      // Leave straight away; the short handoff below only covers the page load and never delays it (issue #209).
+      setIsEntering(true);
+      window.location.replace(getRedirectTarget(result.dashboardPath));
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Login failed.");
-      setPortalDestination(null);
-      setPortalRole(null);
+      setIsEntering(false);
       setIsLoading(false);
     }
   }
 
   return (
     <main className="au-main">
-      {/* auth-login-card: the sign-in animation finds the form by this class to pull it into the portal. */}
-      <section className="au-panel auth-login-card">
+      <section className="au-panel">
         <h1 className="au-title">Login to DotaOps</h1>
         <span aria-hidden="true" className="pb-rule" />
 
@@ -158,13 +143,14 @@ export function LoginForm({
         </div>
       </section>
 
-      {portalDestination ? (
-        <LoginPortalOverlay
-          destination={portalDestination}
-          onComplete={enterWorkspace}
-          onSkip={enterWorkspace}
-          role={portalRole}
-        />
+      {isEntering ? (
+        <div aria-live="polite" className="au-handoff" data-testid="login-handoff" role="status">
+          <div className="au-handoff-card">
+            <span aria-hidden="true" className="pb-rule" />
+            <p className="au-handoff-label">Signed in</p>
+            <p className="au-handoff-title">Opening your workspace</p>
+          </div>
+        </div>
       ) : null}
     </main>
   );
