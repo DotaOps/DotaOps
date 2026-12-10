@@ -42,7 +42,7 @@ import "./insights.css";
  * check, with its evidence and a link to the numbers; what was held back and why; and the rules that could not run.
  */
 
-const DESCRIPTION = "Comparisons that passed the confidence check. They describe what differs, not why.";
+const DESCRIPTION = "Key trends and standout patterns from your matches.";
 
 type Messages = Partial<Record<400 | 401 | 403 | 404, string>>;
 
@@ -159,8 +159,8 @@ function InsightFeedBody({ feed }: Readonly<{ feed: InsightFeed }>) {
       {feed.insights.length === 0 ? (
         <div data-testid="insight-empty">
           <EmptyState
-            detail="Differences that are small, rest on few games or might be chance are held back."
-            title="No insight passed the confidence check."
+            detail="Play or import more games to uncover reliable trends and performance patterns."
+            title="Not enough match data yet"
           />
         </div>
       ) : (
@@ -184,7 +184,7 @@ function InsightFeedBody({ feed }: Readonly<{ feed: InsightFeed }>) {
       ) : null}
       {feed.withheld.length > 0 ? (
         <details className="ins-details ins-withheld" data-testid="insight-withheld">
-          <summary>Held back ({feed.withheld.length})</summary>
+          <summary>Needs more games ({feed.withheld.length})</summary>
           <ul>
             {feed.withheld.map((entry) => (
               <li key={entry.id}>
@@ -193,11 +193,6 @@ function InsightFeedBody({ feed }: Readonly<{ feed: InsightFeed }>) {
             ))}
           </ul>
         </details>
-      ) : null}
-      {feed.ruleSet || feed.confidenceMethod ? (
-        <p className="ui-mono ins-method">
-          Rules {feed.ruleSet ?? "unknown"} · {feed.confidenceMethod ?? "unknown"}
-        </p>
       ) : null}
     </>
   );
