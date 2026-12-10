@@ -55,12 +55,14 @@ Open <http://localhost:3000/stats/matches/8960991322>.
 The page shows the draft in order, the scoreboard, the timeline with the win probability line, laning, builds and
 vision. You are signed in, but that is not needed: the tournament is public, so its games are too.
 
-Two things look unfinished, and both are correct for this setup:
+One thing looks unfinished, and it is correct for this setup:
 
 | What you see | Why |
 | --- | --- |
 | "Unlinked player" for all ten players | No profile in your database has the Steam account of a professional player |
-| "?" in place of items, and "Patch id 60" | The item and patch lists are empty. Only the season loader fills them |
+
+If you see "?" in place of items and "Patch id 60", the backend could not reach OpenDota when it started, so the item
+and patch lists are still empty. Restart the backend and the lists are filled.
 
 ## What you have now
 

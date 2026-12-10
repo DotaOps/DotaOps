@@ -2,6 +2,7 @@ package si.um.feri.dotaops.backend.opendota.repository;
 
 import java.time.OffsetDateTime;
 import java.util.List;
+import java.util.Set;
 
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
@@ -69,6 +70,23 @@ public class CatalogRepository {
                 patches.stream()
                         .map(patch -> new Object[] {patch.dotaPatchId(), patch.name(), patch.releasedAt()})
                         .toList());
+    }
+
+    /** How full the catalogs are: the item and ability counts and every patch id they hold. */
+    public CatalogState catalogState() {
+        Long items = jdbcTemplate.queryForObject("select count(*) from public.items", Long.class);
+        Long abilities = jdbcTemplate.queryForObject("select count(*) from public.abilities", Long.class);
+        Set<Integer> patchIds = Set.copyOf(jdbcTemplate.queryForList(
+                "select dota_patch_id from public.patches", Integer.class));
+        return new CatalogState(items == null ? 0 : items, abilities == null ? 0 : abilities, patchIds);
+    }
+
+    public record CatalogState(long items, long abilities, Set<Integer> patchIds) {
+
+        /** True when any of the three catalogs has no rows. */
+        public boolean incomplete() {
+            return items == 0 || abilities == 0 || patchIds.isEmpty();
+        }
     }
 
     public record ItemRow(int dotaItemId, String key, String name, Integer cost, String imageUrl) {
