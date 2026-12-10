@@ -160,8 +160,8 @@ describe("win chance text", () => {
     assert.equal(winChanceText(null), "Win chance —");
   });
 
-  it("labels the line as a DotaOps model with its version", () => {
-    assert.equal(winProbabilityLabel(game().line), "Win chance · DotaOps model (wp-2026-1)");
+  it("labels the line plainly, without the model version", () => {
+    assert.equal(winProbabilityLabel(), "Win chance");
   });
 });
 
