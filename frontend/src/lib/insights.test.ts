@@ -157,14 +157,29 @@ describe("insight feed texts", () => {
     );
   });
 
-  it("explains a held-back comparison without its values", () => {
+  it("explains a held-back comparison in plain words, without statistics", () => {
     const [entry] = mapInsightFeed(FEED).withheld;
+    const heroEntry = {
+      ...entry,
+      reason: "DIFFERENCE_NOT_STABLE" as const,
+      rule: { id: "personal.hero-vs-rest", version: 1 },
+      subject: { ...entry.subject, name: "Tiny", type: "HERO" as const },
+      z: 0.9
+    };
 
-    assert.equal(withheldText(entry), "Gold per minute: too many games lack the value");
+    assert.equal(withheldText(entry), "Gold per minute — Too many matches are missing this stat");
+    assert.equal(withheldText(heroEntry), "Tiny · Gold per minute — Needs more matches to confirm a trend");
     assert.equal(
-      withheldText({ ...entry, reason: "DIFFERENCE_NOT_STABLE", subject: { ...entry.subject, name: "Lion", type: "HERO" }, z: 2.236 }),
-      "Lion · Gold per minute: the difference is not stable enough (|z| 2.24 of 2.33 needed)"
+      withheldText({ ...entry, reason: "DIFFERENCE_NOT_STABLE" }),
+      "Gold per minute — Not enough recent games to spot a clear pattern"
     );
+    assert.equal(
+      withheldText({ ...heroEntry, reason: "SAMPLE_TOO_SMALL", sample: { ...entry.sample, games: 3, minimum: 5 } }),
+      "Tiny · Gold per minute — Needs more matches to confirm a trend (3 of 5 games so far)"
+    );
+    for (const reason of ["COVERAGE_TOO_LOW", "DIFFERENCE_NOT_STABLE", "LOW_CONFIDENCE", "SAMPLE_TOO_SMALL"] as const) {
+      assert.doesNotMatch(withheldText({ ...heroEntry, reason }), /\|z\||confidence|needed/i);
+    }
   });
 
   it("links each insight to the view its numbers come from", () => {
