@@ -226,9 +226,9 @@ p {
   outline-offset: 3px;
 }
 
+/* Height, padding, link size and the bottom line come from .pb-header (public.css), shared with the landing page. */
 .app-header {
   position: relative;
-  border-bottom: 1px solid var(--pb-line);
 }
 
 .app-header .pb-nav a.is-active {
