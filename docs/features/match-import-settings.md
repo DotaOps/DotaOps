@@ -43,6 +43,7 @@ Every variable has a default. Set one only to change the behavior.
 | --- | --- | --- |
 | `DOTAOPS_HERO_BOOTSTRAP_ENABLED` | `true` | Hero catalog sync at startup |
 | `DOTAOPS_HERO_BOOTSTRAP_MAX_AGE` | `7d` | Age after which the catalog is synced again |
+| `DOTAOPS_CATALOG_BOOTSTRAP_ENABLED` | `true` | Item, ability and patch catalog sync at startup |
 | `DOTAOPS_ANALYTICS_REFRESH_AUTO_AFTER_IMPORT` | `false` | Refresh the old materialized views after an import |
 
 Tests and the replay loader turn the worker off and run the processor themselves.

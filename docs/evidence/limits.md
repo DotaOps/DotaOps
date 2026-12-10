@@ -19,7 +19,7 @@ page with the detail.
 | Advanced data exists only for parsed games | An old game that OpenDota never parsed keeps empty advanced columns | [Match import](../features/match-import.md) |
 | DotaOps does not find games by itself | Every import starts with a request of an organizer or a player | [Match import](../features/match-import.md) |
 | The series store earned gold, not net worth | The gold graph never falls when a hero dies or spends | [analytics-metric-dictionary.md](../reference/analytics-metric-dictionary.md) |
-| Items, abilities and patch names are loaded only with the season | A game imported into an empty local database shows them as unknown | [Import a match](../tutorials/import-a-match.md) |
+| Item, ability and patch names are refreshed only at startup | An item or ability added between two patches shows as unknown until a sync after the next patch | [Hero catalog](../features/hero-catalog.md) |
 | An imported player is matched to a profile through the Steam account | A player without a linked account appears as "Unlinked player" | [Stored data](../features/match-import-data.md) |
 
 ## Models

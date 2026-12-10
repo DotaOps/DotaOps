@@ -148,6 +148,45 @@ public class OpenDotaClient {
         return parseHeroes(fetchBodyWithRetry(uri("/heroes")));
     }
 
+    /**
+     * Fetches an OpenDota constants body that is a JSON object ({@code items}, {@code item_ids}, {@code abilities},
+     * {@code ability_ids}). Only the shape is checked here; {@link CatalogSyncService} validates the entries.
+     */
+    public JsonNode fetchObjectConstant(String name) {
+        JsonNode constant = fetchConstant(name);
+        if (!constant.isObject()) {
+            throw invalidResponse("OpenDota constants/%s response must be a JSON object.".formatted(name));
+        }
+        return constant;
+    }
+
+    /** Fetches OpenDota's patch list ({@code /constants/patch}), a JSON array. */
+    public JsonNode fetchPatchConstant() {
+        JsonNode constant = fetchConstant("patch");
+        if (!constant.isArray()) {
+            throw invalidResponse("OpenDota constants/patch response must be a JSON array.");
+        }
+        return constant;
+    }
+
+    private JsonNode fetchConstant(String name) {
+        String body = fetchBodyWithRetry(uri("/constants/" + name));
+        try {
+            JsonNode constant = body == null ? null : objectMapper.readTree(body);
+            if (constant == null) {
+                throw invalidResponse("OpenDota constants/%s response was empty.".formatted(name));
+            }
+            return constant;
+        } catch (OpenDotaClientException exception) {
+            throw exception;
+        } catch (Exception exception) {
+            throw new OpenDotaClientException(
+                    OpenDotaErrorCode.INVALID_PROVIDER_RESPONSE,
+                    "OpenDota constants/%s response could not be parsed.".formatted(name),
+                    exception);
+        }
+    }
+
     /** Parses an OpenDota {@code /heroes} body, fetched live or read from the replay cache. */
     public List<OpenDotaHeroResponse> parseHeroes(String body) {
         try {

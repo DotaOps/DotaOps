@@ -18,6 +18,7 @@ What the backend does without a request.
 | Notification worker | `NotificationOutboxWorker` | Every 10 seconds | Delivers queued notifications to the inbox, email and Discord |
 | Storage cleanup | `StorageCleanupJob` | Every hour | Deletes uploaded images that nothing references and that are older than 24 hours |
 | Hero catalog sync | `HeroCatalogBootstrap` | At startup | Fills the hero list when it is empty or older than 7 days |
+| Item, ability and patch catalog sync | `CatalogBootstrap` | At startup | Fills those lists when one is empty or OpenDota lists a new patch |
 | Profile bootstrap | `SteamProfileBootstrapService` | After a Steam sign-in | Reads the player's OpenDota profile on a separate thread |
 | Replay loader | `ReplayCommand` | Only with the `replay` profile | Loads a professional season from the replay cache |
 
