@@ -177,7 +177,7 @@ export function winProbabilityLabel(line: GameWinProbability) {
 /** The strip's text alternative: what it is, each side's best minute and the last minute. */
 export function winProbabilitySummary(line: GameWinProbability) {
   const parts = [
-    `Radiant's win chance per minute, estimated by the DotaOps model ${line.modelVersion} (not a Valve or OpenDota value); above the middle line when Radiant is favored, below it when Dire is.`
+    `Radiant's win chance per minute, estimated by DotaOps from the gold and XP lead and objectives; above the middle line when Radiant is favored, below it when Dire is.`
   ];
   const entries = line.radiant.flatMap((value, minute) => (value === null ? [] : [{ minute, value }]));
 
