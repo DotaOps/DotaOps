@@ -25,7 +25,6 @@ import {
   populationText,
   ruleLabel,
   sampleText,
-  scoreText,
   stabilityText,
   teamInsightsPath,
   tournamentInsightsPath,
@@ -95,7 +94,6 @@ function InsightCard({ insight }: Readonly<{ insight: Insight }>) {
   const { baseline, confidence, metric } = insight;
   const period = windowText(insight.window);
   const baselinePeriod = windowText(baseline);
-  const score = scoreText(confidence);
   const stability = stabilityText(confidence);
 
   return (
@@ -138,7 +136,6 @@ function InsightCard({ insight }: Readonly<{ insight: Insight }>) {
       <details className="ins-details">
         <summary>How sure is this?</summary>
         <ul className="ins-facts">
-          {score ? <li>Confidence score {score}.</li> : null}
           {stability ? <li>{stability}.</li> : null}
           <li>{coverageText(insight.coverage)}.</li>
           {insight.sample.minimum !== null && insight.sample.full !== null ? (

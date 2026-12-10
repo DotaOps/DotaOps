@@ -10,7 +10,6 @@ import {
   personalInsightsPath,
   populationText,
   sampleText,
-  scoreText,
   seriesInsightsPath,
   stabilityText,
   teamInsightsPath,
@@ -198,14 +197,11 @@ describe("insight feed texts", () => {
     assert.equal(insightHref(null, "x"), null);
   });
 
-  it("spells out the confidence score and the stability check", () => {
+  it("describes the stability check in plain words, without z-scores or test names", () => {
     const { confidence } = mapInsight(INSIGHT)!;
 
-    assert.equal(scoreText(confidence), "1.00 = sample 1.00 × completeness 1.00 × stability 1.00");
-    assert.equal(scoreText({ ...confidence, sampleFactor: null }), "1.00");
-    assert.equal(scoreText({ ...confidence, score: null }), null);
-    assert.equal(stabilityText(confidence), "|z| 3.30 against 2.33 needed for 5 comparisons, two-proportion test");
-    assert.equal(stabilityText({ ...confidence, comparisons: 1, test: "welch", z: -2.5 }), "|z| 2.50 against 2.33 needed for 1 comparison, Welch's t-test");
+    assert.equal(stabilityText(confidence), "The difference is large enough for this many games that it is unlikely to be chance");
+    assert.doesNotMatch(stabilityText({ ...confidence, test: "welch", z: -2.5 }) ?? "", /\|z\||t-test|proportion/);
     assert.equal(stabilityText({ ...confidence, requiredZ: null, test: null }), null);
   });
 });

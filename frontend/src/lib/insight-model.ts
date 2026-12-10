@@ -176,45 +176,11 @@ export function withheldText(entry: WithheldInsight) {
   return `${head} — ${withheldReasonText(entry)}${withheldShortfall(entry)}`;
 }
 
-const TEST_TEXT: Record<string, string> = {
-  "one-proportion": "one-proportion test against 50%",
-  "one-sample-mean": "one-sample t-test",
-  "paired-mean": "paired t-test over the same games",
-  "two-proportion": "two-proportion test",
-  welch: "Welch's t-test"
-};
-
-/** "|z| 3.41 against 2.58 needed for 5 comparisons, two-proportion test". */
+/** A plain-language reading of the stability check that the insight passed, or `null` when the feed has none. */
 export function stabilityText(confidence: Insight["confidence"]) {
-  const parts: string[] = [];
-  if (confidence.z !== null && confidence.requiredZ !== null) {
-    parts.push(`|z| ${Math.abs(confidence.z).toFixed(2)} against ${confidence.requiredZ.toFixed(2)} needed`);
-    if (confidence.comparisons !== null) {
-      parts[0] += ` for ${confidence.comparisons} ${confidence.comparisons === 1 ? "comparison" : "comparisons"}`;
-    }
-  }
-  if (confidence.test) {
-    parts.push(TEST_TEXT[confidence.test] ?? confidence.test);
-  }
-  return parts.length ? parts.join(", ") : null;
-}
-
-/** "0.82 = sample 1.00 × completeness 0.95 × stability 0.86". */
-export function scoreText(confidence: Insight["confidence"]) {
-  const { completenessFactor, sampleFactor, score, stabilityFactor } = confidence;
-  if (score === null) {
-    return null;
-  }
-  const factors = [
-    ["sample", sampleFactor],
-    ["completeness", completenessFactor],
-    ["stability", stabilityFactor]
-  ] as const;
-  if (factors.some(([, value]) => value === null)) {
-    return score.toFixed(2);
-  }
-  const product = factors.map(([name, value]) => `${name} ${(value ?? 0).toFixed(2)}`).join(" × ");
-  return `${score.toFixed(2)} = ${product}`;
+  return confidence.z !== null && confidence.requiredZ !== null
+    ? "The difference is large enough for this many games that it is unlikely to be chance"
+    : null;
 }
 
 const RULE_LABELS: Record<string, string> = {
