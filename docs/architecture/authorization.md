@@ -40,6 +40,42 @@ Who may do what, and where that is decided.
 Check 3 matters because the Supabase key in the frontend is public. Anyone can call Supabase's data API with it, so
 the database must refuse on its own.
 
+## The trust boundary
+
+Every caller has two doors to the data: the backend API, and Supabase's data API with the public key. The backend
+reaches the database as the owner of the tables, so its own checks come first. The data API gets only what grants and
+row policies allow.
+
+```mermaid
+flowchart LR
+    browser["Browser<br/>a guest, or a signed-in<br/>PLAYER, ORGANIZER or ADMIN"]
+
+    subgraph backend["Spring Boot backend"]
+        rule["Check 1: route rule<br/>public, /api/me, /api/organizer,<br/>/api/admin by role"]
+        object["Check 2: object check<br/>captain, tournament manager, owner"]
+    end
+
+    dataapi["Supabase data API, SELECT only<br/>anon: public columns<br/>authenticated: also own rows,<br/>admins the audit log"]
+    db[("PostgreSQL<br/>check 3: grants and row policies")]
+
+    browser -->|"guest: public routes<br/>signed in: bearer token or Steam cookie"| rule
+    rule --> object
+    object -->|"as postgres, the table owner:<br/>row policies do not apply"| db
+    browser -.->|"public key: anon for a guest,<br/>authenticated with a token"| dataapi
+    dataapi -.->|"no INSERT, UPDATE or DELETE"| db
+```
+
+- **Through the backend**, what each role may do is in [Roles and permissions](../reference/roles-and-permissions.md).
+  Captain and tournament manager are not roles; check 2 tests them on the object.
+- **Through the data API**, what a guest's key reads, table by table, is in the
+  [database reference](../reference/database.md#what-the-browsers-key-can-read). A signed-in user also reads their
+  own notifications, invitations and external accounts, and an admin the audit log.
+- The `private` schema is closed to the data API, and every table in `public` has row level security.
+
+Checked on 11 December 2026 against `SecurityConfig`, `SecurityMatrixApiIntegrationTest`,
+`SecurityMatrixDatabaseIntegrationTest`, `DatabasePolicyIntegrationTest` and migrations V35, V36, V41, V50, V51 and
+V57.
+
 ## Notable rules
 
 - Analytics are for players and admins. An organizer account gets no personal or team analytics.

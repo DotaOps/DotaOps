@@ -2,13 +2,64 @@
 
 Notifications, the audit log, the internal tables and the views. Part of the [database reference](database.md).
 
-> **Status:** current · **Verified:** 9 December 2026 against a local database at migration V55 and the text of V56
+> **Status:** current · **Verified:** 9 December 2026 against a local database at migration V55 and the text of V56;
+> the diagram on 11 December 2026 against a database with all migrations applied
 
 ## In short
 
 - `notification_outbox` is a queue and the inbox at the same time. `audit_log` only grows.
 - The `private` schema holds what the data API must never serve: sign-in state and rate-limit counters.
 - The statistics are live SQL on the tables. The materialized views are older and are not read.
+
+## Diagram
+
+The tables that hold no game or tournament data, and the key columns that carry their rules. The last two live in
+the `private` schema.
+
+```mermaid
+erDiagram
+    profiles |o--o{ notification_outbox : "receives"
+    profiles |o--o{ audit_log : "acts in"
+    profiles ||--o{ steam_session_revocations : "signs out"
+
+    notification_outbox {
+        uuid id PK
+        uuid recipient_profile_id FK
+        enum channel "in_app, email or discord"
+        enum status "queued to delivered, failed or cancelled"
+        text event_key "unique with recipient and channel"
+        uuid claim_token "the worker's claim"
+        timestamptz lease_expires_at
+        timestamptz read_at "in-app only"
+    }
+    audit_log {
+        uuid id PK
+        uuid actor_profile_id FK "empty for a background job"
+        text actor_label "the job's name"
+        text table_name
+        uuid record_id
+        enum action "insert, update or delete"
+        jsonb previous_row "redacted"
+        jsonb new_row "redacted"
+    }
+    steam_session_revocations {
+        uuid session_id PK
+        uuid profile_id FK
+        timestamptz expires_at
+    }
+    rate_limit_counters {
+        text counter_key PK
+        timestamptz window_start PK
+        int request_count
+        timestamptz expires_at
+    }
+```
+
+- Deleting a profile deletes its notifications and revocations. The key on `audit_log` would empty the actor, but
+  the append-only trigger refuses that change, so a profile that acted cannot be deleted outside a maintenance
+  transaction.
+- `rate_limit_counters` has no link to a profile: its key is a client address or a user, as text.
+- `private.steam_login_states` is left out; no backend code reads it now.
 
 ## Tables
 

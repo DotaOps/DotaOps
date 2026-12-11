@@ -21,6 +21,8 @@ Three tutorials, in order. Each one starts where the last one ended.
 | --- | --- |
 | Run and test the backend; add a migration | [backend/README.md](../../backend/README.md) |
 | Run and test the frontend | [frontend/README.md](../../frontend/README.md) |
+| Run the backend and the frontend in containers | [run-with-docker.md](run-with-docker.md) |
+| Add an API route, with its access rule, tests and OpenAPI entry | [add-an-endpoint.md](add-an-endpoint.md) |
 | Start the local Supabase stack; use the Supabase CLI | [supabase/README.md](../../supabase/README.md) |
 | Work against a hosted Supabase project | [local-supabase-development.md](local-supabase-development.md) |
 | Run the SonarQube analysis | [sonarqube.md](sonarqube.md) |

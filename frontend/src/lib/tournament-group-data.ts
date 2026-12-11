@@ -22,10 +22,19 @@ export interface PublicTournamentManualPlayer {
   nickname: string | null;
 }
 
+/**
+ * How a group is played: every team against every other (`round_robin`), a GSL group of four as a small
+ * double-elimination bracket (`gsl`), or a Swiss pool (`swiss`). A group that does not say is a round robin.
+ */
+export type GroupFormat = "round_robin" | "gsl" | "swiss";
+
 export interface PublicTournamentGroup {
   displayOrder: number;
+  format: GroupFormat;
   groupId: string;
   groupName: string;
+  /** The stage the group belongs to; `null` for a group without one. */
+  stageName: string | null;
   teams: PublicTournamentTeam[];
   tournamentId: string;
 }
@@ -168,8 +177,10 @@ function mapPublicGroup(value: unknown): PublicTournamentGroup {
 
   return {
     displayOrder: numberValue(value.displayOrder ?? value.sortOrder, 0),
+    format: value.format === "gsl" || value.format === "swiss" ? value.format : "round_robin",
     groupId: text(value.groupId ?? value.id),
     groupName: text(value.groupName ?? value.name, "Unnamed group"),
+    stageName: nullableText(value.stageName),
     teams: arrayPayload(value.teams).map(mapPublicTeam),
     tournamentId: text(value.tournamentId)
   };

@@ -541,6 +541,64 @@ a.td-roster-name {
 }
 
 /* Bracket: matches placed by bracket-layout.ts; the heights here match the constants in tournament-views.tsx */
+/* Stages of the bracket tab: GSL groups side by side, a Swiss stage by round and record */
+/* The stage picker is a fieldset: without its default margin and min-content width. */
+.tl-stage-picker {
+  min-width: 0;
+  margin: 0;
+}
+
+.td-stage-groups {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 520px), 1fr));
+  gap: 16px;
+}
+
+.td-stage-group-body {
+  padding: 4px 16px 16px;
+}
+
+.td-stage-columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, 220px);
+  gap: 16px 40px;
+}
+
+.td-swiss {
+  display: grid;
+  grid-auto-columns: 220px;
+  grid-auto-flow: column;
+  gap: 24px;
+  width: max-content;
+}
+
+.td-swiss-round {
+  display: grid;
+  align-content: start;
+  gap: 12px;
+}
+
+.td-swiss-title {
+  margin: 0;
+}
+
+.td-swiss-pool {
+  display: grid;
+  gap: 8px;
+}
+
+.td-swiss-record {
+  margin: 0;
+  color: var(--ops-muted);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+  font-weight: 650;
+}
+
+.td-bmatch.td-swiss-match {
+  position: relative;
+}
+
 .td-bracket {
   /* The canvas is as wide as the bracket; the box scrolls it instead of widening the page's grid. */
   contain: inline-size;
