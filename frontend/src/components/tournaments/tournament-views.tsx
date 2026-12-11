@@ -269,7 +269,8 @@ function BenchList({ members }: Readonly<{ members: readonly PublicRosterMember[
 
 /**
  * The approved teams with the roster each registered for this tournament (its snapshot, not today's team). Team names
- * link to the team page and players to their player page; a disbanded team and a player without an account stay text.
+ * link to the team page (the whole card does, when there is one) and players to their player page; a disbanded team
+ * and a player without an account stay text.
  */
 export function TeamsView({ teams }: Readonly<{ teams: readonly PublicTournamentTeam[] }>) {
   return (
@@ -280,7 +281,7 @@ export function TeamsView({ teams }: Readonly<{ teams: readonly PublicTournament
         const subtitle = teamCardSubtitle(team);
 
         return (
-          <section aria-label={team.name} className="ui-card td-team-card" key={team.id}>
+          <section aria-label={team.name} className={classNames("ui-card td-team-card", href && "is-linked")} key={team.id}>
             <header className="td-team-card-head">
               <span className="td-team-card-logo">
                 <TeamLogo logoUrl={team.logoUrl} name={team.name} size={36} />

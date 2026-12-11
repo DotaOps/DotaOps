@@ -369,17 +369,35 @@ a.td-team-card-name:hover {
 }
 
 /* Teams */
+/*
+ * Teams tab (issue #211): four or five cards a row on a desktop, fewer on a tablet, one on a phone. Starters are rows
+ * with a role badge when the roster has one; the bench is a muted footer pinned to the bottom, so cards in a row line
+ * up. A card with a team page is one click target (its name's link stretches over it); player links stay on top.
+ */
 .td-team-cards {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
   gap: 16px;
 }
 
 .ui-card.td-team-card {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: 14px;
   padding: 20px;
+}
+
+.td-team-card.is-linked:hover,
+.td-team-card.is-linked:focus-within {
+  border-color: rgba(236, 230, 217, 0.4);
+  background: var(--ops-surface-low);
+}
+
+.td-team-card.is-linked .td-team-card-name::after {
+  position: absolute;
+  inset: 0;
+  content: "";
 }
 
 .td-team-card-head {
@@ -450,6 +468,12 @@ a.td-team-card-name:hover {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* Player links sit above the card's stretched team link. */
+a.td-roster-name {
+  position: relative;
+  z-index: 1;
 }
 
 .td-role {
