@@ -33,26 +33,28 @@ class NotificationMessageComposerTest {
     void aNewApplicationLinksTheOrganizerToTheRegistrations() {
         NotificationOutbox notification = notification(
                 NotificationType.TEAM_APPLICATION_SUBMITTED,
-                "Nova prijava ekipe",
-                "Ekipa Radiant Five se je prijavila na turnir Mid Wars Open.",
+                "New team application",
+                "Team Radiant Five applied to the tournament Mid Wars Open.",
                 Map.of("tournamentId", TOURNAMENT_ID.toString(), "tournamentSlug", "mid-wars-open"));
 
         EmailMessage email = composer.email(notification);
         DiscordMessage discord = composer.discord(notification);
 
         String url = SITE + "/organizator?tournamentId=" + TOURNAMENT_ID + "&slug=mid-wars-open&view=registrations";
-        assertThat(email.subject()).isEqualTo("DotaOps: Nova prijava ekipe");
+        assertThat(email.subject()).isEqualTo("DotaOps: New team application");
         assertThat(email.text())
-                .startsWith("Ekipa Radiant Five se je prijavila na turnir Mid Wars Open.")
-                .contains("Preglej prijave: " + url);
+                .startsWith("Team Radiant Five applied to the tournament Mid Wars Open.")
+                .contains("Review applications: " + url)
+                .contains("DotaOps sent you this message because you have an account there.");
         assertThat(email.html())
-                .contains("<h1 style=\"margin:0 0 12px;font-size:20px\">Nova prijava ekipe</h1>")
+                .startsWith("<!doctype html>\n<html lang=\"en\">")
+                .contains("<h1 style=\"margin:0 0 12px;font-size:20px\">New team application</h1>")
                 .contains("href=\"" + url.replace("&", "&amp;") + "\"")
-                .contains(">Preglej prijave</a>");
-        assertThat(discord.title()).isEqualTo("Nova prijava ekipe");
+                .contains(">Review applications</a>");
+        assertThat(discord.title()).isEqualTo("New team application");
         assertThat(discord.url()).isEqualTo(url);
         assertThat(discord.description())
-                .isEqualTo("Ekipa Radiant Five se je prijavila na turnir Mid Wars Open.\n\n[Preglej prijave](" + url
+                .isEqualTo("Team Radiant Five applied to the tournament Mid Wars Open.\n\n[Review applications](" + url
                         + ")");
     }
 
@@ -60,34 +62,35 @@ class NotificationMessageComposerTest {
     void aDecisionLinksTheCaptainToTheTournament() {
         for (NotificationType type : new NotificationType[] {
                 NotificationType.TEAM_APPLICATION_APPROVED, NotificationType.TEAM_APPLICATION_REJECTED}) {
-            NotificationOutbox notification = notification(type, "Ekipa odobrena", "Sporočilo.",
+            NotificationOutbox notification = notification(type, "Team approved", "Message.",
                     Map.of("tournamentId", TOURNAMENT_ID.toString(), "tournamentSlug", "mid-wars-open"));
 
             assertThat(composer.link(notification).url()).isEqualTo(SITE + "/turnirji/mid-wars-open");
-            assertThat(composer.link(notification).label()).isEqualTo("Odpri turnir");
+            assertThat(composer.link(notification).label()).isEqualTo("Open tournament");
         }
     }
 
     /** A scheduled match carries no slug in its payload; the tournament page also opens by id. */
     @Test
     void aScheduledMatchLinksToTheTournamentById() {
-        NotificationOutbox notification = notification(NotificationType.MATCH_SCHEDULED, "Tekma razporejena",
-                "Tvoja ekipa Radiant Five ima razporejeno tekmo v turnirju Mid Wars Open.",
+        NotificationOutbox notification = notification(NotificationType.MATCH_SCHEDULED, "Match scheduled",
+                "Your team Radiant Five has a match scheduled in the tournament Mid Wars Open.",
                 Map.of("tournamentId", TOURNAMENT_ID.toString(), "matchId", MATCH_ID.toString()));
 
         assertThat(composer.link(notification).url()).isEqualTo(SITE + "/turnirji/" + TOURNAMENT_ID);
-        assertThat(composer.link(notification).label()).isEqualTo("Poglej razpored");
-        assertThat(composer.email(notification).subject()).isEqualTo("DotaOps: Tekma razporejena");
+        assertThat(composer.link(notification).label()).isEqualTo("View schedule");
+        assertThat(composer.email(notification).subject()).isEqualTo("DotaOps: Match scheduled");
     }
 
     /** A payload value that is not an id or a slug never reaches a link. */
     @Test
     void aPayloadWithoutAValidTargetLinksToTheInbox() {
-        NotificationOutbox notification = notification(NotificationType.TEAM_APPLICATION_APPROVED, "Ekipa odobrena",
-                "Sporočilo.",
+        NotificationOutbox notification = notification(NotificationType.TEAM_APPLICATION_APPROVED, "Team approved",
+                "Message.",
                 Map.of("tournamentId", "not-a-uuid", "tournamentSlug", "../../admin?x=<script>"));
 
         assertThat(composer.link(notification).url()).isEqualTo(SITE + "/obvestila");
+        assertThat(composer.link(notification).label()).isEqualTo("Open notifications");
         assertThat(composer.email(notification).html()).doesNotContain("script").doesNotContain("admin");
         assertThat(composer.discord(notification).url()).isEqualTo(SITE + "/obvestila");
     }
@@ -95,8 +98,8 @@ class NotificationMessageComposerTest {
     @Test
     void aNameCannotAddHtmlToTheEmail() {
         NotificationOutbox notification = notification(NotificationType.TEAM_APPLICATION_APPROVED,
-                "Ekipa <b>odobrena</b>",
-                "Tvoja ekipa <img src=x onerror=alert(1)> je bila odobrena za turnir \"A&B\".\nDruga vrstica.",
+                "Team <b>approved</b>",
+                "Your team <img src=x onerror=alert(1)> was approved for the tournament \"A&B\".\nSecond line.",
                 Map.of());
 
         EmailMessage email = composer.email(notification);
@@ -105,8 +108,8 @@ class NotificationMessageComposerTest {
                 .doesNotContain("<img")
                 .doesNotContain("<b>")
                 .contains("&lt;img src=x onerror=alert(1)&gt;")
-                .contains("&quot;A&amp;B&quot;.<br>Druga vrstica.")
-                .contains("Ekipa &lt;b&gt;odobrena&lt;/b&gt;");
+                .contains("&quot;A&amp;B&quot;.<br>Second line.")
+                .contains("Team &lt;b&gt;approved&lt;/b&gt;");
         // The plain part is not HTML, so it stays as typed.
         assertThat(email.text()).contains("<img src=x onerror=alert(1)>");
     }
@@ -115,10 +118,10 @@ class NotificationMessageComposerTest {
     @Test
     void aTitleCannotBreakTheSubjectLine() {
         NotificationOutbox notification = notification(NotificationType.TEAM_APPLICATION_APPROVED,
-                "Ekipa odobrena\r\nBcc: someone@example.test", "Sporočilo.", Map.of());
+                "Team approved\r\nBcc: someone@example.test", "Message.", Map.of());
 
         assertThat(composer.email(notification).subject())
-                .isEqualTo("DotaOps: Ekipa odobrena Bcc: someone@example.test")
+                .isEqualTo("DotaOps: Team approved Bcc: someone@example.test")
                 .doesNotContain("\r")
                 .doesNotContain("\n");
         assertThat(composer.discord(notification).title()).doesNotContain("\n");
@@ -127,7 +130,7 @@ class NotificationMessageComposerTest {
     @Test
     void aLongTitleIsCutToTheSubjectAndEmbedLimits() {
         NotificationOutbox notification = notification(NotificationType.TEAM_APPLICATION_APPROVED, "N".repeat(400),
-                "Sporočilo.", Map.of());
+                "Message.", Map.of());
 
         assertThat(composer.email(notification).subject()).hasSize(200).endsWith("…");
         assertThat(composer.discord(notification).title())
@@ -138,13 +141,13 @@ class NotificationMessageComposerTest {
     /** Discord renders markdown in a description: a team name must not become a link, a mention or a heading. */
     @Test
     void aNameCannotAddMarkdownToTheDiscordMessage() {
-        NotificationOutbox notification = notification(NotificationType.TEAM_APPLICATION_APPROVED, "Ekipa odobrena",
-                "Tvoja ekipa [klikni](https://evil.example) **krepko** `koda` je bila odobrena.", Map.of());
+        NotificationOutbox notification = notification(NotificationType.TEAM_APPLICATION_APPROVED, "Team approved",
+                "Your team [click](https://evil.example) **bold** `code` was approved.", Map.of());
 
         assertThat(composer.discord(notification).description())
-                .startsWith("Tvoja ekipa \\[klikni\\]\\(https://evil.example\\) \\*\\*krepko\\*\\* \\`koda\\` je bila "
-                        + "odobrena.")
-                .endsWith("\n\n[Odpri obvestila](" + SITE + "/obvestila)");
+                .startsWith("Your team \\[click\\]\\(https://evil.example\\) \\*\\*bold\\*\\* \\`code\\` was "
+                        + "approved.")
+                .endsWith("\n\n[Open notifications](" + SITE + "/obvestila)");
     }
 
     @Test
@@ -152,17 +155,17 @@ class NotificationMessageComposerTest {
         assertThat(NotificationMessageComposer.escapeMarkdown("a*b_c~d`e|f>g[h]i(j)k#l\\m"))
                 .isEqualTo("a\\*b\\_c\\~d\\`e\\|f\\>g\\[h\\]i\\(j\\)k\\#l\\\\m");
         assertThat(NotificationMessageComposer.escapeMarkdown(null)).isEmpty();
-        assertThat(NotificationMessageComposer.escapeMarkdown("Ekipa Čuki 5")).isEqualTo("Ekipa Čuki 5");
+        assertThat(NotificationMessageComposer.escapeMarkdown("Team Čuki 5")).isEqualTo("Team Čuki 5");
     }
 
     /** The link must survive a long message, and a cut must not leave half an escape behind. */
     @Test
     void aLongDiscordMessageIsCutButKeepsItsLink() {
-        NotificationOutbox notification = notification(NotificationType.TEAM_APPLICATION_APPROVED, "Ekipa odobrena",
+        NotificationOutbox notification = notification(NotificationType.TEAM_APPLICATION_APPROVED, "Team approved",
                 "*".repeat(5000), Map.of());
 
         String description = composer.discord(notification).description();
-        String linkLine = "\n\n[Odpri obvestila](" + SITE + "/obvestila)";
+        String linkLine = "\n\n[Open notifications](" + SITE + "/obvestila)";
 
         assertThat(description.length()).isLessThanOrEqualTo(NotificationMessageComposer.DISCORD_DESCRIPTION_LIMIT);
         assertThat(description).endsWith("…" + linkLine);
@@ -172,8 +175,8 @@ class NotificationMessageComposerTest {
 
     @Test
     void theFrontendAddressIsUsedWithoutATrailingSlash() {
-        NotificationOutbox notification = notification(NotificationType.TEAM_APPLICATION_APPROVED, "Ekipa odobrena",
-                "Sporočilo.", Map.of());
+        NotificationOutbox notification = notification(NotificationType.TEAM_APPLICATION_APPROVED, "Team approved",
+                "Message.", Map.of());
 
         assertThat(composer.link(notification).url()).isEqualTo("https://dotaops.example/obvestila");
         assertThat(new NotificationMessageComposer(NotificationChannelProperties.defaults()).link(notification).url())

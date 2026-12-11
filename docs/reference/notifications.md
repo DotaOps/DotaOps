@@ -6,8 +6,8 @@ sends the same events outside it.
 
 A notification is a row of `notification_outbox`, one per recipient and channel (`in_app`, `email`, `discord`).
 `NotificationOutboxService` writes the rows for a team application (to the tournament organizer), its approval or
-rejection (to the team captain) and a scheduled match (to both captains), inside the transaction of the event.
-`NotificationOutboxWorker` delivers them.
+rejection (to the team captain), a scheduled match (to both captains) and a linked Discord account (to that user, on
+Discord only), inside the transaction of the event. `NotificationOutboxWorker` delivers them.
 
 ## Inbox (36. Implementiraj Notification Inbox in admin diagnostiko)
 
@@ -166,6 +166,12 @@ The flow:
    DotaOps server (`PUT /guilds/{id}/members/{user}`; the bot can only message people it shares a server with) and
    saves the Discord id and display name in `profile_external_accounts`. The user's access token is used for these
    calls and then dropped; it is never stored.
+4. In the same transaction as the saved link, the backend queues a welcome direct message: a `system` row on the
+   `discord` channel only, titled "Discord connected". The worker sends it like any other row, so the user sees at once
+   that the bot can reach them. The calls to Discord happen before that transaction opens, so no database connection
+   waits on Discord. A link that is refused (another profile's account, Discord down) queues nothing. Each completed
+   link is its own event (`discord_linked:at:<time>`), so linking again, even the same account, sends another message.
+   The row's key and payload carry no Discord id.
 
 The `state` holds the profile id, an expiry (`DISCORD_OAUTH_STATE_TTL`, 10 minutes) and a random part, signed with
 HMAC-SHA256 under a key derived from the OAuth client secret. Completing is an authenticated call, and the state must
@@ -187,7 +193,7 @@ id or a token; the profile page shows only the display name.
 
 ### Test notification
 
-`POST /api/admin/notifications/test` (admin only) queues a system notification, "Testno obvestilo", for the admin who
+`POST /api/admin/notifications/test` (admin only) queues a system notification, "Test notification", for the admin who
 called it, on every channel that reaches them, and answers `{channels}` with the channels that got a row. Every call
 is a new event. An admin sees it as Send test in the Connections of the profile page.
 
@@ -230,6 +236,7 @@ Outside the backend:
 1. Set the two switches to `true` beside the keys and start the backend. The log must say
    `Notification channels: email on, Discord messages on, Discord linking on.`
 2. Sign in as an admin whose email is the Resend account's own address, and connect Discord on the profile page.
+   The bot's "Discord connected" direct message arrives within the worker's poll interval.
 3. Press Send test there. The answer names the three channels; the worker sends within its poll interval
    (10 seconds), so the email and the direct message arrive within a minute.
 4. If one does not arrive, read `status`, `attempt_count` and `last_error` of the row in `notification_outbox`.
@@ -241,7 +248,9 @@ Outside the backend:
 - A user who leaves the DotaOps server, blocks the bot or takes no direct messages from server members cannot be
   reached; those rows fail for good and are not retried later.
 - Users cannot choose channels or events: an email address and a linked Discord account each get every event.
-- A message is the in-app notification's Slovenian title and text in one layout; only the link differs by type.
+- A message is the in-app notification's title and text in one layout; only the link differs by type. The texts are
+  English, like the interface. Notifications queued before 11 December 2026 keep the Slovenian text they were
+  written with.
 
 ### Tests
 
@@ -254,14 +263,16 @@ Discord. No test calls the real services.
   retried with the same `Idempotency-Key` and delivered once; an address the provider refuses and a recipient who
   takes no direct messages ending their rows, with no address in the row; a provider that stays down ending the row
   as `failed` after the last attempt with one nonce throughout; unlinking stopping queued messages.
-- `DiscordLinkIntegrationTest` (Postgres, MockMvc): link, status and unlink; another user's state and a made-up
-  state link nothing and call Discord not at all; an account linked to another profile; relinking; Discord's answers
-  mapped to `400` and `503`; validation; `401` signed out.
+- `DiscordLinkIntegrationTest` (Postgres, MockMvc): link, status and unlink; the welcome row queued with the link,
+  and none for a refused link; another user's state and a made-up state link nothing and call Discord not at all; an
+  account linked to another profile; relinking; Discord's answers mapped to `400` and `503`; validation; `401` signed
+  out.
 - `NotificationOutboxIntegrationTest`: a released claim goes back to the queue without counting an attempt.
 - Unit tests: `EmailNotificationDeliveryProviderTest`, `DiscordNotificationDeliveryProviderTest` (every row of the
   table above, and no secret in an error), `NotificationOutboxProcessorTest` (backoff, the provider's wait, the
-  redacted unexpected error, the lease), `NotificationOutboxServiceTest` (fan-out), `NotificationMessageComposerTest`
-  (links, escaping, limits), `DiscordLinkServiceTest`, `DiscordLinkStateTest`, `NotificationChannelSettingsCheckTest`.
+  redacted unexpected error, the lease), `NotificationOutboxServiceTest` (fan-out, the Discord welcome),
+  `NotificationMessageComposerTest` (links, escaping, limits), `DiscordLinkServiceTest` (the link and its welcome in
+  one transaction after Discord answered), `DiscordLinkStateTest`, `NotificationChannelSettingsCheckTest`.
 - Frontend `discord-link.test.ts` (the status and callback parsers, an `https`-only authorization URL) and the test
   notification cases in `notifications.test.ts`.
 
