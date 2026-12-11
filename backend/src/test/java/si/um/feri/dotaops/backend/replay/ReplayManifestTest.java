@@ -23,8 +23,8 @@ class ReplayManifestTest {
                           {"opendota_team_id": 2, "name": "Two", "tag": "", "logo_url": "https://example.test/2.png"}],
                 "series": [
                   {"key": "s10", "series_id": 10, "best_of": 3, "team_ids": [1, 2], "score": {"1": 2, "2": 1},
-                   "winner_team_id": 1, "draw": false, "stage": "Main event", "round_number": 1,
-                   "round_name": "Main event, day 1",
+                   "winner_team_id": 1, "draw": false, "stage": "Group stage", "round_number": 1,
+                   "round_name": "Group A, opening match", "group": "Group A", "bracket_section": "upper",
                    "games": [{"match_id": 100, "game_number": 1, "start_time": "2026-08-13T03:03:26+00:00",
                               "duration": 1800, "radiant_team_id": 1, "dire_team_id": 2, "radiant_win": false}]},
                   {"key": "s11", "series_id": 11, "best_of": 3, "team_ids": [1, 2], "score": {"1": 1, "2": 0},
@@ -33,6 +33,8 @@ class ReplayManifestTest {
                 ],
                 "rosters": {"1": [{"account_id": 5, "games": 3, "role": "starter"},
                                   {"account_id": 6, "games": 0, "role": "substitute"}]},
+                "groups": [{"name": "Group A", "stage": "Group stage", "format": "gsl", "sort_order": 1,
+                            "team_ids": [1, 2]}],
                 "problems": ["series s11 is incomplete"]
               }],
               "players": {"5": "five", "6": "six"},
@@ -66,11 +68,37 @@ class ReplayManifestTest {
         assertThat(undecided.incomplete()).as("1-0 in a Bo3, even with a winner named").isTrue();
         assertThat(undecided.decidedWinnerTeamId()).isNull();
         assertThat(event.series().get(1).stage()).as("missing stage defaults").isEqualTo("Main event");
-        assertThat(decided.bracketSection()).as("no bracket outside a derived bracket stage").isNull();
         assertThat(decided.sources()).isEmpty();
         assertThat(undecided.bracketSection()).isEqualTo("lower");
         assertThat(undecided.sources()).containsExactly(
                 java.util.Map.entry(1L, new ReplayManifest.Source("winner", "s10")));
+    }
+
+    @Test
+    void readsTheGroupsOfAGroupStage() throws IOException {
+        ReplayManifest.Event event = ReplayManifest.parse(MANIFEST).events().getFirst();
+
+        assertThat(event.groups()).containsExactly(
+                new ReplayManifest.Group("Group A", "Group stage", "gsl", 1, java.util.List.of(1L, 2L)));
+        assertThat(event.series().getFirst().group()).isEqualTo("Group A");
+        assertThat(event.series().getFirst().bracketSection()).as("a GSL group is a small bracket").isEqualTo("upper");
+        assertThat(event.series().get(1).group()).as("no group outside a group stage").isNull();
+    }
+
+    @Test
+    void readsAnEventWithoutGroups() throws IOException {
+        ReplayManifest manifest = ReplayManifest.parse(MANIFEST.replace("\"groups\":", "\"unused\":"));
+
+        assertThat(manifest.events().getFirst().groups()).isEmpty();
+    }
+
+    @Test
+    void rejectsAnUnknownGroupFormat() {
+        String manifest = MANIFEST.replace("\"format\": \"gsl\"", "\"format\": \"league\"");
+
+        assertThatThrownBy(() -> ReplayManifest.parse(manifest))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("league");
     }
 
     @Test

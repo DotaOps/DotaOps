@@ -7047,11 +7047,17 @@
             "format" : "int32",
             "type" : "integer"
           },
+          "format" : {
+            "type" : "string"
+          },
           "groupId" : {
             "format" : "uuid",
             "type" : "string"
           },
           "groupName" : {
+            "type" : "string"
+          },
+          "stageName" : {
             "type" : "string"
           },
           "teams" : {

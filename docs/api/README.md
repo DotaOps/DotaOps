@@ -8,7 +8,7 @@ the reasons behind them.
 ## OpenAPI
 
 - [openapi.json](openapi.json) is the OpenAPI 3.1 document of every `/api` route. It is generated from the backend by `OpenApiDocumentTest` and must not be edited by hand.
-- **Regenerate after an API change:** from `backend/`, run `./mvnw test -Dspring.profiles.active=test -Dtest=OpenApiDocumentTest -Dopenapi.update=true`, then commit the file. CI fails while the committed file and the backend differ.
+- **Regenerate after an API change:** from `backend/`, run `./mvnw test -Dspring.profiles.active=test -Dtest=OpenApiDocumentTest -Dopenapi.update=true`, then commit the file. CI fails while the committed file and the backend differ. The whole path of a new route is in [Add an endpoint](../how-to/add-an-endpoint.md).
 - **Area tags:** each operation has one of `public`, `auth`, `me`, `player`, `organizer` or `admin`, assigned from its path.
 - **Access:** read from the real security rules.
   - A route without `security` is open to anonymous callers.

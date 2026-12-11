@@ -25,6 +25,9 @@ public record ReplayManifest(
         List<Membership> memberships
 ) {
 
+    /** The group formats stages.py derives; stored in {@code tournament_groups.settings.format}. */
+    public static final List<String> GROUP_FORMATS = List.of("round_robin", "gsl", "swiss");
+
     public record Event(
             long leagueId,
             String name,
@@ -32,9 +35,19 @@ public record ReplayManifest(
             OffsetDateTime startsAt,
             List<Team> teams,
             List<Series> series,
+            /** The groups of the event's group stages (stages.py); empty for an event without them. */
+            List<Group> groups,
             Map<Long, List<RosterEntry>> rosters,
             List<String> problems
     ) {
+    }
+
+    /**
+     * A group of a group stage, derived from who played whom (stages.py).
+     *
+     * @param format {@code round_robin}, {@code gsl} or {@code swiss}
+     */
+    public record Group(String name, String stage, String format, int sortOrder, List<Long> teamIds) {
     }
 
     public record Team(long opendotaTeamId, String name, String tag, String logoUrl) {
@@ -55,6 +68,8 @@ public record ReplayManifest(
             String bracketSection,
             /** Per team, the series it came from in a derived bracket; empty for its first series. */
             Map<Long, Source> sources,
+            /** The name of the series' group in a group stage; null elsewhere. */
+            String group,
             List<Game> games
     ) {
 
@@ -188,6 +203,11 @@ public record ReplayManifest(
         List<String> problems = new ArrayList<>();
         event.path("problems").forEach(problem -> problems.add(problem.asText()));
 
+        List<Group> groups = new ArrayList<>();
+        for (JsonNode group : event.path("groups")) {
+            groups.add(group(group));
+        }
+
         return new Event(
                 required(event, "league_id").asLong(),
                 required(event, "name").asText(),
@@ -195,8 +215,30 @@ public record ReplayManifest(
                 time(event.path("starts_at")),
                 List.copyOf(teams),
                 List.copyOf(series),
+                List.copyOf(groups),
                 Map.copyOf(rosters),
                 List.copyOf(problems));
+    }
+
+    private static Group group(JsonNode group) {
+        String format = required(group, "format").asText();
+        if (!GROUP_FORMATS.contains(format)) {
+            throw new IllegalArgumentException("Replay manifest has an unknown group format '%s'.".formatted(format));
+        }
+
+        List<Long> teamIds = new ArrayList<>();
+        group.path("team_ids").forEach(team -> teamIds.add(team.asLong()));
+        int sortOrder = required(group, "sort_order").asInt();
+        if (sortOrder < 1) {
+            throw new IllegalArgumentException("Replay manifest has a group with sort order %d.".formatted(sortOrder));
+        }
+
+        return new Group(
+                required(group, "name").asText(),
+                required(group, "stage").asText(),
+                format,
+                sortOrder,
+                List.copyOf(teamIds));
     }
 
     private static Series series(JsonNode series) {
@@ -231,6 +273,7 @@ public record ReplayManifest(
                 series.path("round_name").asText("Main event"),
                 text(series.path("bracket_section")),
                 sources(series.path("sources")),
+                text(series.path("group")),
                 List.copyOf(games));
     }
 

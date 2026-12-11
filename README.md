@@ -146,7 +146,8 @@ Tutorials, in order:
   [Recover imports](docs/how-to/recover-stuck-imports.md) ·
   [Recover notifications](docs/how-to/recover-notifications.md)
 - Run and test: [backend](backend/README.md) · [frontend](frontend/README.md) ·
-  [local Supabase](supabase/README.md)
+  [local Supabase](supabase/README.md) · [with Docker](docs/how-to/run-with-docker.md)
+- Change the code: [Add an endpoint](docs/how-to/add-an-endpoint.md)
 - Load data: [demo seed](docs/how-to/backend-demo-seed.md) · [professional season](tools/replay/README.md)
 
 ## Looking things up
@@ -170,6 +171,7 @@ Tutorials, in order:
 - [Testing strategy](docs/evidence/testing-strategy.md) · [Known limits](docs/evidence/limits.md) ·
   [What CI checks](.github/workflows/README.md)
 - [Evidence](docs/evidence/README.md): the audit, the validation results, the reliability tests, the measurements
+- [Contributions](docs/evidence/contribution.md): who built which part of DotaOps
 - [Records](docs/evidence/README.md#records): plans and the [archive](docs/archive/README.md)
 
 ## About these pages

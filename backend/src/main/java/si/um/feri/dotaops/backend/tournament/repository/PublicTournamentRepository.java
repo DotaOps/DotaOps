@@ -215,7 +215,9 @@ public class PublicTournamentRepository {
                   tg.id,
                   tg.tournament_id,
                   tg.name,
-                  tg.sort_order
+                  tg.sort_order,
+                  nullif(btrim(tg.settings ->> 'stage'), '') as stage_name,
+                  tg.settings ->> 'format' as format
                 from public.tournament_groups tg
                 where tg.tournament_id = ?
                 order by tg.sort_order asc, tg.name asc, tg.id asc
@@ -225,6 +227,8 @@ public class PublicTournamentRepository {
                         resultSet.getObject("tournament_id", UUID.class),
                         resultSet.getString("name"),
                         resultSet.getInt("sort_order"),
+                        resultSet.getString("stage_name"),
+                        PublicTournamentGroup.knownFormat(resultSet.getString("format")),
                         List.of()),
                 tournamentId);
 
@@ -241,6 +245,8 @@ public class PublicTournamentRepository {
                         group.tournamentId(),
                         group.name(),
                         group.sortOrder(),
+                        group.stageName(),
+                        group.format(),
                         teamsByGroupId.getOrDefault(group.id(), List.of())))
                 .toList();
     }
