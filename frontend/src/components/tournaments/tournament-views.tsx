@@ -4,7 +4,12 @@ import { TeamLogo } from "@/components/stats/team-logo";
 import { SeriesGameLinks, type SeriesGamesById } from "@/components/tournaments/series-game-links";
 import { publicSeriesPath } from "@/lib/public-series-format";
 import { playerPagePath, teamPagePath } from "@/lib/public-stats-paths";
-import { rosterRoleLabel, splitRoster, type PublicTournamentTeam } from "@/lib/public-tournament-teams";
+import {
+  rosterRoleLabel,
+  splitRoster,
+  teamCardSubtitle,
+  type PublicTournamentTeam
+} from "@/lib/public-tournament-teams";
 import { layoutBracket } from "@/lib/bracket-layout";
 import type { BracketMatch, BracketSlot, TournamentBracket } from "@/lib/tournament-bracket-data";
 import type { GroupStanding, PublicTournamentGroup } from "@/lib/tournament-group-data";
@@ -239,22 +244,21 @@ export function TeamsView({ teams }: Readonly<{ teams: readonly PublicTournament
       {teams.map((team) => {
         const href = teamPagePath(team.slug);
         const { bench, starters } = splitRoster(team.roster);
+        const subtitle = teamCardSubtitle(team);
 
         return (
           <section aria-label={team.name} className="ui-card td-team-card" key={team.id}>
             <header className="td-team-card-head">
-              <TeamLogo logoUrl={team.logoUrl} name={team.name} size={32} />
+              <span className="td-team-card-logo">
+                <TeamLogo logoUrl={team.logoUrl} name={team.name} size={36} />
+              </span>
               <div className="td-team-card-title">
                 {href ? (
                   <Link className="td-team-card-name" href={href} prefetch={false}>{team.name}</Link>
                 ) : (
                   <span className="td-team-card-name">{team.name}</span>
                 )}
-                {team.tag || team.seedNumber ? (
-                  <span className="ui-muted">
-                    {[team.tag, team.seedNumber ? `Seed ${team.seedNumber}` : null].filter(Boolean).join(" · ")}
-                  </span>
-                ) : null}
+                {subtitle ? <span className="ui-muted">{subtitle}</span> : null}
               </div>
             </header>
             {team.roster.length === 0 ? (

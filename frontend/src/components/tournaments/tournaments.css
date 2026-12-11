@@ -382,15 +382,27 @@ a.td-team-card-name:hover {
   min-width: 0;
 }
 
+.td-team-card-logo {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border: 1px solid var(--ops-line-soft);
+  border-radius: 3px;
+  background: var(--ops-surface-elevated);
+}
+
 .td-team-card-title {
   display: grid;
+  gap: 2px;
   min-width: 0;
   font-size: 0.8125rem;
 }
 
 .td-team-card-name {
   overflow: hidden;
-  font-size: 0.9375rem;
+  font-size: 1rem;
   font-weight: 650;
   text-overflow: ellipsis;
   white-space: nowrap;
