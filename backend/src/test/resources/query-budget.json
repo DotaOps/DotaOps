@@ -42,6 +42,7 @@
     { "path": "/api/me/analytics/insights", "auth": "player", "max": 3 },
     { "path": "/api/me/analytics/insights/v2", "auth": "player", "max": 2 },
     { "path": "/api/me/analytics/benchmarks", "auth": "player", "max": 2 },
+    { "path": "/api/me/analytics/games/{dotaMatchId}", "auth": "player", "max": 9 },
     { "path": "/api/me/analytics", "auth": "player", "max": 4 },
     { "path": "/api/me/team/analytics", "auth": "player", "max": 5 },
     { "path": "/api/teams/{team}/analytics", "auth": "player", "max": 5 },

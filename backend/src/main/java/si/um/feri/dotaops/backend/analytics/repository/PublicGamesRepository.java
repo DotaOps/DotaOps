@@ -55,7 +55,7 @@ import si.um.feri.dotaops.backend.tournament.domain.PublicTeamVisibility;
  * The public games list and game page of the public analytics plan, phase 3 ({@code docs/reference/public-analytics-api.md}
  * sections 10-14). A game is public exactly when the stats tables count it ({@link PublicStatsRepository#PUBLIC_ROWS})
  * and it has a Dota match id; any other game is not found. Only public fields are read: no account ids, payloads or
- * import data.
+ * import data. The signed-in player's own game page ({@link #findOwnGame}) is built by the same code.
  */
 @Repository
 public class PublicGamesRepository {
@@ -108,6 +108,14 @@ public class PublicGamesRepository {
               mg.radiant_score,
               mg.dire_score,
             """ + winnerSide("mg") + " as winner_side\n";
+
+    /** The game page's extra header columns, after {@link #GAME_COLUMNS}; read by {@link #findGamePage}. */
+    private static final String GAME_PAGE_COLUMNS = """
+              , mg.match_id,
+              mg.first_blood_seconds,
+              mg.radiant_gold_adv,
+              mg.radiant_xp_adv
+            """;
 
     /** Joins the header of the games in CTE {@code pg} (column {@code game_id}). */
     private static final String GAME_FROM = """
@@ -244,7 +252,7 @@ public class PublicGamesRepository {
 
     /** The game page of a public game, or empty when the game does not exist or is not public. */
     public Optional<PublicGameDetail> findGame(String dotaMatchId) {
-        List<HeaderRow> headers = jdbcTemplate.query(
+        return findGamePage(
                 """
                 with pg as (
                   select distinct mg.id as game_id
@@ -252,12 +260,66 @@ public class PublicGamesRepository {
                     and mg.dota_match_id = ?
                 )
                 select
-                """ + GAME_COLUMNS + """
-                  , mg.match_id,
-                  mg.first_blood_seconds,
-                  mg.radiant_gold_adv,
-                  mg.radiant_xp_adv
+                """ + GAME_COLUMNS + GAME_PAGE_COLUMNS + """
+                  , true as public_game
                 """ + GAME_FROM,
+                AnalyticsRepository.ROW_OUTCOME_JOIN,
+                null,
+                dotaMatchId);
+    }
+
+    /**
+     * The game page of a game in which the profile has a player row, the player's own game page
+     * ({@code docs/reference/own-game-api.md}): standalone games ("Import my recent matches", replay uploads) and
+     * tournament games alike, unless the game or its series is cancelled. Only the player's own row names its player.
+     * The tournament, the series and the team page slugs are kept only when the game is also public, so the page
+     * links to nothing private. Empty when the game does not exist or the profile did not play in it.
+     */
+    public Optional<PublicGameDetail> findOwnGame(String dotaMatchId, UUID profileId) {
+        return findGamePage(
+                """
+                with pg as (
+                  select mg.id as game_id
+                  from public.match_games mg
+                  left join public.matches m on m.id = mg.match_id
+                  where mg.dota_match_id = ?
+                    and mg.status <> 'cancelled'
+                    and (m.id is null or m.status <> 'cancelled')
+                    and exists (
+                      select 1 from public.match_players own_row
+                      where own_row.match_game_id = mg.id and own_row.profile_id = ?
+                    )
+                )
+                select
+                """ + GAME_COLUMNS + GAME_PAGE_COLUMNS + """
+                  , exists (
+                      select 1
+                """ + PublicStatsRepository.PUBLIC_ROWS + """
+                        and mg.id = pg.game_id
+                    ) as public_game
+                  from pg
+                  join public.match_games mg on mg.id = pg.game_id
+                  left join public.matches m on m.id = mg.match_id
+                  left join public.tournaments t on t.id = m.tournament_id
+                  left join public.teams rt on rt.id = mg.radiant_team_id
+                  left join public.teams dt on dt.id = mg.dire_team_id
+                  left join public.patches pa on pa.dota_patch_id = mg.patch_id
+                """,
+                "cross join lateral (select " + PersonalAnalyticsRepository.OWN_GAME_OUTCOME + " as won) outcome\n",
+                profileId,
+                dotaMatchId,
+                profileId);
+    }
+
+    /**
+     * Builds a game page from a header query that selects {@link #GAME_COLUMNS}, {@link #GAME_PAGE_COLUMNS} and
+     * {@code public_game}. {@code outcomeJoin} decides each player's {@code won}; with {@code ownerProfileId} only
+     * that profile's rows name their player.
+     */
+    private Optional<PublicGameDetail> findGamePage(String headerSql, String outcomeJoin, UUID ownerProfileId,
+            Object... arguments) {
+        List<HeaderRow> headers = jdbcTemplate.query(
+                headerSql,
                 (resultSet, rowNumber) -> new HeaderRow(
                         mapHeader(resultSet),
                         resultSet.getObject("match_id", UUID.class),
@@ -267,8 +329,9 @@ public class PublicGamesRepository {
                         (Integer) resultSet.getObject("opendota_parse_version"),
                         resultSet.getObject("analytics_normalizer_version") == null
                                 ? null
-                                : resultSet.getInt("analytics_normalizer_version")),
-                dotaMatchId);
+                                : resultSet.getInt("analytics_normalizer_version"),
+                        resultSet.getBoolean("public_game")),
+                arguments);
         if (headers.isEmpty()) {
             return Optional.empty();
         }
@@ -281,7 +344,7 @@ public class PublicGamesRepository {
                 && row.normalizerVersion() >= FIRST_FULL_NORMALIZER;
 
         List<Kill> kills = full ? findKills(gameId) : null;
-        List<PlayerRow> playerRows = findPlayers(gameId);
+        List<PlayerRow> playerRows = findPlayers(gameId, outcomeJoin, ownerProfileId);
         Map<Integer, TimelineRow> timelines = full ? findTimelines(gameId) : Map.of();
         Map<UUID, HeroAverages> heroAverages = findHeroAverages(gameId);
         Catalog catalog = findCatalog(gameId);
@@ -304,6 +367,8 @@ public class PublicGamesRepository {
                         null)
                 : null;
 
+        // A game outside the public dataset (only reached through the own game page) links to no public page.
+        boolean publicGame = row.publicGame();
         return Optional.of(new PublicGameDetail(
                 header.dotaMatchId(),
                 header.gameNumber(),
@@ -312,10 +377,12 @@ public class PublicGamesRepository {
                 header.patch(),
                 header.parsed(),
                 full ? PublicGameDetail.STATE_FULL : PublicGameDetail.STATE_PARTIAL,
-                header.tournament(),
-                findSeries(header.series(), row.seriesId(), gameId),
-                new PublicGameDetail.Side(header.radiantTeam(), header.radiantScore()),
-                new PublicGameDetail.Side(header.direTeam(), header.direScore()),
+                publicGame ? header.tournament() : null,
+                publicGame ? findSeries(header.series(), row.seriesId(), gameId) : null,
+                new PublicGameDetail.Side(publicGame ? header.radiantTeam() : withoutPage(header.radiantTeam()),
+                        header.radiantScore()),
+                new PublicGameDetail.Side(publicGame ? header.direTeam() : withoutPage(header.direTeam()),
+                        header.direScore()),
                 header.winnerSide(),
                 row.firstBloodSeconds(),
                 findDraft(gameId),
@@ -451,7 +518,8 @@ public class PublicGamesRepository {
                 gameId);
     }
 
-    private List<PlayerRow> findPlayers(UUID gameId) {
+    /** The rows by slot; with {@code ownerProfileId}, other profiles' rows show no player. */
+    private List<PlayerRow> findPlayers(UUID gameId, String outcomeJoin, UUID ownerProfileId) {
         return jdbcTemplate.query(
                 """
                 select
@@ -494,7 +562,7 @@ public class PublicGamesRepository {
                 """ + HERO_AND_PROFILE_COLUMNS + """
                 from public.match_players mp
                 join public.match_games mg on mg.id = mp.match_game_id
-                """ + AnalyticsRepository.ROW_OUTCOME_JOIN + """
+                """ + outcomeJoin + """
                 left join public.heroes h on h.id = mp.hero_id
                 left join public.profiles pr on pr.id = mp.profile_id
                 where mp.match_game_id = ?
@@ -503,7 +571,7 @@ public class PublicGamesRepository {
                 (resultSet, rowNumber) -> new PlayerRow(
                         resultSet.getInt("player_slot"),
                         mapHero(resultSet),
-                        mapPlayerRef(resultSet),
+                        ownedPlayerRef(mapPlayerRef(resultSet), ownerProfileId),
                         resultSet.getObject("team_id", UUID.class),
                         (Boolean) resultSet.getObject("won"),
                         smallint(resultSet, "position"),
@@ -881,6 +949,19 @@ public class PublicGamesRepository {
         return id == null ? null : new PlayerRef(id, resultSet.getString("player_name"));
     }
 
+    /** The player of a row; on an own game page ({@code ownerProfileId} set) only the owner is named. */
+    private static PlayerRef ownedPlayerRef(PlayerRef player, UUID ownerProfileId) {
+        if (ownerProfileId == null || player == null) {
+            return player;
+        }
+        return ownerProfileId.equals(player.profileId()) ? player : null;
+    }
+
+    /** The team without its page: its slug is the link, and a game outside the public dataset links nowhere. */
+    private static TeamRef withoutPage(TeamRef team) {
+        return team == null ? null : new TeamRef(team.id(), team.name(), team.tag(), null, team.logoUrl());
+    }
+
     private static Integer smallint(ResultSet resultSet, String column) throws SQLException {
         Object value = resultSet.getObject(column);
         return value == null ? null : ((Number) value).intValue();
@@ -918,7 +999,8 @@ public class PublicGamesRepository {
             List<Integer> radiantGoldAdv,
             List<Integer> radiantXpAdv,
             Integer parseVersion,
-            Integer normalizerVersion
+            Integer normalizerVersion,
+            boolean publicGame
     ) {
     }
 

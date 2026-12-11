@@ -3,7 +3,13 @@
 import Link from "next/link";
 
 import { HeroIcon } from "@/components/analytics/hero-icon";
-import { GameSection, NotParsed, PlayerIdentity } from "@/components/stats/game/game-parts";
+import {
+  GameSection,
+  NotParsed,
+  PlayerIdentity,
+  useGamePlayerHref,
+  useGamePlayerLabel
+} from "@/components/stats/game/game-parts";
 import type { GameLaning, GamePlayer, GameSide, PublicGame } from "@/lib/public-game-data";
 import {
   diffTone,
@@ -12,7 +18,6 @@ import {
   formatPct,
   formatSigned,
   formatSlash,
-  gamePlayerHref,
   heroLabel,
   playerLabel,
   sideLabel,
@@ -28,6 +33,8 @@ function toneClass(value: number | null) {
 }
 
 function HeroStack({ players }: Readonly<{ players: GamePlayer[] }>) {
+  const label = useGamePlayerLabel();
+
   if (players.length === 0) {
     return <span className="ui-muted">Nobody</span>;
   }
@@ -35,9 +42,9 @@ function HeroStack({ players }: Readonly<{ players: GamePlayer[] }>) {
   return (
     <span className="gm-hero-stack">
       {players.map((player) => (
-        <span className="gm-hero-stack-item" key={player.slot} title={`${heroLabel(player.hero)} · ${playerLabel(player.player)}`}>
+        <span className="gm-hero-stack-item" key={player.slot} title={`${heroLabel(player.hero)} · ${label(player.player)}`}>
           <HeroIcon iconUrl={player.hero?.iconUrl ?? null} name={player.hero?.name ?? null} size={24} />
-          <span className="gm-sr-only">{`${heroLabel(player.hero)}, ${playerLabel(player.player)}`}</span>
+          <span className="gm-sr-only">{`${heroLabel(player.hero)}, ${label(player.player)}`}</span>
         </span>
       ))}
     </span>
@@ -235,7 +242,7 @@ function PlayerLaningTable({ game, laning }: Readonly<{ game: PublicGame; laning
 
 function LaningBody({ game, laning }: Readonly<{ game: PublicGame; laning: GameLaning }>) {
   const blood = firstBlood(game, game.objectives);
-  const bloodPlayerHref = gamePlayerHref(blood.player?.player ?? null);
+  const bloodPlayerHref = useGamePlayerHref(blood.player?.player ?? null);
   const cards = laneCards(laning, game.players);
   const unlaned = unlanedPlayers(laning, game.players);
   const missingAtTen = game.players.some((player) => player.laning?.kills10 === null || player.laning?.gold5 === null);

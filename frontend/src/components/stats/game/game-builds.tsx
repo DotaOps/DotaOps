@@ -3,10 +3,18 @@
 import { useId, useState } from "react";
 
 import { HeroIcon } from "@/components/analytics/hero-icon";
-import { AbilityIcon, GameSection, ItemIcon, ItemSlots, NotParsed, PlayerIdentity } from "@/components/stats/game/game-parts";
+import {
+  AbilityIcon,
+  GameSection,
+  ItemIcon,
+  ItemSlots,
+  NotParsed,
+  PlayerIdentity,
+  useGamePlayerLabel
+} from "@/components/stats/game/game-parts";
 import type { GamePlayer, GamePlayerBuild, PublicGame } from "@/lib/public-game-data";
 import { abilityCounts, defaultBuildSlot, purchaseGroups, skillOrder, type PurchaseView } from "@/lib/public-game-builds";
-import { abilityLabel, heroLabel, itemLabel, playerLabel, sideLabel } from "@/lib/public-game-format";
+import { abilityLabel, heroLabel, itemLabel, sideLabel } from "@/lib/public-game-format";
 import { itemSlots, playersOfSide } from "@/lib/public-game-scoreboard";
 import { classNames } from "@/lib/utils";
 
@@ -22,6 +30,8 @@ function PlayerPicker({
   players,
   selected
 }: Readonly<{ onPick: (slot: number) => void; players: readonly GamePlayer[]; selected: number | null }>) {
+  const playerLabel = useGamePlayerLabel();
+
   return (
     <div aria-label="Player" className="gm-picker" role="group">
       {(["RADIANT", "DIRE"] as const).map((side) => {
