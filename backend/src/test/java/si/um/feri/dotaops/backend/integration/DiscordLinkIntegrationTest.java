@@ -98,6 +98,16 @@ class DiscordLinkIntegrationTest extends NotificationChannelsIntegrationSupport 
             assertThat(jdbcTemplate.queryForObject(
                     "select steam_id from public.profiles where id = ?", String.class, profileId)).isNull();
 
+            // The bot greets the account it can now reach: one Discord row, queued with the link, nothing in the inbox.
+            List<Map<String, Object>> queued = notificationRows(profileId);
+            assertThat(queued).hasSize(1);
+            assertThat(queued.get(0))
+                    .containsEntry("channel", "discord")
+                    .containsEntry("type", "system")
+                    .containsEntry("status", "queued")
+                    .containsEntry("title", "Discord connected");
+            assertThat(queued.get(0).toString()).doesNotContain(discordUserId);
+
             mockMvc.perform(get("/api/me/discord").header("Authorization", me))
                     .andExpect(jsonPath("$.data.linked").value(true))
                     .andExpect(jsonPath("$.data.displayName").value("Čuki"));
@@ -176,13 +186,16 @@ class DiscordLinkIntegrationTest extends NotificationChannelsIntegrationSupport 
 
             assertThat(discordRows(firstProfileId)).isOne();
             assertThat(discordRows(secondProfileId)).isZero();
+            // The refused link queues no welcome message to an account the second profile does not own.
+            assertThat(notificationRows(secondProfileId)).isEmpty();
 
-            // Linking it again from the profile that has it only refreshes the name.
+            // Linking it again from the profile that has it only refreshes the name, and greets the user again.
             DISCORD.respond(request -> workingDiscord(request, discordUserId, "Čuki 2"));
             complete(first, "third-code")
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.data.displayName").value("Čuki 2"));
             assertThat(discordRows(firstProfileId)).isOne();
+            assertThat(notificationRows(firstProfileId)).hasSize(2);
         });
     }
 
@@ -235,6 +248,7 @@ class DiscordLinkIntegrationTest extends NotificationChannelsIntegrationSupport 
             complete(authUserId, "code-from-discord").andExpect(status().isServiceUnavailable());
 
             assertThat(discordRows(profileId)).isZero();
+            assertThat(notificationRows(profileId)).isEmpty();
         });
     }
 
@@ -300,6 +314,18 @@ class DiscordLinkIntegrationTest extends NotificationChannelsIntegrationSupport 
                   and provider = 'discord'
                 """,
                 Integer.class,
+                profileId);
+    }
+
+    private List<Map<String, Object>> notificationRows(UUID profileId) {
+        return jdbcTemplate.queryForList(
+                """
+                select channel::text as channel, type::text as type, status::text as status, title, message,
+                       payload::text as payload, event_key
+                from public.notification_outbox
+                where recipient_profile_id = ?
+                order by created_at, id
+                """,
                 profileId);
     }
 

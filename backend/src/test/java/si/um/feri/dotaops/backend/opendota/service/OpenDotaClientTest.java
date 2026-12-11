@@ -260,6 +260,46 @@ class OpenDotaClientTest {
     }
 
     @Test
+    void fetchConstantsReadsTheConstantsEndpoints() {
+        RestClient.Builder builder = RestClient.builder();
+        MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
+        OpenDotaClient client = client(builder);
+
+        server.expect(requestTo("https://api.opendota.com/api/constants/item_ids"))
+                .andExpect(method(GET))
+                .andRespond(withSuccess("{\"1\": \"blink\"}", MediaType.APPLICATION_JSON));
+        server.expect(requestTo("https://api.opendota.com/api/constants/patch"))
+                .andExpect(method(GET))
+                .andRespond(withSuccess("[{\"name\": \"7.39\", \"id\": 59}]", MediaType.APPLICATION_JSON));
+
+        assertThat(client.fetchObjectConstant("item_ids").path("1").asText()).isEqualTo("blink");
+        assertThat(client.fetchPatchConstant()).hasSize(1);
+        server.verify();
+    }
+
+    @Test
+    void fetchConstantsRejectTheWrongShape() {
+        RestClient.Builder builder = RestClient.builder();
+        MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
+        OpenDotaClient client = client(builder);
+
+        server.expect(requestTo("https://api.opendota.com/api/constants/items"))
+                .andExpect(method(GET))
+                .andRespond(withSuccess("[]", MediaType.APPLICATION_JSON));
+        server.expect(requestTo("https://api.opendota.com/api/constants/patch"))
+                .andExpect(method(GET))
+                .andRespond(withSuccess("not-json", MediaType.APPLICATION_JSON));
+
+        assertThatThrownBy(() -> client.fetchObjectConstant("items"))
+                .isInstanceOfSatisfying(OpenDotaClientException.class, exception ->
+                        assertThat(exception.errorCode()).isEqualTo(OpenDotaErrorCode.INVALID_PROVIDER_RESPONSE));
+        assertThatThrownBy(client::fetchPatchConstant)
+                .isInstanceOfSatisfying(OpenDotaClientException.class, exception ->
+                        assertThat(exception.errorCode()).isEqualTo(OpenDotaErrorCode.INVALID_PROVIDER_RESPONSE));
+        server.verify();
+    }
+
+    @Test
     void fetchHeroesRetriesServerErrorsThenReturnsProviderUnavailable() {
         RestClient.Builder builder = RestClient.builder();
         MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();

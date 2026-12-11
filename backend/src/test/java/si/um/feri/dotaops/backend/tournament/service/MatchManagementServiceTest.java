@@ -100,7 +100,7 @@ class MatchManagementServiceTest {
         verify(databaseActorContext).apply(actor(ORGANIZER_PROFILE_ID, ProfileRole.ORGANIZER));
         verify(notificationOutboxService).createMatchScheduledNotification(
                 eq(updated),
-                eq("DotaOps turnir"),
+                eq("DotaOps tournament"),
                 eq(new MatchTeamCaptain(TEAM_A_ID, "Team A", PLAYER_PROFILE_ID)));
     }
 

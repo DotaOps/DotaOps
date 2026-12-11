@@ -23,7 +23,7 @@ public class NotificationMessageComposer {
     static final int DISCORD_TITLE_LIMIT = 256;
     static final int DISCORD_DESCRIPTION_LIMIT = 4096;
     private static final int SUBJECT_LIMIT = 200;
-    private static final String FOOTER = "To sporočilo ti je poslal DotaOps, ker imaš tam račun.";
+    private static final String FOOTER = "DotaOps sent you this message because you have an account there.";
 
     private final String frontendBaseUrl;
 
@@ -61,30 +61,30 @@ public class NotificationMessageComposer {
                     return new Link(
                             frontendBaseUrl + "/organizator?tournamentId=" + target.tournamentId()
                                     + "&slug=" + target.tournamentSlug() + "&view=registrations",
-                            "Preglej prijave");
+                            "Review applications");
                 }
                 break;
             case TEAM_APPLICATION_APPROVED, TEAM_APPLICATION_REJECTED:
                 if (tournament != null) {
-                    return new Link(frontendBaseUrl + "/turnirji/" + tournament, "Odpri turnir");
+                    return new Link(frontendBaseUrl + "/turnirji/" + tournament, "Open tournament");
                 }
                 break;
             case MATCH_SCHEDULED:
                 if (tournament != null) {
-                    return new Link(frontendBaseUrl + "/turnirji/" + tournament, "Poglej razpored");
+                    return new Link(frontendBaseUrl + "/turnirji/" + tournament, "View schedule");
                 }
                 break;
             default:
                 break;
         }
 
-        return new Link(frontendBaseUrl + "/obvestila", "Odpri obvestila");
+        return new Link(frontendBaseUrl + "/obvestila", "Open notifications");
     }
 
     private String html(String title, NotificationOutbox notification, Link link) {
         return """
                 <!doctype html>
-                <html lang="sl">
+                <html lang="en">
                 <body style="margin:0;padding:24px;background:#f4f4f5;font-family:Arial,Helvetica,sans-serif;color:#18181b">
                 <table role="presentation" width="100%%" style="max-width:560px;margin:0 auto;background:#ffffff;border-radius:8px">
                 <tr><td style="padding:24px">
