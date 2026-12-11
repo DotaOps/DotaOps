@@ -3,11 +3,11 @@
 Every diagram of the documentation, by kind. Each one is a Mermaid block inside the page that explains it, so its
 source is in the repository and GitHub draws it.
 
-> **Status:** current · **Checked:** 9 December 2026; every diagram listed here is in the page it names
+> **Status:** current · **Checked:** 11 December 2026; every diagram listed here is in the page it names
 
 ## In short
 
-- 22 diagrams, in the five kinds that a submission must show, plus state diagrams.
+- 24 diagrams, in the five kinds that a submission must show, plus state diagrams.
 - A diagram lives next to the text it belongs to. This page only finds it.
 - Mermaid has no use case, activity or deployment diagram of its own. Those three are flowcharts drawn by the same
   rules; each page says so.
@@ -53,6 +53,7 @@ source is in the repository and GitHub draws it.
 | Deployment of the hosted demo: hosts, what runs on them, protocols | [Deployment](deployment.md) |
 | The system on one page: every part and outside service | [Architecture overview](README.md#the-system-on-one-page) |
 | Who trusts whom | [Security overview](security.md#who-trusts-whom) |
+| What each role reaches, through the backend and the data API | [Authorization](authorization.md#the-trust-boundary) |
 | Monitoring: how the parts connect | [Monitoring](monitoring.md#how-the-parts-connect) |
 
 ## Data
@@ -63,6 +64,7 @@ source is in the repository and GitHub draws it.
 | Identity and teams | [Database: identity and teams](../reference/database-identity-and-teams.md#diagram) |
 | Tournaments and matches | [Database: tournaments and matches](../reference/database-tournaments-and-matches.md#diagram) |
 | Game data | [Database: game data](../reference/database-game-data.md#diagram) |
+| Notifications, the audit log and sign-in state | [Database: system tables](../reference/database-system.md#diagram) |
 
 ## Rules for a diagram
 

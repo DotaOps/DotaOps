@@ -13,6 +13,7 @@ Back to the [documentation map](../../README.md).
 | What was measured, and what were the results? | [Evaluation results](evaluation-results.md) |
 | What does each kind of test prove, and what is not tested? | [Testing strategy](testing-strategy.md) |
 | What does the system not do? | [Known limits](limits.md) |
+| Who built which part? | [Contributions](contribution.md) |
 
 ## Evidence
 
@@ -44,7 +45,3 @@ Plans and history. They show what was intended at the time, not the current stat
 | [archive/](../archive/README.md) | Earlier overviews, reviews, course reports and diagrams |
 
 The decisions of the two plans that shape the system are summarized as [decision records](../decisions/README.md).
-
-## Not written yet
-
-- A statement of who contributed what. It needs the author's facts and the faculty's rules.
