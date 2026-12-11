@@ -55,7 +55,7 @@ export function StagesView({
 }>) {
   const [chosen, setChosen] = useState<string | null>(null);
   const active = stages.find((stage) => stage.name === chosen) ?? defaultStage(stages);
-  const fromPage = active && bracket && bracket.stageName === active.name && bracket.matches.length > 0 ? bracket : null;
+  const fromPage = active && bracket?.stageName === active.name && bracket.matches.length > 0 ? bracket : null;
   const activeName = active?.name ?? null;
   const loadKey = active && needsMatches(active) && !fromPage ? `${active.name}|${refreshKey}` : null;
   const [loaded, setLoaded] = useState<{ key: string; value: StageBracket } | null>(null);
@@ -91,9 +91,9 @@ export function StagesView({
   let stageBracket: StageBracket = { status: "loading" };
   if (fromPage) {
     stageBracket = { bracket: fromPage, status: "ready" };
-  } else if (loaded && loaded.key === loadKey) {
+  } else if (loaded?.key === loadKey) {
     stageBracket = loaded.value;
-  } else if (loaded && loaded.key.startsWith(`${active.name}|`) && loaded.value.status === "ready") {
+  } else if (loaded?.key.startsWith(`${active.name}|`) && loaded.value.status === "ready") {
     // A refresh is loading; keep showing the stage as it was.
     stageBracket = loaded.value;
   }
@@ -101,7 +101,7 @@ export function StagesView({
   return (
     <div className="ui-stack">
       {stages.length > 1 ? (
-        <div aria-label="Stages" className="tl-filters" role="group">
+        <fieldset aria-label="Stages" className="tl-filters tl-stage-picker">
           {stages.map((stage) => (
             <button
               aria-pressed={stage.name === active.name}
@@ -113,7 +113,7 @@ export function StagesView({
               {stageLabel(stage.name)}
             </button>
           ))}
-        </div>
+        </fieldset>
       ) : null}
       <StageContent stage={active} stageBracket={stageBracket} standings={standings} teamSlugs={teamSlugs} />
     </div>

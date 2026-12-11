@@ -142,9 +142,15 @@ function winnerOf(match: BracketMatch) {
   return (match.scoreA > match.scoreB ? match.slots[0]?.teamId : match.slots[1]?.teamId) ?? null;
 }
 
+/** Series won and lost so far in a Swiss stage. */
+export interface SwissRecord {
+  losses: number;
+  wins: number;
+}
+
 export interface SwissPool {
   /** The record both teams had before the round, or `null` when they differ (a series missing from the data). */
-  record: { losses: number; wins: number } | null;
+  record: SwissRecord | null;
   matches: BracketMatch[];
 }
 
@@ -158,47 +164,71 @@ export interface SwissRound {
  * the way Swiss pages draw it. Records come from the stage's own results.
  */
 export function swissRounds(matches: readonly BracketMatch[]): SwissRound[] {
-  const records = new Map<string, { losses: number; wins: number }>();
+  const records = new Map<string, SwissRecord>();
   const recordOf = (teamId: string | null) => (teamId ? records.get(teamId) ?? { losses: 0, wins: 0 } : null);
   const roundNumbers = [...new Set(matches.map((match) => match.roundNumber))].sort((left, right) => left - right);
 
   return roundNumbers.map((roundNumber) => {
-    const inRound = matches
-      .filter((match) => match.roundNumber === roundNumber)
-      .sort((left, right) => (left.scheduledAt ?? "").localeCompare(right.scheduledAt ?? "") || left.matchId.localeCompare(right.matchId));
-    const pools = new Map<string, SwissPool>();
-    for (const match of inRound) {
-      const [teamA, teamB] = [recordOf(match.slots[0]?.teamId ?? null), recordOf(match.slots[1]?.teamId ?? null)];
-      const same = teamA && teamB && teamA.wins === teamB.wins && teamA.losses === teamB.losses;
-      const key = same ? `${teamA.wins}-${teamA.losses}` : "other";
-      const pool = pools.get(key) ?? { matches: [], record: same ? { ...teamA } : null };
-      pool.matches.push(match);
-      pools.set(key, pool);
-    }
-
-    for (const match of inRound) {
-      const winner = winnerOf(match);
-      if (!winner) {
-        continue;
-      }
-      for (const slot of match.slots.slice(0, 2)) {
-        if (slot.teamId) {
-          const record = recordOf(slot.teamId) ?? { losses: 0, wins: 0 };
-          records.set(slot.teamId, slot.teamId === winner ? { ...record, wins: record.wins + 1 } : { ...record, losses: record.losses + 1 });
-        }
-      }
-    }
-
-    return {
-      pools: [...pools.values()].sort((left, right) => {
-        if (!left.record || !right.record) {
-          return left.record ? -1 : right.record ? 1 : 0;
-        }
-        return right.record.wins - left.record.wins || left.record.losses - right.record.losses;
-      }),
-      roundNumber
-    };
+    const inRound = matches.filter((match) => match.roundNumber === roundNumber).sort(byStartThenId);
+    const pools = poolsByRecord(inRound, recordOf);
+    addResults(inRound, records);
+    return { pools, roundNumber };
   });
+}
+
+/** Earlier start first; series that start together in the order of their ids. */
+function byStartThenId(left: BracketMatch, right: BracketMatch) {
+  return (left.scheduledAt ?? "").localeCompare(right.scheduledAt ?? "") || left.matchId.localeCompare(right.matchId);
+}
+
+/** The record two teams shared before a series, or `null` when the records differ or a team is unknown. */
+function sharedRecord(teamA: SwissRecord | null, teamB: SwissRecord | null): SwissRecord | null {
+  if (!teamA || !teamB) {
+    return null;
+  }
+
+  return teamA.wins === teamB.wins && teamA.losses === teamB.losses ? { ...teamA } : null;
+}
+
+/** A round's series in pools of the record both teams had before it, best record first, mixed records last. */
+function poolsByRecord(inRound: readonly BracketMatch[], recordOf: (teamId: string | null) => SwissRecord | null): SwissPool[] {
+  const pools = new Map<string, SwissPool>();
+  for (const match of inRound) {
+    const record = sharedRecord(recordOf(match.slots[0]?.teamId ?? null), recordOf(match.slots[1]?.teamId ?? null));
+    const key = record ? `${record.wins}-${record.losses}` : "other";
+    const pool = pools.get(key) ?? { matches: [], record };
+    pool.matches.push(match);
+    pools.set(key, pool);
+  }
+
+  return [...pools.values()].sort(byRecord);
+}
+
+function byRecord(left: SwissPool, right: SwissPool) {
+  if (left.record && right.record) {
+    return right.record.wins - left.record.wins || left.record.losses - right.record.losses;
+  }
+  if (left.record) {
+    return -1;
+  }
+
+  return right.record ? 1 : 0;
+}
+
+/** Adds a round's finished series to the teams' records. */
+function addResults(inRound: readonly BracketMatch[], records: Map<string, SwissRecord>) {
+  for (const match of inRound) {
+    const winner = winnerOf(match);
+    if (!winner) {
+      continue;
+    }
+    for (const slot of match.slots.slice(0, 2)) {
+      if (slot.teamId) {
+        const record = records.get(slot.teamId) ?? { losses: 0, wins: 0 };
+        records.set(slot.teamId, slot.teamId === winner ? { ...record, wins: record.wins + 1 } : { ...record, losses: record.losses + 1 });
+      }
+    }
+  }
 }
 
 /**
@@ -217,9 +247,7 @@ export function swissStandings<T extends { matchLosses: number; matchWins: numbe
  * stage comes back as one part.
  */
 export function bracketParts(matches: readonly BracketMatch[]): { matches: BracketMatch[]; roundName: string | null }[] {
-  const ordered = [...matches].sort(
-    (left, right) => (left.scheduledAt ?? "").localeCompare(right.scheduledAt ?? "") || left.matchId.localeCompare(right.matchId)
-  );
+  const ordered = [...matches].sort(byStartThenId);
   const names = [...new Set(ordered.map((match) => match.roundName))];
   if (new Set(ordered.map((match) => match.roundNumber)).size !== 1 || names.length < 2) {
     return [{ matches: [...matches], roundName: null }];

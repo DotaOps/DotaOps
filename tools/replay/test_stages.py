@@ -251,8 +251,10 @@ class AssignRoundsTest(unittest.TestCase):
         event_stages = [{"name": "Group stage", "from": "2026-09-01", "to": "2026-09-02", "groups": "gsl",
                          "bracket": "single_elimination"}]
 
+        series_list = [series(1, 10, "Spirit", "Navi", "Spirit")]
+
         with self.assertRaises(ValueError):
-            manifest.assign_rounds([series(1, 10, "Spirit", "Navi", "Spirit")], event_stages)
+            manifest.assign_rounds(series_list, event_stages)
 
 
 if __name__ == "__main__":
