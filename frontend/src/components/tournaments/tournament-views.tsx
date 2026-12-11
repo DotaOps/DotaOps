@@ -5,9 +5,10 @@ import { SeriesGameLinks, type SeriesGamesById } from "@/components/tournaments/
 import { publicSeriesPath } from "@/lib/public-series-format";
 import { playerPagePath, teamPagePath } from "@/lib/public-stats-paths";
 import {
-  rosterRoleLabel,
+  rosterBadge,
   splitRoster,
   teamCardSubtitle,
+  type PublicRosterMember,
   type PublicTournamentTeam
 } from "@/lib/public-tournament-teams";
 import { layoutBracket } from "@/lib/bracket-layout";
@@ -212,21 +213,32 @@ export function StandingsView({
 
 /* Teams */
 
-function RosterList({ members }: Readonly<{ members: PublicTournamentTeam["roster"] }>) {
+/** A roster player's name: a link to their player page, or text for a player without an account. */
+function RosterName({ member }: Readonly<{ member: PublicRosterMember }>) {
+  const href = playerPagePath(member.profileId);
+
+  return href ? (
+    <Link className="td-roster-name" href={href} prefetch={false}>{member.name}</Link>
+  ) : (
+    <span className="td-roster-name" title="Player without an account">{member.name}</span>
+  );
+}
+
+function rosterKey(member: PublicRosterMember, index: number) {
+  return member.profileId ?? `${member.name}:${index}`;
+}
+
+/** The starters as rows, each with its role badge when the roster gives a role. */
+function RosterList({ members }: Readonly<{ members: readonly PublicRosterMember[] }>) {
   return (
     <ul className="td-roster">
       {members.map((member, index) => {
-        const href = playerPagePath(member.profileId);
-        const role = rosterRoleLabel(member.role);
+        const badge = rosterBadge(member);
 
         return (
-          <li key={member.profileId ?? `${member.name}:${index}`}>
-            {href ? (
-              <Link className="td-roster-name" href={href} prefetch={false}>{member.name}</Link>
-            ) : (
-              <span className="td-roster-name" title="Player without an account">{member.name}</span>
-            )}
-            {role ? <span className="ui-muted">{role}</span> : null}
+          <li key={rosterKey(member, index)}>
+            <RosterName member={member} />
+            {badge ? <span className="td-role">{badge}</span> : null}
           </li>
         );
       })}

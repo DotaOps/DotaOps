@@ -3,6 +3,7 @@ import { describe, it } from "node:test";
 
 import {
   mapPublicTournamentTeams,
+  rosterBadge,
   rosterRoleLabel,
   splitRoster,
   teamCardSubtitle,
@@ -94,4 +95,11 @@ describe("public tournament teams", () => {
     assert.equal(teamCardSubtitle({ name: "Team Liquid", seedNumber: null, tag: null }), null);
   });
 
+  it("shows a role badge only from roster data, without repeating Substitute on the bench", () => {
+    assert.equal(rosterBadge({ role: "carry", starter: true }), "Carry");
+    assert.equal(rosterBadge({ role: null, starter: true }), null);
+    assert.equal(rosterBadge({ role: "substitute", starter: false }), null);
+    assert.equal(rosterBadge({ role: "coach", starter: false }), "Coach");
+    assert.equal(rosterBadge({ role: "substitute", starter: true }), "Substitute");
+  });
 });
