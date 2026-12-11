@@ -246,6 +246,27 @@ function RosterList({ members }: Readonly<{ members: readonly PublicRosterMember
   );
 }
 
+/** Bench players and staff: a compact footer pinned to the card's bottom, so cards in a row keep their starters aligned. */
+function BenchList({ members }: Readonly<{ members: readonly PublicRosterMember[] }>) {
+  return (
+    <div className="td-bench">
+      <h4 className="td-bench-label">Bench</h4>
+      <ul className="td-bench-list">
+        {members.map((member, index) => {
+          const badge = rosterBadge(member);
+
+          return (
+            <li key={rosterKey(member, index)}>
+              <RosterName member={member} />
+              {badge ? <span className="td-bench-role">{badge}</span> : null}
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+}
+
 /**
  * The approved teams with the roster each registered for this tournament (its snapshot, not today's team). Team names
  * link to the team page and players to their player page; a disbanded team and a player without an account stay text.
@@ -277,13 +298,8 @@ export function TeamsView({ teams }: Readonly<{ teams: readonly PublicTournament
               <p className="ui-muted td-roster-empty">No roster submitted.</p>
             ) : (
               <>
-                <RosterList members={starters} />
-                {bench.length > 0 ? (
-                  <>
-                    <h4 className="ui-label td-roster-bench">Bench</h4>
-                    <RosterList members={bench} />
-                  </>
-                ) : null}
+                {starters.length > 0 ? <RosterList members={starters} /> : null}
+                {bench.length > 0 ? <BenchList members={bench} /> : null}
               </>
             )}
           </section>
