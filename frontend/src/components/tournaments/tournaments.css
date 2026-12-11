@@ -410,23 +410,51 @@ a.td-team-card-name:hover {
 
 .td-roster {
   display: grid;
-  gap: 6px;
   margin: 0;
   padding: 0;
+  border-top: 1px solid var(--ops-line-soft);
   list-style: none;
   font-size: 0.875rem;
 }
 
 .td-roster li {
   display: flex;
+  align-items: center;
   justify-content: space-between;
   gap: 12px;
   min-width: 0;
+  min-height: 38px;
+  margin: 0 -8px;
+  padding: 0 8px;
+  border-bottom: 1px solid var(--ops-line-soft);
+  border-radius: 2px;
+  transition: background-color 120ms ease;
+}
+
+.td-roster li:last-child {
+  border-bottom: 0;
+}
+
+.td-roster li:hover {
+  background: rgba(236, 230, 217, 0.04);
 }
 
 .td-roster-name {
   overflow: hidden;
   text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.td-role {
+  flex: none;
+  padding: 1px 7px;
+  border: 1px solid var(--ops-line);
+  border-radius: 2px;
+  color: var(--ops-muted);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
   white-space: nowrap;
 }
 

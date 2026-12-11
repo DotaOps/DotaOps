@@ -129,6 +129,15 @@ export function teamCardSubtitle(team: Pick<PublicTournamentTeam, "name" | "seed
   return parts.length > 0 ? parts.join(" · ") : null;
 }
 
+/** The role badge of a roster row, or `null`; on the bench "Substitute" is left out, the Bench label already says it. */
+export function rosterBadge(member: Pick<PublicRosterMember, "role" | "starter">) {
+  if (!member.starter && member.role === "substitute") {
+    return null;
+  }
+
+  return rosterRoleLabel(member.role);
+}
+
 /** The starters, then the rest; each list keeps the API's order (starters first, by role and name). */
 export function splitRoster(roster: readonly PublicRosterMember[]) {
   return {
