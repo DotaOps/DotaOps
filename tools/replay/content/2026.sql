@@ -23,7 +23,7 @@ update public.tournaments set description = 'A ten-team invitational from 30 Jul
   prize_pool = 'US$200,000',
   image_url = 'https://static.gosugamers.net/ff/58/1d/9556bbb337fc71ad32e642007352f9a6bf7c69169233b0a74768baa4f6.webp'
 where slug = '1win-essence-ii' and settings->>'dataset' = 'replay:2026:v1';
-update public.tournaments set description = 'BLAST Slam VIII ran from 29 September to 11 October 2026: an online stage, then the playoffs at BLAST''s studio in Malta, with the prize pool cut to US$750,000. Team Yandex beat Team Spirit 3–1 in the grand final for a second Slam title in a row. OpenDota has only one game of that final, so the bracket here shows it unfinished.',
+update public.tournaments set description = 'BLAST Slam VIII ran from 29 September to 11 October 2026: an online stage, then the playoffs at BLAST''s studio in Malta, with the prize pool cut to US$750,000. Team Yandex beat Team Spirit 3–1 in the grand final for a second Slam title in a row.',
   prize_pool = 'US$750,000',
   image_url = 'https://insider-gaming.com/wp-content/uploads/2026/10/Yandex-BLAST-Slam.jpg'
 where slug = 'blast-slam-viii' and settings->>'dataset' = 'replay:2026:v1';
