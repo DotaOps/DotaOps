@@ -11430,6 +11430,51 @@
         "x-dotaops-roles" : [ "player" ]
       }
     },
+    "/api/me/analytics/games/{dotaMatchId}" : {
+      "get" : {
+        "operationId" : "mePersonalAnalytics_game",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "dotaMatchId",
+          "required" : true,
+          "schema" : {
+            "pattern" : "[0-9]{1,20}",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponsePublicGameDetail"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "$ref" : "#/components/responses/BadRequest"
+          },
+          "401" : {
+            "$ref" : "#/components/responses/Unauthorized"
+          },
+          "403" : {
+            "$ref" : "#/components/responses/Forbidden"
+          },
+          "404" : {
+            "$ref" : "#/components/responses/NotFound"
+          }
+        },
+        "security" : [ {
+          "supabaseBearer" : [ ]
+        }, {
+          "steamSessionCookie" : [ ]
+        } ],
+        "tags" : [ "me" ],
+        "x-dotaops-roles" : [ "player" ]
+      }
+    },
     "/api/me/analytics/heroes" : {
       "get" : {
         "operationId" : "meAnalytics_currentPlayerHeroPerformance",

@@ -287,18 +287,19 @@ export function roundLabel(series: GameSeries | null) {
 
 /** "Game 2 · BO3" names the format without implying all three games were played. */
 export function gameOfSeriesLabel(game: Pick<PublicGame, "gameNumber" | "series">) {
-  if (game.gameNumber === null) {
+  // A game outside a series (a player's own import) has no number worth showing.
+  if (game.gameNumber === null || game.series === null) {
     return null;
   }
 
-  const bestOf = game.series?.bestOf ?? null;
+  const bestOf = game.series.bestOf;
   return bestOf !== null && bestOf > 1 ? `Game ${game.gameNumber} · BO${bestOf}` : `Game ${game.gameNumber}`;
 }
 
-/** The page title: "Team A vs Team B — game 2 · DotaOps". */
-export function gamePageTitle(game: Pick<PublicGame, "dire" | "dotaMatchId" | "gameNumber" | "radiant">) {
+/** The page title: "Team A vs Team B — game 2 · DotaOps". A game outside a series has no number. */
+export function gamePageTitle(game: Pick<PublicGame, "dire" | "dotaMatchId" | "gameNumber" | "radiant" | "series">) {
   const matchup = `${teamLabel(game.radiant.team, "RADIANT")} vs ${teamLabel(game.dire.team, "DIRE")}`;
-  const number = game.gameNumber !== null ? ` — game ${game.gameNumber}` : "";
+  const number = game.gameNumber !== null && game.series !== null ? ` — game ${game.gameNumber}` : "";
   return `${matchup}${number} · DotaOps`;
 }
 

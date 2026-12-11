@@ -6,7 +6,7 @@ import { gameErrorMessage, isGameNotFound } from "@/components/stats/game/game-e
 import { GameHeader } from "@/components/stats/game/game-header";
 import { GameLaning } from "@/components/stats/game/game-laning";
 import { GameLoadingSkeleton } from "@/components/stats/game/game-loading-skeleton";
-import { GameNotFound } from "@/components/stats/game/game-parts";
+import { GameNotFound, GamePlayerPagesContext } from "@/components/stats/game/game-parts";
 import { GameScoreboard } from "@/components/stats/game/game-scoreboard";
 import { GameTimeline } from "@/components/stats/game/game-timeline";
 import { GameVision } from "@/components/stats/game/game-vision";
@@ -34,11 +34,31 @@ function partialNote(game: PublicGame) {
     : "Partial data: the replay of this game was not parsed, so only the scoreboard, the draft and the result are known. Sections without data are marked Not parsed.";
 }
 
-function GameView({ game }: Readonly<{ game: PublicGame }>) {
+/**
+ * The game page itself. With `own` (the player's own game page) it says that only they see it, and player names link
+ * to no public player page.
+ */
+export function GameView({ game, own = false }: Readonly<{ game: PublicGame; own?: boolean }>) {
   return (
-    <div className="ui-page ui-page-wide gm-page">
-      <GameHeader game={game} />
+    <GamePlayerPagesContext.Provider value={!own}>
+      <div className="ui-page ui-page-wide gm-page">
+        <GameHeader game={game} own={own} />
 
+        {own ? (
+          <p className="ui-alert" role="note">
+            Only you can see this page. The other players in the game are not named here.
+          </p>
+        ) : null}
+
+        <GameSections game={game} />
+      </div>
+    </GamePlayerPagesContext.Provider>
+  );
+}
+
+function GameSections({ game }: Readonly<{ game: PublicGame }>) {
+  return (
+    <>
       {game.state === "PARTIAL" ? (
         <p className="ui-alert gm-partial" role="note">
           {partialNote(game)}
@@ -59,7 +79,7 @@ function GameView({ game }: Readonly<{ game: PublicGame }>) {
       <GameLaning game={game} />
       <GameBuilds game={game} />
       <GameVision game={game} />
-    </div>
+    </>
   );
 }
 
