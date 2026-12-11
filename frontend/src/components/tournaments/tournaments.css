@@ -369,10 +369,35 @@ a.td-team-card-name:hover {
 }
 
 /* Teams */
+/*
+ * Teams tab (issue #211): four or five cards a row on a desktop, fewer on a tablet, one on a phone. Starters are rows
+ * with a role badge when the roster has one; the bench is a muted footer pinned to the bottom, so cards in a row line
+ * up. A card with a team page is one click target (its name's link stretches over it); player links stay on top.
+ */
 .td-team-cards {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
   gap: 16px;
+}
+
+.ui-card.td-team-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 20px;
+}
+
+.td-team-card.is-linked:hover,
+.td-team-card.is-linked:focus-within {
+  border-color: rgba(236, 230, 217, 0.4);
+  background: var(--ops-surface-low);
+}
+
+.td-team-card.is-linked .td-team-card-name::after {
+  position: absolute;
+  inset: 0;
+  content: "";
 }
 
 .td-team-card-head {
@@ -382,15 +407,27 @@ a.td-team-card-name:hover {
   min-width: 0;
 }
 
+.td-team-card-logo {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border: 1px solid var(--ops-line-soft);
+  border-radius: 3px;
+  background: var(--ops-surface-elevated);
+}
+
 .td-team-card-title {
   display: grid;
+  gap: 2px;
   min-width: 0;
   font-size: 0.8125rem;
 }
 
 .td-team-card-name {
   overflow: hidden;
-  font-size: 0.9375rem;
+  font-size: 1rem;
   font-weight: 650;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -398,18 +435,33 @@ a.td-team-card-name:hover {
 
 .td-roster {
   display: grid;
-  gap: 6px;
   margin: 0;
   padding: 0;
+  border-top: 1px solid var(--ops-line-soft);
   list-style: none;
   font-size: 0.875rem;
 }
 
 .td-roster li {
   display: flex;
+  align-items: center;
   justify-content: space-between;
   gap: 12px;
   min-width: 0;
+  min-height: 38px;
+  margin: 0 -8px;
+  padding: 0 8px;
+  border-bottom: 1px solid var(--ops-line-soft);
+  border-radius: 2px;
+  transition: background-color 120ms ease;
+}
+
+.td-roster li:last-child {
+  border-bottom: 0;
+}
+
+.td-roster li:hover {
+  background: rgba(236, 230, 217, 0.04);
 }
 
 .td-roster-name {
@@ -418,8 +470,70 @@ a.td-team-card-name:hover {
   white-space: nowrap;
 }
 
-.td-roster-bench {
-  margin: 4px 0 0;
+/* Player links sit above the card's stretched team link. */
+a.td-roster-name {
+  position: relative;
+  z-index: 1;
+}
+
+.td-role {
+  flex: none;
+  padding: 1px 7px;
+  border: 1px solid var(--ops-line);
+  border-radius: 2px;
+  color: var(--ops-muted);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.td-bench {
+  display: grid;
+  gap: 6px;
+  margin-top: auto;
+  padding-top: 12px;
+  border-top: 1px dashed var(--ops-line-soft);
+  font-size: 0.8125rem;
+}
+
+.td-bench-label {
+  margin: 0;
+  color: var(--ops-muted);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.td-bench-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.td-bench-list li {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+  max-width: 100%;
+  padding: 3px 8px;
+  border: 1px solid var(--ops-line-soft);
+  border-radius: 2px;
+  background: rgba(236, 230, 217, 0.03);
+  color: var(--ops-muted);
+}
+
+.td-bench-role {
+  flex: none;
+  font-size: 0.6875rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
 }
 
 .td-roster-empty {
