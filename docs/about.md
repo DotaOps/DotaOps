@@ -8,8 +8,8 @@ Back to the [documentation map](../README.md).
 
 - DotaOps is a diploma thesis project at the Faculty of Electrical Engineering and Computer Science of the University
   of Maribor (UM FERI), 2026.
-- The commit history shows who contributed. A statement of who built what is not written yet; see
-  [Page status](page-status.md).
+- Three people built it: Filip Knez (team lead, backend), Gal Kovše (frontend, design) and Vid Bezget (CI/CD,
+  deployment, analytics). Who built what is in [Contributions](evidence/contribution.md).
 - The app is deployed as a demo and is under development. No release has been tagged yet. What it does not do is
   listed in [Known limits](evidence/limits.md).
 

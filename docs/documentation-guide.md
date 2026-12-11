@@ -854,9 +854,9 @@ State on 9 December 2026:
 - **Phase 0** is done, except for decisions 2 and 5 to 10 of §11 and the status lines on the older pages.
 - **Phase 1** is done. Three rows of §4.4 stay open: the redirect value in `.env.example`, the release page and the sizes of the hosted demo.
 - **Phase 3**: the three tutorials are done and were run in the browser. Four how-to guides are written: back up and restore was tested on a local stack; deploy was written from the hosting settings; roll back and rotate a secret are drafts that were not run. The runbooks for imports and notifications were tested on a local stack; the incident guide was tested for its health checks only. The configuration reference (three pages) and the glossary are done.
-- **Phase 2**: started. The context, deployment, sign-in, import and outbox diagrams exist in the pages they explain. Open: one data model diagram per area, and the trust boundary.
+- **Phase 2**: started. The context, deployment, sign-in, import and outbox diagrams exist in the pages they explain. Since 11 December 2026 every database area has its diagram, and the trust boundary is in [Authorization](architecture/authorization.md#the-trust-boundary). The diagrams are listed in [diagrams.md](architecture/diagrams.md).
 - **Phase 5**: the architecture pages, thirty decision records, the testing strategy and the limits page are done.
-- **Phase 6**: the requirements table is a draft that waits for the thesis proposal. Open: the contribution statement.
+- **Phase 6**: the requirements table is a draft that waits for the thesis proposal. The contribution statement is written ([contribution.md](evidence/contribution.md)); all three members confirmed it on 11 December 2026.
 - **New:** the feature pages (one per part of the application) are done. They were not a phase of the first plan.
 - **Phase 8** is new. It follows from decision 1 (English).
 
