@@ -356,19 +356,110 @@ public class ReplayRepository {
                 starter);
     }
 
+    // Groups
+
+    /**
+     * Deletes the groups of a replayed tournament that the manifest no longer lists, and moves each kept group whose
+     * sort order changes out of the way first, so that upserting them one by one never puts two groups on one sort
+     * order (unique per tournament). A deleted group's series lose their group (foreign key set null) until they are
+     * upserted again.
+     */
+    public void releaseGroups(UUID tournamentId, List<ReplayGroupRow> groups) {
+        jdbcTemplate.update(
+                "delete from public.tournament_groups where tournament_id = ? and not (id = any(cast(? as uuid[])))",
+                tournamentId,
+                uuidArray(groups.stream().map(ReplayGroupRow::id).toList()));
+        jdbcTemplate.batchUpdate(
+                """
+                update public.tournament_groups
+                set sort_order = sort_order + 1000
+                where id = ? and tournament_id = ? and sort_order <> ? and sort_order < 1000
+                """,
+                groups,
+                groups.size(),
+                (statement, group) -> {
+                    statement.setObject(1, group.id());
+                    statement.setObject(2, tournamentId);
+                    statement.setInt(3, group.sortOrder());
+                });
+    }
+
+    /**
+     * Upserts a group of a group stage. Its stage and format ({@code round_robin}, {@code gsl} or {@code swiss}) are in
+     * {@code settings}, which the public tournament page reads to draw it.
+     */
+    public void upsertGroup(ReplayGroupRow group) {
+        jdbcTemplate.update(
+                """
+                insert into public.tournament_groups (id, tournament_id, name, sort_order, settings)
+                values (?, ?, ?, ?, cast(? as jsonb))
+                on conflict (id) do update
+                set name = excluded.name,
+                    sort_order = excluded.sort_order,
+                    settings = excluded.settings
+                where (tournament_groups.name, tournament_groups.sort_order, tournament_groups.settings)
+                      is distinct from (excluded.name, excluded.sort_order, excluded.settings)
+                """,
+                group.id(),
+                group.tournamentId(),
+                group.name(),
+                group.sortOrder(),
+                group.settingsJson());
+    }
+
+    /**
+     * Removes every team of a replayed tournament's groups that the manifest puts elsewhere or no longer lists, before
+     * any is added: the database keeps a team in one group per tournament, so a team that moves between groups has to
+     * leave the old one first.
+     */
+    public void releaseGroupTeams(UUID tournamentId, List<GroupTeamRow> kept) {
+        jdbcTemplate.update(
+                """
+                delete from public.tournament_group_teams tgt
+                using public.tournament_groups tg
+                where tg.id = tgt.group_id
+                  and tg.tournament_id = ?
+                  and not exists (
+                    select 1
+                    from unnest(cast(? as uuid[]), cast(? as uuid[])) as kept(group_id, team_id)
+                    where kept.group_id = tgt.group_id and kept.team_id = tgt.team_id
+                  )
+                """,
+                tournamentId,
+                uuidArray(kept.stream().map(GroupTeamRow::groupId).toList()),
+                uuidArray(kept.stream().map(GroupTeamRow::teamId).toList()));
+    }
+
+    /** Puts a team in its group with its registration. */
+    public void upsertGroupTeam(GroupTeamRow row) {
+        jdbcTemplate.update(
+                """
+                insert into public.tournament_group_teams (id, group_id, team_id, registration_id)
+                values (?, ?, ?, ?)
+                on conflict (group_id, team_id) do update
+                set registration_id = excluded.registration_id
+                where tournament_group_teams.registration_id is distinct from excluded.registration_id
+                """,
+                ReplayNaming.id("group-team:" + row.groupId() + ":" + row.teamId()),
+                row.groupId(),
+                row.teamId(),
+                row.registrationId());
+    }
+
     // Series
 
     public void upsertMatch(ReplayMatchRow match) {
         jdbcTemplate.update(
                 """
                 insert into public.matches (
-                  id, tournament_id, stage_name, bracket_section, round_name, round_number, bracket_position,
+                  id, tournament_id, stage_name, group_id, bracket_section, round_name, round_number, bracket_position,
                   series_number, status, scheduled_at, started_at, finished_at, best_of, team_a_id, team_b_id, score_a,
                   score_b, winner_team_id, settings, notes
                 )
-                values (?, ?, ?, ?, ?, ?, ?, ?, 'finished', ?, ?, ?, ?, ?, ?, ?, ?, ?, cast(? as jsonb), ?)
+                values (?, ?, ?, ?, ?, ?, ?, ?, ?, 'finished', ?, ?, ?, ?, ?, ?, ?, ?, ?, cast(? as jsonb), ?)
                 on conflict (id) do update
                 set stage_name = excluded.stage_name,
+                    group_id = excluded.group_id,
                     bracket_section = excluded.bracket_section,
                     round_name = excluded.round_name,
                     round_number = excluded.round_number,
@@ -391,6 +482,7 @@ public class ReplayRepository {
                 match.id(),
                 match.tournamentId(),
                 match.stageName(),
+                match.groupId(),
                 match.bracketSection(),
                 match.roundName(),
                 match.roundNumber(),
@@ -525,10 +617,20 @@ public class ReplayRepository {
     ) {
     }
 
+    /** A group of a replayed group stage; {@code settingsJson} holds its stage and format. */
+    public record ReplayGroupRow(UUID id, UUID tournamentId, String name, int sortOrder, String settingsJson) {
+    }
+
+    /** A team in a replayed group, with its registration in the tournament. */
+    public record GroupTeamRow(UUID groupId, UUID teamId, UUID registrationId) {
+    }
+
     public record ReplayMatchRow(
             UUID id,
             UUID tournamentId,
             String stageName,
+            /** The series' group in a group stage; null elsewhere. */
+            UUID groupId,
             String bracketSection,
             String roundName,
             int roundNumber,

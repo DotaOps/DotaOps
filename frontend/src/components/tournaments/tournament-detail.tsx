@@ -13,7 +13,8 @@ import {
   registrationStatusLabel,
   registrationStatusPill
 } from "@/components/tournaments/tournament-registration";
-import { BracketView, MatchesView, StandingsView, TeamsView } from "@/components/tournaments/tournament-views";
+import { StagesView } from "@/components/tournaments/tournament-stages";
+import { MatchesView, StandingsView, TeamsView } from "@/components/tournaments/tournament-views";
 import {
   useTournamentRegistration,
   type TournamentRegistrationState
@@ -28,6 +29,7 @@ import {
 } from "@/lib/tournament-group-data";
 import { getPublicTournamentBracket, type TournamentBracket } from "@/lib/tournament-bracket-data";
 import type { TournamentMatch } from "@/lib/tournament-match-data";
+import { bracketTabStages, tournamentStages } from "@/lib/tournament-stages";
 import { getPublicTournamentPageBySlug } from "@/lib/tournament-data";
 import { publicGamesQuery } from "@/lib/public-games-data";
 import { teamSlugsById, type PublicTournamentTeam } from "@/lib/public-tournament-teams";
@@ -83,6 +85,7 @@ export function TournamentDetail({
   const [matches, setMatches] = useState(initialMatches);
   const [teams, setTeams] = useState(initialTeams);
   const teamSlugs = useMemo(() => teamSlugsById(teams), [teams]);
+  const stages = useMemo(() => bracketTabStages(tournamentStages(matches, groups.groups)), [groups.groups, matches]);
   const [panelOpen, setPanelOpen] = useState(false);
   const [chosenTab, setChosenTab] = useState<DetailTab | null>(null);
   // Links to the game pages; loaded in the browser and left out when the request fails.
@@ -141,7 +144,7 @@ export function TournamentDetail({
   const tabs: Array<{ count: number; id: DetailTab; label: string }> = [
     { count: matches.length, id: "matches" as const, label: "Matches" },
     { count: groups.groups.length, id: "standings" as const, label: "Standings" },
-    { count: bracket?.matches.length ?? 0, id: "bracket" as const, label: "Bracket" },
+    { count: stages.length, id: "bracket" as const, label: "Bracket" },
     { count: teams.length, id: "teams" as const, label: "Teams" },
     { count: matches.length, id: "analytics" as const, label: "Analytics" }
   ].filter((tab) => tab.count > 0);
@@ -215,7 +218,16 @@ export function TournamentDetail({
           <div role="tabpanel">
             {activeTab === "matches" ? <MatchesView gamesBySeries={gamesBySeries} matches={matches} /> : null}
             {activeTab === "standings" ? <StandingsView groups={groups.groups} standings={groups.standings} teamSlugs={teamSlugs} /> : null}
-            {activeTab === "bracket" && bracket ? <BracketView bracket={bracket} /> : null}
+            {activeTab === "bracket" ? (
+              <StagesView
+                bracket={bracket}
+                refreshKey={lastRefreshAt}
+                stages={stages}
+                standings={groups.standings}
+                teamSlugs={teamSlugs}
+                tournamentId={tournament.id}
+              />
+            ) : null}
             {activeTab === "teams" ? <TeamsView teams={teams} /> : null}
             {activeTab === "analytics" ? <TournamentAnalyticsView tournamentId={tournament.id} /> : null}
           </div>

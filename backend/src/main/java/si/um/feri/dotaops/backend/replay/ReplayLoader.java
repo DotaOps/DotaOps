@@ -46,10 +46,13 @@ import si.um.feri.dotaops.backend.opendota.service.OpenDotaClient;
 import si.um.feri.dotaops.backend.opendota.service.OpenDotaConstantsCache;
 import si.um.feri.dotaops.backend.replay.ReplayManifest.Event;
 import si.um.feri.dotaops.backend.replay.ReplayManifest.Game;
+import si.um.feri.dotaops.backend.replay.ReplayManifest.Group;
 import si.um.feri.dotaops.backend.replay.ReplayManifest.Membership;
 import si.um.feri.dotaops.backend.replay.ReplayManifest.RosterEntry;
 import si.um.feri.dotaops.backend.replay.ReplayManifest.Series;
 import si.um.feri.dotaops.backend.replay.ReplayManifest.Team;
+import si.um.feri.dotaops.backend.replay.ReplayRepository.GroupTeamRow;
+import si.um.feri.dotaops.backend.replay.ReplayRepository.ReplayGroupRow;
 import si.um.feri.dotaops.backend.replay.ReplayRepository.ReplayMatchRow;
 import si.um.feri.dotaops.backend.replay.ReplayRepository.SlotSource;
 import si.um.feri.dotaops.backend.replay.ReplayRepository.StoredGame;
@@ -437,6 +440,8 @@ public class ReplayLoader {
             }
         }
 
+        Map<String, UUID> groupIds = loadGroups(dataset, event, tournamentId, teams, registrations, report);
+
         List<GameLink> links = new ArrayList<>();
         List<UUID> matchIds = new ArrayList<>();
         List<ReplayMatchRow> rows = new ArrayList<>();
@@ -457,10 +462,16 @@ public class ReplayLoader {
             UUID matchId = ReplayNaming.id("match:%d:%s".formatted(event.leagueId(), series.key()));
             int position = positions.merge(
                     series.stage() + "|" + series.bracketSection() + "|" + series.roundNumber(), 1, Integer::sum);
+            UUID groupId = series.group() == null ? null : groupIds.get(series.group());
+            if (series.group() != null && groupId == null) {
+                report.problem("%s series %s: group %s is not in the manifest's groups; stored without a group"
+                        .formatted(event.name(), series.key(), series.group()));
+            }
             rows.add(new ReplayMatchRow(
                     matchId,
                     tournamentId,
                     series.stage(),
+                    groupId,
                     series.bracketSection(),
                     series.roundName(),
                     series.roundNumber(),
@@ -499,6 +510,49 @@ public class ReplayLoader {
         repository.releaseMovedBracketPositions(rows);
         rows.forEach(repository::upsertMatch);
         return links;
+    }
+
+    /**
+     * Upserts the event's groups (stages.py) with their teams and deletes groups the manifest no longer lists. Returns
+     * each group's id by name, for its series.
+     */
+    private Map<String, UUID> loadGroups(
+            String dataset,
+            Event event,
+            UUID tournamentId,
+            Map<Long, UUID> teams,
+            Map<Long, UUID> registrations,
+            ReplayReport report
+    ) {
+        List<ReplayGroupRow> groupRows = new ArrayList<>();
+        List<GroupTeamRow> teamRows = new ArrayList<>();
+        Map<String, UUID> ids = new HashMap<>();
+        for (Group group : event.groups()) {
+            UUID groupId = ReplayNaming.id("group:%d:%s".formatted(event.leagueId(), group.name()));
+            Map<String, Object> settings = new LinkedHashMap<>();
+            settings.put("dataset", dataset);
+            settings.put("stage", group.stage());
+            settings.put("format", group.format());
+            groupRows.add(new ReplayGroupRow(groupId, tournamentId, group.name(), group.sortOrder(), json(settings)));
+            ids.put(group.name(), groupId);
+            for (Long opendotaTeamId : group.teamIds()) {
+                if (teams.containsKey(opendotaTeamId)) {
+                    teamRows.add(new GroupTeamRow(groupId, teams.get(opendotaTeamId), registrations.get(opendotaTeamId)));
+                } else {
+                    report.problem("%s %s: team %d is not an event team; left out of the group"
+                            .formatted(event.name(), group.name(), opendotaTeamId));
+                }
+            }
+        }
+
+        repository.releaseGroups(tournamentId, groupRows);
+        repository.releaseGroupTeams(tournamentId, teamRows);
+        for (ReplayGroupRow group : groupRows) {
+            repository.upsertGroup(group);
+            report.group();
+        }
+        teamRows.forEach(repository::upsertGroupTeam);
+        return ids;
     }
 
     /** The series a team's slot came from in a derived bracket, when that series is loaded too. */
