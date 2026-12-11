@@ -3,20 +3,30 @@ package si.um.feri.dotaops.backend.analytics.web;
 import java.time.OffsetDateTime;
 import java.util.UUID;
 
+import jakarta.validation.constraints.Pattern;
+
 import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import si.um.feri.dotaops.backend.analytics.domain.AnalyticsFilters;
 import si.um.feri.dotaops.backend.analytics.domain.AnalyticsScopeRequest;
+import si.um.feri.dotaops.backend.analytics.domain.PublicGameDetail;
 import si.um.feri.dotaops.backend.analytics.service.BenchmarkService;
 import si.um.feri.dotaops.backend.analytics.service.HeroAnalyticsService;
+import si.um.feri.dotaops.backend.analytics.service.OwnGameService;
 import si.um.feri.dotaops.backend.analytics.service.PersonalAnalyticsService;
 import si.um.feri.dotaops.backend.common.api.ApiResponse;
 
-/** The signed-in player's personal snapshot and recent form (docs/reference/personal-analytics-snapshot-api.md). */
+/**
+ * The signed-in player's personal snapshot and recent form (docs/reference/personal-analytics-snapshot-api.md) and
+ * their own game page (docs/reference/own-game-api.md).
+ */
+@Validated
 @RestController
 @RequestMapping("/api/me/analytics")
 public class MePersonalAnalyticsController {
@@ -24,15 +34,24 @@ public class MePersonalAnalyticsController {
     private final PersonalAnalyticsService personalAnalyticsService;
     private final BenchmarkService benchmarkService;
     private final HeroAnalyticsService heroAnalyticsService;
+    private final OwnGameService ownGameService;
 
     public MePersonalAnalyticsController(
             PersonalAnalyticsService personalAnalyticsService,
             BenchmarkService benchmarkService,
-            HeroAnalyticsService heroAnalyticsService
+            HeroAnalyticsService heroAnalyticsService,
+            OwnGameService ownGameService
     ) {
         this.personalAnalyticsService = personalAnalyticsService;
         this.benchmarkService = benchmarkService;
         this.heroAnalyticsService = heroAnalyticsService;
+        this.ownGameService = ownGameService;
+    }
+
+    /** A game the player played in, in the shape of the public game page; never cached. */
+    @GetMapping("/games/{dotaMatchId}")
+    ApiResponse<PublicGameDetail> game(@PathVariable @Pattern(regexp = "[0-9]{1,20}") String dotaMatchId) {
+        return ApiResponse.of(ownGameService.game(dotaMatchId));
     }
 
     /** The player's own games against OpenDota's per-hero benchmarks (#165, docs/reference/analytics-benchmarks.md). */

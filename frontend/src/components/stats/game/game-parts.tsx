@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useCallback, useState } from "react";
+import { createContext, useCallback, useContext, useState } from "react";
 import type { ReactNode } from "react";
 
 import { HeroIcon } from "@/components/analytics/hero-icon";
@@ -20,6 +20,26 @@ import {
 } from "@/lib/public-game-format";
 import type { ItemSlot } from "@/lib/public-game-scoreboard";
 import { classNames } from "@/lib/utils";
+
+/**
+ * Whether player names link to the public player pages. The own game page turns it off: a player there may have no
+ * public page.
+ */
+export const GamePlayerPagesContext = createContext(true);
+
+/** The link to a player's public page, or `null` when there is none or the page links to none. */
+export function useGamePlayerHref(player: GamePlayer["player"]) {
+  return useContext(GamePlayerPagesContext) ? gamePlayerHref(player) : null;
+}
+
+/**
+ * Names a player row. The own game page names only its player, so another row there is "Player": it may belong to
+ * a DotaOps account that the page does not name, and "Unlinked player" would say it has none.
+ */
+export function useGamePlayerLabel() {
+  const playerPages = useContext(GamePlayerPagesContext);
+  return (player: GamePlayer["player"]) => (player || playerPages ? playerLabel(player) : "Player");
+}
 
 /** A page section with an anchor, a title and, when its data is missing, the "Not parsed" label. */
 export function GameSection({
@@ -107,9 +127,10 @@ export function PlayerIdentity({
   sub = "hero"
 }: Readonly<{ heroLink?: boolean; player: GamePlayer; size?: number; sub?: "hero" | "none" }>) {
   const heroName = heroLabel(player.hero);
-  const playerName = playerLabel(player.player);
+  const labelOf = useGamePlayerLabel();
+  const playerName = labelOf(player.player);
   const heroHref = heroLink ? gameHeroHref(player.hero) : null;
-  const playerHref = gamePlayerHref(player.player);
+  const playerHref = useGamePlayerHref(player.player);
   const icon = <HeroIcon iconUrl={player.hero?.iconUrl ?? null} name={player.hero?.name ?? null} size={size} />;
   // With the hero's name shown, that name is the hero link for the keyboard and screen readers; the icon is only a
   // larger target for the pointer.

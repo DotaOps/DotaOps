@@ -128,6 +128,7 @@ describe("labels", () => {
     assert.equal(gameOfSeriesLabel(game), "Game 2 · BO3");
     assert.equal(gameOfSeriesLabel({ gameNumber: 1, series: { ...game.series!, bestOf: 1 } }), "Game 1");
     assert.equal(gameOfSeriesLabel({ gameNumber: null, series: game.series }), null);
+    assert.equal(gameOfSeriesLabel({ gameNumber: 1, series: null }), null);
   });
 });
 
@@ -143,6 +144,11 @@ describe("page title and description", () => {
     const game = mapPublicGame(json);
 
     assert.equal(gamePageTitle(game), "Radiant vs Team Dire — game 2 · DotaOps");
+  });
+
+  it("leaves out the number of a game outside a series", () => {
+    const game = mapPublicGame(fullGameJson());
+    assert.equal(gamePageTitle({ ...game, series: null }), "Team Radiant vs Team Dire · DotaOps");
   });
 
   it("describes the result", () => {

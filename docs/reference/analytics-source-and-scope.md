@@ -195,6 +195,7 @@ Standalone igra je dovoljena samo v dokumentiranem self Personal Analytics konte
 | Public Hero Analytics | public-eligible application agregat | NE | internal `hero_id` + application linkage | public, agregat | public tournament lifecycle + outcome-eligible igra |
 | Public Tournament Analytics | public-eligible application agregat | NE | `match_game → match → tournament` | public, minimal disclosure | `is_public` + dovoljen tournament status + eligible result facts |
 | Public Game Page | ena public-eligible application igra | NE | `match_game → match → tournament` | public, minimal disclosure; nejavna igra vrne `404` | public tournament lifecycle + odločena, ne preklicana igra |
+| Own Game Page ([own-game-api.md](own-game-api.md)) | ena igra, v kateri ima igralec svojo vrstico | DA, samo self | natančen `profile_id` | self; drugi igralci brez imena; turnir, serija in strani ekip le pri public igri | ne preklicana igra in serija; izid ni pogoj |
 | Public detail strani (hero, igralec, ekipa) | public-eligible application agregat + seznam iger | NE | `hero_id`, `profile_id` ali `team_id` + application tournament linkage | public, minimal disclosure | public tournament lifecycle + outcome-eligible igra |
 
 ## 5. Personal Analytics scope

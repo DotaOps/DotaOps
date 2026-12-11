@@ -25,6 +25,7 @@ import si.um.feri.dotaops.backend.auth.service.SupabaseJwtTestSupport;
 import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.hasSize;
+import static org.hamcrest.Matchers.notNullValue;
 import static org.hamcrest.Matchers.nullValue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
@@ -41,8 +42,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  *   <li>G4: cancelled with a winner; G5: no winner yet.</li>
  * </ul>
  * The same teams also play in a private tournament and in a public tournament still in draft, and A's first player
- * has a standalone game; none of these may be listed or open. Everything runs in a rolled-back transaction that the
- * requests join.
+ * has a standalone game; none of these may be listed or open. That player's own game page
+ * ({@code docs/reference/own-game-api.md}) opens all of them except the cancelled one. Everything runs in a rolled-back
+ * transaction that the requests join.
  */
 @SpringBootTest(classes = si.um.feri.dotaops.backend.BackendApplication.class)
 @AutoConfigureMockMvc
@@ -347,8 +349,89 @@ class PublicGamesIntegrationTest extends PostgresIntegrationTestSupport {
         });
     }
 
+    /** The own game page (docs/reference/own-game-api.md): a standalone game opens for its player and nobody else. */
+    @Test
+    void ownGamePageOpensAStandaloneGameForItsPlayerOnly() {
+        rolledBack(f -> {
+            String path = "/api/me/analytics/games/" + f.standaloneGame;
+            perform(get(path).header("Authorization", bearer(f.carryAuthUser)))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.data.dotaMatchId").value(f.standaloneGame))
+                    .andExpect(jsonPath("$.data.state").value("PARTIAL"))
+                    .andExpect(jsonPath("$.data.tournament").value(nullValue()))
+                    .andExpect(jsonPath("$.data.series").value(nullValue()))
+                    .andExpect(jsonPath("$.data.radiant.team").value(nullValue()))
+                    .andExpect(jsonPath("$.data.winnerSide").value("RADIANT"))
+                    .andExpect(jsonPath("$.data.players", hasSize(1)))
+                    // No team: the outcome is the row's own is_winner, as in personal analytics.
+                    .andExpect(jsonPath("$.data.players[0].won").value(true))
+                    .andExpect(jsonPath("$.data.players[0].kills").value(30))
+                    .andExpect(jsonPath("$.data.players[0].player.profileId").value(f.aPlayers.get(0).toString()))
+                    .andExpect(jsonPath("$.data.players[0].player.name").value(f.carryName))
+                    .andExpect(jsonPath("$.data.players[0].hero.id").value(f.heroes.get(0).toString()));
+
+            // Another player gets the same answer as for a missing game; an organizer and a visitor get none.
+            UUID stranger = UUID.randomUUID();
+            upsertProfile(stranger, "player");
+            perform(get(path).header("Authorization", bearer(stranger)))
+                    .andExpect(status().isNotFound())
+                    .andExpect(jsonPath("$.code").value("RESOURCE_NOT_FOUND"));
+            perform(get("/api/me/analytics/games/1").header("Authorization", bearer(f.carryAuthUser)))
+                    .andExpect(status().isNotFound());
+            UUID organizer = UUID.randomUUID();
+            upsertProfile(organizer, "organizer");
+            perform(get(path).header("Authorization", bearer(organizer))).andExpect(status().isForbidden());
+            perform(get(path)).andExpect(status().isUnauthorized());
+            perform(get("/api/me/analytics/games/12ab").header("Authorization", bearer(f.carryAuthUser)))
+                    .andExpect(status().isBadRequest());
+            // The public page still does not show it.
+            perform(get("/api/public/games/" + f.standaloneGame)).andExpect(status().isNotFound());
+        });
+    }
+
+    /** A tournament game on the own game page: only the player is named, and only a public game links anywhere. */
+    @Test
+    void ownGamePageOfATournamentGameNamesOnlyThePlayer() {
+        rolledBack(f -> {
+            // A private tournament's game: no tournament, series or team page.
+            perform(get("/api/me/analytics/games/" + f.privateGame).header("Authorization", bearer(f.carryAuthUser)))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.data.tournament").value(nullValue()))
+                    .andExpect(jsonPath("$.data.series").value(nullValue()))
+                    .andExpect(jsonPath("$.data.radiant.team.name").value(f.teamAName))
+                    .andExpect(jsonPath("$.data.radiant.team.slug").value(nullValue()))
+                    .andExpect(jsonPath("$.data.dire.team.slug").value(nullValue()))
+                    .andExpect(jsonPath("$.data.players", hasSize(10)))
+                    .andExpect(jsonPath("$.data.players[0].player.name").value(f.carryName))
+                    .andExpect(jsonPath("$.data.players[0].won").value(true))
+                    .andExpect(jsonPath("$.data.players[1].player").value(nullValue()))
+                    .andExpect(jsonPath("$.data.players[5].player").value(nullValue()))
+                    .andExpect(jsonPath("$.data.players[5].won").value(false));
+
+            // A public game keeps its tournament, series and team pages, so the page can send the player there.
+            perform(get("/api/me/analytics/games/" + f.g1).header("Authorization", bearer(f.carryAuthUser)))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.data.state").value("FULL"))
+                    .andExpect(jsonPath("$.data.tournament.id").value(f.publicTournament.toString()))
+                    .andExpect(jsonPath("$.data.series.id").value(f.series.toString()))
+                    .andExpect(jsonPath("$.data.radiant.team.slug").value(notNullValue()))
+                    .andExpect(jsonPath("$.data.timeline.winProbability.modelVersion")
+                            .value(WinProbabilityModel.MODEL_VERSION))
+                    .andExpect(jsonPath("$.data.players[0].player.name").value(f.carryName))
+                    .andExpect(jsonPath("$.data.players[1].player").value(nullValue()));
+
+            // A cancelled game has no page.
+            perform(get("/api/me/analytics/games/" + f.cancelledGame).header("Authorization", bearer(f.carryAuthUser)))
+                    .andExpect(status().isNotFound());
+        });
+    }
+
     private ResultActions perform(RequestBuilder request) throws Exception {
         return mockMvc.perform(request);
+    }
+
+    private static String bearer(UUID authUserId) throws Exception {
+        return "Bearer " + SupabaseJwtTestSupport.token(authUserId, Instant.now());
     }
 
     private void rolledBack(ThrowingBody body) {
@@ -374,8 +457,9 @@ class PublicGamesIntegrationTest extends PostgresIntegrationTestSupport {
         }
         List<UUID> aPlayers = new ArrayList<>();
         List<UUID> bPlayers = new ArrayList<>();
+        UUID carryAuthUser = UUID.randomUUID();
         for (int index = 0; index < 5; index++) {
-            aPlayers.add(upsertProfile(UUID.randomUUID(), "player"));
+            aPlayers.add(upsertProfile(index == 0 ? carryAuthUser : UUID.randomUUID(), "player"));
             bPlayers.add(upsertProfile(UUID.randomUUID(), "player"));
         }
         String carryName = "Games Carry " + suffix;
@@ -433,7 +517,7 @@ class PublicGamesIntegrationTest extends PostgresIntegrationTestSupport {
         Catalog catalog = insertCatalog(suffix);
         parseGame(g1.id(), catalog);
 
-        return new Fixture(publicTournament, series, teamA, teamAName, teamB, aPlayers, heroes, carryName,
+        return new Fixture(publicTournament, series, teamA, teamAName, teamB, aPlayers, heroes, carryName, carryAuthUser,
                 g1.dotaMatchId(), g2.dotaMatchId(), g3.dotaMatchId(), g4.dotaMatchId(), g5.dotaMatchId(),
                 hiddenGames.get(0), hiddenGames.get(1), standaloneGame, catalog.itemKey(), catalog.itemId(),
                 catalog.unknownItemId(), catalog.unknownAbilityId());
@@ -672,8 +756,9 @@ class PublicGamesIntegrationTest extends PostgresIntegrationTestSupport {
         String dotaMatchId = randomDotaMatchId();
         UUID gameId = jdbcTemplate.queryForObject(
                 """
-                insert into public.match_games (game_number, status, dota_match_id, duration_seconds, started_at)
-                values (1, 'finished', ?, 2000, now() - interval '1 hour')
+                insert into public.match_games
+                  (game_number, status, dota_match_id, duration_seconds, started_at, winner_side)
+                values (1, 'finished', ?, 2000, now() - interval '1 hour', 'RADIANT')
                 returning id
                 """,
                 UUID.class,
@@ -734,6 +819,7 @@ class PublicGamesIntegrationTest extends PostgresIntegrationTestSupport {
             List<UUID> aPlayers,
             List<UUID> heroes,
             String carryName,
+            UUID carryAuthUser,
             String g1,
             String g2,
             String g3,
