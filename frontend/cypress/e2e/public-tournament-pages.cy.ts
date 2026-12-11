@@ -116,6 +116,12 @@ describe("public pages from a tournament (guest)", () => {
         cy.contains("a", pick.team.name).should("have.attr", "href", `/stats/teams/${pick.team.slug}`);
         cy.contains(pick.player.name).should("be.visible");
       });
+      // No card repeats its name as the tag line (no "OG / OG").
+      cy.get("section.td-team-card").each(($card) => {
+        const name = $card.find(".td-team-card-name").text().trim().toLowerCase();
+        const subtitle = $card.find(".td-team-card-title .ui-muted").text().trim().toLowerCase();
+        expect(subtitle, `${name} subtitle`).not.to.eq(name);
+      });
       cy.get(`section[aria-label="${pick.team.name}"]`).contains("a", pick.team.name).click();
 
       cy.location("pathname", { timeout: FIRST_LOAD }).should("eq", `/stats/teams/${pick.team.slug}`);
