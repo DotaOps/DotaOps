@@ -12,7 +12,7 @@ import {
  * The win probability strip under the game's lead chart (docs/reference/public-analytics-api.md section 20): Radiant's estimated
  * chance to win at each minute on a 0–100 % scale, above the 50 % line when Radiant is favored and below it when Dire
  * is. It takes the lead chart's width, minute axis and plot height, so a minute has the same x in both charts and the
- * two plots are the same size. A DotaOps model, not a Valve or OpenDota value, and the page says so. Pure, so it is
+ * two plots are the same size. A DotaOps model, not a Valve or OpenDota value; the label's info tip says so. Pure, so it is
  * unit-tested directly.
  */
 
@@ -169,15 +169,18 @@ export function winChanceText(value: number | null) {
   return "Win chance 50.0% each";
 }
 
-/** The strip's visible label, with the model version. */
-export function winProbabilityLabel(line: GameWinProbability) {
-  return `Win chance · DotaOps model (${line.modelVersion})`;
+/** The strip's visible label. The model version stays in the data, not in the interface. */
+export function winProbabilityLabel() {
+  return "Win chance";
 }
+
+/** The short explanation behind the label's info button. */
+export const WIN_PROBABILITY_HINT = "A DotaOps estimate based on the gold and XP lead, towers, barracks and Aegis.";
 
 /** The strip's text alternative: what it is, each side's best minute and the last minute. */
 export function winProbabilitySummary(line: GameWinProbability) {
   const parts = [
-    `Radiant's win chance per minute, estimated by the DotaOps model ${line.modelVersion} (not a Valve or OpenDota value); above the middle line when Radiant is favored, below it when Dire is.`
+    `Radiant's win chance per minute, estimated by DotaOps from the gold and XP lead and objectives; above the middle line when Radiant is favored, below it when Dire is.`
   ];
   const entries = line.radiant.flatMap((value, minute) => (value === null ? [] : [{ minute, value }]));
 

@@ -134,8 +134,10 @@ list, and every rule test checks each statement and each "not checked" sentence 
 | `/stats/series/{matchId}` | `SeriesInsightsPanel` | `#teams` or `#players` |
 
 Each card shows the rule, the confidence level, the statement, the value against the baseline, the difference, the
-sample and the period, and opens "How sure is this?" with the score and its factors, |z| against the required z,
-the test and the coverage. Below the cards are the rules not checked yet and a closed "Held back" list. The paths,
+sample and the period, and opens "How sure is this?" with a plain-language note on the stability check, the coverage
+and the games needed. Below the cards are the rules not checked yet and a closed "Needs more games" list that says in
+plain words what is missing, without z values; the rule set and confidence method versions stay in the API response
+and are not shown on the page. The paths,
 texts and parsing are in `lib/insight-model.ts`, `lib/insight-parse.ts` and `lib/insight-data.ts`, tested in
 `lib/insights.test.ts`.
 

@@ -101,12 +101,6 @@
   margin-top: 16px;
 }
 
-.ins-method {
-  margin: 16px 0 0;
-  color: var(--ops-muted);
-  font-size: 0.75rem;
-}
-
 @media (max-width: 720px) {
   .ins-list {
     grid-template-columns: 1fr;

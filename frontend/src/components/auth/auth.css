@@ -227,6 +227,65 @@
   border-top: 1px solid var(--pb-line);
 }
 
+/*
+ * After a successful sign-in the browser is already loading the workspace; this only covers that load. A fast fade and
+ * short rise in the page's own palette (issue #209), and no motion at all for visitors who ask for less.
+ */
+.au-handoff {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  display: grid;
+  place-items: center;
+  padding: var(--pb-gutter);
+  background: rgba(0, 0, 0, 0.88);
+  animation: au-handoff-fade 160ms ease-out both;
+}
+
+.au-handoff-card {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  text-align: center;
+  animation: au-handoff-rise 220ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+.au-handoff-label {
+  color: var(--pb-ash);
+  font-size: 0.8125rem;
+  font-weight: 700;
+  letter-spacing: 0.11em;
+  text-transform: uppercase;
+}
+
+.au-handoff-title {
+  font-family: var(--pb-display);
+  font-size: clamp(1.5rem, 3.2vw, 2.25rem);
+  font-weight: 700;
+  line-height: 1.1;
+  text-transform: uppercase;
+}
+
+@keyframes au-handoff-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes au-handoff-rise {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .au-handoff,
+  .au-handoff-card {
+    animation: none;
+  }
+}
+
 @media (max-width: 600px) {
   .au-grid,
   .au-roles {
