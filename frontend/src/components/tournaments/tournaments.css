@@ -428,6 +428,12 @@ a.td-team-card-name:hover {
 
 /* Bracket: matches placed by bracket-layout.ts; the heights here match the constants in tournament-views.tsx */
 /* Stages of the bracket tab: GSL groups side by side, a Swiss stage by round and record */
+/* The stage picker is a fieldset: without its default margin and min-content width. */
+.tl-stage-picker {
+  min-width: 0;
+  margin: 0;
+}
+
 .td-stage-groups {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 520px), 1fr));

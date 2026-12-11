@@ -55,18 +55,11 @@ def derive(series_list: list[dict], stage: dict, earlier_groups: list[dict], fir
     for part, name in zip(parts, names):
         in_group = [series for series in series_list if series["team_ids"] and series["team_ids"][0] in part]
         if name.endswith(TIEBREAKER):
-            for series in in_group:
-                series["round_name"] = f"{name}, day {series['round_number']}"
+            name_by_day(in_group, name)
             continue
         for series in in_group:
             series["group"] = name
-        if group_format == "round_robin":
-            for series in in_group:
-                series["round_name"] = f"{name}, day {series['round_number']}"
-        elif group_format == "gsl":
-            problems += [f"{name}: {problem}" for problem in gsl_rounds(in_group, name, len(part))]
-        else:
-            problems += [f"{name}: {problem}" for problem in swiss_rounds(in_group)]
+        problems += [f"{name}: {problem}" for problem in group_rounds(in_group, name, group_format, len(part))]
         groups.append({
             "name": name,
             "stage": stage["name"],
@@ -75,6 +68,22 @@ def derive(series_list: list[dict], stage: dict, earlier_groups: list[dict], fir
             "team_ids": sorted(part),
         })
     return groups, problems
+
+
+def group_rounds(in_group: list[dict], name: str, group_format: str, teams: int) -> list[str]:
+    """Names the rounds of one group's series by its format. Returns the problems found."""
+    if group_format == "round_robin":
+        name_by_day(in_group, name)
+        return []
+    if group_format == "gsl":
+        return gsl_rounds(in_group, name, teams)
+    return swiss_rounds(in_group)
+
+
+def name_by_day(in_group: list[dict], name: str) -> None:
+    """Names each series' round after the group and the stage's match day ("Group A, day 2")."""
+    for series in in_group:
+        series["round_name"] = f"{name}, day {series['round_number']}"
 
 
 def connected_parts(series_list: list[dict]) -> list[set[int]]:
