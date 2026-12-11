@@ -26,7 +26,11 @@
   outline-offset: 4px;
 }
 
-/* Header */
+/*
+ * Header. The landing, login and register pages and the app shell share these metrics (height, padding, line height,
+ * link size and the bottom line), so the header does not jump when moving between them (issue #206). Over the landing
+ * hero the line is transparent but still takes its pixel.
+ */
 
 .pb-header {
   z-index: 3;
@@ -34,11 +38,14 @@
   align-items: center;
   gap: clamp(20px, 3.4vw, 52px);
   padding: 22px var(--pb-gutter);
+  border-bottom: 1px solid var(--pb-line);
+  line-height: 1.55;
 }
 
 .pb-header-overlay {
   position: absolute;
   inset: 0 0 auto;
+  border-bottom-color: transparent;
 }
 
 .pb-brand {
@@ -54,7 +61,7 @@
   display: flex;
   flex: 1;
   flex-wrap: wrap;
-  gap: 8px clamp(18px, 2.6vw, 40px);
+  gap: 8px clamp(16px, 2.1vw, 34px);
 }
 
 .pb-nav a,
@@ -72,6 +79,12 @@
 .pb-account-link:hover,
 .pb-footer-nav a:hover {
   color: #fff;
+}
+
+.pb-nav a {
+  position: relative;
+  padding: 6px 0;
+  font-size: 0.8125rem;
 }
 
 .pb-account {
@@ -197,10 +210,6 @@
     flex: none;
     order: 3;
     width: 100%;
-  }
-
-  .pb-nav a {
-    font-size: 0.8125rem;
   }
 
   .pb-account {

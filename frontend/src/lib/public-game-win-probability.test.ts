@@ -160,8 +160,8 @@ describe("win chance text", () => {
     assert.equal(winChanceText(null), "Win chance —");
   });
 
-  it("labels the line as a DotaOps model with its version", () => {
-    assert.equal(winProbabilityLabel(game().line), "Win chance · DotaOps model (wp-2026-1)");
+  it("labels the line plainly, without the model version", () => {
+    assert.equal(winProbabilityLabel(), "Win chance");
   });
 });
 
@@ -169,7 +169,8 @@ describe("winProbabilitySummary", () => {
   it("says what the line is and reads its high points", () => {
     const summary = winProbabilitySummary(game().line);
 
-    assert.match(summary, /DotaOps model wp-2026-1 \(not a Valve or OpenDota value\)/);
+    assert.match(summary, /estimated by DotaOps from the gold and XP lead and objectives/);
+    assert.doesNotMatch(summary, /wp-2026-1/);
     assert.match(summary, /Radiant's highest: 99\.\d% at 40:00\./);
     assert.match(summary, /Dire's highest: 56\.7% at 11:00\./);
     assert.match(summary, /At 40:00: Radiant win chance 99\.\d%\./);

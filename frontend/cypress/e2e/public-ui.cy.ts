@@ -1,5 +1,34 @@
 /// <reference types="cypress" />
 
+describe("header", () => {
+  // The landing page draws its own header; the other pages get the app shell's. Both must be the same size (#206).
+  function headerBox(path: string) {
+    cy.visit(path);
+    return cy.get("header.pb-header").first().then(($header) => $header[0].getBoundingClientRect());
+  }
+
+  for (const [label, width, height] of [["desktop", 1440, 900], ["mobile", 375, 812]] as const) {
+    it(`keeps the same height and padding on the landing page and inside the app (${label})`, () => {
+      cy.viewport(width, height);
+      headerBox("/").then((landing) => {
+        cy.get("header.pb-header").first().then(($landing) => {
+          const landingPadding = getComputedStyle($landing[0]).paddingLeft;
+
+          for (const path of ["/turnirji", "/stats"]) {
+            headerBox(path).then((inner) => {
+              expect(inner.height, `${path} header height`).to.be.closeTo(landing.height, 0.5);
+              expect(inner.width, `${path} header width`).to.be.closeTo(landing.width, 0.5);
+            });
+            cy.get("header.pb-header").first().should(($inner) => {
+              expect(getComputedStyle($inner[0]).paddingLeft, `${path} header padding`).to.eq(landingPadding);
+            });
+          }
+        });
+      });
+    });
+  }
+});
+
 describe("public draft and stats controls", () => {
   it("moves tab focus before selecting the stats panel with the keyboard", () => {
     cy.visit("/stats");
@@ -31,6 +60,7 @@ describe("public draft and stats controls", () => {
     cy.get('[aria-label="Draft"] .ds-slot.is-empty').should("have.length", 10);
     cy.get('[aria-label="Draft"] .ds-slots button').should("not.exist");
     cy.get('#draft-hero-coverage').should("contain.text", "This model version supports");
+    cy.get(".ds-result").should("not.contain.text", "Model v");
     cy.get('[aria-label="Search heroes"]')
       .should("have.attr", "aria-describedby", "draft-hero-coverage")
       .type("no-such-dota-hero");
