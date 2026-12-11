@@ -9,7 +9,6 @@ import type {
   InsightLevel,
   InsightLink,
   InsightNotEvaluatedReason,
-  InsightWithheldReason,
   WithheldInsight
 } from "./insight-data";
 
@@ -146,74 +145,42 @@ export function windowText(window: { from: string | null; to: string | null } | 
   return `${from} – ${to}`;
 }
 
-const WITHHELD_TEXT: Record<InsightWithheldReason, string> = {
-  COVERAGE_TOO_LOW: "too many games lack the value",
-  DIFFERENCE_NOT_STABLE: "the difference is not stable enough",
-  LOW_CONFIDENCE: "too few games for a confident statement",
-  SAMPLE_TOO_SMALL: "too few games"
-};
+/*
+ * Why an insight was held back, in player-facing words (issue #207): no z-scores or test names, only what is missing.
+ * The backend decides what is held back; these strings only describe it.
+ */
+const NEEDS_MORE_MATCHES = "Needs more matches to confirm a trend";
+const NEEDS_RECENT_GAMES = "Not enough recent games to spot a clear pattern";
+const RECENT_FORM_RULES = new Set(["personal.recent-form", "team.recent-form"]);
 
-export function withheldReasonText(reason: InsightWithheldReason) {
-  return WITHHELD_TEXT[reason];
+/** The plain reason an insight was held back; recent-form rules talk about recent games. */
+export function withheldReasonText(entry: Pick<WithheldInsight, "reason" | "rule">) {
+  if (entry.reason === "COVERAGE_TOO_LOW") {
+    return "Too many matches are missing this stat";
+  }
+  return RECENT_FORM_RULES.has(entry.rule.id) ? NEEDS_RECENT_GAMES : NEEDS_MORE_MATCHES;
 }
 
-/** What the withheld insight lacked, for example " (|z| 2.24 of 3.20 needed)", or "" when there is nothing to add. */
+/** How many games are still missing, for example " (3 of 5 games so far)", or "" when that is not the reason. */
 function withheldShortfall(entry: WithheldInsight) {
-  if (entry.reason === "DIFFERENCE_NOT_STABLE" && entry.z !== null && entry.requiredZ !== null) {
-    return ` (|z| ${entry.z.toFixed(2)} of ${entry.requiredZ.toFixed(2)} needed)`;
-  }
   if (entry.reason === "SAMPLE_TOO_SMALL" && entry.sample.minimum !== null) {
-    return ` (${entry.sample.games} of ${entry.sample.minimum} needed)`;
+    return ` (${entry.sample.games} of ${entry.sample.minimum} games so far)`;
   }
   return "";
 }
 
-/** "Hero 7 · Win rate: the difference is not stable enough (|z| 2.24 of 3.20 needed)". */
+/** "Tiny · Win rate — Needs more matches to confirm a trend". */
 export function withheldText(entry: WithheldInsight) {
   const subject = entry.subject.type === "SELF" ? null : entry.subject.name;
   const head = subject ? `${subject} · ${entry.metric.label}` : entry.metric.label;
-  return `${head}: ${withheldReasonText(entry.reason)}${withheldShortfall(entry)}`;
+  return `${head} — ${withheldReasonText(entry)}${withheldShortfall(entry)}`;
 }
 
-const TEST_TEXT: Record<string, string> = {
-  "one-proportion": "one-proportion test against 50%",
-  "one-sample-mean": "one-sample t-test",
-  "paired-mean": "paired t-test over the same games",
-  "two-proportion": "two-proportion test",
-  welch: "Welch's t-test"
-};
-
-/** "|z| 3.41 against 2.58 needed for 5 comparisons, two-proportion test". */
+/** A plain-language reading of the stability check that the insight passed, or `null` when the feed has none. */
 export function stabilityText(confidence: Insight["confidence"]) {
-  const parts: string[] = [];
-  if (confidence.z !== null && confidence.requiredZ !== null) {
-    parts.push(`|z| ${Math.abs(confidence.z).toFixed(2)} against ${confidence.requiredZ.toFixed(2)} needed`);
-    if (confidence.comparisons !== null) {
-      parts[0] += ` for ${confidence.comparisons} ${confidence.comparisons === 1 ? "comparison" : "comparisons"}`;
-    }
-  }
-  if (confidence.test) {
-    parts.push(TEST_TEXT[confidence.test] ?? confidence.test);
-  }
-  return parts.length ? parts.join(", ") : null;
-}
-
-/** "0.82 = sample 1.00 × completeness 0.95 × stability 0.86". */
-export function scoreText(confidence: Insight["confidence"]) {
-  const { completenessFactor, sampleFactor, score, stabilityFactor } = confidence;
-  if (score === null) {
-    return null;
-  }
-  const factors = [
-    ["sample", sampleFactor],
-    ["completeness", completenessFactor],
-    ["stability", stabilityFactor]
-  ] as const;
-  if (factors.some(([, value]) => value === null)) {
-    return score.toFixed(2);
-  }
-  const product = factors.map(([name, value]) => `${name} ${(value ?? 0).toFixed(2)}`).join(" × ");
-  return `${score.toFixed(2)} = ${product}`;
+  return confidence.z !== null && confidence.requiredZ !== null
+    ? "The difference is large enough for this many games that it is unlikely to be chance"
+    : null;
 }
 
 const RULE_LABELS: Record<string, string> = {

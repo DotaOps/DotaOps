@@ -174,12 +174,14 @@ describe("public game page (guest)", () => {
 
     cy.get("section#timeline").within(() => {
       cy.contains("Not parsed").should("not.exist");
-      cy.contains(`Win chance · DotaOps model (${winChanceGame.modelVersion})`).should("be.visible");
-      cy.contains("not a Valve or OpenDota value").should("be.visible");
+      cy.get(".gm-wp-label").should("have.text", "Win chance").and("be.visible");
+      cy.contains(winChanceGame.modelVersion).should("not.exist");
+      cy.contains("not a Valve or OpenDota value").should("not.exist");
+      cy.get('button[aria-label*="DotaOps estimate"]').should("be.visible");
 
-      // The lead chart (described by its summary), then the strip (labelled as the DotaOps model) under it.
+      // The lead chart (described by its summary), then the strip (labelled as a DotaOps estimate) under it.
       cy.get('svg[role="img"][aria-describedby]').should("have.length", 1).as("leadChart");
-      cy.get('svg[role="img"][aria-label*="DotaOps model"]').should("have.length", 1).as("winChance");
+      cy.get('svg[role="img"][aria-label*="estimated by DotaOps"]').should("have.length", 1).as("winChance");
       cy.get("@leadChart").then(($lead) => {
         cy.get("@winChance").should(($strip) => {
           const lead = $lead[0].getBoundingClientRect();
@@ -228,7 +230,7 @@ describe("public game page (guest)", () => {
       cy.viewport(width, height);
       cy.visit(`/stats/matches/${winChanceGame.id}`, { timeout: FIRST_LOAD });
       expectGameLayout();
-      cy.get('section#timeline svg[role="img"][aria-label*="DotaOps model"]').should("be.visible");
+      cy.get('section#timeline svg[role="img"][aria-label*="estimated by DotaOps"]').should("be.visible");
       expectNoSidewaysScroll("game page");
 
       cy.contains("section#timeline details summary", "per minute as a table").click();
