@@ -16,8 +16,8 @@ import { PanelError, PanelLoading, PersonalEmptyState } from "@/components/analy
 import { HeroIcon } from "@/components/analytics/hero-icon";
 import { Section } from "@/components/ui/ui";
 import type { AnalyticsResource } from "@/hooks/use-analytics-resource";
+import { ownGamePath } from "@/lib/own-game-data";
 import type { PersonalAnalyticsSnapshot, PersonalHeroRow, PersonalRecentMatch } from "@/lib/personal-analytics-data";
-import { publicGamePath } from "@/lib/public-games-model";
 
 /** Opens one hero in the Heroes tab: `href` for new tabs and copying, `onSelect` for a plain click. */
 export interface HeroLink {
@@ -169,8 +169,8 @@ function resultPill(won: boolean | null) {
 
 function RecentMatchRow({ match }: Readonly<{ match: PersonalRecentMatch }>) {
   const where = [match.tournamentName, match.teamName].filter(Boolean).join(" · ");
-  // Only tournament games have a public game page; own imports outside a tournament do not.
-  const href = match.dotaMatchId && match.tournamentName ? publicGamePath(match.dotaMatchId) : null;
+  // Every game the player played in has an own game page; one of a public tournament sends them on to the public page.
+  const href = match.dotaMatchId ? ownGamePath(match.dotaMatchId) : null;
   const content = (
     <>
       <HeroIcon iconUrl={match.heroIconUrl} name={match.heroName} size={40} />

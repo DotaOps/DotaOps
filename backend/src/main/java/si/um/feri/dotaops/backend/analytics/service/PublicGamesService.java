@@ -39,11 +39,16 @@ public class PublicGamesService {
     public PublicGameDetail game(String dotaMatchId) {
         PublicGameDetail game = publicGamesRepository.findGame(dotaMatchId)
                 .orElseThrow(() -> new ResourceNotFoundException("Game", "dotaMatchId", dotaMatchId));
+        return withWinProbability(game, winProbabilityModel);
+    }
+
+    /** The game with the win probability line on its timeline; a game without a timeline is returned as it is. */
+    static PublicGameDetail withWinProbability(PublicGameDetail game, WinProbabilityModel model) {
         Timeline timeline = game.timeline();
         if (timeline == null) {
             return game;
         }
-        return game.withTimeline(timeline.withWinProbability(winProbabilityModel.score(
+        return game.withTimeline(timeline.withWinProbability(model.score(
                 timeline.radiantGoldAdv(), timeline.radiantXpAdv(), game.objectives())));
     }
 

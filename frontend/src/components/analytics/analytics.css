@@ -230,6 +230,46 @@
   overflow-y: auto;
   list-style: none;
   contain: size;
+  overscroll-behavior: contain;
+}
+
+/* The /stats scrollbar (stats.css): a slim rounded thumb inside its track, the accent color while dragged. The list
+   has no sticky header, so the track runs its full height. */
+.an-matches::-webkit-scrollbar {
+  width: 14px;
+}
+
+.an-matches::-webkit-scrollbar-track {
+  margin: 4px 0;
+  border-left: 1px solid var(--ops-line-soft);
+  background: rgba(255, 255, 255, 0.015);
+}
+
+.an-matches::-webkit-scrollbar-thumb {
+  min-height: 48px;
+  border: 4px solid transparent;
+  border-radius: 999px;
+  background-color: rgba(236, 230, 217, 0.2);
+  background-clip: padding-box;
+}
+
+.an-matches::-webkit-scrollbar-thumb:hover {
+  background-color: rgba(236, 230, 217, 0.34);
+}
+
+.an-matches::-webkit-scrollbar-thumb:active {
+  background-color: var(--ops-primary);
+}
+
+.an-matches::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+@supports not selector(::-webkit-scrollbar) {
+  .an-matches {
+    scrollbar-width: thin;
+    scrollbar-color: rgba(236, 230, 217, 0.28) transparent;
+  }
 }
 
 .an-match {
@@ -415,6 +455,20 @@
 
 .an-imports-id {
   font-variant-numeric: tabular-nums;
+}
+
+/* A stored game opens its game page from the match ID. */
+.an-imports-link {
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-color: var(--ops-line);
+  text-underline-offset: 3px;
+}
+
+.an-imports-link:hover,
+.an-imports-link:focus-visible {
+  color: var(--ops-primary);
+  text-decoration-color: currentColor;
 }
 
 .an-imports-row .ui-pill {

@@ -35,6 +35,7 @@ Back to the [documentation map](../../README.md).
 | --- | --- |
 | [public-analytics-api.md](public-analytics-api.md) | The public statistics and game pages |
 | [personal-analytics-snapshot-api.md](personal-analytics-snapshot-api.md) | A player's snapshot and recent form |
+| [Own game page API](own-game-api.md) | The game page of a player's own game, imports outside a tournament included |
 | [team-analytics-api.md](team-analytics-api.md) | Team analytics |
 | [hero-analytics-v2.md](hero-analytics-v2.md) | Hero analytics: rules and reasons |
 | [insights.md](insights.md) | The insight feed: rules and confidence |

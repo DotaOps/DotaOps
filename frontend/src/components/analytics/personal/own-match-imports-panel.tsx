@@ -1,11 +1,13 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 
 import { Section } from "@/components/ui/ui";
 import type { OwnMatchImports } from "@/hooks/use-own-match-imports";
 import type { MatchImportErrorCode } from "@/lib/linked-match-game-data";
 import type { MatchImportStatus } from "@/lib/match-import-data";
+import { ownGamePath } from "@/lib/own-game-data";
 import type { OwnImportDetail, OwnMatchImport, RecentMatchImportResult } from "@/lib/own-match-import-data";
 
 const COLLAPSED_ROWS = 5;
@@ -135,7 +137,20 @@ export function OwnImportsSection({ imports }: Readonly<{ imports: OwnMatchImpor
         <ul className="ui-card ui-card-flush an-imports-list">
           {visible.map((row) => (
             <li className="an-imports-row" key={row.id}>
-              <span className="an-imports-id">Match {row.dotaMatchId}</span>
+              <span className="an-imports-id">
+                {row.status === "ready" ? (
+                  <Link
+                    className="an-imports-link"
+                    data-tip="Open the game page"
+                    href={ownGamePath(row.dotaMatchId)}
+                    prefetch={false}
+                  >
+                    Match {row.dotaMatchId}
+                  </Link>
+                ) : (
+                  `Match ${row.dotaMatchId}`
+                )}
+              </span>
               <span className="ui-muted">{formatWhen(row.gameStartedAt ?? row.createdAt)}</span>
               <span className={statusPill[row.status]}>{statusText[row.status]}</span>
               <span className="an-imports-note ui-muted">{rowNote(row)}</span>
