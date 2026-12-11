@@ -20,7 +20,6 @@ function login(email: string) {
   cy.get('input[type="email"]').clear().type(email);
   cy.get('input[type="password"]').clear().type(demoPassword, { log: false });
   cy.contains("button", /^Login$/).click();
-  cy.contains("button", /^Skip$/, { timeout: 20_000 }).click();
   cy.location("pathname", { timeout: 30_000 }).should("not.eq", "/login");
 }
 
@@ -163,15 +162,23 @@ describe("insight feed", () => {
     cy.get('[data-testid="insight"]').first().contains("summary", "How sure is this?").click();
     cy.get('[data-testid="insight"]')
       .first()
-      .should("contain", "|z| 3.21 against 2.33 needed for 5 comparisons, two-proportion test")
-      .and("contain", "Confidence score 0.94");
+      .should("contain", "unlikely to be chance")
+      .and("not.contain", "|z|")
+      .and("not.contain", "Confidence score");
     cy.get('[data-testid="insight"]')
       .eq(1)
       .should("contain", "Medium confidence")
       .find("a")
       .should("have.attr", "href", `/analitika?tab=heroes&selectedHeroId=${HERO_ID}`);
-    cy.get('[data-testid="insight-withheld"]').contains("summary", "Held back (1)").click();
-    cy.get('[data-testid="insight-withheld"]').should("contain", "GPM: the difference is not stable enough (|z| 1.42 of 2.33 needed)");
+    cy.get('[data-testid="insight-withheld"]').contains("summary", "Needs more games (1)").click();
+    cy.get('[data-testid="insight-withheld"]')
+      .should("contain", "GPM — Not enough recent games to spot a clear pattern")
+      .and("not.contain", "|z|");
+    cy.get('[data-testid="insight-feed"]')
+      .should("contain", "Key trends and standout patterns from your matches.")
+      .and("not.contain", "confidence check")
+      .and("not.contain", "insights-v1")
+      .and("not.contain", "confidence-v1");
 
     cy.get("[data-testid='insight']").each((card) => {
       expect(card.text()).not.to.match(/\b(because|due to|caus\w*|led to|better|worse|should)\b/i);
@@ -205,7 +212,9 @@ describe("insight feed", () => {
     cy.wait("@teamInsights", { timeout: 30_000 }).then((call) => {
       expect(new URL(call.request.url).searchParams.has("heroId")).to.eq(false);
     });
-    cy.get('[data-testid="insight-empty"]').should("contain", "No insight passed the confidence check.");
+    cy.get('[data-testid="insight-empty"]')
+      .should("contain", "Not enough match data yet")
+      .and("contain", "Play or import more games");
     cy.get('[data-testid="insight-not-evaluated"]')
       .should("contain", "Long and short games")
       .and("contain", "Not enough games yet");

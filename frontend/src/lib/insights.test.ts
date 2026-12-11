@@ -10,7 +10,6 @@ import {
   personalInsightsPath,
   populationText,
   sampleText,
-  scoreText,
   seriesInsightsPath,
   stabilityText,
   teamInsightsPath,
@@ -157,14 +156,29 @@ describe("insight feed texts", () => {
     );
   });
 
-  it("explains a held-back comparison without its values", () => {
+  it("explains a held-back comparison in plain words, without statistics", () => {
     const [entry] = mapInsightFeed(FEED).withheld;
+    const heroEntry = {
+      ...entry,
+      reason: "DIFFERENCE_NOT_STABLE" as const,
+      rule: { id: "personal.hero-vs-rest", version: 1 },
+      subject: { ...entry.subject, name: "Tiny", type: "HERO" as const },
+      z: 0.9
+    };
 
-    assert.equal(withheldText(entry), "Gold per minute: too many games lack the value");
+    assert.equal(withheldText(entry), "Gold per minute — Too many matches are missing this stat");
+    assert.equal(withheldText(heroEntry), "Tiny · Gold per minute — Needs more matches to confirm a trend");
     assert.equal(
-      withheldText({ ...entry, reason: "DIFFERENCE_NOT_STABLE", subject: { ...entry.subject, name: "Lion", type: "HERO" }, z: 2.236 }),
-      "Lion · Gold per minute: the difference is not stable enough (|z| 2.24 of 2.33 needed)"
+      withheldText({ ...entry, reason: "DIFFERENCE_NOT_STABLE" }),
+      "Gold per minute — Not enough recent games to spot a clear pattern"
     );
+    assert.equal(
+      withheldText({ ...heroEntry, reason: "SAMPLE_TOO_SMALL", sample: { ...entry.sample, games: 3, minimum: 5 } }),
+      "Tiny · Gold per minute — Needs more matches to confirm a trend (3 of 5 games so far)"
+    );
+    for (const reason of ["COVERAGE_TOO_LOW", "DIFFERENCE_NOT_STABLE", "LOW_CONFIDENCE", "SAMPLE_TOO_SMALL"] as const) {
+      assert.doesNotMatch(withheldText({ ...heroEntry, reason }), /\|z\||confidence|needed/i);
+    }
   });
 
   it("links each insight to the view its numbers come from", () => {
@@ -183,14 +197,11 @@ describe("insight feed texts", () => {
     assert.equal(insightHref(null, "x"), null);
   });
 
-  it("spells out the confidence score and the stability check", () => {
+  it("describes the stability check in plain words, without z-scores or test names", () => {
     const { confidence } = mapInsight(INSIGHT)!;
 
-    assert.equal(scoreText(confidence), "1.00 = sample 1.00 × completeness 1.00 × stability 1.00");
-    assert.equal(scoreText({ ...confidence, sampleFactor: null }), "1.00");
-    assert.equal(scoreText({ ...confidence, score: null }), null);
-    assert.equal(stabilityText(confidence), "|z| 3.30 against 2.33 needed for 5 comparisons, two-proportion test");
-    assert.equal(stabilityText({ ...confidence, comparisons: 1, test: "welch", z: -2.5 }), "|z| 2.50 against 2.33 needed for 1 comparison, Welch's t-test");
+    assert.equal(stabilityText(confidence), "The difference is large enough for this many games that it is unlikely to be chance");
+    assert.doesNotMatch(stabilityText({ ...confidence, test: "welch", z: -2.5 }) ?? "", /\|z\||t-test|proportion/);
     assert.equal(stabilityText({ ...confidence, requiredZ: null, test: null }), null);
   });
 });
