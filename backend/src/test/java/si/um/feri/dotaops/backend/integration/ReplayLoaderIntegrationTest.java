@@ -209,6 +209,64 @@ class ReplayLoaderIntegrationTest extends PostgresIntegrationTestSupport {
                 .isEqualTo("upper|1|1");
     }
 
+    /** stages.py's groups: a group with its teams, its series in it, standings from them, and a rename on reload. */
+    @Test
+    void storesTheGroupsOfAGroupStage() throws Exception {
+        String grouped = groupStage(manifestJson(), "Group A", "gsl");
+
+        ReplayReport first = loader.load(ReplayManifest.parse(grouped), List.of(league), organizerProfileId, 50, false);
+
+        assertThat(first.clean()).as(String.join("\n", first.lines())).isTrue();
+        assertThat(first.groups()).isEqualTo(1);
+        UUID tournamentId = ReplayNaming.id("tournament:" + league);
+        UUID groupA = ReplayNaming.id("group:%d:Group A".formatted(league));
+        UUID decided = ReplayNaming.id("match:%d:s1".formatted(league));
+        UUID incomplete = ReplayNaming.id("match:%d:s2".formatted(league));
+        assertThat(jdbcTemplate.queryForObject(
+                "select name || '|' || sort_order || '|' || (settings->>'stage') || '|' || (settings->>'format') from public.tournament_groups where id = ?",
+                String.class, groupA))
+                .isEqualTo("Group A|1|Group stage|gsl");
+        assertThat(count("select count(*) from public.tournament_group_teams where group_id = ? and registration_id is not null", groupA))
+                .isEqualTo(2);
+        assertThat(jdbcTemplate.queryForObject("select group_id from public.matches where id = ?", UUID.class, decided))
+                .isEqualTo(groupA);
+        assertThat(jdbcTemplate.queryForObject("select group_id from public.matches where id = ?", UUID.class, incomplete))
+                .as("the grand final is not in the group").isNull();
+        assertThat(jdbcTemplate.queryForObject(
+                "select match_wins || '-' || match_losses from public.v_group_standings where group_id = ? and team_id = ?",
+                String.class, groupA, ReplayNaming.id("team:" + teamOne)))
+                .isEqualTo("1-0");
+
+        ReplayReport renamed = loader.load(
+                ReplayManifest.parse(groupStage(manifestJson(), "Group B", "round_robin")), List.of(league), organizerProfileId, 50, false);
+
+        assertThat(renamed.clean()).as(String.join("\n", renamed.lines())).isTrue();
+        UUID groupB = ReplayNaming.id("group:%d:Group B".formatted(league));
+        assertThat(jdbcTemplate.queryForList("select id from public.tournament_groups where tournament_id = ?", UUID.class, tournamentId))
+                .containsExactly(groupB);
+        assertThat(jdbcTemplate.queryForObject("select group_id from public.matches where id = ?", UUID.class, decided))
+                .isEqualTo(groupB);
+        assertThat(count("select count(*) from public.tournament_group_teams where group_id = ?", groupB)).isEqualTo(2);
+
+        loader.load(ReplayManifest.parse(manifestJson()), List.of(league), organizerProfileId, 50, false);
+
+        assertThat(count("select count(*) from public.tournament_groups where tournament_id = ?", tournamentId))
+                .as("a manifest without groups leaves none").isZero();
+        assertThat(jdbcTemplate.queryForObject("select group_id from public.matches where id = ?", UUID.class, decided)).isNull();
+    }
+
+    /** Puts series s1 in a group stage group of both teams, as stages.py writes it. */
+    private String groupStage(String manifest, String group, String format) {
+        return manifest
+                .replace("\"stage\": \"Main event\", \"round_number\": 1, \"round_name\": \"Upper bracket final\",",
+                        "\"stage\": \"Group stage\", \"round_number\": 1, \"round_name\": \"%s, opening match\", \"group\": \"%s\","
+                                .formatted(group, group))
+                .replace("\"problems\": []", """
+                        "groups": [{"name": "%s", "stage": "Group stage", "format": "%s", "sort_order": 1,
+                                    "team_ids": [%d, %d]}],
+                        "problems": []""".formatted(group, format, teamOne, teamTwo));
+    }
+
     private void writeHeroes() {
         List<String> heroes = new ArrayList<>();
         for (int i = 0; i < 10; i++) {

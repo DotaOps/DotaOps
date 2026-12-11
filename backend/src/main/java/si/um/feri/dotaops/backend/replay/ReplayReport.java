@@ -17,6 +17,7 @@ public final class ReplayReport {
     private int memberships;
     private int staleMembershipsRemoved;
     private int registrations;
+    private int groups;
     private int series;
     private int staleSeriesRemoved;
     private int gamesLinked;
@@ -65,6 +66,10 @@ public final class ReplayReport {
 
     void registration() {
         registrations++;
+    }
+
+    void group() {
+        groups++;
     }
 
     void addSeries() {
@@ -145,6 +150,10 @@ public final class ReplayReport {
         return series;
     }
 
+    public int groups() {
+        return groups;
+    }
+
     public int teamsWritten() {
         return teamsWritten;
     }
@@ -179,7 +188,8 @@ public final class ReplayReport {
         lines.add("  profiles: %d written, %d existing reused".formatted(profilesWritten, profilesReused));
         lines.add("  teams: %d written, %d existing reused; %d membership(s), %d stale removed"
                 .formatted(teamsWritten, teamsReused, memberships, staleMembershipsRemoved));
-        lines.add("  registrations: %d; series: %d (%d stale removed)".formatted(registrations, series, staleSeriesRemoved));
+        lines.add("  registrations: %d; groups: %d; series: %d (%d stale removed)"
+                .formatted(registrations, groups, series, staleSeriesRemoved));
         lines.add("  games: %d linked, %d imported (ready) in %d worker pass(es), %d winner mismatch(es)"
                 .formatted(gamesLinked, gamesReady, importPasses, winnerMismatches));
         if (gamesWithoutHeroes > 0) {

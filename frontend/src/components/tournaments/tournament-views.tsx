@@ -6,6 +6,7 @@ import { publicSeriesPath } from "@/lib/public-series-format";
 import { playerPagePath, teamPagePath } from "@/lib/public-stats-paths";
 import { rosterRoleLabel, splitRoster, type PublicTournamentTeam } from "@/lib/public-tournament-teams";
 import { layoutBracket } from "@/lib/bracket-layout";
+import { matchRoundLabel, swissStandings } from "@/lib/tournament-stages";
 import type { BracketMatch, BracketSlot, TournamentBracket } from "@/lib/tournament-bracket-data";
 import type { GroupStanding, PublicTournamentGroup } from "@/lib/tournament-group-data";
 import type { MatchTeam, TournamentMatch } from "@/lib/tournament-match-data";
@@ -94,11 +95,11 @@ export function MatchesView({
                   prefetch={false}
                   title={`${match.teamA.name} vs ${match.teamB.name}: series overview`}
                 >
-                  {match.groupName ?? match.roundName ?? `Round ${match.roundNumber || 1}`} · BO{match.bestOf}
+                  {matchRoundLabel(match)} · BO{match.bestOf}
                 </Link>
               ) : (
                 <span>
-                  {match.groupName ?? match.roundName ?? `Round ${match.roundNumber || 1}`} · BO{match.bestOf}
+                  {matchRoundLabel(match)} · BO{match.bestOf}
                 </span>
               )}
               <SeriesGameLinks games={gamesBySeries?.get(match.id.toLowerCase())} />
@@ -145,9 +146,10 @@ export function StandingsView({
     <div className="ui-stack">
       <div className="td-groups">
         {ordered.map((group) => {
-          const rows = standings
+          const ranked = standings
             .filter((standing) => standing.groupId === group.groupId)
             .sort((left, right) => left.rank - right.rank);
+          const rows = group.format === "swiss" ? swissStandings(ranked) : ranked;
 
           return (
             <section className="ui-card ui-card-flush" key={group.groupId}>
@@ -198,9 +200,16 @@ export function StandingsView({
           );
         })}
       </div>
-      <p className="ui-muted">
-        Win 3 points, draw 1, loss 0. Ties are broken by points, match wins, game difference, then game wins.
-      </p>
+      {ordered.some((group) => group.format !== "swiss") ? (
+        <p className="ui-muted">
+          Win 3 points, draw 1, loss 0. Ties are broken by points, match wins, game difference, then game wins.
+        </p>
+      ) : null}
+      {ordered.some((group) => group.format === "swiss") ? (
+        <p className="ui-muted">
+          A Swiss stage ranks by series won, then fewest series lost. Ties are broken by game difference, then game wins.
+        </p>
+      ) : null}
     </div>
   );
 }
@@ -319,7 +328,8 @@ function rowTop(row: number) {
   return HEADER_HEIGHT + row * ROW_HEIGHT;
 }
 
-function BracketMatchCard({ match }: Readonly<{ match: BracketMatch }>) {
+/** A match's two teams, scores and best-of, as one bracket card shows them; Swiss rounds reuse it. */
+export function BracketMatchCard({ match }: Readonly<{ match: BracketMatch }>) {
   return (
     <>
       {match.slots.slice(0, 2).map((slot, index) => {
@@ -359,7 +369,7 @@ function bracketMatchLabel(match: BracketMatch) {
  * The bracket as bracket pages draw it: the upper (or only) bracket on top, the lower bracket under it and the grand
  * final to their right, with lines from each match to the one its winner plays next (layout in bracket-layout.ts).
  */
-export function BracketView({ bracket }: Readonly<{ bracket: TournamentBracket }>) {
+export function BracketView({ bracket, label = "Bracket" }: Readonly<{ bracket: Pick<TournamentBracket, "matches">; label?: string }>) {
   const layout = layoutBracket(bracket.matches);
   const nodes = new Map(layout.nodes.map((node) => [node.match.matchId, node]));
   const width = Math.max(COLUMN_WIDTH, columnLeft(layout.columns - 1) + COLUMN_WIDTH);
@@ -382,7 +392,7 @@ export function BracketView({ bracket }: Readonly<{ bracket: TournamentBracket }
 
   return (
     <div className="td-bracket">
-      <section aria-label="Bracket" className="td-bracket-canvas" style={{ height, width }}>
+      <section aria-label={label} className="td-bracket-canvas" style={{ height, width }}>
         <svg aria-hidden="true" className="td-bracket-lines" height={height} width={width}>
           {lines.map((line) => (
             <path d={line.d} key={line.key} />

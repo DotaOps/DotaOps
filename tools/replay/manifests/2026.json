@@ -157,7 +157,8 @@
           ],
           "stage": "Group stage",
           "round_number": 1,
-          "round_name": "Group stage, day 1"
+          "round_name": "Round 1 (0-0)",
+          "group": "Group stage"
         },
         {
           "key": "s1130028",
@@ -199,7 +200,8 @@
           ],
           "stage": "Group stage",
           "round_number": 1,
-          "round_name": "Group stage, day 1"
+          "round_name": "Round 1 (0-0)",
+          "group": "Group stage"
         },
         {
           "key": "s1130027",
@@ -250,7 +252,8 @@
           ],
           "stage": "Group stage",
           "round_number": 1,
-          "round_name": "Group stage, day 1"
+          "round_name": "Round 1 (0-0)",
+          "group": "Group stage"
         },
         {
           "key": "s1130032",
@@ -292,7 +295,8 @@
           ],
           "stage": "Group stage",
           "round_number": 1,
-          "round_name": "Group stage, day 1"
+          "round_name": "Round 1 (0-0)",
+          "group": "Group stage"
         },
         {
           "key": "s1130045",
@@ -334,7 +338,8 @@
           ],
           "stage": "Group stage",
           "round_number": 1,
-          "round_name": "Group stage, day 1"
+          "round_name": "Round 1 (0-0)",
+          "group": "Group stage"
         },
         {
           "key": "s1130047",
@@ -376,7 +381,8 @@
           ],
           "stage": "Group stage",
           "round_number": 1,
-          "round_name": "Group stage, day 1"
+          "round_name": "Round 1 (0-0)",
+          "group": "Group stage"
         },
         {
           "key": "s1130053",
@@ -418,7 +424,8 @@
           ],
           "stage": "Group stage",
           "round_number": 1,
-          "round_name": "Group stage, day 1"
+          "round_name": "Round 1 (0-0)",
+          "group": "Group stage"
         },
         {
           "key": "s1130051",
@@ -460,7 +467,8 @@
           ],
           "stage": "Group stage",
           "round_number": 1,
-          "round_name": "Group stage, day 1"
+          "round_name": "Round 1 (0-0)",
+          "group": "Group stage"
         },
         {
           "key": "s1130060",
@@ -510,8 +518,9 @@
             }
           ],
           "stage": "Group stage",
-          "round_number": 1,
-          "round_name": "Group stage, day 1"
+          "round_number": 2,
+          "round_name": "Round 2 (1-0)",
+          "group": "Group stage"
         },
         {
           "key": "s1130063",
@@ -561,8 +570,9 @@
             }
           ],
           "stage": "Group stage",
-          "round_number": 1,
-          "round_name": "Group stage, day 1"
+          "round_number": 2,
+          "round_name": "Round 2 (0-1)",
+          "group": "Group stage"
         },
         {
           "key": "s1130066",
@@ -603,8 +613,9 @@
             }
           ],
           "stage": "Group stage",
-          "round_number": 1,
-          "round_name": "Group stage, day 1"
+          "round_number": 2,
+          "round_name": "Round 2 (0-1)",
+          "group": "Group stage"
         },
         {
           "key": "s1130069",
@@ -654,8 +665,9 @@
             }
           ],
           "stage": "Group stage",
-          "round_number": 1,
-          "round_name": "Group stage, day 1"
+          "round_number": 2,
+          "round_name": "Round 2 (1-0)",
+          "group": "Group stage"
         },
         {
           "key": "s1130279",
@@ -706,7 +718,8 @@
           ],
           "stage": "Group stage",
           "round_number": 2,
-          "round_name": "Group stage, day 2"
+          "round_name": "Round 2 (0-1)",
+          "group": "Group stage"
         },
         {
           "key": "s1130282",
@@ -748,7 +761,8 @@
           ],
           "stage": "Group stage",
           "round_number": 2,
-          "round_name": "Group stage, day 2"
+          "round_name": "Round 2 (0-1)",
+          "group": "Group stage"
         },
         {
           "key": "s1130281",
@@ -799,7 +813,8 @@
           ],
           "stage": "Group stage",
           "round_number": 2,
-          "round_name": "Group stage, day 2"
+          "round_name": "Round 2 (1-0)",
+          "group": "Group stage"
         },
         {
           "key": "s1130278",
@@ -841,7 +856,8 @@
           ],
           "stage": "Group stage",
           "round_number": 2,
-          "round_name": "Group stage, day 2"
+          "round_name": "Round 2 (1-0)",
+          "group": "Group stage"
         },
         {
           "key": "s1130301",
@@ -882,8 +898,9 @@
             }
           ],
           "stage": "Group stage",
-          "round_number": 2,
-          "round_name": "Group stage, day 2"
+          "round_number": 3,
+          "round_name": "Round 3 (1-1)",
+          "group": "Group stage"
         },
         {
           "key": "s1130305",
@@ -924,8 +941,9 @@
             }
           ],
           "stage": "Group stage",
-          "round_number": 2,
-          "round_name": "Group stage, day 2"
+          "round_number": 3,
+          "round_name": "Round 3 (2-0)",
+          "group": "Group stage"
         },
         {
           "key": "s1130309",
@@ -975,8 +993,9 @@
             }
           ],
           "stage": "Group stage",
-          "round_number": 2,
-          "round_name": "Group stage, day 2"
+          "round_number": 3,
+          "round_name": "Round 3 (1-1)",
+          "group": "Group stage"
         },
         {
           "key": "s1130312",
@@ -1017,8 +1036,9 @@
             }
           ],
           "stage": "Group stage",
-          "round_number": 2,
-          "round_name": "Group stage, day 2"
+          "round_number": 3,
+          "round_name": "Round 3 (0-2)",
+          "group": "Group stage"
         },
         {
           "key": "s1130317",
@@ -1068,8 +1088,9 @@
             }
           ],
           "stage": "Group stage",
-          "round_number": 2,
-          "round_name": "Group stage, day 2"
+          "round_number": 3,
+          "round_name": "Round 3 (1-1)",
+          "group": "Group stage"
         },
         {
           "key": "s1130320",
@@ -1119,8 +1140,9 @@
             }
           ],
           "stage": "Group stage",
-          "round_number": 2,
-          "round_name": "Group stage, day 2"
+          "round_number": 3,
+          "round_name": "Round 3 (2-0)",
+          "group": "Group stage"
         },
         {
           "key": "s1130324",
@@ -1161,8 +1183,9 @@
             }
           ],
           "stage": "Group stage",
-          "round_number": 2,
-          "round_name": "Group stage, day 2"
+          "round_number": 3,
+          "round_name": "Round 3 (0-2)",
+          "group": "Group stage"
         },
         {
           "key": "s1130328",
@@ -1212,8 +1235,9 @@
             }
           ],
           "stage": "Group stage",
-          "round_number": 2,
-          "round_name": "Group stage, day 2"
+          "round_number": 3,
+          "round_name": "Round 3 (1-1)",
+          "group": "Group stage"
         },
         {
           "key": "s1130536",
@@ -1263,8 +1287,9 @@
             }
           ],
           "stage": "Group stage",
-          "round_number": 3,
-          "round_name": "Group stage, day 3"
+          "round_number": 4,
+          "round_name": "Round 4 (0-3)",
+          "group": "Group stage"
         },
         {
           "key": "s1130534",
@@ -1314,8 +1339,9 @@
             }
           ],
           "stage": "Group stage",
-          "round_number": 3,
-          "round_name": "Group stage, day 3"
+          "round_number": 4,
+          "round_name": "Round 4 (1-2)",
+          "group": "Group stage"
         },
         {
           "key": "s1130535",
@@ -1365,8 +1391,9 @@
             }
           ],
           "stage": "Group stage",
-          "round_number": 3,
-          "round_name": "Group stage, day 3"
+          "round_number": 4,
+          "round_name": "Round 4 (1-2)",
+          "group": "Group stage"
         },
         {
           "key": "s1130533",
@@ -1416,8 +1443,9 @@
             }
           ],
           "stage": "Group stage",
-          "round_number": 3,
-          "round_name": "Group stage, day 3"
+          "round_number": 4,
+          "round_name": "Round 4 (1-2)",
+          "group": "Group stage"
         },
         {
           "key": "s1130559",
@@ -1458,8 +1486,9 @@
             }
           ],
           "stage": "Group stage",
-          "round_number": 3,
-          "round_name": "Group stage, day 3"
+          "round_number": 4,
+          "round_name": "Round 4 (2-1)",
+          "group": "Group stage"
         },
         {
           "key": "s1130564",
@@ -1509,8 +1538,9 @@
             }
           ],
           "stage": "Group stage",
-          "round_number": 3,
-          "round_name": "Group stage, day 3"
+          "round_number": 4,
+          "round_name": "Round 4 (2-1)",
+          "group": "Group stage"
         },
         {
           "key": "s1130566",
@@ -1551,8 +1581,9 @@
             }
           ],
           "stage": "Group stage",
-          "round_number": 3,
-          "round_name": "Group stage, day 3"
+          "round_number": 4,
+          "round_name": "Round 4 (2-1)",
+          "group": "Group stage"
         },
         {
           "key": "s1130567",
@@ -1593,8 +1624,9 @@
             }
           ],
           "stage": "Group stage",
-          "round_number": 3,
-          "round_name": "Group stage, day 3"
+          "round_number": 4,
+          "round_name": "Round 4 (3-0)",
+          "group": "Group stage"
         },
         {
           "key": "s1130619",
@@ -1635,8 +1667,9 @@
             }
           ],
           "stage": "Group stage",
-          "round_number": 3,
-          "round_name": "Group stage, day 3"
+          "round_number": 5,
+          "round_name": "Round 5 (1-3)",
+          "group": "Group stage"
         },
         {
           "key": "s1130622",
@@ -1677,8 +1710,9 @@
             }
           ],
           "stage": "Group stage",
-          "round_number": 3,
-          "round_name": "Group stage, day 3"
+          "round_number": 5,
+          "round_name": "Round 5 (1-3)",
+          "group": "Group stage"
         },
         {
           "key": "s1130625",
@@ -1719,8 +1753,9 @@
             }
           ],
           "stage": "Group stage",
-          "round_number": 3,
-          "round_name": "Group stage, day 3"
+          "round_number": 5,
+          "round_name": "Round 5 (2-2)",
+          "group": "Group stage"
         },
         {
           "key": "s1130641",
@@ -1770,8 +1805,9 @@
             }
           ],
           "stage": "Group stage",
-          "round_number": 3,
-          "round_name": "Group stage, day 3"
+          "round_number": 5,
+          "round_name": "Round 5 (2-2)",
+          "group": "Group stage"
         },
         {
           "key": "s1130665",
@@ -1821,8 +1857,9 @@
             }
           ],
           "stage": "Group stage",
-          "round_number": 3,
-          "round_name": "Group stage, day 3"
+          "round_number": 5,
+          "round_name": "Round 5 (2-2)",
+          "group": "Group stage"
         },
         {
           "key": "s1130669",
@@ -1872,8 +1909,9 @@
             }
           ],
           "stage": "Group stage",
-          "round_number": 3,
-          "round_name": "Group stage, day 3"
+          "round_number": 5,
+          "round_name": "Round 5 (3-1)",
+          "group": "Group stage"
         },
         {
           "key": "s1130710",
@@ -1914,8 +1952,9 @@
             }
           ],
           "stage": "Group stage",
-          "round_number": 3,
-          "round_name": "Group stage, day 3"
+          "round_number": 5,
+          "round_name": "Round 5 (3-1)",
+          "group": "Group stage"
         },
         {
           "key": "s1130919",
@@ -1957,7 +1996,9 @@
           ],
           "stage": "Elimination round",
           "round_number": 1,
-          "round_name": "Elimination round, day 1"
+          "round_name": "Elimination match",
+          "bracket_section": null,
+          "sources": {}
         },
         {
           "key": "s1130934",
@@ -1999,7 +2040,9 @@
           ],
           "stage": "Elimination round",
           "round_number": 1,
-          "round_name": "Elimination round, day 1"
+          "round_name": "Elimination match",
+          "bracket_section": null,
+          "sources": {}
         },
         {
           "key": "s1130941",
@@ -2050,7 +2093,9 @@
           ],
           "stage": "Elimination round",
           "round_number": 1,
-          "round_name": "Elimination round, day 1"
+          "round_name": "Elimination match",
+          "bracket_section": null,
+          "sources": {}
         },
         {
           "key": "s1130950",
@@ -2092,7 +2137,9 @@
           ],
           "stage": "Elimination round",
           "round_number": 1,
-          "round_name": "Elimination round, day 1"
+          "round_name": "Elimination match",
+          "bracket_section": null,
+          "sources": {}
         },
         {
           "key": "s1130974",
@@ -2143,7 +2190,9 @@
           ],
           "stage": "Elimination round",
           "round_number": 1,
-          "round_name": "Elimination round, day 1"
+          "round_name": "Elimination match",
+          "bracket_section": null,
+          "sources": {}
         },
         {
           "key": "s1132142",
@@ -3622,6 +3671,32 @@
       },
       "bracket_problems": [
         "Playoffs: series s1132773 has no winner; 7119388 plays on, so it advanced"
+      ],
+      "groups": [
+        {
+          "name": "Group stage",
+          "stage": "Group stage",
+          "format": "swiss",
+          "sort_order": 1,
+          "team_ids": [
+            2163,
+            726228,
+            2586976,
+            5017210,
+            7119388,
+            8255888,
+            8261500,
+            9247354,
+            9467224,
+            9572001,
+            9823272,
+            9964962,
+            10136357,
+            10149530,
+            10150413,
+            10150538
+          ]
+        }
       ]
     },
     {
@@ -3784,7 +3859,8 @@
           ],
           "stage": "Group stage",
           "round_number": 1,
-          "round_name": "Group stage, day 1"
+          "round_name": "Group A, day 1",
+          "group": "Group A"
         },
         {
           "key": "s1096964",
@@ -3826,7 +3902,8 @@
           ],
           "stage": "Group stage",
           "round_number": 1,
-          "round_name": "Group stage, day 1"
+          "round_name": "Group A, day 1",
+          "group": "Group A"
         },
         {
           "key": "s1096965",
@@ -3868,7 +3945,8 @@
           ],
           "stage": "Group stage",
           "round_number": 1,
-          "round_name": "Group stage, day 1"
+          "round_name": "Group A, day 1",
+          "group": "Group A"
         },
         {
           "key": "s1096969",
@@ -3919,7 +3997,8 @@
           ],
           "stage": "Group stage",
           "round_number": 1,
-          "round_name": "Group stage, day 1"
+          "round_name": "Group A, day 1",
+          "group": "Group A"
         },
         {
           "key": "s1097034",
@@ -3961,7 +4040,8 @@
           ],
           "stage": "Group stage",
           "round_number": 1,
-          "round_name": "Group stage, day 1"
+          "round_name": "Group B, day 1",
+          "group": "Group B"
         },
         {
           "key": "s1097037",
@@ -4003,7 +4083,8 @@
           ],
           "stage": "Group stage",
           "round_number": 1,
-          "round_name": "Group stage, day 1"
+          "round_name": "Group B, day 1",
+          "group": "Group B"
         },
         {
           "key": "s1097052",
@@ -4054,7 +4135,8 @@
           ],
           "stage": "Group stage",
           "round_number": 1,
-          "round_name": "Group stage, day 1"
+          "round_name": "Group B, day 1",
+          "group": "Group B"
         },
         {
           "key": "s1097097",
@@ -4096,7 +4178,8 @@
           ],
           "stage": "Group stage",
           "round_number": 1,
-          "round_name": "Group stage, day 1"
+          "round_name": "Group B, day 1",
+          "group": "Group B"
         },
         {
           "key": "s1097124",
@@ -4138,7 +4221,8 @@
           ],
           "stage": "Group stage",
           "round_number": 1,
-          "round_name": "Group stage, day 1"
+          "round_name": "Group A, day 1",
+          "group": "Group A"
         },
         {
           "key": "s1097125",
@@ -4180,7 +4264,8 @@
           ],
           "stage": "Group stage",
           "round_number": 1,
-          "round_name": "Group stage, day 1"
+          "round_name": "Group A, day 1",
+          "group": "Group A"
         },
         {
           "key": "s1097135",
@@ -4231,7 +4316,8 @@
           ],
           "stage": "Group stage",
           "round_number": 1,
-          "round_name": "Group stage, day 1"
+          "round_name": "Group A, day 1",
+          "group": "Group A"
         },
         {
           "key": "s1097137",
@@ -4273,7 +4359,8 @@
           ],
           "stage": "Group stage",
           "round_number": 1,
-          "round_name": "Group stage, day 1"
+          "round_name": "Group A, day 1",
+          "group": "Group A"
         },
         {
           "key": "s1097299",
@@ -4315,7 +4402,8 @@
           ],
           "stage": "Group stage",
           "round_number": 2,
-          "round_name": "Group stage, day 2"
+          "round_name": "Group B, day 2",
+          "group": "Group B"
         },
         {
           "key": "s1097300",
@@ -4357,7 +4445,8 @@
           ],
           "stage": "Group stage",
           "round_number": 2,
-          "round_name": "Group stage, day 2"
+          "round_name": "Group B, day 2",
+          "group": "Group B"
         },
         {
           "key": "s1097301",
@@ -4408,7 +4497,8 @@
           ],
           "stage": "Group stage",
           "round_number": 2,
-          "round_name": "Group stage, day 2"
+          "round_name": "Group B, day 2",
+          "group": "Group B"
         },
         {
           "key": "s1097302",
@@ -4459,7 +4549,8 @@
           ],
           "stage": "Group stage",
           "round_number": 2,
-          "round_name": "Group stage, day 2"
+          "round_name": "Group B, day 2",
+          "group": "Group B"
         },
         {
           "key": "s1097359",
@@ -4501,7 +4592,8 @@
           ],
           "stage": "Group stage",
           "round_number": 2,
-          "round_name": "Group stage, day 2"
+          "round_name": "Group A, day 2",
+          "group": "Group A"
         },
         {
           "key": "s1097371",
@@ -4543,7 +4635,8 @@
           ],
           "stage": "Group stage",
           "round_number": 2,
-          "round_name": "Group stage, day 2"
+          "round_name": "Group A, day 2",
+          "group": "Group A"
         },
         {
           "key": "s1097380",
@@ -4585,7 +4678,8 @@
           ],
           "stage": "Group stage",
           "round_number": 2,
-          "round_name": "Group stage, day 2"
+          "round_name": "Group A, day 2",
+          "group": "Group A"
         },
         {
           "key": "s1097382",
@@ -4627,7 +4721,8 @@
           ],
           "stage": "Group stage",
           "round_number": 2,
-          "round_name": "Group stage, day 2"
+          "round_name": "Group A, day 2",
+          "group": "Group A"
         },
         {
           "key": "s1097425",
@@ -4669,7 +4764,8 @@
           ],
           "stage": "Group stage",
           "round_number": 2,
-          "round_name": "Group stage, day 2"
+          "round_name": "Group B, day 2",
+          "group": "Group B"
         },
         {
           "key": "s1097426",
@@ -4711,7 +4807,8 @@
           ],
           "stage": "Group stage",
           "round_number": 2,
-          "round_name": "Group stage, day 2"
+          "round_name": "Group B, day 2",
+          "group": "Group B"
         },
         {
           "key": "s1097427",
@@ -4762,7 +4859,8 @@
           ],
           "stage": "Group stage",
           "round_number": 2,
-          "round_name": "Group stage, day 2"
+          "round_name": "Group B, day 2",
+          "group": "Group B"
         },
         {
           "key": "s1097428",
@@ -4813,7 +4911,8 @@
           ],
           "stage": "Group stage",
           "round_number": 2,
-          "round_name": "Group stage, day 2"
+          "round_name": "Group B, day 2",
+          "group": "Group B"
         },
         {
           "key": "s1097653",
@@ -4855,7 +4954,8 @@
           ],
           "stage": "Group stage",
           "round_number": 3,
-          "round_name": "Group stage, day 3"
+          "round_name": "Group A, day 3",
+          "group": "Group A"
         },
         {
           "key": "s1097655",
@@ -4897,7 +4997,8 @@
           ],
           "stage": "Group stage",
           "round_number": 3,
-          "round_name": "Group stage, day 3"
+          "round_name": "Group A, day 3",
+          "group": "Group A"
         },
         {
           "key": "s1097656",
@@ -4939,7 +5040,8 @@
           ],
           "stage": "Group stage",
           "round_number": 3,
-          "round_name": "Group stage, day 3"
+          "round_name": "Group A, day 3",
+          "group": "Group A"
         },
         {
           "key": "s1097654",
@@ -4981,7 +5083,8 @@
           ],
           "stage": "Group stage",
           "round_number": 3,
-          "round_name": "Group stage, day 3"
+          "round_name": "Group A, day 3",
+          "group": "Group A"
         },
         {
           "key": "s1097728",
@@ -5023,7 +5126,8 @@
           ],
           "stage": "Group stage",
           "round_number": 3,
-          "round_name": "Group stage, day 3"
+          "round_name": "Group B, day 3",
+          "group": "Group B"
         },
         {
           "key": "s1097729",
@@ -5065,7 +5169,8 @@
           ],
           "stage": "Group stage",
           "round_number": 3,
-          "round_name": "Group stage, day 3"
+          "round_name": "Group B, day 3",
+          "group": "Group B"
         },
         {
           "key": "s1097731",
@@ -5107,7 +5212,8 @@
           ],
           "stage": "Group stage",
           "round_number": 3,
-          "round_name": "Group stage, day 3"
+          "round_name": "Group B, day 3",
+          "group": "Group B"
         },
         {
           "key": "s1097727",
@@ -5158,7 +5264,8 @@
           ],
           "stage": "Group stage",
           "round_number": 3,
-          "round_name": "Group stage, day 3"
+          "round_name": "Group B, day 3",
+          "group": "Group B"
         },
         {
           "key": "s1097797",
@@ -5200,7 +5307,8 @@
           ],
           "stage": "Group stage",
           "round_number": 3,
-          "round_name": "Group stage, day 3"
+          "round_name": "Group A, day 3",
+          "group": "Group A"
         },
         {
           "key": "s1097798",
@@ -5242,7 +5350,8 @@
           ],
           "stage": "Group stage",
           "round_number": 3,
-          "round_name": "Group stage, day 3"
+          "round_name": "Group A, day 3",
+          "group": "Group A"
         },
         {
           "key": "s1097799",
@@ -5284,7 +5393,8 @@
           ],
           "stage": "Group stage",
           "round_number": 3,
-          "round_name": "Group stage, day 3"
+          "round_name": "Group A, day 3",
+          "group": "Group A"
         },
         {
           "key": "s1097809",
@@ -5326,7 +5436,8 @@
           ],
           "stage": "Group stage",
           "round_number": 3,
-          "round_name": "Group stage, day 3"
+          "round_name": "Group A, day 3",
+          "group": "Group A"
         },
         {
           "key": "s1098052",
@@ -5368,7 +5479,8 @@
           ],
           "stage": "Group stage",
           "round_number": 4,
-          "round_name": "Group stage, day 4"
+          "round_name": "Group B, day 4",
+          "group": "Group B"
         },
         {
           "key": "s1098054",
@@ -5410,7 +5522,8 @@
           ],
           "stage": "Group stage",
           "round_number": 4,
-          "round_name": "Group stage, day 4"
+          "round_name": "Group B, day 4",
+          "group": "Group B"
         },
         {
           "key": "s1098055",
@@ -5461,7 +5574,8 @@
           ],
           "stage": "Group stage",
           "round_number": 4,
-          "round_name": "Group stage, day 4"
+          "round_name": "Group B, day 4",
+          "group": "Group B"
         },
         {
           "key": "s1098053",
@@ -5503,7 +5617,8 @@
           ],
           "stage": "Group stage",
           "round_number": 4,
-          "round_name": "Group stage, day 4"
+          "round_name": "Group B, day 4",
+          "group": "Group B"
         },
         {
           "key": "s1098158",
@@ -5554,7 +5669,8 @@
           ],
           "stage": "Group stage",
           "round_number": 4,
-          "round_name": "Group stage, day 4"
+          "round_name": "Group A, day 4",
+          "group": "Group A"
         },
         {
           "key": "s1098159",
@@ -5596,7 +5712,8 @@
           ],
           "stage": "Group stage",
           "round_number": 4,
-          "round_name": "Group stage, day 4"
+          "round_name": "Group A, day 4",
+          "group": "Group A"
         },
         {
           "key": "s1098161",
@@ -5647,7 +5764,8 @@
           ],
           "stage": "Group stage",
           "round_number": 4,
-          "round_name": "Group stage, day 4"
+          "round_name": "Group A, day 4",
+          "group": "Group A"
         },
         {
           "key": "s1098185",
@@ -5698,7 +5816,8 @@
           ],
           "stage": "Group stage",
           "round_number": 4,
-          "round_name": "Group stage, day 4"
+          "round_name": "Group A, day 4",
+          "group": "Group A"
         },
         {
           "key": "s1098277",
@@ -5749,7 +5868,8 @@
           ],
           "stage": "Group stage",
           "round_number": 4,
-          "round_name": "Group stage, day 4"
+          "round_name": "Group B, day 4",
+          "group": "Group B"
         },
         {
           "key": "s1098281",
@@ -5791,7 +5911,8 @@
           ],
           "stage": "Group stage",
           "round_number": 4,
-          "round_name": "Group stage, day 4"
+          "round_name": "Group B, day 4",
+          "group": "Group B"
         },
         {
           "key": "s1098307",
@@ -5842,7 +5963,8 @@
           ],
           "stage": "Group stage",
           "round_number": 4,
-          "round_name": "Group stage, day 4"
+          "round_name": "Group B, day 4",
+          "group": "Group B"
         },
         {
           "key": "s1098321",
@@ -5884,7 +6006,8 @@
           ],
           "stage": "Group stage",
           "round_number": 4,
-          "round_name": "Group stage, day 4"
+          "round_name": "Group B, day 4",
+          "group": "Group B"
         },
         {
           "key": "s1098539",
@@ -5935,7 +6058,8 @@
           ],
           "stage": "Group stage",
           "round_number": 5,
-          "round_name": "Group stage, day 5"
+          "round_name": "Group A, day 5",
+          "group": "Group A"
         },
         {
           "key": "s1098540",
@@ -5986,7 +6110,8 @@
           ],
           "stage": "Group stage",
           "round_number": 5,
-          "round_name": "Group stage, day 5"
+          "round_name": "Group A, day 5",
+          "group": "Group A"
         },
         {
           "key": "s1098541",
@@ -6028,7 +6153,8 @@
           ],
           "stage": "Group stage",
           "round_number": 5,
-          "round_name": "Group stage, day 5"
+          "round_name": "Group A, day 5",
+          "group": "Group A"
         },
         {
           "key": "s1098542",
@@ -6079,7 +6205,8 @@
           ],
           "stage": "Group stage",
           "round_number": 5,
-          "round_name": "Group stage, day 5"
+          "round_name": "Group A, day 5",
+          "group": "Group A"
         },
         {
           "key": "s1098646",
@@ -6130,7 +6257,8 @@
           ],
           "stage": "Group stage",
           "round_number": 5,
-          "round_name": "Group stage, day 5"
+          "round_name": "Group B, day 5",
+          "group": "Group B"
         },
         {
           "key": "s1098656",
@@ -6172,7 +6300,8 @@
           ],
           "stage": "Group stage",
           "round_number": 5,
-          "round_name": "Group stage, day 5"
+          "round_name": "Group B, day 5",
+          "group": "Group B"
         },
         {
           "key": "s1098659",
@@ -6223,7 +6352,8 @@
           ],
           "stage": "Group stage",
           "round_number": 5,
-          "round_name": "Group stage, day 5"
+          "round_name": "Group B, day 5",
+          "group": "Group B"
         },
         {
           "key": "s1098673",
@@ -6265,7 +6395,8 @@
           ],
           "stage": "Group stage",
           "round_number": 5,
-          "round_name": "Group stage, day 5"
+          "round_name": "Group B, day 5",
+          "group": "Group B"
         },
         {
           "key": "s1099010",
@@ -6298,7 +6429,7 @@
           ],
           "stage": "Tiebreakers",
           "round_number": 1,
-          "round_name": "Tiebreakers, day 1"
+          "round_name": "Group B tiebreaker, day 1"
         },
         {
           "key": "s1099014",
@@ -6331,7 +6462,7 @@
           ],
           "stage": "Tiebreakers",
           "round_number": 1,
-          "round_name": "Tiebreakers, day 1"
+          "round_name": "Group B tiebreaker, day 1"
         },
         {
           "key": "s1099020",
@@ -6364,7 +6495,7 @@
           ],
           "stage": "Tiebreakers",
           "round_number": 1,
-          "round_name": "Tiebreakers, day 1"
+          "round_name": "Group B tiebreaker, day 1"
         },
         {
           "key": "s1099328",
@@ -8115,7 +8246,41 @@
           }
         ]
       },
-      "bracket_problems": []
+      "bracket_problems": [],
+      "groups": [
+        {
+          "name": "Group A",
+          "stage": "Group stage",
+          "format": "round_robin",
+          "sort_order": 1,
+          "team_ids": [
+            2163,
+            726228,
+            7119388,
+            9247354,
+            9467224,
+            9895392,
+            9964962,
+            10144195
+          ]
+        },
+        {
+          "name": "Group B",
+          "stage": "Group stage",
+          "format": "round_robin",
+          "sort_order": 2,
+          "team_ids": [
+            36,
+            8255888,
+            8261500,
+            8291895,
+            9572001,
+            9828897,
+            10020555,
+            10136357
+          ]
+        }
+      ]
     },
     {
       "league_id": 19101,
@@ -8229,7 +8394,8 @@
           ],
           "stage": "Group stage",
           "round_number": 1,
-          "round_name": "Group stage, day 1"
+          "round_name": "Group stage, day 1",
+          "group": "Group stage"
         },
         {
           "key": "s1102301",
@@ -8262,7 +8428,8 @@
           ],
           "stage": "Group stage",
           "round_number": 1,
-          "round_name": "Group stage, day 1"
+          "round_name": "Group stage, day 1",
+          "group": "Group stage"
         },
         {
           "key": "s1102303",
@@ -8295,7 +8462,8 @@
           ],
           "stage": "Group stage",
           "round_number": 1,
-          "round_name": "Group stage, day 1"
+          "round_name": "Group stage, day 1",
+          "group": "Group stage"
         },
         {
           "key": "s1102306",
@@ -8328,7 +8496,8 @@
           ],
           "stage": "Group stage",
           "round_number": 1,
-          "round_name": "Group stage, day 1"
+          "round_name": "Group stage, day 1",
+          "group": "Group stage"
         },
         {
           "key": "s1102320",
@@ -8361,7 +8530,8 @@
           ],
           "stage": "Group stage",
           "round_number": 1,
-          "round_name": "Group stage, day 1"
+          "round_name": "Group stage, day 1",
+          "group": "Group stage"
         },
         {
           "key": "s1102322",
@@ -8394,7 +8564,8 @@
           ],
           "stage": "Group stage",
           "round_number": 1,
-          "round_name": "Group stage, day 1"
+          "round_name": "Group stage, day 1",
+          "group": "Group stage"
         },
         {
           "key": "s1102334",
@@ -8427,7 +8598,8 @@
           ],
           "stage": "Group stage",
           "round_number": 1,
-          "round_name": "Group stage, day 1"
+          "round_name": "Group stage, day 1",
+          "group": "Group stage"
         },
         {
           "key": "s1102338",
@@ -8460,7 +8632,8 @@
           ],
           "stage": "Group stage",
           "round_number": 1,
-          "round_name": "Group stage, day 1"
+          "round_name": "Group stage, day 1",
+          "group": "Group stage"
         },
         {
           "key": "s1102368",
@@ -8493,7 +8666,8 @@
           ],
           "stage": "Group stage",
           "round_number": 1,
-          "round_name": "Group stage, day 1"
+          "round_name": "Group stage, day 1",
+          "group": "Group stage"
         },
         {
           "key": "s1102372",
@@ -8526,7 +8700,8 @@
           ],
           "stage": "Group stage",
           "round_number": 1,
-          "round_name": "Group stage, day 1"
+          "round_name": "Group stage, day 1",
+          "group": "Group stage"
         },
         {
           "key": "s1102393",
@@ -8559,7 +8734,8 @@
           ],
           "stage": "Group stage",
           "round_number": 1,
-          "round_name": "Group stage, day 1"
+          "round_name": "Group stage, day 1",
+          "group": "Group stage"
         },
         {
           "key": "s1102396",
@@ -8592,7 +8768,8 @@
           ],
           "stage": "Group stage",
           "round_number": 1,
-          "round_name": "Group stage, day 1"
+          "round_name": "Group stage, day 1",
+          "group": "Group stage"
         },
         {
           "key": "s1102418",
@@ -8625,7 +8802,8 @@
           ],
           "stage": "Group stage",
           "round_number": 1,
-          "round_name": "Group stage, day 1"
+          "round_name": "Group stage, day 1",
+          "group": "Group stage"
         },
         {
           "key": "s1102430",
@@ -8658,7 +8836,8 @@
           ],
           "stage": "Group stage",
           "round_number": 1,
-          "round_name": "Group stage, day 1"
+          "round_name": "Group stage, day 1",
+          "group": "Group stage"
         },
         {
           "key": "s1102445",
@@ -8691,7 +8870,8 @@
           ],
           "stage": "Group stage",
           "round_number": 1,
-          "round_name": "Group stage, day 1"
+          "round_name": "Group stage, day 1",
+          "group": "Group stage"
         },
         {
           "key": "s1102461",
@@ -8724,7 +8904,8 @@
           ],
           "stage": "Group stage",
           "round_number": 1,
-          "round_name": "Group stage, day 1"
+          "round_name": "Group stage, day 1",
+          "group": "Group stage"
         },
         {
           "key": "s1102470",
@@ -8757,7 +8938,8 @@
           ],
           "stage": "Group stage",
           "round_number": 1,
-          "round_name": "Group stage, day 1"
+          "round_name": "Group stage, day 1",
+          "group": "Group stage"
         },
         {
           "key": "s1102488",
@@ -8790,7 +8972,8 @@
           ],
           "stage": "Group stage",
           "round_number": 1,
-          "round_name": "Group stage, day 1"
+          "round_name": "Group stage, day 1",
+          "group": "Group stage"
         },
         {
           "key": "s1102668",
@@ -8823,7 +9006,8 @@
           ],
           "stage": "Group stage",
           "round_number": 2,
-          "round_name": "Group stage, day 2"
+          "round_name": "Group stage, day 2",
+          "group": "Group stage"
         },
         {
           "key": "s1102671",
@@ -8856,7 +9040,8 @@
           ],
           "stage": "Group stage",
           "round_number": 2,
-          "round_name": "Group stage, day 2"
+          "round_name": "Group stage, day 2",
+          "group": "Group stage"
         },
         {
           "key": "s1102678",
@@ -8889,7 +9074,8 @@
           ],
           "stage": "Group stage",
           "round_number": 2,
-          "round_name": "Group stage, day 2"
+          "round_name": "Group stage, day 2",
+          "group": "Group stage"
         },
         {
           "key": "s1102679",
@@ -8922,7 +9108,8 @@
           ],
           "stage": "Group stage",
           "round_number": 2,
-          "round_name": "Group stage, day 2"
+          "round_name": "Group stage, day 2",
+          "group": "Group stage"
         },
         {
           "key": "s1102686",
@@ -8955,7 +9142,8 @@
           ],
           "stage": "Group stage",
           "round_number": 2,
-          "round_name": "Group stage, day 2"
+          "round_name": "Group stage, day 2",
+          "group": "Group stage"
         },
         {
           "key": "s1102689",
@@ -8988,7 +9176,8 @@
           ],
           "stage": "Group stage",
           "round_number": 2,
-          "round_name": "Group stage, day 2"
+          "round_name": "Group stage, day 2",
+          "group": "Group stage"
         },
         {
           "key": "s1102700",
@@ -9021,7 +9210,8 @@
           ],
           "stage": "Group stage",
           "round_number": 2,
-          "round_name": "Group stage, day 2"
+          "round_name": "Group stage, day 2",
+          "group": "Group stage"
         },
         {
           "key": "s1102704",
@@ -9054,7 +9244,8 @@
           ],
           "stage": "Group stage",
           "round_number": 2,
-          "round_name": "Group stage, day 2"
+          "round_name": "Group stage, day 2",
+          "group": "Group stage"
         },
         {
           "key": "s1102722",
@@ -9087,7 +9278,8 @@
           ],
           "stage": "Group stage",
           "round_number": 2,
-          "round_name": "Group stage, day 2"
+          "round_name": "Group stage, day 2",
+          "group": "Group stage"
         },
         {
           "key": "s1102748",
@@ -9120,7 +9312,8 @@
           ],
           "stage": "Group stage",
           "round_number": 2,
-          "round_name": "Group stage, day 2"
+          "round_name": "Group stage, day 2",
+          "group": "Group stage"
         },
         {
           "key": "s1102759",
@@ -9153,7 +9346,8 @@
           ],
           "stage": "Group stage",
           "round_number": 2,
-          "round_name": "Group stage, day 2"
+          "round_name": "Group stage, day 2",
+          "group": "Group stage"
         },
         {
           "key": "s1102776",
@@ -9186,7 +9380,8 @@
           ],
           "stage": "Group stage",
           "round_number": 2,
-          "round_name": "Group stage, day 2"
+          "round_name": "Group stage, day 2",
+          "group": "Group stage"
         },
         {
           "key": "s1102802",
@@ -9219,7 +9414,8 @@
           ],
           "stage": "Group stage",
           "round_number": 2,
-          "round_name": "Group stage, day 2"
+          "round_name": "Group stage, day 2",
+          "group": "Group stage"
         },
         {
           "key": "s1102807",
@@ -9252,7 +9448,8 @@
           ],
           "stage": "Group stage",
           "round_number": 2,
-          "round_name": "Group stage, day 2"
+          "round_name": "Group stage, day 2",
+          "group": "Group stage"
         },
         {
           "key": "s1102836",
@@ -9285,7 +9482,8 @@
           ],
           "stage": "Group stage",
           "round_number": 2,
-          "round_name": "Group stage, day 2"
+          "round_name": "Group stage, day 2",
+          "group": "Group stage"
         },
         {
           "key": "s1102839",
@@ -9318,7 +9516,8 @@
           ],
           "stage": "Group stage",
           "round_number": 2,
-          "round_name": "Group stage, day 2"
+          "round_name": "Group stage, day 2",
+          "group": "Group stage"
         },
         {
           "key": "s1103074",
@@ -9351,7 +9550,8 @@
           ],
           "stage": "Group stage",
           "round_number": 3,
-          "round_name": "Group stage, day 3"
+          "round_name": "Group stage, day 3",
+          "group": "Group stage"
         },
         {
           "key": "s1103076",
@@ -9384,7 +9584,8 @@
           ],
           "stage": "Group stage",
           "round_number": 3,
-          "round_name": "Group stage, day 3"
+          "round_name": "Group stage, day 3",
+          "group": "Group stage"
         },
         {
           "key": "s1103080",
@@ -9417,7 +9618,8 @@
           ],
           "stage": "Group stage",
           "round_number": 3,
-          "round_name": "Group stage, day 3"
+          "round_name": "Group stage, day 3",
+          "group": "Group stage"
         },
         {
           "key": "s1103082",
@@ -9450,7 +9652,8 @@
           ],
           "stage": "Group stage",
           "round_number": 3,
-          "round_name": "Group stage, day 3"
+          "round_name": "Group stage, day 3",
+          "group": "Group stage"
         },
         {
           "key": "s1103091",
@@ -9483,7 +9686,8 @@
           ],
           "stage": "Group stage",
           "round_number": 3,
-          "round_name": "Group stage, day 3"
+          "round_name": "Group stage, day 3",
+          "group": "Group stage"
         },
         {
           "key": "s1103094",
@@ -9516,7 +9720,8 @@
           ],
           "stage": "Group stage",
           "round_number": 3,
-          "round_name": "Group stage, day 3"
+          "round_name": "Group stage, day 3",
+          "group": "Group stage"
         },
         {
           "key": "s1103105",
@@ -9549,7 +9754,8 @@
           ],
           "stage": "Group stage",
           "round_number": 3,
-          "round_name": "Group stage, day 3"
+          "round_name": "Group stage, day 3",
+          "group": "Group stage"
         },
         {
           "key": "s1103106",
@@ -9582,7 +9788,8 @@
           ],
           "stage": "Group stage",
           "round_number": 3,
-          "round_name": "Group stage, day 3"
+          "round_name": "Group stage, day 3",
+          "group": "Group stage"
         },
         {
           "key": "s1103129",
@@ -9615,7 +9822,8 @@
           ],
           "stage": "Group stage",
           "round_number": 3,
-          "round_name": "Group stage, day 3"
+          "round_name": "Group stage, day 3",
+          "group": "Group stage"
         },
         {
           "key": "s1103147",
@@ -9648,7 +9856,8 @@
           ],
           "stage": "Group stage",
           "round_number": 3,
-          "round_name": "Group stage, day 3"
+          "round_name": "Group stage, day 3",
+          "group": "Group stage"
         },
         {
           "key": "s1103170",
@@ -9681,7 +9890,8 @@
           ],
           "stage": "Group stage",
           "round_number": 3,
-          "round_name": "Group stage, day 3"
+          "round_name": "Group stage, day 3",
+          "group": "Group stage"
         },
         {
           "key": "s1103182",
@@ -9714,7 +9924,8 @@
           ],
           "stage": "Group stage",
           "round_number": 3,
-          "round_name": "Group stage, day 3"
+          "round_name": "Group stage, day 3",
+          "group": "Group stage"
         },
         {
           "key": "s1103187",
@@ -9747,7 +9958,8 @@
           ],
           "stage": "Group stage",
           "round_number": 3,
-          "round_name": "Group stage, day 3"
+          "round_name": "Group stage, day 3",
+          "group": "Group stage"
         },
         {
           "key": "s1103208",
@@ -9780,7 +9992,8 @@
           ],
           "stage": "Group stage",
           "round_number": 3,
-          "round_name": "Group stage, day 3"
+          "round_name": "Group stage, day 3",
+          "group": "Group stage"
         },
         {
           "key": "s1103213",
@@ -9813,7 +10026,8 @@
           ],
           "stage": "Group stage",
           "round_number": 3,
-          "round_name": "Group stage, day 3"
+          "round_name": "Group stage, day 3",
+          "group": "Group stage"
         },
         {
           "key": "s1103229",
@@ -9846,7 +10060,8 @@
           ],
           "stage": "Group stage",
           "round_number": 3,
-          "round_name": "Group stage, day 3"
+          "round_name": "Group stage, day 3",
+          "group": "Group stage"
         },
         {
           "key": "s1103511",
@@ -9879,7 +10094,8 @@
           ],
           "stage": "Group stage",
           "round_number": 4,
-          "round_name": "Group stage, day 4"
+          "round_name": "Group stage, day 4",
+          "group": "Group stage"
         },
         {
           "key": "s1103512",
@@ -9912,7 +10128,8 @@
           ],
           "stage": "Group stage",
           "round_number": 4,
-          "round_name": "Group stage, day 4"
+          "round_name": "Group stage, day 4",
+          "group": "Group stage"
         },
         {
           "key": "s1103519",
@@ -9945,7 +10162,8 @@
           ],
           "stage": "Group stage",
           "round_number": 4,
-          "round_name": "Group stage, day 4"
+          "round_name": "Group stage, day 4",
+          "group": "Group stage"
         },
         {
           "key": "s1103528",
@@ -9978,7 +10196,8 @@
           ],
           "stage": "Group stage",
           "round_number": 4,
-          "round_name": "Group stage, day 4"
+          "round_name": "Group stage, day 4",
+          "group": "Group stage"
         },
         {
           "key": "s1103540",
@@ -10011,7 +10230,8 @@
           ],
           "stage": "Group stage",
           "round_number": 4,
-          "round_name": "Group stage, day 4"
+          "round_name": "Group stage, day 4",
+          "group": "Group stage"
         },
         {
           "key": "s1103541",
@@ -10044,7 +10264,8 @@
           ],
           "stage": "Group stage",
           "round_number": 4,
-          "round_name": "Group stage, day 4"
+          "round_name": "Group stage, day 4",
+          "group": "Group stage"
         },
         {
           "key": "s1103555",
@@ -10077,7 +10298,8 @@
           ],
           "stage": "Group stage",
           "round_number": 4,
-          "round_name": "Group stage, day 4"
+          "round_name": "Group stage, day 4",
+          "group": "Group stage"
         },
         {
           "key": "s1103559",
@@ -10110,7 +10332,8 @@
           ],
           "stage": "Group stage",
           "round_number": 4,
-          "round_name": "Group stage, day 4"
+          "round_name": "Group stage, day 4",
+          "group": "Group stage"
         },
         {
           "key": "s1103588",
@@ -10143,7 +10366,8 @@
           ],
           "stage": "Group stage",
           "round_number": 4,
-          "round_name": "Group stage, day 4"
+          "round_name": "Group stage, day 4",
+          "group": "Group stage"
         },
         {
           "key": "s1103593",
@@ -10176,7 +10400,8 @@
           ],
           "stage": "Group stage",
           "round_number": 4,
-          "round_name": "Group stage, day 4"
+          "round_name": "Group stage, day 4",
+          "group": "Group stage"
         },
         {
           "key": "s1103616",
@@ -10209,7 +10434,8 @@
           ],
           "stage": "Group stage",
           "round_number": 4,
-          "round_name": "Group stage, day 4"
+          "round_name": "Group stage, day 4",
+          "group": "Group stage"
         },
         {
           "key": "s1103629",
@@ -10242,7 +10468,8 @@
           ],
           "stage": "Group stage",
           "round_number": 4,
-          "round_name": "Group stage, day 4"
+          "round_name": "Group stage, day 4",
+          "group": "Group stage"
         },
         {
           "key": "s1103650",
@@ -10275,7 +10502,8 @@
           ],
           "stage": "Group stage",
           "round_number": 4,
-          "round_name": "Group stage, day 4"
+          "round_name": "Group stage, day 4",
+          "group": "Group stage"
         },
         {
           "key": "s1103682",
@@ -10308,7 +10536,8 @@
           ],
           "stage": "Group stage",
           "round_number": 4,
-          "round_name": "Group stage, day 4"
+          "round_name": "Group stage, day 4",
+          "group": "Group stage"
         },
         {
           "key": "s1103692",
@@ -10341,7 +10570,8 @@
           ],
           "stage": "Group stage",
           "round_number": 4,
-          "round_name": "Group stage, day 4"
+          "round_name": "Group stage, day 4",
+          "group": "Group stage"
         },
         {
           "key": "s1103723",
@@ -10374,7 +10604,8 @@
           ],
           "stage": "Group stage",
           "round_number": 4,
-          "round_name": "Group stage, day 4"
+          "round_name": "Group stage, day 4",
+          "group": "Group stage"
         },
         {
           "key": "s1104064",
@@ -10416,10 +10647,12 @@
           ],
           "stage": "Last chance qualifier",
           "round_number": 1,
-          "round_name": "Last chance qualifier, day 1",
+          "round_name": "Round 1",
           "merged_series": [
             "s1104122"
-          ]
+          ],
+          "bracket_section": null,
+          "sources": {}
         },
         {
           "key": "s1104065",
@@ -10470,7 +10703,9 @@
           ],
           "stage": "Last chance qualifier",
           "round_number": 1,
-          "round_name": "Last chance qualifier, day 1"
+          "round_name": "Round 1",
+          "bracket_section": null,
+          "sources": {}
         },
         {
           "key": "s1104173",
@@ -10511,8 +10746,15 @@
             }
           ],
           "stage": "Last chance qualifier",
-          "round_number": 1,
-          "round_name": "Last chance qualifier, day 1"
+          "round_number": 2,
+          "round_name": "Round 2",
+          "bracket_section": null,
+          "sources": {
+            "7119388": {
+              "type": "winner",
+              "series": "s1104064"
+            }
+          }
         },
         {
           "key": "s1104229",
@@ -10553,11 +10795,18 @@
             }
           ],
           "stage": "Last chance qualifier",
-          "round_number": 1,
-          "round_name": "Last chance qualifier, day 1",
+          "round_number": 2,
+          "round_name": "Round 2",
           "merged_series": [
             "s1104277"
-          ]
+          ],
+          "bracket_section": null,
+          "sources": {
+            "9467224": {
+              "type": "winner",
+              "series": "s1104065"
+            }
+          }
         },
         {
           "key": "s1105961",
@@ -11645,7 +11894,29 @@
           }
         ]
       },
-      "bracket_problems": []
+      "bracket_problems": [],
+      "groups": [
+        {
+          "name": "Group stage",
+          "stage": "Group stage",
+          "format": "round_robin",
+          "sort_order": 1,
+          "team_ids": [
+            2163,
+            2586976,
+            7119388,
+            8255888,
+            8261500,
+            9247354,
+            9467224,
+            9823272,
+            9824702,
+            10081680,
+            10150413,
+            10150538
+          ]
+        }
+      ]
     },
     {
       "league_id": 19785,
@@ -11840,7 +12111,8 @@
           ],
           "stage": "Group stage",
           "round_number": 1,
-          "round_name": "Group stage, day 1"
+          "round_name": "Group A, day 1",
+          "group": "Group A"
         },
         {
           "key": "s1118052",
@@ -11882,7 +12154,8 @@
           ],
           "stage": "Group stage",
           "round_number": 1,
-          "round_name": "Group stage, day 1"
+          "round_name": "Group A, day 1",
+          "group": "Group A"
         },
         {
           "key": "s1118055",
@@ -11924,7 +12197,8 @@
           ],
           "stage": "Group stage",
           "round_number": 1,
-          "round_name": "Group stage, day 1"
+          "round_name": "Group A, day 1",
+          "group": "Group A"
         },
         {
           "key": "s1118078",
@@ -11966,7 +12240,8 @@
           ],
           "stage": "Group stage",
           "round_number": 1,
-          "round_name": "Group stage, day 1"
+          "round_name": "Group B, day 1",
+          "group": "Group B"
         },
         {
           "key": "s1118085",
@@ -12008,7 +12283,8 @@
           ],
           "stage": "Group stage",
           "round_number": 1,
-          "round_name": "Group stage, day 1"
+          "round_name": "Group B, day 1",
+          "group": "Group B"
         },
         {
           "key": "s1118100",
@@ -12050,7 +12326,8 @@
           ],
           "stage": "Group stage",
           "round_number": 1,
-          "round_name": "Group stage, day 1"
+          "round_name": "Group B, day 1",
+          "group": "Group B"
         },
         {
           "key": "s1118150",
@@ -12092,7 +12369,8 @@
           ],
           "stage": "Group stage",
           "round_number": 1,
-          "round_name": "Group stage, day 1"
+          "round_name": "Group C, day 1",
+          "group": "Group C"
         },
         {
           "key": "s1118153",
@@ -12134,7 +12412,8 @@
           ],
           "stage": "Group stage",
           "round_number": 1,
-          "round_name": "Group stage, day 1"
+          "round_name": "Group C, day 1",
+          "group": "Group C"
         },
         {
           "key": "s1118158",
@@ -12176,7 +12455,8 @@
           ],
           "stage": "Group stage",
           "round_number": 1,
-          "round_name": "Group stage, day 1"
+          "round_name": "Group C, day 1",
+          "group": "Group C"
         },
         {
           "key": "s1118187",
@@ -12218,7 +12498,8 @@
           ],
           "stage": "Group stage",
           "round_number": 1,
-          "round_name": "Group stage, day 1"
+          "round_name": "Group D, day 1",
+          "group": "Group D"
         },
         {
           "key": "s1118190",
@@ -12260,7 +12541,8 @@
           ],
           "stage": "Group stage",
           "round_number": 1,
-          "round_name": "Group stage, day 1"
+          "round_name": "Group D, day 1",
+          "group": "Group D"
         },
         {
           "key": "s1118203",
@@ -12302,7 +12584,8 @@
           ],
           "stage": "Group stage",
           "round_number": 1,
-          "round_name": "Group stage, day 1"
+          "round_name": "Group D, day 1",
+          "group": "Group D"
         },
         {
           "key": "s1118317",
@@ -12344,7 +12627,8 @@
           ],
           "stage": "Group stage",
           "round_number": 2,
-          "round_name": "Group stage, day 2"
+          "round_name": "Group A, day 2",
+          "group": "Group A"
         },
         {
           "key": "s1118318",
@@ -12386,7 +12670,8 @@
           ],
           "stage": "Group stage",
           "round_number": 2,
-          "round_name": "Group stage, day 2"
+          "round_name": "Group A, day 2",
+          "group": "Group A"
         },
         {
           "key": "s1118320",
@@ -12428,7 +12713,8 @@
           ],
           "stage": "Group stage",
           "round_number": 2,
-          "round_name": "Group stage, day 2"
+          "round_name": "Group A, day 2",
+          "group": "Group A"
         },
         {
           "key": "s1118336",
@@ -12470,7 +12756,8 @@
           ],
           "stage": "Group stage",
           "round_number": 2,
-          "round_name": "Group stage, day 2"
+          "round_name": "Group B, day 2",
+          "group": "Group B"
         },
         {
           "key": "s1118338",
@@ -12512,7 +12799,8 @@
           ],
           "stage": "Group stage",
           "round_number": 2,
-          "round_name": "Group stage, day 2"
+          "round_name": "Group B, day 2",
+          "group": "Group B"
         },
         {
           "key": "s1118356",
@@ -12554,7 +12842,8 @@
           ],
           "stage": "Group stage",
           "round_number": 2,
-          "round_name": "Group stage, day 2"
+          "round_name": "Group B, day 2",
+          "group": "Group B"
         },
         {
           "key": "s1118397",
@@ -12596,7 +12885,8 @@
           ],
           "stage": "Group stage",
           "round_number": 2,
-          "round_name": "Group stage, day 2"
+          "round_name": "Group C, day 2",
+          "group": "Group C"
         },
         {
           "key": "s1118406",
@@ -12638,7 +12928,8 @@
           ],
           "stage": "Group stage",
           "round_number": 2,
-          "round_name": "Group stage, day 2"
+          "round_name": "Group C, day 2",
+          "group": "Group C"
         },
         {
           "key": "s1118425",
@@ -12680,7 +12971,8 @@
           ],
           "stage": "Group stage",
           "round_number": 2,
-          "round_name": "Group stage, day 2"
+          "round_name": "Group C, day 2",
+          "group": "Group C"
         },
         {
           "key": "s1118443",
@@ -12722,7 +13014,8 @@
           ],
           "stage": "Group stage",
           "round_number": 2,
-          "round_name": "Group stage, day 2"
+          "round_name": "Group D, day 2",
+          "group": "Group D"
         },
         {
           "key": "s1118447",
@@ -12764,7 +13057,8 @@
           ],
           "stage": "Group stage",
           "round_number": 2,
-          "round_name": "Group stage, day 2"
+          "round_name": "Group D, day 2",
+          "group": "Group D"
         },
         {
           "key": "s1118459",
@@ -12806,7 +13100,8 @@
           ],
           "stage": "Group stage",
           "round_number": 2,
-          "round_name": "Group stage, day 2"
+          "round_name": "Group D, day 2",
+          "group": "Group D"
         },
         {
           "key": "s1118570",
@@ -12848,7 +13143,8 @@
           ],
           "stage": "Group stage",
           "round_number": 3,
-          "round_name": "Group stage, day 3"
+          "round_name": "Group A, day 3",
+          "group": "Group A"
         },
         {
           "key": "s1118572",
@@ -12890,7 +13186,8 @@
           ],
           "stage": "Group stage",
           "round_number": 3,
-          "round_name": "Group stage, day 3"
+          "round_name": "Group A, day 3",
+          "group": "Group A"
         },
         {
           "key": "s1118573",
@@ -12932,7 +13229,8 @@
           ],
           "stage": "Group stage",
           "round_number": 3,
-          "round_name": "Group stage, day 3"
+          "round_name": "Group A, day 3",
+          "group": "Group A"
         },
         {
           "key": "s1118588",
@@ -12974,7 +13272,8 @@
           ],
           "stage": "Group stage",
           "round_number": 3,
-          "round_name": "Group stage, day 3"
+          "round_name": "Group B, day 3",
+          "group": "Group B"
         },
         {
           "key": "s1118590",
@@ -13016,7 +13315,8 @@
           ],
           "stage": "Group stage",
           "round_number": 3,
-          "round_name": "Group stage, day 3"
+          "round_name": "Group B, day 3",
+          "group": "Group B"
         },
         {
           "key": "s1118603",
@@ -13058,7 +13358,8 @@
           ],
           "stage": "Group stage",
           "round_number": 3,
-          "round_name": "Group stage, day 3"
+          "round_name": "Group B, day 3",
+          "group": "Group B"
         },
         {
           "key": "s1118650",
@@ -13100,7 +13401,8 @@
           ],
           "stage": "Group stage",
           "round_number": 3,
-          "round_name": "Group stage, day 3"
+          "round_name": "Group C, day 3",
+          "group": "Group C"
         },
         {
           "key": "s1118657",
@@ -13142,7 +13444,8 @@
           ],
           "stage": "Group stage",
           "round_number": 3,
-          "round_name": "Group stage, day 3"
+          "round_name": "Group C, day 3",
+          "group": "Group C"
         },
         {
           "key": "s1118668",
@@ -13184,7 +13487,8 @@
           ],
           "stage": "Group stage",
           "round_number": 3,
-          "round_name": "Group stage, day 3"
+          "round_name": "Group C, day 3",
+          "group": "Group C"
         },
         {
           "key": "s1118710",
@@ -13226,7 +13530,8 @@
           ],
           "stage": "Group stage",
           "round_number": 3,
-          "round_name": "Group stage, day 3"
+          "round_name": "Group D, day 3",
+          "group": "Group D"
         },
         {
           "key": "s1118714",
@@ -13268,7 +13573,8 @@
           ],
           "stage": "Group stage",
           "round_number": 3,
-          "round_name": "Group stage, day 3"
+          "round_name": "Group D, day 3",
+          "group": "Group D"
         },
         {
           "key": "s1118725",
@@ -13310,7 +13616,8 @@
           ],
           "stage": "Group stage",
           "round_number": 3,
-          "round_name": "Group stage, day 3"
+          "round_name": "Group D, day 3",
+          "group": "Group D"
         },
         {
           "key": "s1118877",
@@ -13352,7 +13659,8 @@
           ],
           "stage": "Group stage",
           "round_number": 4,
-          "round_name": "Group stage, day 4"
+          "round_name": "Group A, day 4",
+          "group": "Group A"
         },
         {
           "key": "s1118876",
@@ -13394,7 +13702,8 @@
           ],
           "stage": "Group stage",
           "round_number": 4,
-          "round_name": "Group stage, day 4"
+          "round_name": "Group A, day 4",
+          "group": "Group A"
         },
         {
           "key": "s1118878",
@@ -13436,7 +13745,8 @@
           ],
           "stage": "Group stage",
           "round_number": 4,
-          "round_name": "Group stage, day 4"
+          "round_name": "Group A, day 4",
+          "group": "Group A"
         },
         {
           "key": "s1118894",
@@ -13478,7 +13788,8 @@
           ],
           "stage": "Group stage",
           "round_number": 4,
-          "round_name": "Group stage, day 4"
+          "round_name": "Group B, day 4",
+          "group": "Group B"
         },
         {
           "key": "s1118895",
@@ -13520,7 +13831,8 @@
           ],
           "stage": "Group stage",
           "round_number": 4,
-          "round_name": "Group stage, day 4"
+          "round_name": "Group B, day 4",
+          "group": "Group B"
         },
         {
           "key": "s1118910",
@@ -13562,7 +13874,8 @@
           ],
           "stage": "Group stage",
           "round_number": 4,
-          "round_name": "Group stage, day 4"
+          "round_name": "Group B, day 4",
+          "group": "Group B"
         },
         {
           "key": "s1118948",
@@ -13604,7 +13917,8 @@
           ],
           "stage": "Group stage",
           "round_number": 4,
-          "round_name": "Group stage, day 4"
+          "round_name": "Group C, day 4",
+          "group": "Group C"
         },
         {
           "key": "s1118962",
@@ -13646,7 +13960,8 @@
           ],
           "stage": "Group stage",
           "round_number": 4,
-          "round_name": "Group stage, day 4"
+          "round_name": "Group C, day 4",
+          "group": "Group C"
         },
         {
           "key": "s1118970",
@@ -13688,7 +14003,8 @@
           ],
           "stage": "Group stage",
           "round_number": 4,
-          "round_name": "Group stage, day 4"
+          "round_name": "Group C, day 4",
+          "group": "Group C"
         },
         {
           "key": "s1119018",
@@ -13730,7 +14046,8 @@
           ],
           "stage": "Group stage",
           "round_number": 4,
-          "round_name": "Group stage, day 4"
+          "round_name": "Group D, day 4",
+          "group": "Group D"
         },
         {
           "key": "s1119025",
@@ -13772,7 +14089,8 @@
           ],
           "stage": "Group stage",
           "round_number": 4,
-          "round_name": "Group stage, day 4"
+          "round_name": "Group D, day 4",
+          "group": "Group D"
         },
         {
           "key": "s1119035",
@@ -13814,7 +14132,8 @@
           ],
           "stage": "Group stage",
           "round_number": 4,
-          "round_name": "Group stage, day 4"
+          "round_name": "Group D, day 4",
+          "group": "Group D"
         },
         {
           "key": "s1119240",
@@ -13856,7 +14175,8 @@
           ],
           "stage": "Group stage",
           "round_number": 5,
-          "round_name": "Group stage, day 5"
+          "round_name": "Group A, day 5",
+          "group": "Group A"
         },
         {
           "key": "s1119241",
@@ -13898,7 +14218,8 @@
           ],
           "stage": "Group stage",
           "round_number": 5,
-          "round_name": "Group stage, day 5"
+          "round_name": "Group A, day 5",
+          "group": "Group A"
         },
         {
           "key": "s1119248",
@@ -13940,7 +14261,8 @@
           ],
           "stage": "Group stage",
           "round_number": 5,
-          "round_name": "Group stage, day 5"
+          "round_name": "Group A, day 5",
+          "group": "Group A"
         },
         {
           "key": "s1119295",
@@ -13982,7 +14304,8 @@
           ],
           "stage": "Group stage",
           "round_number": 5,
-          "round_name": "Group stage, day 5"
+          "round_name": "Group B, day 5",
+          "group": "Group B"
         },
         {
           "key": "s1119304",
@@ -14015,7 +14338,8 @@
           ],
           "stage": "Group stage",
           "round_number": 5,
-          "round_name": "Group stage, day 5"
+          "round_name": "Group B, day 5",
+          "group": "Group B"
         },
         {
           "key": "s1119315",
@@ -14057,7 +14381,8 @@
           ],
           "stage": "Group stage",
           "round_number": 5,
-          "round_name": "Group stage, day 5"
+          "round_name": "Group B, day 5",
+          "group": "Group B"
         },
         {
           "key": "s1119374",
@@ -14090,7 +14415,8 @@
           ],
           "stage": "Group stage",
           "round_number": 5,
-          "round_name": "Group stage, day 5"
+          "round_name": "Group B, day 5",
+          "group": "Group B"
         },
         {
           "key": "s1119680",
@@ -14132,7 +14458,8 @@
           ],
           "stage": "Group stage",
           "round_number": 6,
-          "round_name": "Group stage, day 6"
+          "round_name": "Group C, day 6",
+          "group": "Group C"
         },
         {
           "key": "s1119682",
@@ -14174,7 +14501,8 @@
           ],
           "stage": "Group stage",
           "round_number": 6,
-          "round_name": "Group stage, day 6"
+          "round_name": "Group C, day 6",
+          "group": "Group C"
         },
         {
           "key": "s1119683",
@@ -14216,7 +14544,8 @@
           ],
           "stage": "Group stage",
           "round_number": 6,
-          "round_name": "Group stage, day 6"
+          "round_name": "Group C, day 6",
+          "group": "Group C"
         },
         {
           "key": "s1119733",
@@ -14258,7 +14587,8 @@
           ],
           "stage": "Group stage",
           "round_number": 6,
-          "round_name": "Group stage, day 6"
+          "round_name": "Group D, day 6",
+          "group": "Group D"
         },
         {
           "key": "s1119737",
@@ -14300,7 +14630,8 @@
           ],
           "stage": "Group stage",
           "round_number": 6,
-          "round_name": "Group stage, day 6"
+          "round_name": "Group D, day 6",
+          "group": "Group D"
         },
         {
           "key": "s1119761",
@@ -14342,7 +14673,8 @@
           ],
           "stage": "Group stage",
           "round_number": 6,
-          "round_name": "Group stage, day 6"
+          "round_name": "Group D, day 6",
+          "group": "Group D"
         },
         {
           "key": "s1120368",
@@ -14393,7 +14725,9 @@
           ],
           "stage": "Survival stage",
           "round_number": 1,
-          "round_name": "Survival stage, day 1"
+          "round_name": "Round 1",
+          "bracket_section": null,
+          "sources": {}
         },
         {
           "key": "s1120370",
@@ -14444,7 +14778,9 @@
           ],
           "stage": "Survival stage",
           "round_number": 1,
-          "round_name": "Survival stage, day 1"
+          "round_name": "Round 1",
+          "bracket_section": null,
+          "sources": {}
         },
         {
           "key": "s1120473",
@@ -14486,7 +14822,9 @@
           ],
           "stage": "Survival stage",
           "round_number": 1,
-          "round_name": "Survival stage, day 1"
+          "round_name": "Round 1",
+          "bracket_section": null,
+          "sources": {}
         },
         {
           "key": "s1120661",
@@ -14528,7 +14866,14 @@
           ],
           "stage": "Survival stage",
           "round_number": 2,
-          "round_name": "Survival stage, day 2"
+          "round_name": "Round 2",
+          "bracket_section": null,
+          "sources": {
+            "9895247": {
+              "type": "winner",
+              "series": "s1120368"
+            }
+          }
         },
         {
           "key": "s1120662",
@@ -14579,7 +14924,14 @@
           ],
           "stage": "Survival stage",
           "round_number": 2,
-          "round_name": "Survival stage, day 2"
+          "round_name": "Round 2",
+          "bracket_section": null,
+          "sources": {
+            "2163": {
+              "type": "winner",
+              "series": "s1120370"
+            }
+          }
         },
         {
           "key": "s1120721",
@@ -14629,8 +14981,10 @@
             }
           ],
           "stage": "Survival stage",
-          "round_number": 2,
-          "round_name": "Survival stage, day 2"
+          "round_number": 1,
+          "round_name": "Round 1",
+          "bracket_section": null,
+          "sources": {}
         },
         {
           "key": "s1120748",
@@ -14672,7 +15026,14 @@
           ],
           "stage": "Survival stage",
           "round_number": 2,
-          "round_name": "Survival stage, day 2"
+          "round_name": "Round 2",
+          "bracket_section": null,
+          "sources": {
+            "10150538": {
+              "type": "winner",
+              "series": "s1120473"
+            }
+          }
         },
         {
           "key": "s1120911",
@@ -16120,7 +16481,65 @@
           }
         ]
       },
-      "bracket_problems": []
+      "bracket_problems": [],
+      "groups": [
+        {
+          "name": "Group A",
+          "stage": "Group stage",
+          "format": "round_robin",
+          "sort_order": 1,
+          "team_ids": [
+            55,
+            8255888,
+            8261500,
+            9247354,
+            9895247,
+            9964962
+          ]
+        },
+        {
+          "name": "Group B",
+          "stage": "Group stage",
+          "format": "round_robin",
+          "sort_order": 2,
+          "team_ids": [
+            2163,
+            9256405,
+            9467224,
+            10136357,
+            10182299,
+            10182309
+          ]
+        },
+        {
+          "name": "Group C",
+          "stage": "Group stage",
+          "format": "round_robin",
+          "sort_order": 3,
+          "team_ids": [
+            726228,
+            7119388,
+            9338413,
+            9691969,
+            9824702,
+            9828897
+          ]
+        },
+        {
+          "name": "Group D",
+          "stage": "Group stage",
+          "format": "round_robin",
+          "sort_order": 4,
+          "team_ids": [
+            2586976,
+            9823272,
+            9895392,
+            10019843,
+            10150538,
+            10182357
+          ]
+        }
+      ]
     },
     {
       "league_id": 20009,
@@ -16231,7 +16650,8 @@
           ],
           "stage": "Group stage",
           "round_number": 1,
-          "round_name": "Group stage, day 1"
+          "round_name": "Group A, day 1",
+          "group": "Group A"
         },
         {
           "key": "s1125737",
@@ -16273,7 +16693,8 @@
           ],
           "stage": "Group stage",
           "round_number": 1,
-          "round_name": "Group stage, day 1"
+          "round_name": "Group B, day 1",
+          "group": "Group B"
         },
         {
           "key": "s1125809",
@@ -16315,7 +16736,8 @@
           ],
           "stage": "Group stage",
           "round_number": 1,
-          "round_name": "Group stage, day 1"
+          "round_name": "Group A, day 1",
+          "group": "Group A"
         },
         {
           "key": "s1125861",
@@ -16357,7 +16779,8 @@
           ],
           "stage": "Group stage",
           "round_number": 1,
-          "round_name": "Group stage, day 1"
+          "round_name": "Group A, day 1",
+          "group": "Group A"
         },
         {
           "key": "s1125905",
@@ -16399,7 +16822,8 @@
           ],
           "stage": "Group stage",
           "round_number": 1,
-          "round_name": "Group stage, day 1"
+          "round_name": "Group B, day 1",
+          "group": "Group B"
         },
         {
           "key": "s1126058",
@@ -16441,7 +16865,8 @@
           ],
           "stage": "Group stage",
           "round_number": 2,
-          "round_name": "Group stage, day 2"
+          "round_name": "Group B, day 2",
+          "group": "Group B"
         },
         {
           "key": "s1126100",
@@ -16483,7 +16908,8 @@
           ],
           "stage": "Group stage",
           "round_number": 2,
-          "round_name": "Group stage, day 2"
+          "round_name": "Group A, day 2",
+          "group": "Group A"
         },
         {
           "key": "s1126129",
@@ -16525,7 +16951,8 @@
           ],
           "stage": "Group stage",
           "round_number": 2,
-          "round_name": "Group stage, day 2"
+          "round_name": "Group B, day 2",
+          "group": "Group B"
         },
         {
           "key": "s1126175",
@@ -16567,7 +16994,8 @@
           ],
           "stage": "Group stage",
           "round_number": 2,
-          "round_name": "Group stage, day 2"
+          "round_name": "Group A, day 2",
+          "group": "Group A"
         },
         {
           "key": "s1126306",
@@ -16609,7 +17037,8 @@
           ],
           "stage": "Group stage",
           "round_number": 3,
-          "round_name": "Group stage, day 3"
+          "round_name": "Group B, day 3",
+          "group": "Group B"
         },
         {
           "key": "s1126349",
@@ -16651,7 +17080,8 @@
           ],
           "stage": "Group stage",
           "round_number": 3,
-          "round_name": "Group stage, day 3"
+          "round_name": "Group A, day 3",
+          "group": "Group A"
         },
         {
           "key": "s1126442",
@@ -16693,7 +17123,8 @@
           ],
           "stage": "Group stage",
           "round_number": 3,
-          "round_name": "Group stage, day 3"
+          "round_name": "Group B, day 3",
+          "group": "Group B"
         },
         {
           "key": "s1126525",
@@ -16735,7 +17166,8 @@
           ],
           "stage": "Group stage",
           "round_number": 3,
-          "round_name": "Group stage, day 3"
+          "round_name": "Group A, day 3",
+          "group": "Group A"
         },
         {
           "key": "s1126597",
@@ -16777,7 +17209,8 @@
           ],
           "stage": "Group stage",
           "round_number": 3,
-          "round_name": "Group stage, day 3"
+          "round_name": "Group B, day 3",
+          "group": "Group B"
         },
         {
           "key": "s1126703",
@@ -16819,7 +17252,8 @@
           ],
           "stage": "Group stage",
           "round_number": 4,
-          "round_name": "Group stage, day 4"
+          "round_name": "Group A, day 4",
+          "group": "Group A"
         },
         {
           "key": "s1126732",
@@ -16861,7 +17295,8 @@
           ],
           "stage": "Group stage",
           "round_number": 4,
-          "round_name": "Group stage, day 4"
+          "round_name": "Group B, day 4",
+          "group": "Group B"
         },
         {
           "key": "s1126807",
@@ -16903,7 +17338,8 @@
           ],
           "stage": "Group stage",
           "round_number": 4,
-          "round_name": "Group stage, day 4"
+          "round_name": "Group A, day 4",
+          "group": "Group A"
         },
         {
           "key": "s1126881",
@@ -16945,7 +17381,8 @@
           ],
           "stage": "Group stage",
           "round_number": 4,
-          "round_name": "Group stage, day 4"
+          "round_name": "Group A, day 4",
+          "group": "Group A"
         },
         {
           "key": "s1127050",
@@ -17907,7 +18344,35 @@
           }
         ]
       },
-      "bracket_problems": []
+      "bracket_problems": [],
+      "groups": [
+        {
+          "name": "Group A",
+          "stage": "Group stage",
+          "format": "round_robin",
+          "sort_order": 1,
+          "team_ids": [
+            726228,
+            2586976,
+            9247354,
+            10136357,
+            10182357
+          ]
+        },
+        {
+          "name": "Group B",
+          "stage": "Group stage",
+          "format": "round_robin",
+          "sort_order": 2,
+          "team_ids": [
+            2163,
+            8255888,
+            9338413,
+            9964962,
+            10150538
+          ]
+        }
+      ]
     },
     {
       "league_id": 19102,
@@ -18063,7 +18528,10 @@
           ],
           "stage": "Group stage",
           "round_number": 1,
-          "round_name": "Group stage, day 1"
+          "round_name": "Group A, opening match",
+          "group": "Group A",
+          "bracket_section": "upper",
+          "sources": {}
         },
         {
           "key": "s1148357",
@@ -18105,7 +18573,10 @@
           ],
           "stage": "Group stage",
           "round_number": 1,
-          "round_name": "Group stage, day 1"
+          "round_name": "Group B, opening match",
+          "group": "Group B",
+          "bracket_section": "upper",
+          "sources": {}
         },
         {
           "key": "s1148376",
@@ -18156,7 +18627,10 @@
           ],
           "stage": "Group stage",
           "round_number": 1,
-          "round_name": "Group stage, day 1"
+          "round_name": "Group A, opening match",
+          "group": "Group A",
+          "bracket_section": "upper",
+          "sources": {}
         },
         {
           "key": "s1148402",
@@ -18207,7 +18681,10 @@
           ],
           "stage": "Group stage",
           "round_number": 1,
-          "round_name": "Group stage, day 1"
+          "round_name": "Group B, opening match",
+          "group": "Group B",
+          "bracket_section": "upper",
+          "sources": {}
         },
         {
           "key": "s1148468",
@@ -18249,7 +18726,10 @@
           ],
           "stage": "Group stage",
           "round_number": 1,
-          "round_name": "Group stage, day 1"
+          "round_name": "Group C, opening match",
+          "group": "Group C",
+          "bracket_section": "upper",
+          "sources": {}
         },
         {
           "key": "s1148484",
@@ -18300,7 +18780,10 @@
           ],
           "stage": "Group stage",
           "round_number": 1,
-          "round_name": "Group stage, day 1"
+          "round_name": "Group C, opening match",
+          "group": "Group C",
+          "bracket_section": "upper",
+          "sources": {}
         },
         {
           "key": "s1148711",
@@ -18350,8 +18833,11 @@
             }
           ],
           "stage": "Group stage",
-          "round_number": 2,
-          "round_name": "Group stage, day 2"
+          "round_number": 1,
+          "round_name": "Group D, opening match",
+          "group": "Group D",
+          "bracket_section": "upper",
+          "sources": {}
         },
         {
           "key": "s1148712",
@@ -18392,8 +18878,11 @@
             }
           ],
           "stage": "Group stage",
-          "round_number": 2,
-          "round_name": "Group stage, day 2"
+          "round_number": 1,
+          "round_name": "Group D, opening match",
+          "group": "Group D",
+          "bracket_section": "upper",
+          "sources": {}
         },
         {
           "key": "s1148733",
@@ -18435,7 +18924,19 @@
           ],
           "stage": "Group stage",
           "round_number": 2,
-          "round_name": "Group stage, day 2"
+          "round_name": "Group A, winners' match",
+          "group": "Group A",
+          "bracket_section": "upper",
+          "sources": {
+            "7119388": {
+              "type": "winner",
+              "series": "s1148358"
+            },
+            "10182357": {
+              "type": "winner",
+              "series": "s1148376"
+            }
+          }
         },
         {
           "key": "s1148765",
@@ -18485,8 +18986,20 @@
             }
           ],
           "stage": "Group stage",
-          "round_number": 2,
-          "round_name": "Group stage, day 2"
+          "round_number": 1,
+          "round_name": "Group A, elimination match",
+          "group": "Group A",
+          "bracket_section": "lower",
+          "sources": {
+            "36": {
+              "type": "loser",
+              "series": "s1148376"
+            },
+            "9691969": {
+              "type": "loser",
+              "series": "s1148358"
+            }
+          }
         },
         {
           "key": "s1148768",
@@ -18528,7 +19041,19 @@
           ],
           "stage": "Group stage",
           "round_number": 2,
-          "round_name": "Group stage, day 2"
+          "round_name": "Group B, winners' match",
+          "group": "Group B",
+          "bracket_section": "upper",
+          "sources": {
+            "15": {
+              "type": "winner",
+              "series": "s1148402"
+            },
+            "9824702": {
+              "type": "winner",
+              "series": "s1148357"
+            }
+          }
         },
         {
           "key": "s1148800",
@@ -18569,8 +19094,20 @@
             }
           ],
           "stage": "Group stage",
-          "round_number": 2,
-          "round_name": "Group stage, day 2"
+          "round_number": 1,
+          "round_name": "Group B, elimination match",
+          "group": "Group B",
+          "bracket_section": "lower",
+          "sources": {
+            "8261500": {
+              "type": "loser",
+              "series": "s1148402"
+            },
+            "9256405": {
+              "type": "loser",
+              "series": "s1148357"
+            }
+          }
         },
         {
           "key": "s1149063",
@@ -18611,8 +19148,20 @@
             }
           ],
           "stage": "Group stage",
-          "round_number": 3,
-          "round_name": "Group stage, day 3"
+          "round_number": 2,
+          "round_name": "Group D, winners' match",
+          "group": "Group D",
+          "bracket_section": "upper",
+          "sources": {
+            "8255888": {
+              "type": "winner",
+              "series": "s1148711"
+            },
+            "9823272": {
+              "type": "winner",
+              "series": "s1148712"
+            }
+          }
         },
         {
           "key": "s1149062",
@@ -18653,8 +19202,20 @@
             }
           ],
           "stage": "Group stage",
-          "round_number": 3,
-          "round_name": "Group stage, day 3"
+          "round_number": 1,
+          "round_name": "Group D, elimination match",
+          "group": "Group D",
+          "bracket_section": "lower",
+          "sources": {
+            "2586976": {
+              "type": "loser",
+              "series": "s1148711"
+            },
+            "9338413": {
+              "type": "loser",
+              "series": "s1148712"
+            }
+          }
         },
         {
           "key": "s1149096",
@@ -18695,8 +19256,20 @@
             }
           ],
           "stage": "Group stage",
-          "round_number": 3,
-          "round_name": "Group stage, day 3"
+          "round_number": 1,
+          "round_name": "Group C, elimination match",
+          "group": "Group C",
+          "bracket_section": "lower",
+          "sources": {
+            "9351740": {
+              "type": "loser",
+              "series": "s1148484"
+            },
+            "9964962": {
+              "type": "loser",
+              "series": "s1148468"
+            }
+          }
         },
         {
           "key": "s1149095",
@@ -18746,8 +19319,20 @@
             }
           ],
           "stage": "Group stage",
-          "round_number": 3,
-          "round_name": "Group stage, day 3"
+          "round_number": 2,
+          "round_name": "Group C, winners' match",
+          "group": "Group C",
+          "bracket_section": "upper",
+          "sources": {
+            "2163": {
+              "type": "winner",
+              "series": "s1148484"
+            },
+            "9467224": {
+              "type": "winner",
+              "series": "s1148468"
+            }
+          }
         },
         {
           "key": "s1149403",
@@ -18797,8 +19382,20 @@
             }
           ],
           "stage": "Group stage",
-          "round_number": 4,
-          "round_name": "Group stage, day 4"
+          "round_number": 2,
+          "round_name": "Group B, decider match",
+          "group": "Group B",
+          "bracket_section": "lower",
+          "sources": {
+            "15": {
+              "type": "loser",
+              "series": "s1148768"
+            },
+            "8261500": {
+              "type": "winner",
+              "series": "s1148800"
+            }
+          }
         },
         {
           "key": "s1149402",
@@ -18839,8 +19436,20 @@
             }
           ],
           "stage": "Group stage",
-          "round_number": 4,
-          "round_name": "Group stage, day 4"
+          "round_number": 2,
+          "round_name": "Group A, decider match",
+          "group": "Group A",
+          "bracket_section": "lower",
+          "sources": {
+            "9691969": {
+              "type": "winner",
+              "series": "s1148765"
+            },
+            "10182357": {
+              "type": "loser",
+              "series": "s1148733"
+            }
+          }
         },
         {
           "key": "s1149441",
@@ -18881,8 +19490,20 @@
             }
           ],
           "stage": "Group stage",
-          "round_number": 4,
-          "round_name": "Group stage, day 4"
+          "round_number": 2,
+          "round_name": "Group C, decider match",
+          "group": "Group C",
+          "bracket_section": "lower",
+          "sources": {
+            "2163": {
+              "type": "loser",
+              "series": "s1149095"
+            },
+            "9964962": {
+              "type": "winner",
+              "series": "s1149096"
+            }
+          }
         },
         {
           "key": "s1149469",
@@ -18932,8 +19553,20 @@
             }
           ],
           "stage": "Group stage",
-          "round_number": 4,
-          "round_name": "Group stage, day 4"
+          "round_number": 2,
+          "round_name": "Group D, decider match",
+          "group": "Group D",
+          "bracket_section": "lower",
+          "sources": {
+            "2586976": {
+              "type": "winner",
+              "series": "s1149062"
+            },
+            "8255888": {
+              "type": "loser",
+              "series": "s1149063"
+            }
+          }
         },
         {
           "key": "s1149922",
@@ -18984,7 +19617,9 @@
           ],
           "stage": "Seeding and last chance",
           "round_number": 1,
-          "round_name": "Seeding and last chance, day 1"
+          "round_name": "Elimination match",
+          "bracket_section": null,
+          "sources": {}
         },
         {
           "key": "s1149921",
@@ -19026,7 +19661,9 @@
           ],
           "stage": "Seeding and last chance",
           "round_number": 1,
-          "round_name": "Seeding and last chance, day 1"
+          "round_name": "Seeding match",
+          "bracket_section": null,
+          "sources": {}
         },
         {
           "key": "s1149997",
@@ -19077,7 +19714,9 @@
           ],
           "stage": "Seeding and last chance",
           "round_number": 1,
-          "round_name": "Seeding and last chance, day 1"
+          "round_name": "Elimination match",
+          "bracket_section": null,
+          "sources": {}
         },
         {
           "key": "s1150064",
@@ -19128,7 +19767,9 @@
           ],
           "stage": "Seeding and last chance",
           "round_number": 1,
-          "round_name": "Seeding and last chance, day 1"
+          "round_name": "Seeding match",
+          "bracket_section": null,
+          "sources": {}
         },
         {
           "key": "s1151825",
@@ -20380,7 +21021,57 @@
           }
         ]
       },
-      "bracket_problems": []
+      "bracket_problems": [],
+      "groups": [
+        {
+          "name": "Group A",
+          "stage": "Group stage",
+          "format": "gsl",
+          "sort_order": 1,
+          "team_ids": [
+            36,
+            7119388,
+            9691969,
+            10182357
+          ]
+        },
+        {
+          "name": "Group B",
+          "stage": "Group stage",
+          "format": "gsl",
+          "sort_order": 2,
+          "team_ids": [
+            15,
+            8261500,
+            9256405,
+            9824702
+          ]
+        },
+        {
+          "name": "Group C",
+          "stage": "Group stage",
+          "format": "gsl",
+          "sort_order": 3,
+          "team_ids": [
+            2163,
+            9351740,
+            9467224,
+            9964962
+          ]
+        },
+        {
+          "name": "Group D",
+          "stage": "Group stage",
+          "format": "gsl",
+          "sort_order": 4,
+          "team_ids": [
+            2586976,
+            8255888,
+            9338413,
+            9823272
+          ]
+        }
+      ]
     },
     {
       "league_id": 20395,
@@ -20491,7 +21182,8 @@
           ],
           "stage": "Group stage",
           "round_number": 1,
-          "round_name": "Group stage, day 1"
+          "round_name": "Group A, day 1",
+          "group": "Group A"
         },
         {
           "key": "s1157860",
@@ -20533,7 +21225,8 @@
           ],
           "stage": "Group stage",
           "round_number": 1,
-          "round_name": "Group stage, day 1"
+          "round_name": "Group B, day 1",
+          "group": "Group B"
         },
         {
           "key": "s1157917",
@@ -20575,7 +21268,8 @@
           ],
           "stage": "Group stage",
           "round_number": 1,
-          "round_name": "Group stage, day 1"
+          "round_name": "Group A, day 1",
+          "group": "Group A"
         },
         {
           "key": "s1157965",
@@ -20617,7 +21311,8 @@
           ],
           "stage": "Group stage",
           "round_number": 1,
-          "round_name": "Group stage, day 1"
+          "round_name": "Group B, day 1",
+          "group": "Group B"
         },
         {
           "key": "s1158181",
@@ -20659,7 +21354,8 @@
           ],
           "stage": "Group stage",
           "round_number": 2,
-          "round_name": "Group stage, day 2"
+          "round_name": "Group A, day 2",
+          "group": "Group A"
         },
         {
           "key": "s1158196",
@@ -20701,7 +21397,8 @@
           ],
           "stage": "Group stage",
           "round_number": 2,
-          "round_name": "Group stage, day 2"
+          "round_name": "Group A, day 2",
+          "group": "Group A"
         },
         {
           "key": "s1158262",
@@ -20743,7 +21440,8 @@
           ],
           "stage": "Group stage",
           "round_number": 2,
-          "round_name": "Group stage, day 2"
+          "round_name": "Group B, day 2",
+          "group": "Group B"
         },
         {
           "key": "s1158345",
@@ -20785,7 +21483,8 @@
           ],
           "stage": "Group stage",
           "round_number": 2,
-          "round_name": "Group stage, day 2"
+          "round_name": "Group B, day 2",
+          "group": "Group B"
         },
         {
           "key": "s1158638",
@@ -20827,7 +21526,8 @@
           ],
           "stage": "Group stage",
           "round_number": 3,
-          "round_name": "Group stage, day 3"
+          "round_name": "Group A, day 3",
+          "group": "Group A"
         },
         {
           "key": "s1158753",
@@ -20869,7 +21569,8 @@
           ],
           "stage": "Group stage",
           "round_number": 3,
-          "round_name": "Group stage, day 3"
+          "round_name": "Group A, day 3",
+          "group": "Group A"
         },
         {
           "key": "s1158959",
@@ -20911,7 +21612,8 @@
           ],
           "stage": "Group stage",
           "round_number": 3,
-          "round_name": "Group stage, day 3"
+          "round_name": "Group B, day 3",
+          "group": "Group B"
         },
         {
           "key": "s1159090",
@@ -20962,7 +21664,8 @@
           ],
           "stage": "Group stage",
           "round_number": 3,
-          "round_name": "Group stage, day 3"
+          "round_name": "Group B, day 3",
+          "group": "Group B"
         },
         {
           "key": "s1159398",
@@ -21013,7 +21716,8 @@
           ],
           "stage": "Group stage",
           "round_number": 4,
-          "round_name": "Group stage, day 4"
+          "round_name": "Group A, day 4",
+          "group": "Group A"
         },
         {
           "key": "s1159531",
@@ -21055,7 +21759,8 @@
           ],
           "stage": "Group stage",
           "round_number": 4,
-          "round_name": "Group stage, day 4"
+          "round_name": "Group A, day 4",
+          "group": "Group A"
         },
         {
           "key": "s1159640",
@@ -21097,7 +21802,8 @@
           ],
           "stage": "Group stage",
           "round_number": 4,
-          "round_name": "Group stage, day 4"
+          "round_name": "Group B, day 4",
+          "group": "Group B"
         },
         {
           "key": "s1159750",
@@ -21139,7 +21845,8 @@
           ],
           "stage": "Group stage",
           "round_number": 4,
-          "round_name": "Group stage, day 4"
+          "round_name": "Group B, day 4",
+          "group": "Group B"
         },
         {
           "key": "s1160003",
@@ -21190,7 +21897,8 @@
           ],
           "stage": "Group stage",
           "round_number": 5,
-          "round_name": "Group stage, day 5"
+          "round_name": "Group A, day 5",
+          "group": "Group A"
         },
         {
           "key": "s1160053",
@@ -21241,7 +21949,8 @@
           ],
           "stage": "Group stage",
           "round_number": 5,
-          "round_name": "Group stage, day 5"
+          "round_name": "Group A, day 5",
+          "group": "Group A"
         },
         {
           "key": "s1160125",
@@ -21292,7 +22001,8 @@
           ],
           "stage": "Group stage",
           "round_number": 5,
-          "round_name": "Group stage, day 5"
+          "round_name": "Group B, day 5",
+          "group": "Group B"
         },
         {
           "key": "s1160235",
@@ -21334,7 +22044,8 @@
           ],
           "stage": "Group stage",
           "round_number": 5,
-          "round_name": "Group stage, day 5"
+          "round_name": "Group B, day 5",
+          "group": "Group B"
         },
         {
           "key": "s1160441",
@@ -21367,7 +22078,7 @@
           ],
           "stage": "Tiebreakers",
           "round_number": 1,
-          "round_name": "Tiebreakers, day 1"
+          "round_name": "Group B tiebreaker, day 1"
         },
         {
           "key": "s1160481",
@@ -21400,7 +22111,7 @@
           ],
           "stage": "Tiebreakers",
           "round_number": 1,
-          "round_name": "Tiebreakers, day 1"
+          "round_name": "Group B tiebreaker, day 1"
         },
         {
           "key": "s1160517",
@@ -21433,7 +22144,7 @@
           ],
           "stage": "Tiebreakers",
           "round_number": 1,
-          "round_name": "Tiebreakers, day 1"
+          "round_name": "Group B tiebreaker, day 1"
         },
         {
           "key": "s1160851",
@@ -22697,7 +23408,35 @@
           }
         ]
       },
-      "bracket_problems": []
+      "bracket_problems": [],
+      "groups": [
+        {
+          "name": "Group A",
+          "stage": "Group stage",
+          "format": "round_robin",
+          "sort_order": 1,
+          "team_ids": [
+            2163,
+            2586976,
+            9823272,
+            9964962,
+            10182357
+          ]
+        },
+        {
+          "name": "Group B",
+          "stage": "Group stage",
+          "format": "round_robin",
+          "sort_order": 2,
+          "team_ids": [
+            7119388,
+            8255888,
+            9824702,
+            10291652,
+            10292107
+          ]
+        }
+      ]
     },
     {
       "league_id": 20208,
@@ -22844,7 +23583,10 @@
           ],
           "stage": "Group stage",
           "round_number": 1,
-          "round_name": "Group stage, day 1"
+          "round_name": "Group A, opening match",
+          "group": "Group A",
+          "bracket_section": "upper",
+          "sources": {}
         },
         {
           "key": "s1170508",
@@ -22886,7 +23628,10 @@
           ],
           "stage": "Group stage",
           "round_number": 1,
-          "round_name": "Group stage, day 1"
+          "round_name": "Group B, opening match",
+          "group": "Group B",
+          "bracket_section": "upper",
+          "sources": {}
         },
         {
           "key": "s1170540",
@@ -22937,7 +23682,10 @@
           ],
           "stage": "Group stage",
           "round_number": 1,
-          "round_name": "Group stage, day 1"
+          "round_name": "Group B, opening match",
+          "group": "Group B",
+          "bracket_section": "upper",
+          "sources": {}
         },
         {
           "key": "s1170553",
@@ -22979,7 +23727,10 @@
           ],
           "stage": "Group stage",
           "round_number": 1,
-          "round_name": "Group stage, day 1"
+          "round_name": "Group A, opening match",
+          "group": "Group A",
+          "bracket_section": "upper",
+          "sources": {}
         },
         {
           "key": "s1170610",
@@ -23021,7 +23772,10 @@
           ],
           "stage": "Group stage",
           "round_number": 1,
-          "round_name": "Group stage, day 1"
+          "round_name": "Group C, opening match",
+          "group": "Group C",
+          "bracket_section": "upper",
+          "sources": {}
         },
         {
           "key": "s1170627",
@@ -23063,7 +23817,10 @@
           ],
           "stage": "Group stage",
           "round_number": 1,
-          "round_name": "Group stage, day 1"
+          "round_name": "Group C, opening match",
+          "group": "Group C",
+          "bracket_section": "upper",
+          "sources": {}
         },
         {
           "key": "s1170918",
@@ -23104,8 +23861,11 @@
             }
           ],
           "stage": "Group stage",
-          "round_number": 2,
-          "round_name": "Group stage, day 2"
+          "round_number": 1,
+          "round_name": "Group D, opening match",
+          "group": "Group D",
+          "bracket_section": "upper",
+          "sources": {}
         },
         {
           "key": "s1170919",
@@ -23155,8 +23915,11 @@
             }
           ],
           "stage": "Group stage",
-          "round_number": 2,
-          "round_name": "Group stage, day 2"
+          "round_number": 1,
+          "round_name": "Group D, opening match",
+          "group": "Group D",
+          "bracket_section": "upper",
+          "sources": {}
         },
         {
           "key": "s1171052",
@@ -23198,7 +23961,19 @@
           ],
           "stage": "Group stage",
           "round_number": 2,
-          "round_name": "Group stage, day 2"
+          "round_name": "Group A, winners' match",
+          "group": "Group A",
+          "bracket_section": "upper",
+          "sources": {
+            "9691969": {
+              "type": "winner",
+              "series": "s1170507"
+            },
+            "9964962": {
+              "type": "winner",
+              "series": "s1170553"
+            }
+          }
         },
         {
           "key": "s1171100",
@@ -23240,7 +24015,19 @@
           ],
           "stage": "Group stage",
           "round_number": 2,
-          "round_name": "Group stage, day 2"
+          "round_name": "Group B, winners' match",
+          "group": "Group B",
+          "bracket_section": "upper",
+          "sources": {
+            "36": {
+              "type": "winner",
+              "series": "s1170540"
+            },
+            "9823272": {
+              "type": "winner",
+              "series": "s1170508"
+            }
+          }
         },
         {
           "key": "s1171153",
@@ -23290,8 +24077,20 @@
             }
           ],
           "stage": "Group stage",
-          "round_number": 2,
-          "round_name": "Group stage, day 2"
+          "round_number": 1,
+          "round_name": "Group B, elimination match",
+          "group": "Group B",
+          "bracket_section": "lower",
+          "sources": {
+            "2586976": {
+              "type": "loser",
+              "series": "s1170540"
+            },
+            "10020555": {
+              "type": "loser",
+              "series": "s1170508"
+            }
+          }
         },
         {
           "key": "s1171212",
@@ -23332,8 +24131,20 @@
             }
           ],
           "stage": "Group stage",
-          "round_number": 2,
-          "round_name": "Group stage, day 2"
+          "round_number": 1,
+          "round_name": "Group A, elimination match",
+          "group": "Group A",
+          "bracket_section": "lower",
+          "sources": {
+            "7119388": {
+              "type": "loser",
+              "series": "s1170507"
+            },
+            "8261500": {
+              "type": "loser",
+              "series": "s1170553"
+            }
+          }
         },
         {
           "key": "s1171575",
@@ -23383,8 +24194,20 @@
             }
           ],
           "stage": "Group stage",
-          "round_number": 3,
-          "round_name": "Group stage, day 3"
+          "round_number": 2,
+          "round_name": "Group C, winners' match",
+          "group": "Group C",
+          "bracket_section": "upper",
+          "sources": {
+            "2163": {
+              "type": "winner",
+              "series": "s1170627"
+            },
+            "9824702": {
+              "type": "winner",
+              "series": "s1170610"
+            }
+          }
         },
         {
           "key": "s1171574",
@@ -23434,8 +24257,20 @@
             }
           ],
           "stage": "Group stage",
-          "round_number": 3,
-          "round_name": "Group stage, day 3"
+          "round_number": 1,
+          "round_name": "Group C, elimination match",
+          "group": "Group C",
+          "bracket_section": "lower",
+          "sources": {
+            "10291652": {
+              "type": "loser",
+              "series": "s1170610"
+            },
+            "10331139": {
+              "type": "loser",
+              "series": "s1170627"
+            }
+          }
         },
         {
           "key": "s1171683",
@@ -23485,8 +24320,20 @@
             }
           ],
           "stage": "Group stage",
-          "round_number": 3,
-          "round_name": "Group stage, day 3"
+          "round_number": 1,
+          "round_name": "Group D, elimination match",
+          "group": "Group D",
+          "bracket_section": "lower",
+          "sources": {
+            "15": {
+              "type": "loser",
+              "series": "s1170918"
+            },
+            "10292107": {
+              "type": "loser",
+              "series": "s1170919"
+            }
+          }
         },
         {
           "key": "s1171684",
@@ -23527,8 +24374,20 @@
             }
           ],
           "stage": "Group stage",
-          "round_number": 3,
-          "round_name": "Group stage, day 3"
+          "round_number": 2,
+          "round_name": "Group D, winners' match",
+          "group": "Group D",
+          "bracket_section": "upper",
+          "sources": {
+            "9467224": {
+              "type": "winner",
+              "series": "s1170919"
+            },
+            "10182357": {
+              "type": "winner",
+              "series": "s1170918"
+            }
+          }
         },
         {
           "key": "s1171939",
@@ -23569,8 +24428,20 @@
             }
           ],
           "stage": "Group stage",
-          "round_number": 4,
-          "round_name": "Group stage, day 4"
+          "round_number": 2,
+          "round_name": "Group A, decider match",
+          "group": "Group A",
+          "bracket_section": "lower",
+          "sources": {
+            "8261500": {
+              "type": "winner",
+              "series": "s1171212"
+            },
+            "9691969": {
+              "type": "loser",
+              "series": "s1171052"
+            }
+          }
         },
         {
           "key": "s1171941",
@@ -23611,8 +24482,20 @@
             }
           ],
           "stage": "Group stage",
-          "round_number": 4,
-          "round_name": "Group stage, day 4"
+          "round_number": 2,
+          "round_name": "Group B, decider match",
+          "group": "Group B",
+          "bracket_section": "lower",
+          "sources": {
+            "36": {
+              "type": "loser",
+              "series": "s1171100"
+            },
+            "2586976": {
+              "type": "winner",
+              "series": "s1171153"
+            }
+          }
         },
         {
           "key": "s1171982",
@@ -23653,8 +24536,20 @@
             }
           ],
           "stage": "Group stage",
-          "round_number": 4,
-          "round_name": "Group stage, day 4"
+          "round_number": 2,
+          "round_name": "Group C, decider match",
+          "group": "Group C",
+          "bracket_section": "lower",
+          "sources": {
+            "2163": {
+              "type": "loser",
+              "series": "s1171575"
+            },
+            "10331139": {
+              "type": "winner",
+              "series": "s1171574"
+            }
+          }
         },
         {
           "key": "s1171988",
@@ -23695,8 +24590,20 @@
             }
           ],
           "stage": "Group stage",
-          "round_number": 4,
-          "round_name": "Group stage, day 4"
+          "round_number": 2,
+          "round_name": "Group D, decider match",
+          "group": "Group D",
+          "bracket_section": "lower",
+          "sources": {
+            "15": {
+              "type": "winner",
+              "series": "s1171683"
+            },
+            "9467224": {
+              "type": "loser",
+              "series": "s1171684"
+            }
+          }
         },
         {
           "key": "s1172272",
@@ -23738,7 +24645,9 @@
           ],
           "stage": "Seeding and last chance",
           "round_number": 1,
-          "round_name": "Seeding and last chance, day 1"
+          "round_name": "Seeding match",
+          "bracket_section": null,
+          "sources": {}
         },
         {
           "key": "s1172273",
@@ -23789,7 +24698,9 @@
           ],
           "stage": "Seeding and last chance",
           "round_number": 1,
-          "round_name": "Seeding and last chance, day 1"
+          "round_name": "Seeding match",
+          "bracket_section": null,
+          "sources": {}
         },
         {
           "key": "s1172317",
@@ -23840,7 +24751,9 @@
           ],
           "stage": "Seeding and last chance",
           "round_number": 1,
-          "round_name": "Seeding and last chance, day 1"
+          "round_name": "Elimination match",
+          "bracket_section": null,
+          "sources": {}
         },
         {
           "key": "s1172336",
@@ -23891,7 +24804,9 @@
           ],
           "stage": "Seeding and last chance",
           "round_number": 1,
-          "round_name": "Seeding and last chance, day 1"
+          "round_name": "Elimination match",
+          "bracket_section": null,
+          "sources": {}
         },
         {
           "key": "s1172828",
@@ -25142,7 +26057,59 @@
           }
         ]
       },
-      "bracket_problems": []
+      "bracket_problems": [
+        "Group stage: Group A: series s1171212 has no winner; 8261500 plays on, so it advanced"
+      ],
+      "groups": [
+        {
+          "name": "Group A",
+          "stage": "Group stage",
+          "format": "gsl",
+          "sort_order": 1,
+          "team_ids": [
+            7119388,
+            8261500,
+            9691969,
+            9964962
+          ]
+        },
+        {
+          "name": "Group B",
+          "stage": "Group stage",
+          "format": "gsl",
+          "sort_order": 2,
+          "team_ids": [
+            36,
+            2586976,
+            9823272,
+            10020555
+          ]
+        },
+        {
+          "name": "Group C",
+          "stage": "Group stage",
+          "format": "gsl",
+          "sort_order": 3,
+          "team_ids": [
+            2163,
+            9824702,
+            10291652,
+            10331139
+          ]
+        },
+        {
+          "name": "Group D",
+          "stage": "Group stage",
+          "format": "gsl",
+          "sort_order": 4,
+          "team_ids": [
+            15,
+            9467224,
+            10182357,
+            10292107
+          ]
+        }
+      ]
     }
   ],
   "players": {

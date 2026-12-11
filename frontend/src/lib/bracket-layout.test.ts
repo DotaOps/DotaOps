@@ -34,6 +34,7 @@ function match(
     bestOf: 3,
     bracketPosition: null,
     bracketSection: section,
+    groupId: null,
     matchCode: id,
     matchId: id,
     roundName,
