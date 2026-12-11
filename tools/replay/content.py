@@ -101,8 +101,7 @@ SEASONS = {
             # insider-gaming.com/team-yandex-blast-slam-viii-victory/, blast.tv/dota/news/blast-slam-viii-malta
             "description": "BLAST Slam VIII ran from 29 September to 11 October 2026: an online stage, then the "
                            "playoffs at BLAST's studio in Malta, with the prize pool cut to US$750,000. Team Yandex "
-                           "beat Team Spirit 3–1 in the grand final for a second Slam title in a row. OpenDota has "
-                           "only one game of that final, so the bracket here shows it unfinished.",
+                           "beat Team Spirit 3–1 in the grand final for a second Slam title in a row.",
             "prize_pool": "US$750,000",
             "image_url": "https://insider-gaming.com/wp-content/uploads/2026/10/Yandex-BLAST-Slam.jpg",
             "winner": "Team Yandex",
