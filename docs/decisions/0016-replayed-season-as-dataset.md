@@ -28,8 +28,9 @@ splits by tournament or benchmarks between players.
 - Every replayed game exercises the production normalizer. A bug in it shows up in the validation.
 - A rebuild needs no calls to OpenDota, so it is repeatable.
 - The demo shows real team and player names from public tournaments.
-- Brackets are simplified: the real series are loaded as finished matches with their real stage names. Double
-  elimination and Swiss formats are not supported.
+- OpenDota has no brackets or groups. The replay derives each stage's format from the results and the season file:
+  double and single elimination brackets, round-robin, GSL and Swiss groups. Real group letters are not known, so
+  groups are lettered in the order they started unless the season file names them.
 - The small fictional demo seed still exists for local development. It is a different dataset.
 
 ## Evidence
