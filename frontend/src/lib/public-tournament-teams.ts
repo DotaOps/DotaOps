@@ -113,6 +113,22 @@ export function rosterRoleLabel(role: string | null) {
   return spaced ? spaced.charAt(0).toUpperCase() + spaced.slice(1) : null;
 }
 
+/** Letters and digits only, lower case: "OG", "og" and "O.G." compare equal. */
+function comparable(value: string) {
+  return value.toLocaleLowerCase("en").replace(/[^\p{L}\p{N}]+/gu, "");
+}
+
+/**
+ * The line under a team card's name: the tag when it says something the name does not (so no "OG / OG"), then the
+ * seed. `null` when there is nothing to add.
+ */
+export function teamCardSubtitle(team: Pick<PublicTournamentTeam, "name" | "seedNumber" | "tag">) {
+  const tag = team.tag && comparable(team.tag) !== comparable(team.name) ? team.tag : null;
+  const parts = [tag, team.seedNumber ? `Seed ${team.seedNumber}` : null].filter(Boolean);
+
+  return parts.length > 0 ? parts.join(" · ") : null;
+}
+
 /** The starters, then the rest; each list keeps the API's order (starters first, by role and name). */
 export function splitRoster(roster: readonly PublicRosterMember[]) {
   return {

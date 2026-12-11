@@ -5,6 +5,7 @@ import {
   mapPublicTournamentTeams,
   rosterRoleLabel,
   splitRoster,
+  teamCardSubtitle,
   teamSlugsById
 } from "./public-tournament-teams.ts";
 
@@ -83,4 +84,14 @@ describe("public tournament teams", () => {
     assert.deepEqual(starters.map((member) => member.name), ["A"]);
     assert.deepEqual(bench.map((member) => member.name), ["B"]);
   });
+
+  it("hides a team card's tag when it repeats the name", () => {
+    assert.equal(teamCardSubtitle({ name: "OG", seedNumber: null, tag: "OG" }), null);
+    assert.equal(teamCardSubtitle({ name: "LEGION", seedNumber: null, tag: "legion" }), null);
+    assert.equal(teamCardSubtitle({ name: "1win", seedNumber: 3, tag: "1WIN" }), "Seed 3");
+    assert.equal(teamCardSubtitle({ name: "O.G.", seedNumber: null, tag: "og" }), null);
+    assert.equal(teamCardSubtitle({ name: "Team Liquid", seedNumber: 1, tag: "TL" }), "TL · Seed 1");
+    assert.equal(teamCardSubtitle({ name: "Team Liquid", seedNumber: null, tag: null }), null);
+  });
+
 });
