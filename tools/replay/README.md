@@ -106,8 +106,22 @@ one more than the latest round either team played in that bracket. Each series g
 within its section ("Lower bracket quarterfinals"), and `sources`: per team, the series it came from as its `winner` or
 `loser`. The replay stores the section in `matches.bracket_section` (V54) and the sources as the locked slots'
 `source_type` and `source_match_id`, which the public bracket draws. A series without a decided winner (OpenDota missing
-a game) advances the team that plays on; the manifest lists such cases under `bracket_problems`. After changing the
-stages, derive the rounds again without calling OpenDota (this also joins split series, below):
+a game) advances the team that plays on; the manifest lists such cases under `bracket_problems`. A knockout stage of
+single series (TI's elimination round, a last-chance stage) is a `single_elimination` stage with one round: each series
+is a "Seeding match" when its loser plays in a later stage, else an "Elimination match".
+
+A group stage names its format instead: `"groups": "round_robin"`, `"gsl"` or `"swiss"`. `stages.py` splits the
+stage into groups, the teams that played each other. A stage with one group takes the stage's name, several groups
+are "Group A", "Group B" and so on in the order of their first series, and `group_names` in the season (group name to
+one of its teams) overrides the letters. A group whose teams all come from one larger earlier group is that group's
+tiebreaker ("Group B tiebreaker"). Round names follow the format: "Group A, day 2" in a round robin, the four GSL
+series ("Group A, opening match", "winners' match", "elimination match", "decider match") and Swiss rounds with the
+record both teams had ("Round 3 (1-1)"). The manifest lists each event's groups under `groups` (name, stage, format,
+order, teams) and each series' group under `group`. The replay stores them in `tournament_groups` (the stage and format
+in `settings`), `tournament_group_teams` and `matches.group_id`, so `v_group_standings` ranks them. A tiebreaker is
+not stored as a group, because a team belongs to one group per tournament; its series stay in the stage with their
+round names. After changing the stages, derive the rounds again without calling OpenDota (this also joins split
+series, below):
 
 ```powershell
 python -I tools/replay/manifest.py rounds --season 2026

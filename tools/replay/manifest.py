@@ -12,7 +12,8 @@ already derived for events it does not rebuild.
 
 Derived values, documented in the plan:
 - a series' stage comes from the season's stage dates; a stage with a ``bracket`` format gets its upper and lower
-  bracket, rounds and feeding series derived from the results (``bracket.py``), other stages number rounds by day;
+  bracket, rounds and feeding series derived from the results (``bracket.py``), a stage with a ``groups`` format
+  its groups and rounds (``stages.py``), other stages number rounds by day;
 - a series OpenDota split under two series ids (two undecided parts that together make one series) is joined back;
 - a series' games are ordered by start time; its format comes from OpenDota's series_type (0/1/2 = Bo1/Bo3/Bo5),
   or is inferred from the score when series_type is missing;
@@ -34,6 +35,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # python -I leaves the script folder off the path
 
 import bracket  # noqa: E402
+import stages  # noqa: E402
 from cache import RawCache  # noqa: E402
 from opendota import OpenDota, OpenDotaError  # noqa: E402
 
@@ -240,7 +242,7 @@ def build_event(api: OpenDota, event: dict) -> dict:
 
     series_list = merge_split_series(series_list, problems)
     series_list.sort(key=lambda s: (s["starts_at"], s["key"]))
-    bracket_problems = assign_rounds(series_list, event.get("stages", []))
+    bracket_problems, groups = assign_rounds(series_list, event.get("stages", []))
 
     starts = [m["start_time"] for m in matches]
     print(f"  {len(matches)} games, {len(series_list)} series, {len(teams)} teams, {len(problems)} problem(s)")
@@ -261,35 +263,49 @@ def build_event(api: OpenDota, event: dict) -> dict:
             if any(team_id in s["team_ids"] for s in series_list)
         ],
         "series": series_list,
+        "groups": groups,
         "problems": problems,
         "bracket_problems": bracket_problems,
     }
 
 
-def assign_rounds(series_list: list[dict], stages: list[dict]) -> list[str]:
+def assign_rounds(series_list: list[dict], event_stages: list[dict]) -> tuple[list[str], list[dict]]:
     """Sets each series' stage and round from the season's stage dates.
 
-    A stage with a ``bracket`` format gets its bracket derived from the results (``bracket.py``); any other stage
-    numbers its rounds by day ("Group stage, day 2"). Returns the problems the bracket derivation found.
+    A stage with a ``bracket`` format gets its bracket derived from the results (``bracket.py``), a stage with a
+    ``groups`` format its groups (``stages.py``); any other stage numbers its rounds by day ("Group stage, day 2").
+    Returns the problems the derivations found and the event's groups.
     """
     stage_days: dict[str, list[date]] = defaultdict(list)
     for series in series_list:
-        for key in ("bracket_section", "sources"):
+        for key in ("bracket_section", "sources", "group"):
             series.pop(key, None)
         day = date.fromisoformat(series["starts_at"][:10])
-        series["stage"] = stage_for(day, stages)
+        series["stage"] = stage_for(day, event_stages)
         stage_days[series["stage"]].append(day)
     for series in series_list:
         days = sorted(set(stage_days[series["stage"]]))
         series["round_number"] = days.index(date.fromisoformat(series["starts_at"][:10])) + 1
         series["round_name"] = f"{series['stage']}, day {series['round_number']}"
 
-    problems = []
-    for stage in stages:
+    problems: list[str] = []
+    groups: list[dict] = []
+    for position, stage in enumerate(event_stages):
+        if stage.get("bracket") and stage.get("groups"):
+            raise ValueError(f"stage {stage['name']!r} names both a bracket and a group format")
         if stage.get("bracket"):
             in_stage = [s for s in series_list if s["stage"] == stage["name"] and not s.get("draw")]
             problems += [f"{stage['name']}: {problem}" for problem in bracket.derive(in_stage, stage["bracket"])]
-    return problems
+            later_stages = {later["name"] for later in event_stages[position + 1:]}
+            later_teams = {team for s in series_list if s["stage"] in later_stages for team in s["team_ids"]}
+            bracket.name_single_round(in_stage, lambda team, teams=later_teams: team in teams)
+        elif stage.get("groups"):
+            in_stage = sorted((s for s in series_list if s["stage"] == stage["name"]),
+                              key=lambda s: (s["starts_at"], s["key"]))
+            stage_groups, found = stages.derive(in_stage, stage, groups, first_sort_order=len(groups) + 1)
+            groups += stage_groups
+            problems += [f"{stage['name']}: {problem}" for problem in found]
+    return problems, groups
 
 
 def command_build(args) -> int:
@@ -330,10 +346,11 @@ def command_rounds(args) -> int:
     season = load_json(HERE / "seasons" / f"{args.season}.json")
     manifest_path = HERE / "manifests" / f"{args.season}.json"
     manifest = load_json(manifest_path)
-    stages = {event["league_id"]: event.get("stages", []) for event in season["events"]}
+    season_stages = {event["league_id"]: event.get("stages", []) for event in season["events"]}
     for event in manifest["events"]:
         event["series"] = merge_split_series(event["series"], event.setdefault("problems", []))
-        event["bracket_problems"] = assign_rounds(event["series"], stages.get(event["league_id"], []))
+        event_stages = season_stages.get(event["league_id"], [])
+        event["bracket_problems"], event["groups"] = assign_rounds(event["series"], event_stages)
         print(f"{event['name']}: {len(event['bracket_problems'])} bracket problem(s)")
         for problem in event["bracket_problems"]:
             print(f"  {problem}")

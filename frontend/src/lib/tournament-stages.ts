@@ -1,0 +1,229 @@
+import type { BracketMatch } from "./tournament-bracket-data";
+import type { GroupFormat, PublicTournamentGroup } from "./tournament-group-data";
+
+/**
+ * A tournament's stages as its page shows them: each stage in the order it was played, drawn the way it was played.
+ * A stage whose matches belong to groups is a group stage (round robin, GSL or Swiss, from its groups' format); any
+ * other stage is a bracket (single or double elimination, or separate knockout matches).
+ */
+
+export type StageKind = "bracket" | "groups";
+
+export interface TournamentStage {
+  /** The stage's groups in display order; empty for a bracket stage. */
+  groups: PublicTournamentGroup[];
+  kind: StageKind;
+  /** The stage name as the API stores it, used to load the stage's bracket. */
+  name: string;
+}
+
+export interface StageMatch {
+  groupId: string | null;
+  scheduledAt: string | null;
+  stageName: string | null;
+}
+
+/** The stage the bracket tab opened on before stages had their own views. */
+export const DEFAULT_STAGE_NAME = "Playoffs";
+
+/** Matches without a stage are in the database's default stage. */
+const UNNAMED_STAGE = "main";
+
+function stageNameOf(match: StageMatch) {
+  return match.stageName?.trim() || UNNAMED_STAGE;
+}
+
+/** A stage name for people: the database's default stage reads "Main stage". */
+export function stageLabel(name: string) {
+  return name === UNNAMED_STAGE ? "Main stage" : name;
+}
+
+/** The tournament's stages, by their first match (stages without a date go last, by name). */
+export function tournamentStages(
+  matches: readonly StageMatch[],
+  groups: readonly PublicTournamentGroup[]
+): TournamentStage[] {
+  const byStage = new Map<string, { first: string | null; groupIds: Set<string> }>();
+  for (const match of matches) {
+    const name = stageNameOf(match);
+    const stage = byStage.get(name) ?? { first: null, groupIds: new Set<string>() };
+    if (match.scheduledAt && (!stage.first || match.scheduledAt < stage.first)) {
+      stage.first = match.scheduledAt;
+    }
+    if (match.groupId) {
+      stage.groupIds.add(match.groupId.toLowerCase());
+    }
+    byStage.set(name, stage);
+  }
+
+  return [...byStage.entries()]
+    .sort(([leftName, left], [rightName, right]) => {
+      if (left.first && right.first && left.first !== right.first) {
+        return left.first < right.first ? -1 : 1;
+      }
+      if (Boolean(left.first) !== Boolean(right.first)) {
+        return left.first ? -1 : 1;
+      }
+      return leftName.localeCompare(rightName);
+    })
+    .map(([name, stage]) => {
+      const stageGroups = groups
+        .filter((group) => stage.groupIds.has(group.groupId.toLowerCase()) || (stage.groupIds.size > 0 && group.stageName === name))
+        .sort((left, right) => left.displayOrder - right.displayOrder);
+
+      return { groups: stageGroups, kind: stage.groupIds.size > 0 ? "groups" : "bracket", name } satisfies TournamentStage;
+    });
+}
+
+/**
+ * The stages the bracket tab shows: none when no stage is a bracket, GSL or Swiss stage (round-robin groups alone have
+ * the standings tab), and never the unnamed default stage of matches entered by hand, which is a schedule, not a
+ * bracket.
+ */
+export function bracketTabStages(stages: readonly TournamentStage[]) {
+  const shown = stages.filter((stage) => stage.kind === "groups" || stage.name !== UNNAMED_STAGE);
+  const drawn = shown.some((stage) => stage.kind === "bracket" || stage.groups.some((group) => group.format !== "round_robin"));
+  return drawn ? shown : [];
+}
+
+/** The stage the bracket tab opens on: the playoffs when there are any, otherwise the last stage. */
+export function defaultStage(stages: readonly TournamentStage[]) {
+  return stages.find((stage) => stage.name === DEFAULT_STAGE_NAME) ?? stages.at(-1) ?? null;
+}
+
+/** The groups of a stage played in one format. */
+export function groupsInFormat(stage: TournamentStage, format: GroupFormat) {
+  return stage.groups.filter((group) => group.format === format);
+}
+
+/**
+ * A match's round as the matches list shows it: the round name when it already names the group ("Group A, decider
+ * match"), otherwise the group and the round.
+ */
+export function matchRoundLabel(match: { groupName: string | null; roundName: string | null; roundNumber: number }) {
+  const round = match.roundName ?? `Round ${match.roundNumber || 1}`;
+  if (!match.groupName || round.includes(match.groupName)) {
+    return round;
+  }
+
+  return `${match.groupName} · ${round}`;
+}
+
+/** A round name inside its group's own box: "Group A, decider match" becomes "Decider match". */
+export function roundNameInGroup(roundName: string | null, groupName: string) {
+  if (!roundName) {
+    return roundName;
+  }
+
+  for (const separator of [", ", " · "]) {
+    if (roundName.startsWith(groupName + separator)) {
+      const rest = roundName.slice(groupName.length + separator.length);
+      return rest.charAt(0).toUpperCase() + rest.slice(1);
+    }
+  }
+
+  return roundName;
+}
+
+/** The team that won a finished match: its winner, or for a match stored without one, the team with more games. */
+function winnerOf(match: BracketMatch) {
+  if (match.status !== "finished") {
+    return null;
+  }
+
+  if (match.winnerTeamId) {
+    return match.winnerTeamId;
+  }
+
+  if (match.scoreA === match.scoreB) {
+    return null;
+  }
+
+  return (match.scoreA > match.scoreB ? match.slots[0]?.teamId : match.slots[1]?.teamId) ?? null;
+}
+
+export interface SwissPool {
+  /** The record both teams had before the round, or `null` when they differ (a series missing from the data). */
+  record: { losses: number; wins: number } | null;
+  matches: BracketMatch[];
+}
+
+export interface SwissRound {
+  pools: SwissPool[];
+  roundNumber: number;
+}
+
+/**
+ * A Swiss stage by round, each round split into pools of teams with the same record before it (best record first),
+ * the way Swiss pages draw it. Records come from the stage's own results.
+ */
+export function swissRounds(matches: readonly BracketMatch[]): SwissRound[] {
+  const records = new Map<string, { losses: number; wins: number }>();
+  const recordOf = (teamId: string | null) => (teamId ? records.get(teamId) ?? { losses: 0, wins: 0 } : null);
+  const roundNumbers = [...new Set(matches.map((match) => match.roundNumber))].sort((left, right) => left - right);
+
+  return roundNumbers.map((roundNumber) => {
+    const inRound = matches
+      .filter((match) => match.roundNumber === roundNumber)
+      .sort((left, right) => (left.scheduledAt ?? "").localeCompare(right.scheduledAt ?? "") || left.matchId.localeCompare(right.matchId));
+    const pools = new Map<string, SwissPool>();
+    for (const match of inRound) {
+      const [teamA, teamB] = [recordOf(match.slots[0]?.teamId ?? null), recordOf(match.slots[1]?.teamId ?? null)];
+      const same = teamA && teamB && teamA.wins === teamB.wins && teamA.losses === teamB.losses;
+      const key = same ? `${teamA.wins}-${teamA.losses}` : "other";
+      const pool = pools.get(key) ?? { matches: [], record: same ? { ...teamA } : null };
+      pool.matches.push(match);
+      pools.set(key, pool);
+    }
+
+    for (const match of inRound) {
+      const winner = winnerOf(match);
+      if (!winner) {
+        continue;
+      }
+      for (const slot of match.slots.slice(0, 2)) {
+        if (slot.teamId) {
+          const record = recordOf(slot.teamId) ?? { losses: 0, wins: 0 };
+          records.set(slot.teamId, slot.teamId === winner ? { ...record, wins: record.wins + 1 } : { ...record, losses: record.losses + 1 });
+        }
+      }
+    }
+
+    return {
+      pools: [...pools.values()].sort((left, right) => {
+        if (!left.record || !right.record) {
+          return left.record ? -1 : right.record ? 1 : 0;
+        }
+        return right.record.wins - left.record.wins || left.record.losses - right.record.losses;
+      }),
+      roundNumber
+    };
+  });
+}
+
+/**
+ * A Swiss group's table ranks by record, the way the stage is decided: series won, then fewest series lost. The points
+ * table's order (game difference, then game wins) breaks ties, and the ranks are counted again.
+ */
+export function swissStandings<T extends { matchLosses: number; matchWins: number; rank: number }>(rows: readonly T[]): T[] {
+  return [...rows]
+    .sort((left, right) => right.matchWins - left.matchWins || left.matchLosses - right.matchLosses || left.rank - right.rank)
+    .map((row, index) => ({ ...row, rank: index + 1 }));
+}
+
+/**
+ * A stage of single series of different kinds played side by side (BLAST's seeding and elimination matches) is one
+ * bracket round with several names. It is drawn as one column per name, in the order the kinds started; any other
+ * stage comes back as one part.
+ */
+export function bracketParts(matches: readonly BracketMatch[]): { matches: BracketMatch[]; roundName: string | null }[] {
+  const ordered = [...matches].sort(
+    (left, right) => (left.scheduledAt ?? "").localeCompare(right.scheduledAt ?? "") || left.matchId.localeCompare(right.matchId)
+  );
+  const names = [...new Set(ordered.map((match) => match.roundName))];
+  if (new Set(ordered.map((match) => match.roundNumber)).size !== 1 || names.length < 2) {
+    return [{ matches: [...matches], roundName: null }];
+  }
+
+  return names.map((roundName) => ({ matches: ordered.filter((match) => match.roundName === roundName), roundName }));
+}

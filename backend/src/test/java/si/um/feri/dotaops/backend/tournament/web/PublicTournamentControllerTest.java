@@ -111,6 +111,8 @@ class PublicTournamentControllerTest {
                 .andExpect(jsonPath("$.data.id").value(TOURNAMENT_ID.toString()))
                 .andExpect(jsonPath("$.data.teams[0].id").value(TEAM_ID.toString()))
                 .andExpect(jsonPath("$.data.groups[0].groupName").value("Group A"))
+                .andExpect(jsonPath("$.data.groups[0].stageName").value("Group stage"))
+                .andExpect(jsonPath("$.data.groups[0].format").value("gsl"))
                 .andExpect(jsonPath("$.data.matches[0].winnerTeamId").value(TEAM_ID.toString()))
                 .andExpect(jsonPath("$.data.metrics.totalGamesPlayed").value(1))
                 .andExpect(jsonPath("$.data.links.bracket").value("/api/public/tournaments/" + TOURNAMENT_ID + "/bracket"));
@@ -247,6 +249,8 @@ class PublicTournamentControllerTest {
                 TOURNAMENT_ID,
                 "Group A",
                 1,
+                "Group stage",
+                "gsl",
                 List.of(team()));
     }
 

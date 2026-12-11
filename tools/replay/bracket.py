@@ -29,15 +29,19 @@ THIRD_PLACE = "third_place"
 FORMATS = ("double_elimination", "single_elimination")
 
 
-def round_names(section: str, rounds: int) -> dict[int, str]:
-    """Names a bracket's rounds the way tournament pages do: the last three by their place, earlier ones by number."""
+def round_names(section: str, rounds: int, one_final: bool = True) -> dict[int, str]:
+    """Names a bracket's rounds the way tournament pages do: the last three by their place, earlier ones by number.
+
+    A section that ends in more than one series (a stage of separate small brackets, such as last-chance matches) has
+    no final, so all of its rounds are named by number.
+    """
     if section == GRAND_FINAL:
         return dict.fromkeys(range(1, rounds + 1), "Grand final")
     if section == THIRD_PLACE:
         return dict.fromkeys(range(1, rounds + 1), "Third-place match")
 
     prefix = {UPPER: "Upper bracket ", LOWER: "Lower bracket ", None: ""}[section]
-    last = ["final", "semifinals", "quarterfinals"]
+    last = ["final", "semifinals", "quarterfinals"] if one_final else []
     names = {}
     for number in range(1, rounds + 1):
         from_end = rounds - number
@@ -155,9 +159,27 @@ def name_rounds(ordered: list[dict]) -> None:
     for series in placed:
         section = series["bracket_section"]
         rounds[section] = max(rounds.get(section, 0), series["round_number"])
-    names = {section: round_names(section, count) for section, count in rounds.items()}
+    finals = {section: sum(1 for series in placed
+                           if series["bracket_section"] == section and series["round_number"] == count)
+              for section, count in rounds.items()}
+    names = {section: round_names(section, count, finals[section] == 1) for section, count in rounds.items()}
     for series in placed:
         series["round_name"] = names[series["bracket_section"]][series["round_number"]]
+
+
+def name_single_round(series_list: list[dict], plays_later) -> None:
+    """Names the series of a stage that is one round of separate series (such as seeding and last-chance matches):
+    a series whose loser plays on in a later stage is a seeding match, one whose loser is out an elimination match.
+    ``plays_later(team)`` says whether a team plays in a later stage of the event. Other stages are left alone."""
+    placed = [series for series in series_list if "bracket_section" in series]
+    if len(placed) < 2 or any(series["round_number"] != 1 or series.get("sources") for series in placed):
+        return
+    for series in placed:
+        winner = series.get("winner_team_id")
+        if winner is None:
+            continue
+        loser = other_team(series["team_ids"], winner)
+        series["round_name"] = "Seeding match" if plays_later(loser) else "Elimination match"
 
 
 def advancing_team(series: dict, index: int, plays_after, problems: list[str]) -> int | None:
