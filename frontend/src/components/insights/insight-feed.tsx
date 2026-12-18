@@ -5,6 +5,7 @@ import Link from "next/link";
 import { PanelError, PanelLoading } from "@/components/analytics/personal/personal-panel-states";
 import { HeroComparisons, PersonalEvidenceLink, PersonalHighlights } from "@/components/insights/personal-highlights";
 import { PlayerProgress } from "@/components/insights/player-progress";
+import { TournamentResults } from "@/components/insights/tournament-highlights";
 import { EmptyState, Section } from "@/components/ui/ui";
 import { useAnalyticsResource, type AnalyticsResource } from "@/hooks/use-analytics-resource";
 import { ApiRequestError } from "@/lib/api";
@@ -34,8 +35,10 @@ import {
   withheldText,
   type PersonalInsightFilters
 } from "@/lib/insight-model";
+import type { TournamentAnalytics } from "@/lib/public-tournament-analytics-data";
 import type { TournamentAnalyticsFilters } from "@/lib/public-tournament-analytics-model";
 import type { TeamAnalyticsFilters } from "@/lib/team-analytics-data";
+import { tournamentHighlights } from "@/lib/tournament-insights";
 
 import "./insights.css";
 
@@ -285,16 +288,39 @@ export function TeamInsightsPanel({
 
 /** A public tournament's feed under the Analytics tab's filters. */
 export function TournamentInsightsPanel({
+  data,
   filters,
   tournamentId
-}: Readonly<{ filters: TournamentAnalyticsFilters; tournamentId: string }>) {
+}: Readonly<{ data: TournamentAnalytics; filters: TournamentAnalyticsFilters; tournamentId: string }>) {
   const resource = useAnalyticsResource({
-    enabled: true,
+    enabled: data.coverage.gamesImported > 0,
     errorMessage: publicMessages,
     key: tournamentInsightsPath(tournamentId, filters),
     load: (signal) => getTournamentInsights(tournamentId, filters, signal)
   });
-  return <InsightFeedSection resource={resource} />;
+  const results = tournamentHighlights(data);
+  const feed = resource.data;
+  const confirmed = feed && feed.insights.length > 0;
+  if (!results && !confirmed) {
+    return null;
+  }
+  const { gamesImported, gamesWithDraft } = data.coverage;
+  const description = gamesImported
+    ? `${gamesImported} imported ${gamesImported === 1 ? "game" : "games"} · ${gamesWithDraft} recorded ${gamesWithDraft === 1 ? "draft" : "drafts"}`
+    : "Based on recorded game results.";
+  return (
+    <div data-testid="insight-feed">
+      <Section className="ins-section" title="Insights" description={description}>
+        {results ? <TournamentResults results={results} /> : null}
+        {confirmed ? (
+          <>
+            <h3 className="ui-label">Confirmed comparisons</h3>
+            <Trends feed={feed} />
+          </>
+        ) : null}
+      </Section>
+    </div>
+  );
 }
 
 /** A public series' feed. */

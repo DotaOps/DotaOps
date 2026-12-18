@@ -134,6 +134,42 @@ describe("tournament analytics tab (guest)", () => {
     });
   });
 
+  it("shows filtered tournament results without confidence placeholders and hides an empty panel", () => {
+    pickTournament().then((pick) => {
+      const base = `**/public/tournaments/${pick.tournamentId}`;
+      const data = {
+        series: { total: 4 },
+        coverage: { gamesPlayed: 12, gamesImported: 12, gamesWithDraft: 10 },
+        sides: { games: 12, radiantWins: 7, direWins: 5 },
+        heroes: [
+          { hero: { name: "Razor" }, picks: 8, wins: 3, losses: 5 },
+          { hero: { name: "Chen" }, picks: 1, wins: 1, losses: 0, bans: 8 }
+        ]
+      };
+      cy.intercept("GET", `${base}/analytics*`, (req) => {
+        const empty = { series: { total: 2, scheduled: 2 }, coverage: {} };
+        req.reply({ data: req.query.from ? empty : data });
+      }).as("scope");
+      cy.intercept("GET", `${base}/insights*`, {
+        body: { data: {
+          scope: { type: "TOURNAMENT" }, population: { games: 12 }, insights: [],
+          withheld: [{ id: "side", rule: { id: "tournament.side-balance" }, metric: { key: "winRate" }, reason: "DIFFERENCE_NOT_STABLE" }]
+        } }
+      }).as("insights");
+      openAnalyticsTab(pick);
+      cy.wait("@insights");
+      cy.get('[data-testid="tournament-sides"]').should("contain", "Radiant led by 2 games");
+      cy.get('[data-testid="tournament-draft"]').should("contain", "Razor").and("contain", "37.5%");
+      cy.contains('[data-testid="tournament-draft"] button', "Bans").click();
+      cy.get('[data-testid="tournament-draft"]').should("contain", "Chen").and("contain", "80%");
+      cy.get('[data-testid="insight-empty"], [data-testid="insight-withheld"]').should("not.exist");
+      cy.contains(".ui-field", "From").find("input").type("2026-12-31");
+      cy.get(".td-an[aria-busy='false']").should("exist");
+      cy.get(".td-an-coverage").should("contain", "No games played");
+      cy.get('[data-testid="insight-feed"]').should("not.exist");
+    });
+  });
+
   it("says so when the date range is backwards", () => {
     pickTournament().then((pick) => {
       openAnalyticsTab(pick);

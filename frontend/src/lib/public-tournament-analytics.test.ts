@@ -17,6 +17,7 @@ import {
   withScopeValue
 } from "./public-tournament-analytics-model.ts";
 import { mapTournamentAnalytics } from "./public-tournament-analytics-parse.ts";
+import { tournamentHighlights } from "./tournament-insights.ts";
 
 const TOURNAMENT = "4f9e1a41-ff21-4f10-9a78-4de7f7022f99";
 const GROUP = "11111111-0000-4000-8000-000000000001";
@@ -65,6 +66,77 @@ function analyticsJson(): Record<string, unknown> {
     tournament: { id: TOURNAMENT }
   };
 }
+
+describe("tournament insights", () => {
+  function highlights(values: Record<string, unknown>) {
+    return tournamentHighlights(mapTournamentAnalytics({ series: {}, coverage: {}, ...values }));
+  }
+
+  it("hides the panel for schedules, unknown teams and matches without counted stats", () => {
+    assert.equal(highlights({ series: { scheduled: 10, total: 10 } }), null);
+    assert.equal(highlights({ coverage: { gamesPlayed: 4 }, teams: [{ wins: 3 }], heroes: [{}] }), null);
+    assert.equal(highlights({ coverage: { gamesImported: 1 }, stages: [{}], teams: [{}] }), null);
+  });
+
+  it("keeps all tied game leaders without relying on imports or unfiltered series scores", () => {
+    const data = highlights({ coverage: { gamesPlayed: 8 }, teams: [
+      { team: { name: "One" }, wins: 3, losses: 1, seriesWins: 0 },
+      { team: { name: "Two" }, wins: 2, losses: 0 },
+      { team: { name: "Three" }, wins: 1, losses: 5, seriesWins: 5 }
+    ] });
+    assert.deepEqual(data?.leaders.map((team) => team.name), ["One", "Two"]);
+    assert.equal(data?.leaders[0].margin, 2);
+    assert.equal(data?.sides, null);
+    assert.equal(data?.pace, null);
+  });
+
+  it("uses the draft count for bans, omits unknown outcomes and preserves the hero table order", () => {
+    const data = mapTournamentAnalytics({
+      series: {}, coverage: { gamesImported: 20, gamesWithDraft: 12 },
+      heroes: [
+        { hero: { name: "Axe" }, picks: 1, wins: 1, losses: 0, bans: 8 },
+        { hero: { name: "Chen" }, picks: 12, wins: 0, losses: 0, bans: 4 },
+        { hero: { name: "Razor" }, picks: 10, wins: 6, losses: 2, bans: 2 },
+        { hero: { name: "Tiny" }, picks: 0, bans: 11 },
+        { hero: null, picks: 20, wins: 13, losses: 7 }
+      ]
+    });
+    const draft = tournamentHighlights(data)?.draft;
+    assert.equal(draft?.drafts, 12);
+    assert.equal(draft?.pool, 3);
+    assert.equal(draft?.singlePicks, 1);
+    assert.deepEqual(draft?.picks.map((entry) => entry.hero?.name), ["Razor", "Axe"]);
+    assert.equal(draft?.bans[0].hero?.name, "Tiny");
+    assert.equal(data.heroes[0].hero?.name, "Axe");
+    assert.deepEqual(tournamentHighlights(mapTournamentAnalytics(analyticsJson()))?.draft.bans, []);
+  });
+
+  it("distinguishes groups in the same stage, excludes undecided games and handles even splits", () => {
+    const stage = { stage: "Groups", gamesImported: 6 };
+    const data = highlights({
+      coverage: { gamesImported: 12 }, sides: { radiantWins: 5, direWins: 5 },
+      stages: [
+        { ...stage, groupId: "a", groupName: "A", radiantWins: 3, direWins: 2 },
+        { ...stage, groupId: "b", groupName: "B", radiantWins: 2, direWins: 3 },
+        { stage: "Playoffs", gamesImported: 0 }
+      ]
+    });
+    assert.equal(data?.sides?.margin, 0);
+    assert.deepEqual(data?.sides?.stages.map((row) => row.label), ["Groups · A", "Groups · B"]);
+    assert.equal(data?.sides?.stages[0].direWins, 2);
+  });
+
+  it("compares team averages only with at least five imports each and a positive duration", () => {
+    const team = (name: string, importedGames: number, avgDurationSeconds: number | null) =>
+      ({ team: { name }, importedGames, avgDurationSeconds });
+    const teams = [team("A", 6, 2268), team("B", 5, 3035), team("C", 4, 1200), team("D", 10, null)];
+    const pace = highlights({ teams, coverage: { gamesImported: 20 } })?.pace;
+    assert.equal(pace?.first.name, "A");
+    assert.equal(pace?.last.name, "B");
+    assert.equal(pace?.gap, 767);
+    assert.equal(highlights({ teams: [teams[1], teams[2]] }), null);
+  });
+});
 
 describe("tournament analytics filters", () => {
   it("builds the query with days in UTC and leaves out empty values", () => {

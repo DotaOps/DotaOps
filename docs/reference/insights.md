@@ -189,11 +189,28 @@ Each card shows the rule, the confidence level, the statement, the value against
 sample and the period, and opens "How sure is this?" with a plain-language note on the stability check, the coverage
 and the games needed. The personal tab shows measured results for recent form, games by duration and
 eligible heroes alongside the progress chart. Only confirmed comparisons receive confidence labels.
-The overview summary stays on Me. The personal tab omits rule diagnostics, while team and public
-feeds keep the rules not checked yet and a closed "Unconfirmed comparisons" list. All feeds keep
+The overview summary stays on Me. The personal and tournament tabs omit rule diagnostics. Team and
+series panels keep the rules not checked yet and a closed "Unconfirmed comparisons" list. All feeds keep
 the rule set, confidence method and diagnostics in their API responses. The paths,
 texts and parsing are in `lib/insight-model.ts`, `lib/insight-parse.ts` and `lib/insight-data.ts`, tested in
 `lib/insights.test.ts`.
+
+### Tournament results
+
+The public tournament panel combines the filtered analytics response with any confirmed comparisons
+from the tournament insights endpoint. The observations below carry no confidence label. The panel
+disappears if neither source has a result, and while the selected filters are changing. A failed
+confidence request leaves the measured results available.
+
+- The hero pool counts named heroes picked at least once. The draft chart ranks up to five heroes
+  by picks with known results or by bans, with alphabetical ties. The win rate uses wins and losses
+  only. The ban share uses games with a recorded draft. Each view needs at least two games in its
+  respective sample.
+- Side balance uses games with a known winning side and shows separate stages or groups when more
+  than one has results. The percentages are Radiant wins divided by decided games in the row.
+- The game differential is wins minus losses on recorded games, including games awaiting import.
+  All teams tied for the largest positive difference appear. The duration gap compares the shortest
+  and longest team averages among teams with five or more imported games and a known average.
 
 ## 7. What the 2026 replay shows
 

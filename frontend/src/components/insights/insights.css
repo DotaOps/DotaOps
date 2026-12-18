@@ -2,6 +2,55 @@
 
 .ins-population { margin: 0 0 12px; }
 
+/* Tournament observations come from the already filtered Analytics tab. */
+.ti-results, .ti-stats, .ti-charts {
+  display: grid;
+  min-width: 0;
+  gap: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.ti-stats { grid-template-columns: repeat(auto-fit, minmax(min(100%, 245px), 1fr)); }
+.ti-charts { grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); }
+.ti-results > :empty { display: none; }
+.ti-results :is(.ti-chart, .ti-stat) { min-width: 0; gap: 10px; padding: clamp(14px, 2vw, 22px); }
+.ti-results :is(h3, p, ul, ol, fieldset) { margin: 0; min-width: 0; }
+.ti-results p { color: var(--ops-muted); font-size: .84rem; line-height: 1.5; overflow-wrap: anywhere; }
+.ti-stat > strong { color: var(--ops-secondary); font-size: 1.55rem; line-height: 1.15; }
+.ti-head, .ti-row { display: flex; align-items: center; gap: 8px; }
+.ti-head { flex-wrap: wrap; justify-content: space-between; min-height: 40px; }
+.ti-chart :is(ul, ol) { display: grid; padding: 0; list-style: none; gap: 14px; margin-top: 6px; }
+.ti-chart li { display: grid; gap: 7px; min-width: 0; }
+.ti-row { font-size: .875rem; overflow-wrap: anywhere; }
+.ti-sample, .ti-key { margin-left: auto; font-size: .8rem; white-space: nowrap; }
+.ti-row strong { text-align: right; min-width: 4.5em; }
+.ti-bar {
+  position: relative;
+  background: var(--ops-line-soft);
+  overflow: hidden;
+  height: 6px;
+  border-radius: 2px;
+}
+.ti-bar span { display: block; height: 100%; background: var(--ops-secondary); }
+.ti-picks .ti-bar::after, .ti-sides .ti-bar::after {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 50%;
+  width: 2px;
+  background: var(--ops-surface);
+}
+.ti-bans .ti-bar span { background: var(--ops-cyan); }
+.ti-sides .ti-bar { background: var(--ops-danger); }
+.ti-sides .ti-bar span { background: var(--ops-green); }
+.ti-sides b:first-child { color: var(--ops-green); }
+.ti-sides b:last-child { color: var(--ops-danger); }
+.ti-sides li:first-child .ti-bar { height: 10px; }
+.ti-sides li:first-child { font-weight: 650; }
+@media (max-width: 480px) {
+  .ti-row { gap: 5px; font-size: .81rem; }
+  .ti-row strong { min-width: 3.8em; }
+  .ti-chart .ui-segment { padding-inline: 9px; }
+}
+
 /* Personal progress. The small charts and the main chart share the same scale function. */
 .ip-progress {
   --ip-gold: var(--ops-secondary);
