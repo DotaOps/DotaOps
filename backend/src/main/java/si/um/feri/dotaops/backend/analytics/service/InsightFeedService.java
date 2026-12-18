@@ -116,7 +116,7 @@ public class InsightFeedService {
                 personalRepository.findHeroGameFacts(actor.profileId(), filters), filters);
         List<HeroGameFact> games = population.games();
 
-        return InsightEngine.feed(
+        return PersonalInsightRules.feed(
                 OffsetDateTime.now(clock),
                 new InsightFeed.Scope(InsightFeed.ScopeType.PERSONAL, actor.profileId(), null, null, ACCESS_SELF,
                         PROFILE_LINKED, new InsightFeed.Filters(filters.teamId(), filters.tournamentId(), null, null,
@@ -127,7 +127,7 @@ public class InsightFeedService {
                         population.excluded(),
                         first(games, HeroGameFact::playedAt),
                         last(games, HeroGameFact::playedAt)),
-                PersonalInsightRules.evaluate(games));
+                games);
     }
 
     /** A team's games behind the Team Analytics check: a member, or an organizer inside one tournament. */

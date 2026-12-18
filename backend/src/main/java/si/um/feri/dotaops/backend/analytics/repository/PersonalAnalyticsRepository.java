@@ -75,6 +75,31 @@ public class PersonalAnalyticsRepository {
 
     private <T> List<T> findGames(UUID profileId, AnalyticsFilters filters, boolean withHero, RowMapper<T> mapper) {
         List<Object> parameters = new ArrayList<>();
+        String sql = gamesQuery(profileId, filters, withHero, parameters);
+        return jdbcTemplate.query(sql, mapper, parameters.toArray());
+    }
+
+    public record HistoryRow(PersonalGameFact game, int total, int withDetails) {
+    }
+
+    /** Page after merging the two sources. Totals and rows come from the same database snapshot. */
+    public List<HistoryRow> history(UUID profileId, int page, int size) {
+        List<Object> parameters = new ArrayList<>();
+        String games = gamesQuery(profileId, new AnalyticsFilters(null, null, profileId, null, size), true, parameters);
+        String sql = """
+                select g.*, count(*) over () as total, count(match_game_id) over () as with_details
+                from (%s) g
+                where won is not null and dota_match_id is not null
+                order by played_at desc nulls last, game_key desc
+                limit ? offset ?
+                """.formatted(games);
+        parameters.add(size);
+        parameters.add((long) page * size);
+        return jdbcTemplate.query(sql, (rs, i) -> new HistoryRow(mapFact(rs, i),
+                rs.getInt("total"), rs.getInt("with_details")), parameters.toArray());
+    }
+
+    private static String gamesQuery(UUID profileId, AnalyticsFilters filters, boolean withHero, List<Object> parameters) {
         parameters.add(profileId);
         String scope = scopeClauses(filters, withHero, parameters);
         String detailed = """
@@ -102,7 +127,7 @@ public class PersonalAnalyticsRepository {
                   mg.opendota_parse_version is not null as parsed
                 """ + OWN_GAMES_FROM + scope + ONE_ROW_PER_GAME;
         if (filters.teamId() != null || filters.tournamentId() != null) {
-            return jdbcTemplate.query(detailed, mapper, parameters.toArray());
+            return detailed;
         }
 
         parameters.add(profileId);
@@ -111,7 +136,7 @@ public class PersonalAnalyticsRepository {
             heroClause = " and h.id = ?";
             parameters.add(filters.heroId());
         }
-        return jdbcTemplate.query("(" + detailed + ") union all " + HISTORY + heroClause, mapper, parameters.toArray());
+        return "(" + detailed + ") union all " + HISTORY + heroClause;
     }
 
     // Only the currently linked account. A complete player row takes precedence, including when a

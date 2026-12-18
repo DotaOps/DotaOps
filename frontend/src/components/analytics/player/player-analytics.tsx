@@ -8,6 +8,7 @@ import { analyticsErrorMessage } from "@/components/analytics/analytics-errors";
 import { AnalyticsFilterBar, AnalyticsTabs, type AnalyticsTabItem, type FilterOption } from "@/components/analytics/analytics-shell";
 import { PlayerComparisonPanel } from "@/components/analytics/comparison/player-comparison-panel";
 import { OwnImportButtons, OwnImportNotices, OwnImportsSection } from "@/components/analytics/personal/own-match-imports-panel";
+import { PersonalHistoryPanel } from "@/components/analytics/personal/personal-history-panel";
 import { formatPlayedAt, personalAnalyticsErrorMessage } from "@/components/analytics/personal/personal-analytics-format";
 import { PersonalBenchmarksPanel } from "@/components/analytics/benchmarks/benchmark-panels";
 import { PersonalFormPanel } from "@/components/analytics/personal/personal-form-panel";
@@ -299,6 +300,7 @@ export function PlayerAnalytics({
             <Section description="Change which games the numbers above count." title="Filters">
               {filterBar}
             </Section>
+            <PersonalHistoryPanel key={refreshVersion} />
             <OwnImportsSection imports={imports} />
           </>
         ) : null}

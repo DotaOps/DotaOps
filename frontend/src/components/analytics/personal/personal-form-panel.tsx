@@ -24,7 +24,7 @@ import type { PersonalFormSlice, PersonalFormWindow, PersonalRecentForm } from "
 const WINDOW_SIZES = [5, 10, 20] as const;
 type WindowSize = (typeof WINDOW_SIZES)[number];
 
-function ResultStrip({ results, size }: Readonly<{ results: PersonalFormSlice["results"]; size: number }>) {
+export function ResultStrip({ results, size }: Readonly<{ results: PersonalFormSlice["results"]; size: number }>) {
   const label = results.length === 0 ? "No games" : `Newest first: ${results.map((result) => (result === "W" ? "win" : "loss")).join(", ")}`;
 
   return (
@@ -262,7 +262,7 @@ export function PersonalFormPanel({ resource }: Readonly<{ resource: AnalyticsRe
           </h2>
           <p className="ui-section-desc">Your newest games with a known played time, compared with the games just before them.</p>
         </div>
-        <div aria-label="Window size" className="ui-segmented an-form-sizes" role="group">
+        <fieldset aria-label="Window size" className="ui-segmented an-form-sizes">
           {WINDOW_SIZES.map((option) => (
             <button
               aria-pressed={option === size}
@@ -274,7 +274,7 @@ export function PersonalFormPanel({ resource }: Readonly<{ resource: AnalyticsRe
               Last {option}
             </button>
           ))}
-        </div>
+        </fieldset>
       </div>
       {body()}
     </section>

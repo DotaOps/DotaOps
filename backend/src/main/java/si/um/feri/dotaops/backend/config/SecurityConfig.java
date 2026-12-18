@@ -154,6 +154,7 @@ public class SecurityConfig {
                                 "/api/me/analytics/insights/v2",
                                 "/api/me/analytics/progress",
                                 "/api/me/analytics/snapshot",
+                                "/api/me/analytics/history",
                                 "/api/me/analytics/form",
                                 "/api/me/analytics/benchmarks",
                                 "/api/me/analytics/games/*",

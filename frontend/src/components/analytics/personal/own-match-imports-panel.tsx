@@ -138,13 +138,13 @@ export function OwnImportsSection({ imports }: Readonly<{ imports: OwnMatchImpor
       action={
         rows !== null && rows.length > 0 ? (
           <span className="ui-muted">
-            {imported} of {rows.length} imported{pending ? " · updating" : ""}
+            {imported} of {rows.length} detail requests ready{pending ? " · updating" : ""}
           </span>
         ) : null
       }
       className="an-imports"
-      description="Import my recent matches adds details for up to 50 games at a time. Full history updates Me, Heroes and Insights directly."
-      title="Your imports · match details"
+      description="Import my recent matches requests details for up to 50 games. The latest 100 requests appear here."
+      title="Match detail requests"
     >
       {loadError ? (
         <p className="ui-alert ui-alert-error" role="alert">

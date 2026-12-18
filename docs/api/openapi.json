@@ -1159,6 +1159,15 @@
         },
         "type" : "object"
       },
+      "ApiResponsePersonalMatchHistoryResponse" : {
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/PersonalMatchHistoryResponse"
+          },
+          "meta" : { }
+        },
+        "type" : "object"
+      },
       "ApiResponsePlayerAnalyticsResponse" : {
         "properties" : {
           "data" : {
@@ -3699,6 +3708,9 @@
             },
             "type" : "array"
           },
+          "personalStats" : {
+            "$ref" : "#/components/schemas/PersonalInsightStats"
+          },
           "population" : {
             "$ref" : "#/components/schemas/InsightPopulation"
           },
@@ -5028,6 +5040,129 @@
             "type" : "string"
           },
           "window" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "type" : "object"
+      },
+      "PersonalInsightForm" : {
+        "properties" : {
+          "avgDeaths" : {
+            "type" : "number"
+          },
+          "avgGpm" : {
+            "type" : "number"
+          },
+          "avgKda" : {
+            "type" : "number"
+          },
+          "avgXpm" : {
+            "type" : "number"
+          },
+          "record" : {
+            "$ref" : "#/components/schemas/PersonalInsightScore"
+          }
+        },
+        "type" : "object"
+      },
+      "PersonalInsightHero" : {
+        "properties" : {
+          "iconUrl" : {
+            "type" : "string"
+          },
+          "id" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "record" : {
+            "$ref" : "#/components/schemas/PersonalInsightScore"
+          }
+        },
+        "type" : "object"
+      },
+      "PersonalInsightScore" : {
+        "properties" : {
+          "games" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "wins" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "type" : "object"
+      },
+      "PersonalInsightStats" : {
+        "properties" : {
+          "currentStreak" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "datedGames" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "heroesPlayed" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "longGames" : {
+            "$ref" : "#/components/schemas/PersonalInsightScore"
+          },
+          "longestWinStreak" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "mostPlayed" : {
+            "items" : {
+              "$ref" : "#/components/schemas/PersonalInsightHero"
+            },
+            "type" : "array"
+          },
+          "previous" : {
+            "$ref" : "#/components/schemas/PersonalInsightForm"
+          },
+          "recent" : {
+            "$ref" : "#/components/schemas/PersonalInsightForm"
+          },
+          "recentWins" : {
+            "items" : {
+              "type" : "boolean"
+            },
+            "type" : "array"
+          },
+          "shortGames" : {
+            "$ref" : "#/components/schemas/PersonalInsightScore"
+          }
+        },
+        "type" : "object"
+      },
+      "PersonalMatchHistoryResponse" : {
+        "properties" : {
+          "games" : {
+            "items" : {
+              "$ref" : "#/components/schemas/RecentMatch"
+            },
+            "type" : "array"
+          },
+          "page" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "size" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "total" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "withDetails" : {
             "format" : "int32",
             "type" : "integer"
           }
@@ -11877,6 +12012,49 @@
           },
           "404" : {
             "$ref" : "#/components/responses/NotFound"
+          }
+        },
+        "security" : [ {
+          "supabaseBearer" : [ ]
+        }, {
+          "steamSessionCookie" : [ ]
+        } ],
+        "tags" : [ "me" ],
+        "x-dotaops-roles" : [ "player" ]
+      }
+    },
+    "/api/me/analytics/history" : {
+      "get" : {
+        "operationId" : "mePersonalAnalytics_history",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "page",
+          "required" : false,
+          "schema" : {
+            "default" : 0,
+            "format" : "int32",
+            "type" : "integer"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponsePersonalMatchHistoryResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "$ref" : "#/components/responses/BadRequest"
+          },
+          "401" : {
+            "$ref" : "#/components/responses/Unauthorized"
+          },
+          "403" : {
+            "$ref" : "#/components/responses/Forbidden"
           }
         },
         "security" : [ {

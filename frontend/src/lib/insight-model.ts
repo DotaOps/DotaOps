@@ -158,6 +158,12 @@ export function withheldReasonText(entry: Pick<WithheldInsight, "reason" | "rule
   if (entry.reason === "COVERAGE_TOO_LOW") {
     return "Too many matches are missing this stat";
   }
+  if (entry.reason === "DIFFERENCE_NOT_STABLE") {
+    return "The difference could be down to chance";
+  }
+  if (entry.reason === "LOW_CONFIDENCE") {
+    return "The evidence is too weak to call this a trend";
+  }
   return RECENT_FORM_RULES.has(entry.rule.id) ? NEEDS_RECENT_GAMES : NEEDS_MORE_MATCHES;
 }
 
@@ -187,6 +193,7 @@ const RULE_LABELS: Record<string, string> = {
   "match.economy-gap": "Economy",
   "match.player-standout": "Player standout",
   "personal.hero-vs-rest": "Hero against your other heroes",
+  "personal.duration-split": "Long and short games",
   "personal.recent-form": "Recent form",
   "team.duration-split": "Long and short games",
   "team.recent-form": "Recent form",

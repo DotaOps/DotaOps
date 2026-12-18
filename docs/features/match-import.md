@@ -22,6 +22,13 @@ The summary, form, hero statistics and personal Insights use this history immedi
 player row for the same game takes precedence. Selecting a team or tournament excludes personal history.
 Use **Import my recent matches** for detailed games and replay metrics from the latest 50 matches.
 
+**Me → Your imports** lists saved games across all filters. `GET /api/me/analytics/history?page=0`
+returns `page`, `size` (20), `total`, `withDetails` and `games` in the same format as the snapshot's
+`recentMatches`. Pages start at zero. Only the current player can read this list. It counts games with
+a known outcome and a Dota match ID once, puts undated games last and links only games with a detail page.
+The separate **Match detail requests** section tracks the most recent 100 worker jobs, including pending
+and failed requests. Repeating a full import updates the saved games without scheduling replay jobs.
+
 ## The states of a detailed import
 
 An import is one row of `match_imports` for each Dota match id.

@@ -51,7 +51,7 @@ class InsightFeedIntegrationTest extends PostgresIntegrationTestSupport {
 
             mockMvc.perform(get("/api/me/analytics/insights/v2").header("Authorization", bearer(fixture.memberAuth())))
                     .andExpect(status().isOk())
-                    .andExpect(jsonPath("$.data.ruleSet").value("insights-v1"))
+                    .andExpect(jsonPath("$.data.ruleSet").value("insights-v2"))
                     .andExpect(jsonPath("$.data.confidenceMethod").value("confidence-v1"))
                     .andExpect(jsonPath("$.data.scope.type").value("PERSONAL"))
                     .andExpect(jsonPath("$.data.scope.access").value("self"))
@@ -69,6 +69,8 @@ class InsightFeedIntegrationTest extends PostgresIntegrationTestSupport {
             mockMvc.perform(get("/api/me/analytics/insights/v2")).andExpect(status().isUnauthorized());
             mockMvc.perform(get("/api/me/analytics/insights/v2").header("Authorization", bearer(fixture.adminAuth())))
                     .andExpect(status().isForbidden());
+            mockMvc.perform(get("/api/me/analytics/history").header("Authorization", bearer(fixture.adminAuth())))
+                    .andExpect(status().isForbidden());
         });
     }
 
@@ -81,6 +83,8 @@ class InsightFeedIntegrationTest extends PostgresIntegrationTestSupport {
                             .header("Authorization", bearer(fixture.memberAuth())))
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.data.scope.type").value("TEAM"))
+                    .andExpect(jsonPath("$.data.personalStats").doesNotExist())
+                    .andExpect(jsonPath("$.data.ruleSet").value("insights-v1"))
                     .andExpect(jsonPath("$.data.scope.access").value("member"))
                     .andExpect(jsonPath("$.data.scope.linkage").value("application-linked"))
                     .andExpect(jsonPath("$.data.population.games").value(3))

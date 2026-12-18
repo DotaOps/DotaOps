@@ -24,6 +24,7 @@ public final class PersonalInsightRules {
 
     public static final InsightFeed.Rule RECENT_FORM = new InsightFeed.Rule("personal.recent-form", 1);
     public static final InsightFeed.Rule HERO_VS_REST = new InsightFeed.Rule("personal.hero-vs-rest", 1);
+    public static final InsightFeed.Rule DURATION_SPLIT = new InsightFeed.Rule("personal.duration-split", 1);
 
     static final int FORM_WINDOW = 15;
     static final int MINIMUM = 5;
@@ -61,8 +62,49 @@ public final class PersonalInsightRules {
         return new Population(List.copyOf(games), excluded);
     }
 
+    /** Both the record and the confidence checks read the same filtered, newest-first population. */
+    public static InsightFeed feed(OffsetDateTime asOf, InsightFeed.Scope scope, InsightFeed.Population population,
+            List<HeroGameFact> games) {
+        return InsightEngine.feed(asOf, scope, population, evaluate(games), PersonalInsightStats.from(games));
+    }
+
     public static List<RuleResult> evaluate(List<HeroGameFact> population) {
-        return List.of(recentForm(population), heroVsRest(population));
+        return List.of(recentForm(population), heroVsRest(population), durationSplit(population));
+    }
+
+    /** Same boundary and effect threshold as the team rule, counting only games of known length. */
+    static RuleResult durationSplit(List<HeroGameFact> games) {
+        List<HeroGameFact> longer = games.stream().filter(PersonalInsightRules::longGame).toList();
+        List<HeroGameFact> shorter = games.stream().filter(PersonalInsightRules::shortGame).toList();
+        int sample = Math.min(longer.size(), shorter.size());
+        if (sample < MINIMUM) {
+            return RuleResult.notEvaluated(new InsightFeed.NotEvaluated(DURATION_SPLIT,
+                    InsightFeed.NotEvaluatedReason.NOT_ENOUGH_GAMES,
+                    "Game length needs " + MINIMUM + " shorter games and " + MINIMUM
+                            + " games lasting at least 40 minutes.", sample, MINIMUM));
+        }
+        Frame frame = new Frame(DURATION_SPLIT, SELF, "self", MINIMUM, FULL, 1,
+                (int) games.stream().filter(HeroGameFact::standalone).count(),
+                InsightRules.window(longer, HeroGameFact::playedAt), "Your games under 40 minutes",
+                InsightRules.window(shorter, HeroGameFact::playedAt),
+                new InsightFeed.Link(InsightFeed.LinkTarget.PERSONAL_OVERVIEW, null, null));
+        InsightCandidate candidate = InsightRules.compare(frame, Measure.WIN_RATE, 0.15, longer, shorter,
+                game -> InsightRules.win(game.won()),
+                groups -> "You won " + groups.wins() + " of " + groups.games() + " games lasting at least 40 minutes ("
+                        + InsightRules.percent(groups.comparison().subject()) + "), compared with "
+                        + InsightRules.percent(groups.comparison().baseline()) + " of your "
+                        + groups.baselineGames() + " shorter games.");
+        return new RuleResult(candidate == null ? List.of() : List.of(candidate.withGamesInScope(games.size())),
+                List.of());
+    }
+
+    static boolean longGame(HeroGameFact game) {
+        return game.durationSeconds() != null && game.durationSeconds() >= TeamInsightRules.LONG_GAME_SECONDS;
+    }
+
+    static boolean shortGame(HeroGameFact game) {
+        return game.durationSeconds() != null && game.durationSeconds() > 0
+                && game.durationSeconds() < TeamInsightRules.LONG_GAME_SECONDS;
     }
 
     /** The last games against the same number of games before them. */

@@ -4,6 +4,51 @@
   margin: 0 0 12px;
 }
 
+.ins-highlights {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 410px), 1fr));
+  gap: 12px;
+  margin-bottom: 20px;
+}
+
+.ins-highlight {
+  gap: 14px;
+  padding: clamp(12px, 2vw, 22px);
+  font-size: 0.875rem;
+  min-width: 0;
+}
+
+.ins-highlight :is(h3, p) { margin: 0; }
+.ins-highlight .an-strip { gap: 3px; }
+.ins-highlight .an-strip li { flex: 1; min-width: 12px; max-width: 28px; }
+
+.ins-form {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+  font-variant-numeric: tabular-nums;
+  font-size: clamp(0.75rem, 1.4vw, 0.875rem);
+}
+
+.ins-form th { color: var(--ops-muted); font-weight: 400; }
+.ins-form :is(th, td) { padding: 4px 2px; }
+.ins-form tbody tr:first-child td { font-weight: 700; }
+
+.ins-score,
+.ins-hero,
+.ins-hero a {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.ins-hero a { justify-content: start; }
+.ins-hero + h3 { margin-top: 8px; }
+.ins-bar { flex-basis: 100%; background: var(--ops-line-soft); height: 5px; }
+.ins-bar span { display: block; height: 100%; background: var(--ops-green); }
+
 .ins-list {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));

@@ -67,6 +67,11 @@ public class MePersonalAnalyticsController {
                 new AnalyticsFilters(tournamentId, teamId, null, null, from, to, AnalyticsFilters.DEFAULT_LIMIT)));
     }
 
+    @GetMapping("/history")
+    ApiResponse<PersonalMatchHistoryResponse> history(@RequestParam(defaultValue = "0") int page) {
+        return ApiResponse.of(personalAnalyticsService.history(page));
+    }
+
     @GetMapping("/snapshot")
     ApiResponse<PersonalAnalyticsSnapshotResponse> snapshot(
             @RequestParam(required = false) UUID tournamentId,

@@ -145,11 +145,38 @@ export interface InsightScope {
   type: InsightScopeType | null;
 }
 
+export interface PersonalScore {
+  games: number;
+  wins: number;
+}
+
+export interface PersonalFormStats {
+  record: PersonalScore;
+  avgKda: number | null;
+  avgDeaths: number | null;
+  avgGpm: number | null;
+  avgXpm: number | null;
+}
+
+export interface PersonalInsightStats {
+  datedGames: number;
+  recentWins: boolean[];
+  recent: PersonalFormStats | null;
+  previous: PersonalFormStats | null;
+  currentStreak: number;
+  longestWinStreak: number;
+  heroesPlayed: number;
+  mostPlayed: { id: string; name: string | null; iconUrl: string | null; record: PersonalScore }[];
+  shortGames: PersonalScore | null;
+  longGames: PersonalScore | null;
+}
+
 export interface InsightFeed {
   asOf: string | null;
   confidenceMethod: string | null;
   insights: Insight[];
   notEvaluated: NotEvaluatedRule[];
+  personalStats: PersonalInsightStats | null;
   population: InsightPopulation;
   ruleSet: string | null;
   scope: InsightScope;
