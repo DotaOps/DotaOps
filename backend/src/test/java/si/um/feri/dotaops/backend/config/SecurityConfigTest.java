@@ -308,6 +308,10 @@ class SecurityConfigTest {
 
     @Test
     void ownMatchImportsArePlayerOnly() throws Exception {
+        mockMvc.perform(post("/api/me/match-imports/history")
+                        .header("Authorization", bearerToken(ORGANIZER_AUTH_USER_ID)))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("FORBIDDEN"));
         mockMvc.perform(post("/api/me/match-imports/recent")
                         .header("Authorization", bearerToken(ORGANIZER_AUTH_USER_ID)))
                 .andExpect(status().isForbidden())

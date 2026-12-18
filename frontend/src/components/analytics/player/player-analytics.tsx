@@ -139,7 +139,7 @@ export function PlayerAnalytics({
   const resolveFilters = () => resolvedFilters;
 
   const snapshot = useAnalyticsResource({
-    enabled: tab === "me",
+    enabled: tab === "me" || tab === "insights",
     errorMessage: personalAnalyticsErrorMessage,
     initial: initialMe?.snapshot ? { data: initialMe.snapshot, key: initialMe.key } : null,
     key: filtersKey,
@@ -234,6 +234,7 @@ export function PlayerAnalytics({
         setRefreshVersion((version) => version + 1);
         break;
       case "insights":
+        snapshot.reload();
         setRefreshVersion((version) => version + 1);
         break;
     }
@@ -258,8 +259,21 @@ export function PlayerAnalytics({
               <RefreshCw aria-hidden="true" size={16} />
               Refresh
             </button>
-            <button className="ui-button ui-button-primary" disabled={imports.busy} onClick={() => void imports.start()} type="button">
-              {imports.busy ? "Starting…" : "Import my recent matches"}
+            <button
+              className="ui-button ui-button-ghost"
+              disabled={imports.busy !== null}
+              onClick={() => void imports.start("recent")}
+              type="button"
+            >
+              {imports.busy === "recent" ? "Starting…" : "Import my recent matches"}
+            </button>
+            <button
+              className="ui-button ui-button-primary"
+              disabled={imports.busy !== null}
+              onClick={() => void imports.start("history")}
+              type="button"
+            >
+              {imports.busy === "history" ? "Importing history…" : "Import full history"}
             </button>
           </>
         }
@@ -323,7 +337,19 @@ export function PlayerAnalytics({
             refreshVersion={refreshVersion}
           />
         ) : null}
-        {tab === "insights" ? <PersonalInsightsPanel filters={resolvedFilters} key={refreshVersion} /> : null}
+        {tab === "insights" ? (
+          <>
+            <SnapshotSummary resource={snapshot} />
+            {snapshot.data?.state === "EMPTY" ? (
+              <p className="ui-alert">
+                {hasActiveFilters(filters)
+                  ? "No games match these filters. Reset the filters to see your full history."
+                  : "Use Import full history to bring in personal stats for every public game OpenDota can find."}
+              </p>
+            ) : null}
+            <PersonalInsightsPanel filters={resolvedFilters} key={refreshVersion} />
+          </>
+        ) : null}
       </div>
     </div>
   );

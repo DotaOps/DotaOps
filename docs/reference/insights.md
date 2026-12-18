@@ -13,7 +13,7 @@ the full contract.
 
 | Route | Who | Games | Filters |
 | --- | --- | --- | --- |
-| `GET /api/me/analytics/insights/v2` | `PLAYER` | The player's own games, as in Hero Analytics V2: tournament games and standalone games from "Import my recent matches" (profile-linked) | `from`, `to`, `teamId`, `tournamentId` (snake case also accepted). A team or tournament filter drops the standalone games |
+| `GET /api/me/analytics/insights/v2` | `PLAYER` | The player's tournament games, standalone games and [personal history](../features/match-import.md#personal-history), counting each game once | `from`, `to`, `teamId`, `tournamentId` (snake case also accepted). A team or tournament filter drops the standalone games |
 | `GET /api/teams/{teamId}/insights` | `PLAYER`, `ADMIN` | Tournament games of the team (application-linked), the same as Team Analytics V1 | `from`, `to`, `tournamentId` |
 | `GET /api/public/tournaments/{tournamentId}/insights` | public | Imported games of a public tournament, the same sample as the tournament's Analytics tab | `stage`, `groupId`, `teamId`, `heroId`, `from`, `to` |
 | `GET /api/public/matches/{matchId}/insights` | public | Imported games of one series of a public tournament | none |

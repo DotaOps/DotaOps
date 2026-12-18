@@ -7,6 +7,7 @@ import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
 import java.net.URI;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Optional;
 
@@ -36,6 +37,7 @@ import si.um.feri.dotaops.backend.opendota.domain.OpenDotaMatchSummary;
 import si.um.feri.dotaops.backend.opendota.domain.OpenDotaPlayerProfile;
 import si.um.feri.dotaops.backend.opendota.domain.OpenDotaRawMatchResponse;
 import si.um.feri.dotaops.backend.opendota.domain.OpenDotaRawPlayerResponse;
+import si.um.feri.dotaops.backend.opendota.domain.PlayerMatchHistory;
 
 @Component
 public class OpenDotaClient {
@@ -215,6 +217,67 @@ public class OpenDotaClient {
             LOGGER.warn("OpenDota recent matches payload could not be parsed for account {}.", accountId);
             return List.of();
         }
+    }
+
+    /**
+     * The matches endpoint returns the full public history when no limit is supplied. OpenDota always includes
+     * match_id, player_slot and radiant_win. Project the rest explicitly, including non-standard modes.
+     */
+    public PlayerMatchHistory fetchPlayerHistory(long accountId) {
+        String body = fetchBodyWithRetry(uriBuilder("/players/{accountId}/matches")
+                .queryParam("significant", 0)
+                .queryParam("project", "start_time", "duration", "hero_id", "kills", "deaths", "assists",
+                        "gold_per_min", "xp_per_min", "last_hits", "denies", "net_worth",
+                        "hero_damage", "tower_damage", "hero_healing", "level")
+                .build(accountId));
+        try {
+            JsonNode matches = objectMapper.readTree(body);
+            if (matches == null || !matches.isArray()) {
+                throw new OpenDotaClientException(OpenDotaErrorCode.INVALID_PROVIDER_RESPONSE,
+                        "OpenDota match history must be a JSON array.");
+            }
+            var games = new LinkedHashMap<Long, PlayerMatchHistory.Game>();
+            int skipped = 0;
+            for (JsonNode match : matches) {
+                PlayerMatchHistory.Game game = historyGame(match);
+                if (game == null) {
+                    skipped++;
+                } else {
+                    games.putIfAbsent(game.matchId(), game);
+                }
+            }
+            return new PlayerMatchHistory(List.copyOf(games.values()), skipped);
+        } catch (java.io.IOException | IllegalArgumentException exception) {
+            throw new OpenDotaClientException(OpenDotaErrorCode.INVALID_PROVIDER_RESPONSE,
+                    "OpenDota match history could not be parsed.", exception);
+        }
+    }
+
+    private static PlayerMatchHistory.Game historyGame(JsonNode row) {
+        JsonNode id = row.path("match_id");
+        Integer slot = stat(row, "player_slot");
+        Integer kills = stat(row, "kills");
+        Integer deaths = stat(row, "deaths");
+        Integer assists = stat(row, "assists");
+        if (!id.isIntegralNumber() || !id.canConvertToLong() || id.longValue() <= 0
+                || slot == null || slot > 255 || !row.path("radiant_win").isBoolean()
+                || kills == null || deaths == null || assists == null) {
+            return null;
+        }
+        boolean radiant = slot < 128;
+        JsonNode time = row.path("start_time");
+        Long playedAt = time.isIntegralNumber() && time.canConvertToLong() && time.longValue() > 0
+                && time.longValue() <= 4_294_967_295L ? time.longValue() : null;
+        return new PlayerMatchHistory.Game(
+                id.longValue(), playedAt, stat(row, "hero_id"), radiant, radiant == row.path("radiant_win").booleanValue(),
+                kills, deaths, assists, stat(row, "gold_per_min"), stat(row, "xp_per_min"), stat(row, "last_hits"),
+                stat(row, "denies"), stat(row, "net_worth"), stat(row, "hero_damage"), stat(row, "tower_damage"),
+                stat(row, "hero_healing"), stat(row, "level"), stat(row, "duration"));
+    }
+
+    private static Integer stat(JsonNode row, String name) {
+        JsonNode value = row.path(name);
+        return value.isIntegralNumber() && value.canConvertToInt() && value.intValue() >= 0 ? value.intValue() : null;
     }
 
     /**

@@ -8,6 +8,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -19,15 +20,18 @@ import si.um.feri.dotaops.backend.common.error.ConflictException;
 import si.um.feri.dotaops.backend.common.security.RequestRateLimiter;
 import si.um.feri.dotaops.backend.opendota.domain.MatchImport;
 import si.um.feri.dotaops.backend.opendota.domain.MatchImportStatus;
+import si.um.feri.dotaops.backend.opendota.domain.PlayerMatchHistory;
 import si.um.feri.dotaops.backend.opendota.repository.MatchImportRepository;
+import si.um.feri.dotaops.backend.opendota.repository.PlayerMatchHistoryRepository;
+import si.um.feri.dotaops.backend.opendota.web.MatchHistoryImportResponse;
 import si.um.feri.dotaops.backend.opendota.web.OwnMatchImportResponse;
 import si.um.feri.dotaops.backend.opendota.web.RecentMatchImportResponse;
 import si.um.feri.dotaops.backend.profile.domain.Profile;
 import si.um.feri.dotaops.backend.profile.repository.ProfileRepository;
 
 /**
- * "Import my recent matches" (plan section 3.2): queues the player's last public games for the import worker. The
- * worker fetches them, asks OpenDota to parse recent unparsed games, and stores them; this service only queues.
+ * The linked player's public games. Full match details go through the worker. Personal history
+ * uses the player's own stat lines, without requesting a replay or ten-player payload per game.
  */
 @Service
 public class RecentMatchImportService {
@@ -41,6 +45,7 @@ public class RecentMatchImportService {
     private static final Logger LOGGER = LoggerFactory.getLogger(RecentMatchImportService.class);
 
     private final MatchImportRepository matchImportRepository;
+    private final PlayerMatchHistoryRepository historyRepository;
     private final ProfileRepository profileRepository;
     private final OpenDotaClient openDotaClient;
     private final OpenDotaRequestThrottle throttle;
@@ -49,6 +54,7 @@ public class RecentMatchImportService {
 
     public RecentMatchImportService(
             MatchImportRepository matchImportRepository,
+            PlayerMatchHistoryRepository historyRepository,
             ProfileRepository profileRepository,
             OpenDotaClient openDotaClient,
             OpenDotaRequestThrottle throttle,
@@ -56,6 +62,7 @@ public class RecentMatchImportService {
             RequestRateLimiter requestRateLimiter
     ) {
         this.matchImportRepository = matchImportRepository;
+        this.historyRepository = historyRepository;
         this.profileRepository = profileRepository;
         this.openDotaClient = openDotaClient;
         this.throttle = throttle;
@@ -68,23 +75,14 @@ public class RecentMatchImportService {
      * imports are queued again.
      */
     public RecentMatchImportResponse importRecent(String clientIp) {
-        AuthenticatedActor actor = currentUserProvider.requireActor();
-        UUID profileId = actor.requireProfileId();
-        long accountId = accountId(profileRepository.findById(profileId)
-                .orElseThrow(() -> new ConflictException("Create your profile before importing matches.")));
-
-        requestRateLimiter.checkRecentMatchImport(profileId, clientIp);
-
+        UUID profileId = playerId();
+        long accountId = prepareImport(profileId, clientIp);
         List<Long> matchIds;
         try {
             throttle.acquire();
             matchIds = openDotaClient.fetchRecentMatchIds(accountId, RECENT_MATCH_LIMIT);
         } catch (OpenDotaClientException exception) {
-            LOGGER.warn("Recent matches of a player could not be listed: {}", exception.errorCode());
-            throw new ApiException(
-                    HttpStatus.SERVICE_UNAVAILABLE,
-                    ApiErrorCode.PROVIDER_UNAVAILABLE,
-                    "OpenDota is temporarily unavailable. Try again later.");
+            throw unavailable(exception);
         }
 
         int queued = 0;
@@ -113,9 +111,44 @@ public class RecentMatchImportService {
         return new RecentMatchImportResponse(matchIds.size(), queued, requeued, alreadyImported);
     }
 
+    public MatchHistoryImportResponse importHistory(String clientIp) {
+        UUID profileId = playerId();
+        long accountId = prepareImport(profileId, clientIp);
+        PlayerMatchHistory history;
+        try {
+            throttle.acquire();
+            history = openDotaClient.fetchPlayerHistory(accountId);
+        } catch (OpenDotaClientException exception) {
+            throw unavailable(exception);
+        }
+        historyRepository.save(profileId, accountId, history.games());
+        return new MatchHistoryImportResponse(history.games().size(), history.skipped());
+    }
+
+    private UUID playerId() {
+        AuthenticatedActor actor = currentUserProvider.requireActor();
+        if (!actor.isPlayer()) {
+            throw new AccessDeniedException("Player profile role is required.");
+        }
+        return actor.requireProfileId();
+    }
+
+    private long prepareImport(UUID profileId, String clientIp) {
+        long accountId = accountId(profileRepository.findById(profileId)
+                .orElseThrow(() -> new ConflictException("Create your profile before importing matches.")));
+        requestRateLimiter.checkRecentMatchImport(profileId, clientIp);
+        return accountId;
+    }
+
+    private static ApiException unavailable(OpenDotaClientException exception) {
+        LOGGER.warn("Player matches could not be listed: {}", exception.errorCode());
+        return new ApiException(HttpStatus.SERVICE_UNAVAILABLE, ApiErrorCode.PROVIDER_UNAVAILABLE,
+                "OpenDota is temporarily unavailable. Try again later.");
+    }
+
     @Transactional(readOnly = true)
     public List<OwnMatchImportResponse> ownImports() {
-        UUID profileId = currentUserProvider.requireActor().requireProfileId();
+        UUID profileId = playerId();
         return matchImportRepository.findOwn(profileId, OWN_IMPORT_LIST_LIMIT)
                 .stream()
                 .map(OwnMatchImportResponse::from)
@@ -142,9 +175,13 @@ public class RecentMatchImportService {
         }
 
         try {
-            return DotaAccountIdConverter.steamId64ToAccountId32(profile.steamId());
+            long converted = DotaAccountIdConverter.steamId64ToAccountId32(profile.steamId());
+            if (converted > 0) {
+                return converted;
+            }
         } catch (IllegalArgumentException exception) {
-            throw new ConflictException("Your linked Steam account cannot be used to find your Dota matches.");
+            // A malformed Steam ID and a reserved account ID both require a valid link.
         }
+        throw new ConflictException("Your linked Steam account cannot be used to find your Dota matches.");
     }
 }

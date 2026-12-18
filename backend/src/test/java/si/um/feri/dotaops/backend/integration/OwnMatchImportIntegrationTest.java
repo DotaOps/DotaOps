@@ -5,6 +5,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
+import java.util.stream.IntStream;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -22,11 +23,13 @@ import si.um.feri.dotaops.backend.opendota.domain.MatchImport;
 import si.um.feri.dotaops.backend.opendota.domain.MatchImportStatus;
 import si.um.feri.dotaops.backend.opendota.domain.MatchParseState;
 import si.um.feri.dotaops.backend.opendota.domain.OpenDotaErrorCode;
+import si.um.feri.dotaops.backend.opendota.domain.PlayerMatchHistory;
 import si.um.feri.dotaops.backend.opendota.repository.MatchImportRepository;
 import si.um.feri.dotaops.backend.opendota.service.OpenDotaClient;
 import si.um.feri.dotaops.backend.opendota.service.OpenDotaClientException;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.hasItem;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.when;
@@ -95,6 +98,108 @@ class OwnMatchImportIntegrationTest extends PostgresIntegrationTestSupport {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.length()").value(3))
                 .andExpect(jsonPath("$.data[?(@.dotaMatchId == '" + fresh + "')].status").value("queued"));
+    }
+
+    @Test
+    void fullHistoryFeedsInsightsAcrossBatchesWithoutDoubleCountingOrPublicAccess() throws Exception {
+        int hero = ThreadLocalRandom.current().nextInt(10_000_000, 20_000_000);
+        UUID heroId = historyHero(hero);
+        historyHero(hero + 1);
+        long start = Long.parseLong(randomDotaMatchId());
+        var games = IntStream.range(0, 1200)
+                .mapToObj(i -> new PlayerMatchHistory.Game(
+                        start + i, 1_700_000_000L + i * 3600L, i < 600 ? hero : hero + 1,
+                        true, i < 600, 4, 2, 6, 510, 610, null, null, null, 18000, null, null, 19, 2100))
+                .toList();
+        when(openDotaClient.fetchPlayerHistory(accountId)).thenReturn(new PlayerMatchHistory(games, 2));
+        String auth = bearer(authUserId);
+        for (int attempt = 0; attempt < 2; attempt++) {
+            mockMvc.perform(post("/api/me/match-imports/history").header("Authorization", auth))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.data.imported").value(1200))
+                    .andExpect(jsonPath("$.data.skipped").value(2));
+        }
+        assertThat(jdbcTemplate.queryForObject(
+                "select count(*) from public.personal_match_history where profile_id = ?", Integer.class, profileId))
+                .isEqualTo(1200);
+        assertThat(jdbcTemplate.queryForObject(
+                "select has_table_privilege('authenticated', 'public.personal_match_history', 'select')",
+                Boolean.class)).isFalse();
+        mockMvc.perform(get("/api/me/analytics/insights/v2").header("Authorization", auth))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.population.games").value(1200))
+                .andExpect(jsonPath("$.data.population.standaloneGames").value(1200))
+                .andExpect(jsonPath("$.data.insights[*].rule.id", hasItem("personal.hero-vs-rest")));
+        mockMvc.perform(get("/api/me/analytics/insights/v2").param("teamId", UUID.randomUUID().toString())
+                        .header("Authorization", auth))
+                .andExpect(jsonPath("$.data.population.games").value(0));
+        mockMvc.perform(get("/api/me/analytics/insights/v2").param("from", "2023-11-15T00:00:00Z")
+                        .header("Authorization", auth))
+                .andExpect(jsonPath("$.data.population.games").value(1198));
+        mockMvc.perform(get("/api/me/analytics/snapshot").param("heroId", heroId.toString())
+                        .header("Authorization", auth))
+                .andExpect(jsonPath("$.data.summary.games").value(600))
+                .andExpect(jsonPath("$.data.summary.wins").value(600));
+        mockMvc.perform(get("/api/me/analytics/heroes/v2").header("Authorization", auth))
+                .andExpect(jsonPath("$.data.baseline.games").value(1200))
+                .andExpect(jsonPath("$.data.heroes.length()").value(2));
+        UUID other = UUID.randomUUID();
+        upsertProfile(other, "player");
+        mockMvc.perform(get("/api/me/analytics/insights/v2").header("Authorization", bearer(other)))
+                .andExpect(jsonPath("$.data.population.games").value(0));
+
+        // A detailed import of the first win replaces it with a loss, keeping the total unchanged.
+        MatchImport detailed = matchImportRepository.createQueued(Long.toString(start), profileId);
+        jdbcTemplate.update("""
+                insert into public.match_players (match_import_id, match_game_id, profile_id, player_slot, is_winner)
+                values (?, ?, ?, 0, false)
+                """, detailed.id(), detailed.matchGameId(), profileId);
+        mockMvc.perform(get("/api/me/analytics/snapshot").header("Authorization", auth))
+                .andExpect(jsonPath("$.data.summary.games").value(1200))
+                .andExpect(jsonPath("$.data.summary.wins").value(599));
+        jdbcTemplate.update("update public.profiles set opendota_account_id = null, steam_id = null where id = ?", profileId);
+        mockMvc.perform(get("/api/me/analytics/insights/v2").header("Authorization", auth))
+                .andExpect(jsonPath("$.data.population.games").value(1));
+    }
+
+    private UUID historyHero(int id) {
+        return jdbcTemplate.queryForObject("""
+                insert into public.heroes (dota_hero_id, name, localized_name, slug, is_active)
+                values (?, ?, ?, ?, true) returning id
+                """, UUID.class, id, "npc_dota_hero_history_" + id, "History " + id, "history-" + id);
+    }
+
+    @Test
+    void historyUsesTheVerifiedSteamLinkWhileAccountBootstrapIsPending() throws Exception {
+        jdbcTemplate.update("update public.profiles set steam_id = ?, opendota_account_id = null where id = ?",
+                Long.toString(76561197960265728L + accountId), profileId);
+        var game = new PlayerMatchHistory.Game(Long.parseLong(randomDotaMatchId()), 1700000000L, null,
+                false, true, 1, 0, 3, null, null, null, null, null, null, null, null, null, null);
+        when(openDotaClient.fetchPlayerHistory(accountId)).thenReturn(new PlayerMatchHistory(List.of(game), 0));
+        String auth = bearer(authUserId);
+        mockMvc.perform(post("/api/me/match-imports/history").header("Authorization", auth))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.imported").value(1));
+        mockMvc.perform(get("/api/me/analytics/insights/v2").header("Authorization", auth))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.population.games").value(1));
+    }
+
+    @Test
+    void historyRequiresALinkedPlayerAndReportsPrivateHistorySeparatelyFromOutages() throws Exception {
+        String auth = bearer(authUserId);
+        when(openDotaClient.fetchPlayerHistory(accountId))
+                .thenReturn(new PlayerMatchHistory(List.of(), 0))
+                .thenThrow(new OpenDotaClientException(OpenDotaErrorCode.PROVIDER_UNAVAILABLE, "down"));
+        mockMvc.perform(post("/api/me/match-imports/history")).andExpect(status().isUnauthorized());
+        mockMvc.perform(post("/api/me/match-imports/history").header("Authorization", auth))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.imported").value(0));
+        mockMvc.perform(post("/api/me/match-imports/history").header("Authorization", auth))
+                .andExpect(status().isServiceUnavailable());
+        jdbcTemplate.update("update public.profiles set opendota_account_id = null, steam_id = null where id = ?", profileId);
+        mockMvc.perform(post("/api/me/match-imports/history").header("Authorization", auth))
+                .andExpect(status().isConflict());
     }
 
     @Test

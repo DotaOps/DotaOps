@@ -207,10 +207,11 @@ function InsightFeedBody({ feed }: Readonly<{ feed: InsightFeed }>) {
 }
 
 function InsightFeedSection({
+  description = DESCRIPTION,
   id,
   resource,
   title = "Insights"
-}: Readonly<{ id?: string; resource: AnalyticsResource<InsightFeed>; title?: string }>) {
+}: Readonly<{ description?: string; id?: string; resource: AnalyticsResource<InsightFeed>; title?: string }>) {
   function content() {
     if (resource.status === "error") {
       return <PanelError message={resource.error ?? "Insights couldn't be loaded."} onRetry={resource.reload} />;
@@ -220,7 +221,7 @@ function InsightFeedSection({
 
   return (
     <div data-testid="insight-feed" id={id}>
-      <Section className="ins-section" description={DESCRIPTION} title={title}>
+      <Section className="ins-section" description={description} title={title}>
         {content()}
       </Section>
     </div>
@@ -238,7 +239,12 @@ export function PersonalInsightsPanel({
     key: personalInsightsPath(filters),
     load: (signal) => getMyInsights(filters, signal)
   });
-  return <InsightFeedSection resource={resource} />;
+  return (
+    <InsightFeedSection
+      description="Hero comparisons use all games in your filters. Recent form compares your latest 15 games with the previous 15, or smaller groups when fewer games are available."
+      resource={resource}
+    />
+  );
 }
 
 /** A team's feed under Team Analytics; the hero filter does not narrow it. */

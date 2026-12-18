@@ -101,6 +101,55 @@ class OpenDotaClientTest {
     }
 
     @Test
+    void historyHasNoRecentLimitAndIncludesBothSidesWithoutInventingStats() {
+        RestClient.Builder builder = RestClient.builder();
+        MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
+        OpenDotaClient client = client(builder);
+        server.expect(request -> {
+            assertThat(request.getURI().getPath()).isEqualTo("/api/players/" + ACCOUNT_ID + "/matches");
+            assertThat(request.getURI().getQuery()).contains("significant=0", "project=hero_id",
+                    "project=kills", "project=gold_per_min", "project=xp_per_min").doesNotContain("limit=");
+        }).andRespond(withSuccess("""
+                [
+                  {"match_id":9000000001,"player_slot":128,"radiant_win":false,"kills":1,"deaths":0,
+                   "assists":5,"hero_id":4,"gold_per_min":503,"start_time":1700000000},
+                  {"match_id":9000000001,"player_slot":128,"radiant_win":false,"kills":1,"deaths":0,"assists":5},
+                  {"match_id":9000000000,"player_slot":1,"radiant_win":false,"kills":0,"deaths":2,"assists":0},
+                  {"match_id":8999999999,"player_slot":1,"kills":0,"deaths":2,"assists":0},
+                  {"match_id":8999999998,"player_slot":1,"radiant_win":true,"deaths":2,"assists":0},
+                  {"match_id":-1}
+                ]
+                """, MediaType.APPLICATION_JSON));
+
+        var history = client.fetchPlayerHistory(ACCOUNT_ID);
+        assertThat(history.games()).hasSize(2);
+        assertThat(history.skipped()).isEqualTo(3);
+        var dire = history.games().getFirst();
+        assertThat(dire.matchId()).isEqualTo(9000000001L);
+        assertThat(dire.radiant()).isFalse();
+        assertThat(dire.won()).isTrue();
+        assertThat(dire.goldPerMin()).isEqualTo(503);
+        assertThat(dire.xpPerMin()).isNull();
+        assertThat(history.games().getLast().won()).isFalse();
+        server.verify();
+    }
+
+    @Test
+    void emptyHistoryIsDifferentFromAnInvalidResponse() {
+        RestClient.Builder builder = RestClient.builder();
+        MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
+        OpenDotaClient client = client(builder);
+        server.expect(method(GET)).andRespond(withSuccess("[]", MediaType.APPLICATION_JSON));
+        server.expect(method(GET)).andRespond(withSuccess("{}", MediaType.APPLICATION_JSON));
+
+        assertThat(client.fetchPlayerHistory(ACCOUNT_ID).games()).isEmpty();
+        assertThatThrownBy(() -> client.fetchPlayerHistory(ACCOUNT_ID))
+                .isInstanceOfSatisfying(OpenDotaClientException.class, exception ->
+                        assertThat(exception.errorCode()).isEqualTo(OpenDotaErrorCode.INVALID_PROVIDER_RESPONSE));
+        server.verify();
+    }
+
+    @Test
     void fetchMatchReturnsRawMatchPayload() {
         RestClient.Builder builder = RestClient.builder();
         MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();

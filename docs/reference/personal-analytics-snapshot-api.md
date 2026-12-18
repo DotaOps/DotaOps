@@ -12,11 +12,15 @@ contract that the backend and the frontend build against.
 - **Filters.** The shared `AnalyticsScopeRequest` parameters: `from`, `to` (ISO-8601 instants, half-open
   `[from, to)`, `from >= to` is `400`), `heroId`/`hero_id`, `teamId`/`team_id`, `tournamentId`/`tournament_id`.
   `limit` is ignored.
-- **Population ("eligible games").** One row per game (`match_games.id`) in which the actor's profile has a
+- **Population ("eligible games").** Detailed imports contribute one row per game (`match_games.id`) in which the actor's profile has a
   `match_players` row (exact `profile_id`), with a known outcome (see **Wins**), in a game whose `match_games`
   and `matches` status is not `cancelled`. Both kinds count:
   - **application-linked:** `match_games.match_id` is set and leads to a tournament;
   - **standalone:** `match_games.match_id` is null (imported with "Import my recent matches" or by an admin).
+  [Personal history](../features/match-import.md#personal-history) also contributes standalone games for the
+  currently linked account. A detailed player row takes precedence over a summary for the same Dota match ID.
+  History-only rows use the player's side and the Radiant result for wins, and the reported start time for ordering.
+  They have a `dotaMatchId`, a null `matchGameId` and `parsed=false`.
   A team or tournament filter excludes standalone games. A hero filter uses the internal `hero_id`.
 - **Played-at time.** `match_games.started_at`, falling back to `matches.started_at` for linked games only. Never a
   created, import or scheduled time. Games without it are left out of time-filtered queries, recent form and

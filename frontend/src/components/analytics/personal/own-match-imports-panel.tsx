@@ -75,15 +75,23 @@ function rowNote(row: OwnMatchImport) {
   return row.detail ? detailText[row.detail] : null;
 }
 
-/** Outcome of the header's "Import my recent matches" button, shown under the page header on every tab. */
+/** Import feedback stays visible when changing analytics tabs. */
 export function OwnImportNotices({ imports }: Readonly<{ imports: OwnMatchImports }>) {
   const summary = imports.result ? resultText(imports.result) : null;
+  const { history } = imports;
+  const noHistory = history?.imported === 0 && history.skipped === 0;
 
   return (
     <>
       {imports.startError ? <p className="ui-alert ui-alert-error" role="alert">{imports.startError}</p> : null}
       {summary ? <p className="ui-alert ui-alert-success" role="status">{summary}</p> : null}
-      {imports.result && imports.result.found === 0 ? (
+      {history && !noHistory ? (
+        <p className={history.imported ? "ui-alert ui-alert-success" : "ui-alert"} role="status">
+          Synced personal stats for {history.imported.toLocaleString("en")} {history.imported === 1 ? "game" : "games"}.
+          {history.skipped > 0 ? ` Skipped ${history.skipped.toLocaleString("en")} incomplete records.` : ""}
+        </p>
+      ) : null}
+      {noHistory || imports.result?.found === 0 ? (
         <div className="ui-alert" role="status">
           <strong>OpenDota shows no public games for your account.</strong>
           <p>
@@ -113,8 +121,8 @@ export function OwnImportsSection({ imports }: Readonly<{ imports: OwnMatchImpor
         ) : null
       }
       className="an-imports"
-      description="Your last 50 public games from OpenDota. Recent games get full stats when OpenDota can parse their replay."
-      title="Your imports"
+      description="Import my recent matches adds details for up to 50 games at a time. Full history updates Me, Heroes and Insights directly."
+      title="Your imports · match details"
     >
       {loadError ? (
         <p className="ui-alert ui-alert-error" role="alert">
@@ -128,7 +136,7 @@ export function OwnImportsSection({ imports }: Readonly<{ imports: OwnMatchImpor
       {rows === null && !loadError ? <span aria-hidden="true" className="ui-bone an-bone-sm" /> : null}
 
       {rows !== null && rows.length === 0 && !imports.result ? (
-        <p className="ui-muted">No imported matches yet. Import your recent games to fill your personal analytics.</p>
+        <p className="ui-muted">No detailed imports yet. Import recent matches to see available replay details here.</p>
       ) : null}
 
       {visible && visible.length > 0 ? (

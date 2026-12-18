@@ -7,10 +7,22 @@ How a Dota 2 game gets from OpenDota into the tables that the statistics read.
 ## In short
 
 - DotaOps does not record games. The data comes from OpenDota, a third-party service.
-- A request never waits for OpenDota. It only puts the game in a queue.
+- **Import full history** fetches personal stats directly. Detailed match imports use the queue.
 - One background worker fetches, checks and stores each game, and retries when OpenDota fails.
 
-## The states of an import
+## Personal history
+
+On **Analytics → Insights**, choose **Import full history** with a linked Steam account.
+`POST /api/me/match-imports/history` reads all public games OpenDota lists for the signed-in player,
+including non-standard modes. It stores one private row per profile, account and Dota match in
+`personal_match_history`. Repeating the import updates those rows. The response counts usable games
+and entries skipped because the match ID, side, result or KDA was missing or invalid.
+
+The summary, form, hero statistics and personal Insights use this history immediately. A detailed
+player row for the same game takes precedence. Selecting a team or tournament excludes personal history.
+Use **Import my recent matches** for detailed games and replay metrics from the latest 50 matches.
+
+## The states of a detailed import
 
 An import is one row of `match_imports` for each Dota match id.
 

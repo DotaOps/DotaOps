@@ -34,7 +34,7 @@ The analytics that a signed-in player reads about their own games and their team
 
 | View | Games |
 | --- | --- |
-| Personal | The player's tournament games, and the games from "Import my recent matches" |
+| Personal summary, form, Heroes and Insights | The player's tournament games, detailed imports and [full personal history](match-import.md#personal-history) |
 | Team | The team's tournament games only |
 
 ## Rules

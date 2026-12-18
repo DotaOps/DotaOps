@@ -68,7 +68,7 @@ describe("player own match imports", () => {
     login(demoPlayerEmail);
     cy.visit("/analitika");
 
-    cy.contains("No imported matches yet.", { timeout: 30_000 }).should("be.visible");
+    cy.contains("No detailed imports yet.", { timeout: 30_000 }).should("be.visible");
     cy.contains("button", "Import my recent matches").click();
     cy.wait("@importRecent");
 

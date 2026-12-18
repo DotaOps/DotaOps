@@ -178,7 +178,7 @@ function RecentMatchRow({ match }: Readonly<{ match: PersonalRecentMatch }>) {
       <span className="an-match-badges">
         {match.context ? <span className="ui-pill">{contextLabel[match.context]}</span> : null}
         {match.parsed === false ? (
-          <span className="ui-pill ui-pill-warn" title="OpenDota has no parsed replay; advanced stats are missing.">
+          <span className="ui-pill ui-pill-warn" title="Replay details are not included in these stats.">
             Basic stats
           </span>
         ) : null}
@@ -250,7 +250,7 @@ export function SnapshotLists({
           ) : (
             <ul className="ui-card ui-card-flush an-matches">
               {snapshot.recentMatches.map((match) => (
-                <RecentMatchRow key={match.matchGameId} match={match} />
+                <RecentMatchRow key={match.matchGameId ?? match.dotaMatchId} match={match} />
               ))}
             </ul>
           )}

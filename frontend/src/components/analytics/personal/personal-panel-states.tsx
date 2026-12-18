@@ -37,7 +37,8 @@ export function PersonalEmptyState({ filtered, pendingImports }: Readonly<{ filt
       <EmptyState
         detail={filtered ? "Widen the time range or reset the filters to see games outside this selection." : (
           <>
-            Use <strong>Import my recent matches</strong> at the top to bring in your public games.
+            Use <strong>Import full history</strong> for personal stats across all public games or{" "}
+            <strong>Import my recent matches</strong> for detailed stats on your latest 50.
             {pendingImports !== null && pendingImports > 0
               ? ` ${pendingImports} ${pendingImports === 1 ? "import is" : "imports are"} still running; their games appear here when they finish.`
               : null}

@@ -37,6 +37,11 @@ public class MeMatchImportController {
         return ApiResponse.of(recentMatchImportService.importRecent(clientIpAddressResolver.resolve(servletRequest)));
     }
 
+    @PostMapping("/history")
+    ApiResponse<MatchHistoryImportResponse> importHistory(HttpServletRequest servletRequest) {
+        return ApiResponse.of(recentMatchImportService.importHistory(clientIpAddressResolver.resolve(servletRequest)));
+    }
+
     @GetMapping
     ApiResponse<List<OwnMatchImportResponse>> ownImports() {
         return ApiResponse.of(recentMatchImportService.ownImports());
