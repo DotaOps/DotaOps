@@ -106,6 +106,16 @@ button {
   cursor: pointer;
 }
 
+/* Preserve the cell hover charts, text selection and secondary controls inside navigable rows. */
+[data-nav-row]:has(a[data-row-link], button[data-row-link], [data-row-link] a) {
+  cursor: pointer;
+}
+
+[data-nav-row]:is(:hover, :focus-within) :is(a[data-row-link], button[data-row-link], [data-row-link] a) {
+  text-decoration: underline;
+  text-underline-offset: 0.18em;
+}
+
 h1,
 h2,
 h3,

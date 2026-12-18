@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 
+import { rowNavigation } from "@/components/ui/row-navigation";
 import { HeroIcon } from "@/components/analytics/hero-icon";
 import { GameSection, SrOnly } from "@/components/stats/game/game-parts";
 import type { GameHeroRef, GameTeamRef } from "@/lib/public-game-data";
@@ -19,20 +20,19 @@ import {
 } from "@/lib/public-game-format";
 import { publicGamePath } from "@/lib/public-games-model";
 import type { PublicSeries, SeriesGame, SeriesHeroGames, SeriesPlayer, SeriesTeam } from "@/lib/public-series-data";
-import { coverageGaps, coverageLabel, gameStateLabel, killScore, parsedNote, winLossLabel } from "@/lib/public-series-format";
+import { gameStateLabel, killScore, winLossLabel } from "@/lib/public-series-format";
 import { classNames } from "@/lib/utils";
 
 import "@/components/stats/series/series.css";
 
 /**
- * The series as a whole (34. Implementiraj Match Analytics V1): coverage, the games, and team and player totals over
+ * The series as a whole (34. Implementiraj Match Analytics V1): the games, and team and player totals over
  * the imported games. Reusable on any page that has a `PublicSeries`; the page around it brings the header. Missing
  * values are a dash, never 0.
  */
 export function SeriesPanel({ data }: Readonly<{ data: PublicSeries }>) {
   return (
     <div className="sr-panel">
-      <SeriesCoverageNote data={data} />
       <SeriesGames data={data} />
       <SeriesTeams data={data} />
       <SeriesPlayers data={data} />
@@ -40,23 +40,8 @@ export function SeriesPanel({ data }: Readonly<{ data: PublicSeries }>) {
   );
 }
 
-function SeriesCoverageNote({ data }: Readonly<{ data: PublicSeries }>) {
-  const gaps = coverageGaps(data.coverage);
-  const parsed = parsedNote(data.coverage);
-  const complete = data.coverage.gamesImported > 0 && gaps === null && data.coverage.gamesImported >= data.coverage.gamesPlayed;
-
-  return (
-    <p className={classNames("ui-alert sr-coverage", complete && "is-complete")} data-testid="series-coverage" role="note">
-      <strong>{coverageLabel(data.coverage)}.</strong>
-      {gaps ? <span>{` ${gaps}.`}</span> : null}
-      {data.coverage.gamesImported > 0 && !complete ? <span> Totals count only the imported games.</span> : null}
-      {parsed ? <span>{` ${parsed}`}</span> : null}
-    </p>
-  );
-}
-
 function TeamName({ team, fallback }: Readonly<{ fallback: string; team: GameTeamRef | null }>) {
-  const name = team?.name ?? fallback;
+  const name = team?.name ?? team?.tag ?? fallback;
   const href = gameTeamHref(team);
 
   return href ? (
@@ -109,7 +94,7 @@ function HeroGamesIcons({ heroes, limit = 5 }: Readonly<{ heroes: SeriesHeroGame
 function stateTone(game: SeriesGame) {
   switch (game.state) {
     case "IMPORTED":
-      return game.parsed ? "ui-pill-ok" : null;
+      return game.parsed && game.complete ? "ui-pill-ok" : null;
     case "PENDING":
       return "ui-pill-warn";
     case "FAILED":
@@ -119,25 +104,19 @@ function stateTone(game: SeriesGame) {
   }
 }
 
-function winnerOf(game: SeriesGame) {
+function Winner({ game }: Readonly<{ game: SeriesGame }>) {
   if (game.winnerSide === "RADIANT") {
-    return game.radiantTeam?.name ?? "Radiant";
+    return <TeamName team={game.radiantTeam} fallback="Radiant" />;
   }
-
   if (game.winnerSide === "DIRE") {
-    return game.direTeam?.name ?? "Dire";
+    return <TeamName team={game.direTeam} fallback="Dire" />;
   }
-
-  return null;
+  return <span className="ui-muted">No result</span>;
 }
 
 function SeriesGames({ data }: Readonly<{ data: PublicSeries }>) {
   return (
-    <GameSection
-      description="Every game of the series that was not cancelled. Only imported games have stats and a game page."
-      id="games"
-      title="Games"
-    >
+    <GameSection id="games" title="Games">
       {data.games.length === 0 ? (
         <p className="ui-muted sr-empty">No games of this series are recorded yet.</p>
       ) : (
@@ -157,39 +136,33 @@ function SeriesGames({ data }: Readonly<{ data: PublicSeries }>) {
             <tbody>
               {data.games.map((game, index) => {
                 const name = `Game ${game.gameNumber ?? index + 1}`;
-                const winner = winnerOf(game);
                 const tone = stateTone(game);
                 return (
-                  <tr data-testid="series-game" key={`${name}-${index}`}>
+                  <tr {...rowNavigation} data-testid="series-game" key={`${name}-${index}`}>
                     <th scope="row">
                       {game.dotaMatchId ? (
-                        <Link className="gm-entity-link" href={publicGamePath(game.dotaMatchId)}>
+                        <Link className="gm-entity-link" data-row-link href={publicGamePath(game.dotaMatchId)} prefetch={false}>
                           {name}
                         </Link>
                       ) : (
                         name
                       )}
                     </th>
-                    <td>{winner ?? <span className="ui-muted">No result</span>}</td>
+                    <td><Winner game={game} /></td>
                     <td className="ui-num gm-hide-xs">{formatGameClock(game.durationSeconds)}</td>
                     <td className="ui-num gm-hide-sm">{killScore(game.radiantScore, game.direScore)}</td>
                     <td className="gm-hide-md">
-                      <span className="sr-side-team">{game.radiantTeam?.name ?? "Radiant"}</span>
+                      <span className="sr-side-team"><TeamName team={game.radiantTeam} fallback="Radiant" /></span>
                       <HeroIcons heroes={game.radiantHeroes} label={`${game.radiantTeam?.name ?? "Radiant"} heroes`} />
                     </td>
                     <td className="gm-hide-md">
-                      <span className="sr-side-team">{game.direTeam?.name ?? "Dire"}</span>
+                      <span className="sr-side-team"><TeamName team={game.direTeam} fallback="Dire" /></span>
                       <HeroIcons heroes={game.direHeroes} label={`${game.direTeam?.name ?? "Dire"} heroes`} />
                     </td>
                     <td>
                       <span className={classNames("ui-pill", tone)}>
-                        {game.state === "IMPORTED" && !game.parsed ? "Imported, not parsed" : gameStateLabel(game.state)}
+                        {gameStateLabel(game)}
                       </span>
-                      {game.state === "IMPORTED" && !game.complete ? (
-                        <span className="ui-muted sr-incomplete" title="Some of the ten players are missing.">
-                          {" "}Partial
-                        </span>
-                      ) : null}
                     </td>
                   </tr>
                 );
@@ -209,7 +182,7 @@ function SeriesTeams({ data }: Readonly<{ data: PublicSeries }>) {
 
   return (
     <GameSection
-      description="Sums over the imported games. Wards, stuns, towers and Roshan come from parsed games only."
+      description="Wards, stuns, towers and Roshan come from parsed games only."
       id="teams"
       notParsed={data.coverage.gamesImported > 0 && !anyParsed}
       title="Teams"
@@ -219,7 +192,7 @@ function SeriesTeams({ data }: Readonly<{ data: PublicSeries }>) {
           <thead>
             <tr>
               <th className="gm-identity" scope="col">Team</th>
-              <th className="ui-num" scope="col" title="Games won and lost among the imported games">W–L</th>
+              <th className="ui-num" scope="col" title="Games won and lost">W–L</th>
               <th className="ui-num" scope="col" title="Kills, deaths and assists">K/D/A</th>
               <th className="ui-num gm-hide-xs" scope="col" title="Average gold per minute of the team's players">GPM</th>
               <th className="ui-num gm-hide-sm" scope="col" title="Average experience per minute">XPM</th>
@@ -250,8 +223,8 @@ function SeriesTeamRow({ fallback, team }: Readonly<{ fallback: string; team: Se
       : formatSlash(team.observersPlaced, team.sentriesPlaced);
 
   return (
-    <tr data-testid="series-team">
-      <th className="gm-identity" scope="row">
+    <tr {...rowNavigation} data-testid="series-team">
+      <th className="gm-identity" data-row-link scope="row">
         <TeamName fallback={fallback} team={team.team} />
       </th>
       <td className="ui-num">{team.games > 0 ? winLossLabel(team.wins, team.games) : EM_DASH}</td>
@@ -272,18 +245,18 @@ function SeriesTeamRow({ fallback, team }: Readonly<{ fallback: string; team: Se
 }
 
 function SeriesPlayers({ data }: Readonly<{ data: PublicSeries }>) {
-  const teamNames = new Map(
-    data.teams.flatMap((team) => (team.team?.id ? [[team.team.id, team.team.name ?? team.team.tag ?? ""] as const] : []))
+  const teams = new Map(
+    data.teams.flatMap((team) => (team.team?.id ? [[team.team.id, team.team] as const] : []))
   );
 
   return (
     <GameSection
-      description="Each player's totals and averages over the imported games of the series."
+      description="Each player's totals and averages for this series."
       id="players"
       title="Players"
     >
       {data.players.length === 0 ? (
-        <p className="ui-muted sr-empty">No player stats yet: no game of this series is imported.</p>
+        <p className="ui-muted sr-empty">No player stats available.</p>
       ) : (
         <div className="gm-table-wrap">
           <table aria-labelledby="players-title" className="ui-table gm-table">
@@ -308,7 +281,7 @@ function SeriesPlayers({ data }: Readonly<{ data: PublicSeries }>) {
                 <SeriesPlayerRow
                   key={player.player?.profileId ?? `unlinked-${index}`}
                   player={player}
-                  teamName={player.teamId ? teamNames.get(player.teamId) ?? null : null}
+                  team={player.teamId ? teams.get(player.teamId) ?? null : null}
                 />
               ))}
             </tbody>
@@ -319,7 +292,7 @@ function SeriesPlayers({ data }: Readonly<{ data: PublicSeries }>) {
   );
 }
 
-function SeriesPlayerRow({ player, teamName }: Readonly<{ player: SeriesPlayer; teamName: string | null }>) {
+function SeriesPlayerRow({ player, team }: Readonly<{ player: SeriesPlayer; team: GameTeamRef | null }>) {
   const name = playerLabel(player.player);
   const href = gamePlayerHref(player.player);
   const wards =
@@ -328,17 +301,17 @@ function SeriesPlayerRow({ player, teamName }: Readonly<{ player: SeriesPlayer; 
       : formatSlash(player.observersPlaced, player.sentriesPlaced);
 
   return (
-    <tr data-testid="series-player">
+    <tr {...rowNavigation} data-testid="series-player">
       <th className="gm-identity" scope="row">
         {href ? (
-          <Link className="gm-player-name gm-entity-link" href={href} prefetch={false}>
+          <Link className="gm-player-name gm-entity-link" data-row-link href={href} prefetch={false}>
             {name}
           </Link>
         ) : (
           <span className={classNames("gm-player-name", !player.player && "is-unlinked")}>{name}</span>
         )}
       </th>
-      <td className="gm-hide-sm">{teamName || EM_DASH}</td>
+      <td className="gm-hide-sm"><TeamName team={team} fallback={EM_DASH} /></td>
       <td className="gm-hide-xs">
         <HeroGamesIcons heroes={player.heroes} limit={3} />
       </td>

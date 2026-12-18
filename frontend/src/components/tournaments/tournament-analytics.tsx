@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 
+import { rowNavigation } from "@/components/ui/row-navigation";
 import { HeroIcon } from "@/components/analytics/hero-icon";
 import { TournamentInsightsPanel } from "@/components/insights/insight-feed";
 import { TeamLogo } from "@/components/stats/team-logo";
@@ -18,8 +19,6 @@ import {
 } from "@/lib/public-tournament-analytics-data";
 import {
   EMPTY_TOURNAMENT_ANALYTICS_FILTERS,
-  coverageMissing,
-  coverageSummary,
   formatDurationClock,
   formatRatePct,
   hasTournamentAnalyticsFilters,
@@ -53,7 +52,7 @@ function TeamCell({ team }: Readonly<{ team: GameTeamRef | null }>) {
   );
 
   return href ? (
-    <Link className="td-an-entity td-team-link" href={href} prefetch={false}>{content}</Link>
+    <Link className="td-an-entity td-team-link" data-row-link href={href} prefetch={false}>{content}</Link>
   ) : (
     <span className="td-an-entity">{content}</span>
   );
@@ -70,7 +69,7 @@ function HeroCell({ hero }: Readonly<{ hero: GameHeroRef | null }>) {
   );
 
   return href ? (
-    <Link className="td-an-entity td-team-link" href={href} prefetch={false}>{content}</Link>
+    <Link className="td-an-entity td-team-link" data-row-link href={href} prefetch={false}>{content}</Link>
   ) : (
     <span className="td-an-entity">{content}</span>
   );
@@ -168,24 +167,6 @@ function Filters({
   );
 }
 
-function CoverageNote({ data, heroFiltered }: Readonly<{ data: TournamentAnalytics; heroFiltered: boolean }>) {
-  const { coverage } = data;
-  const missing = coverageMissing(coverage);
-
-  return (
-    <output className={classNames("td-an-coverage", coverage.partial && "is-partial")}>
-      <strong>{coverageSummary(coverage)}</strong>
-      {coverage.gamesPlayed > 0 ? ` (${formatRatePct(coverage.importedPercent)})` : null}
-      {missing ? `: ${missing}.` : "."}{" "}
-      {coverage.partial ? "Durations, sides, kills and heroes count only the imported games; series and game results count every played game. " : null}
-      {coverage.gamesImported > 0
-        ? `${coverage.gamesWithDraft} of ${coverage.gamesImported} imported games have a draft, so bans count only those.`
-        : null}
-      {heroFiltered ? " With a hero picked, only imported games where it was picked count." : null}
-    </output>
-  );
-}
-
 function Overview({ data }: Readonly<{ data: TournamentAnalytics }>) {
   const { overview, series, sides } = data;
 
@@ -201,7 +182,7 @@ function Overview({ data }: Readonly<{ data: TournamentAnalytics }>) {
         label="Series"
         value={series.total}
       />
-      <Tile detail="Imported games in scope" label="Games analyzed" value={overview.games} />
+      <Tile label="Games analyzed" value={overview.games} />
       <Tile
         detail={overview.shortest || overview.longest ? (
           <>
@@ -242,18 +223,16 @@ function Teams({ data }: Readonly<{ data: TournamentAnalytics }>) {
               <th className="ui-num" title="Series wins and losses">Series</th>
               <th className="ui-num" title="Game wins and losses">Games</th>
               <th className="ui-num">Win %</th>
-              <th className="ui-num td-an-hide-sm" title="Imported games of the team">Imported</th>
-              <th className="ui-num td-an-hide-sm" title="Average length of the team's imported games">Avg length</th>
+              <th className="ui-num td-an-hide-sm" title="Average game length">Avg length</th>
             </tr>
           </thead>
           <tbody>
             {data.teams.map((row, index) => (
-              <tr key={row.team?.id ?? index}>
+              <tr {...rowNavigation} key={row.team?.id ?? index}>
                 <td><TeamCell team={row.team} /></td>
                 <td className="ui-num">{row.seriesWins}–{row.seriesLosses}</td>
                 <td className="ui-num">{row.wins}–{row.losses}</td>
                 <td className="ui-num">{formatRatePct(row.winRate)}</td>
-                <td className="ui-num td-an-hide-sm">{row.importedGames}</td>
                 <td className="ui-num td-an-hide-sm">{formatDurationClock(row.avgDurationSeconds)}</td>
               </tr>
             ))}
@@ -283,7 +262,7 @@ function Heroes({ data }: Readonly<{ data: TournamentAnalytics }>) {
               <th>Hero</th>
               <th className="ui-num">Picks</th>
               <th className="ui-num">Win %</th>
-              <th className="ui-num td-an-hide-sm" title="Share of the imported games">Pick %</th>
+              <th className="ui-num td-an-hide-sm" title="Share of games analyzed">Pick %</th>
               <th className="ui-num">Bans</th>
               <th className="ui-num td-an-hide-sm" title="Share of the games with a draft">Ban %</th>
               <th className="ui-num td-an-hide-xs" title="Picked or banned, share of the games with a draft">Contest %</th>
@@ -291,7 +270,7 @@ function Heroes({ data }: Readonly<{ data: TournamentAnalytics }>) {
           </thead>
           <tbody>
             {rows.map((row, index) => (
-              <tr key={row.hero?.id ?? index}>
+              <tr {...rowNavigation} key={row.hero?.id ?? index}>
                 <td><HeroCell hero={row.hero} /></td>
                 <td className="ui-num">{row.picks}</td>
                 <td className="ui-num">{formatRatePct(row.winRate)}</td>
@@ -327,8 +306,8 @@ function Stages({ data }: Readonly<{ data: TournamentAnalytics }>) {
             <tr>
               <th>Stage</th>
               <th className="ui-num" title="Finished of all series">Series</th>
-              <th className="ui-num" title="Imported of played games">Games</th>
-              <th className="ui-num td-an-hide-sm" title="Wins by side in the imported games">Radiant–Dire</th>
+              <th className="ui-num" title="Games played">Games</th>
+              <th className="ui-num td-an-hide-sm" title="Wins by side in games analyzed">Radiant–Dire</th>
               <th className="ui-num">Avg length</th>
             </tr>
           </thead>
@@ -337,7 +316,7 @@ function Stages({ data }: Readonly<{ data: TournamentAnalytics }>) {
               <tr key={`${row.stage ?? ""}:${row.groupId ?? ""}`}>
                 <td>{stageSplitLabel(row)}</td>
                 <td className="ui-num">{row.seriesFinished} / {row.series}</td>
-                <td className="ui-num">{row.gamesImported} / {row.gamesPlayed}</td>
+                <td className="ui-num">{row.gamesPlayed}</td>
                 <td className="ui-num td-an-hide-sm">{row.gamesImported > 0 ? `${row.radiantWins}–${row.direWins}` : "—"}</td>
                 <td className="ui-num">{formatDurationClock(row.avgDurationSeconds)}</td>
               </tr>
@@ -351,7 +330,7 @@ function Stages({ data }: Readonly<{ data: TournamentAnalytics }>) {
 
 /**
  * The Analytics tab of a public tournament (32. Implementiraj Tournament Analytics V1): series and game results, the
- * sample's durations, sides, kills and hero meta, and the split by stage, with filters and the import coverage. Loads
+ * sample's durations, sides, kills and hero meta, and the split by stage, with filters. Loads
  * in the browser when the tab opens and again when a filter changes; the last answer stays on screen while it loads.
  */
 export function TournamentAnalyticsView({ tournamentId }: Readonly<{ tournamentId: string }>) {
@@ -430,7 +409,6 @@ function AnalyticsBody({
 
   return (
     <div className={classNames("td-an-body", loading && "is-busy")}>
-      <CoverageNote data={data} heroFiltered={filters.heroId !== null} />
       {empty ? (
         <EmptyState
           detail={hasTournamentAnalyticsFilters(filters) ? "Change or clear the filters." : "Analytics show up once the tournament's series are played."}

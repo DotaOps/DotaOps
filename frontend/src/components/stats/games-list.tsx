@@ -2,10 +2,9 @@
 
 import { Trophy } from "lucide-react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useMemo } from "react";
-import type { MouseEvent } from "react";
 
+import { rowNavigation } from "@/components/ui/row-navigation";
 import { HeroIcon } from "@/components/analytics/hero-icon";
 import {
   StatsPager,
@@ -55,9 +54,9 @@ function SideCell({ align, side }: Readonly<{ align: "end" | "start"; side: Game
   );
 }
 
-function GameTableRow({ onOpen, row }: Readonly<{ onOpen: (event: MouseEvent<HTMLTableRowElement>, href: string) => void; row: GameRow }>) {
+function GameTableRow({ row }: Readonly<{ row: GameRow }>) {
   return (
-    <tr className="st-game-row" onClick={(event) => onOpen(event, row.href)}>
+    <tr {...rowNavigation} className="st-game-row">
       <td className="st-games-when">
         <span className="st-game-line">{row.date ?? "—"}</span>
         {row.time ? <span className="st-game-sub">{row.time}</span> : null}
@@ -76,7 +75,7 @@ function GameTableRow({ onOpen, row }: Readonly<{ onOpen: (event: MouseEvent<HTM
         <SideCell align="end" side={row.radiant} />
       </td>
       <td className="st-games-score">
-        <Link aria-label={row.ariaLabel} className="st-game-link" href={row.href} prefetch={false}>
+        <Link aria-label={row.ariaLabel} className="st-game-link" data-row-link href={row.href} prefetch={false}>
           {row.scoreText}
         </Link>
         {row.parsed ? null : (
@@ -107,33 +106,10 @@ export function GamesResults({
   linkScope = null,
   result
 }: Readonly<{ controls: StatsTableControls; linkScope?: StatsDetailScope | null; result: StatsGamesResult }>) {
-  const router = useRouter();
   const { items, page } = result;
   const rows = useMemo(() => items.map((item) => publicGameRow(item, linkScope)), [items, linkScope]);
   const pastTheEnd = rows.length === 0 && page.totalElements > 0 && page.page > 0;
   const scrollRef = useStatsScrollArea(`${page.page}|${page.size}|${rows[0]?.key ?? ""}`, rows.length > 0);
-
-  // The whole row opens the game; links, a text selection and modifier clicks keep their usual meaning.
-  function openRow(event: MouseEvent<HTMLTableRowElement>, href: string) {
-    if (event.defaultPrevented || event.button !== 0) {
-      return;
-    }
-
-    if (event.target instanceof Element && event.target.closest("a, button")) {
-      return;
-    }
-
-    if (window.getSelection()?.toString()) {
-      return;
-    }
-
-    if (event.metaKey || event.ctrlKey || event.shiftKey) {
-      window.open(href, "_blank", "noopener");
-      return;
-    }
-
-    router.push(href);
-  }
 
   return (
     <section aria-busy={controls.busy} aria-label="Games" className="st-results">
@@ -192,7 +168,7 @@ export function GamesResults({
               </thead>
               <tbody>
                 {rows.map((row) => (
-                  <GameTableRow key={row.key} onOpen={openRow} row={row} />
+                  <GameTableRow key={row.key} row={row} />
                 ))}
               </tbody>
             </table>

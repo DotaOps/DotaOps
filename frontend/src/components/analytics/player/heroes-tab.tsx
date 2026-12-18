@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from "react";
 
+import { rowNavigation } from "@/components/ui/row-navigation";
 import { HeroIcon } from "@/components/analytics/hero-icon";
 import { HeroDetail, HeroStatusPill, SampleNote } from "@/components/analytics/player/hero-detail";
 import { formatPlayedAt } from "@/components/analytics/personal/personal-analytics-format";
@@ -75,6 +76,7 @@ function HeroTable({
 
             return (
               <tr
+                {...rowNavigation}
                 className={classNames(heroId && heroId === selectedHeroId && "an-row-selected")}
                 data-hero-id={heroId ?? undefined}
                 key={heroId ?? `hero-${index}`}
@@ -83,7 +85,7 @@ function HeroTable({
                   <span className="an-hero-cell">
                     <HeroIcon iconUrl={row.hero.iconUrl} name={row.hero.name} size={28} />
                     {heroId ? (
-                      <button className="an-link-button" onClick={() => onSelectHero(heroId)} type="button">
+                      <button className="an-link-button" data-row-link onClick={() => onSelectHero(heroId)} type="button">
                         {name}
                       </button>
                     ) : (

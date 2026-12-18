@@ -364,9 +364,7 @@
   margin-bottom: 8px;
 }
 
-.ins-facts,
-.ins-withheld ul,
-.ins-skipped ul {
+.ins-facts {
   display: grid;
   gap: 4px;
   margin: 0;
@@ -379,16 +377,6 @@
 .ins-link {
   width: fit-content;
   font-size: 0.8125rem;
-}
-
-.ins-skipped {
-  display: grid;
-  gap: 6px;
-  margin-top: 16px;
-}
-
-.ins-withheld {
-  margin-top: 16px;
 }
 
 @media (max-width: 720px) {

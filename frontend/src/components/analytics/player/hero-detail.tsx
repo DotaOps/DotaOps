@@ -1,7 +1,9 @@
 "use client";
 
+import Link from "next/link";
 import type { ReactNode } from "react";
 
+import { rowNavigation } from "@/components/ui/row-navigation";
 import { HeroIcon } from "@/components/analytics/hero-icon";
 import {
   formatDecimal,
@@ -11,6 +13,7 @@ import {
 } from "@/components/analytics/personal/personal-analytics-format";
 import { PanelError, PanelLoading } from "@/components/analytics/personal/personal-panel-states";
 import { EmptyState, Section } from "@/components/ui/ui";
+import { ownGamePath } from "@/lib/own-game-data";
 import type { AnalyticsResource } from "@/hooks/use-analytics-resource";
 import type {
   HeroAnalytics,
@@ -413,9 +416,15 @@ function RecentGames({ games }: Readonly<{ games: HeroRecentGame[] }>) {
           </thead>
           <tbody>
             {games.map((game, index) => (
-              <tr key={`${game.matchGameId ?? "game"}-${index}`}>
+              <tr {...rowNavigation} key={`${game.matchGameId ?? "game"}-${index}`}>
                 <td className="an-cell-full">
-                  <strong>{formatPlayedAt(game.playedAt)}</strong>
+                  <strong>
+                    {game.matchGameId && game.dotaMatchId ? (
+                      <Link className="an-imports-link" data-row-link href={ownGamePath(game.dotaMatchId)} prefetch={false}>
+                        {formatPlayedAt(game.playedAt)}
+                      </Link>
+                    ) : formatPlayedAt(game.playedAt)}
+                  </strong>
                   <span className="an-cell-sub">
                     {[
                       game.context === "standalone" ? "Own import" : game.tournamentName,

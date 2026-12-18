@@ -1,5 +1,6 @@
 "use client";
 
+import { rowNavigation } from "@/components/ui/row-navigation";
 import { GameSection, ItemSlots, PlayerIdentity } from "@/components/stats/game/game-parts";
 import { TeamLogo } from "@/components/stats/team-logo";
 import type { GamePlayer, GameSide, PublicGame } from "@/lib/public-game-data";
@@ -96,7 +97,7 @@ function SideBoard({ game, side }: Readonly<{ game: PublicGame; side: GameSide }
       </div>
 
       {players.length === 0 ? (
-        <p className="ui-muted gm-empty-note">No players of this side were imported.</p>
+        <p className="ui-muted gm-empty-note">No player stats for this side.</p>
       ) : (
         <div className="gm-table-wrap">
           <table aria-labelledby={headingId} className="ui-table gm-table gm-score-table">
@@ -117,7 +118,7 @@ function SideBoard({ game, side }: Readonly<{ game: PublicGame; side: GameSide }
             </thead>
             <tbody>
               {players.map((player) => (
-                <tr key={player.slot}>
+                <tr {...rowNavigation} key={player.slot}>
                   <th className="gm-identity" scope="row">
                     <PlayerIdentity heroLink player={player} />
                   </th>

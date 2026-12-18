@@ -1,12 +1,10 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import type { SeriesCoverage } from "./public-series-data";
 import {
-  coverageGaps,
-  coverageLabel,
+  gameStateLabel,
   killScore,
-  parsedNote,
+  seriesPageDescription,
   seriesPageTitle,
   seriesRoundLabel,
   winLossLabel
@@ -43,13 +41,6 @@ function seriesJson(overrides: Record<string, unknown> = {}) {
     },
     teams: [{ games: 2, kills: "oops", team: { id: "t-a", name: "Alpha" }, wins: 1 }],
     tournament: { id: "t-1", slug: "cup", title: "Cup" },
-    ...overrides
-  };
-}
-
-function coverage(overrides: Partial<SeriesCoverage>): SeriesCoverage {
-  return {
-    bestOf: 3, gamesFailed: 0, gamesImported: 0, gamesNotImported: 0, gamesParsed: 0, gamesPending: 0, gamesPlayed: 0,
     ...overrides
   };
 }
@@ -96,21 +87,16 @@ describe("mapPublicSeries", () => {
   });
 });
 
-describe("coverage text", () => {
-  it("says how many games are imported", () => {
-    assert.equal(coverageLabel(coverage({})), "No games played yet");
-    assert.equal(coverageLabel(coverage({ gamesPlayed: 2 })), "No games imported yet");
-    assert.equal(coverageLabel(coverage({ gamesImported: 2, gamesPlayed: 3 })), "2 of 3 games imported");
-    assert.equal(coverageLabel(coverage({ gamesImported: 3, gamesPlayed: 3 })), "All 3 games imported");
-    assert.equal(coverageLabel(coverage({ gamesImported: 1, gamesPlayed: 1 })), "All 1 game imported");
-  });
-
-  it("lists the gaps and where advanced values come from", () => {
-    assert.equal(coverageGaps(coverage({})), null);
-    assert.equal(coverageGaps(coverage({ gamesFailed: 1, gamesPending: 2 })), "2 imports pending · 1 import failed");
-    assert.equal(parsedNote(coverage({ gamesImported: 2, gamesParsed: 2 })), null);
-    assert.match(parsedNote(coverage({ gamesImported: 2 })) ?? "", /unavailable/);
-    assert.match(parsedNote(coverage({ gamesImported: 3, gamesParsed: 1 })) ?? "", /1 of 3/);
+describe("series text", () => {
+  it("labels the available stats and leaves processing details out of link previews", () => {
+    const full = { state: "IMPORTED", complete: true, parsed: true } as const;
+    assert.equal(gameStateLabel(full), "Full stats");
+    assert.equal(gameStateLabel({ ...full, parsed: false }), "Basic stats");
+    assert.equal(gameStateLabel({ ...full, complete: false }), "Partial");
+    assert.equal(gameStateLabel({ ...full, state: "PENDING" }), "Pending");
+    assert.equal(gameStateLabel({ ...full, state: "FAILED" }), "Unavailable");
+    assert.equal(gameStateLabel({ ...full, state: "NOT_IMPORTED" }), "Unavailable");
+    assert.doesNotMatch(seriesPageDescription(mapPublicSeries(seriesJson())), /import/i);
   });
 
   it("writes the title and win–loss", () => {

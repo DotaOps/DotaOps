@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 
+import { rowNavigation } from "@/components/ui/row-navigation";
 import { HeroIcon } from "@/components/analytics/hero-icon";
 import { GameSection, SrOnly } from "@/components/stats/game/game-parts";
 import type { GameDraftEntry, GameSide, PublicGame } from "@/lib/public-game-data";
@@ -44,9 +45,9 @@ function DraftRow({ entries, kind }: Readonly<{ entries: GameDraftEntry[]; kind:
             );
 
             return (
-              <li className={classNames("gm-draft-entry", kind === "ban" && "is-ban")} key={`${entry.order ?? "x"}-${index}`} title={title}>
+              <li {...rowNavigation} className={classNames("gm-draft-entry", kind === "ban" && "is-ban")} key={`${entry.order ?? "x"}-${index}`} title={title}>
                 {href ? (
-                  <Link className="gm-draft-link" href={href} prefetch={false}>
+                  <Link className="gm-draft-link" data-row-link href={href} prefetch={false}>
                     {content}
                   </Link>
                 ) : (

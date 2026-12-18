@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { FormEvent, ReactNode } from "react";
 
+import { rowNavigation } from "@/components/ui/row-navigation";
 import { useCurrentUserProfile } from "@/components/current-user-profile-context";
 import { TeamLogo } from "@/components/stats/team-logo";
 import { TeamManualPlayerRows } from "@/components/team-management/team-manual-players";
@@ -464,7 +465,7 @@ export function TeamManagementPage({ initialData }: { initialData?: TeamManageme
             }
 
             return (
-              <li className="mt-row" key={member.id}>
+              <li {...rowNavigation} className="mt-row" key={member.id}>
                 <span
                   aria-hidden="true"
                   className="ui-avatar"
@@ -473,7 +474,7 @@ export function TeamManagementPage({ initialData }: { initialData?: TeamManageme
                   {member.avatarUrl ? null : initials(name)}
                 </span>
                 <div className="mt-row-main">
-                  <button className="mt-name mt-name-button" onClick={() => setPanelMember(member)} type="button">
+                  <button data-row-link className="mt-name mt-name-button" onClick={() => setPanelMember(member)} type="button">
                     {name}
                     {isYou ? <span className="ui-muted"> (you)</span> : null}
                   </button>
@@ -604,9 +605,9 @@ export function TeamManagementPage({ initialData }: { initialData?: TeamManageme
           <h2 className="ui-section-title">Tournaments</h2>
           <ul className="ui-card ui-card-flush ui-list">
             {activeEvents.map((event) => (
-              <li key={event.id}>
+              <li {...rowNavigation} key={event.id}>
                 {event.tournamentSlug ? (
-                  <Link className="mt-event-link" href={`/turnirji/${event.tournamentSlug}`}>
+                  <Link data-row-link className="mt-event-link" href={`/turnirji/${event.tournamentSlug}`}>
                     {event.tournamentTitle ?? "Tournament"}
                   </Link>
                 ) : (

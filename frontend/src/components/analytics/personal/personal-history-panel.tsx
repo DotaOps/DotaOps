@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 
+import { rowNavigation } from "@/components/ui/row-navigation";
 import { HeroIcon } from "@/components/analytics/hero-icon";
 import { ImportActivity, rowNote } from "@/components/analytics/personal/own-match-imports-panel";
 import { formatCount, formatDuration, formatPlayedAt, sideLabel } from "@/components/analytics/personal/personal-analytics-format";
@@ -40,7 +41,7 @@ function HistoryRow({ match, job }: HistoryItem) {
     match.xpm === null ? null : `${match.xpm} XPM`
   ].filter(Boolean).join(" · ");
   return (
-    <li className="an-imports-row an-history-row">
+    <li {...rowNavigation} className="an-imports-row an-history-row">
       <span className="an-history-hero">
         <HeroIcon iconUrl={match.heroIconUrl} name={match.heroName} size={28} />
         {match.heroName ?? "Unknown hero"}
@@ -53,7 +54,7 @@ function HistoryRow({ match, job }: HistoryItem) {
         {stats ? <small className="an-history-stats ui-muted">{stats}</small> : null}
       </span>
       <span className="an-imports-id">
-        {href ? <Link className="an-imports-link" href={href} prefetch={false}>{label}</Link> : label}
+        {href ? <Link className="an-imports-link" data-row-link href={href} prefetch={false}>{label}</Link> : label}
         {" · "}<DetailStatus match={match} job={job} />
       </span>
     </li>

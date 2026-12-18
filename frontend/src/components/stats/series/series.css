@@ -5,14 +5,6 @@
   gap: 28px;
 }
 
-.sr-coverage {
-  display: block;
-}
-
-.sr-coverage.is-complete {
-  border-color: rgba(132, 189, 144, 0.42);
-}
-
 .sr-heroes {
   display: inline-flex;
   flex-wrap: nowrap;
@@ -45,10 +37,6 @@
   display: block;
   margin-bottom: 3px;
   color: var(--ops-muted);
-  font-size: 0.75rem;
-}
-
-.sr-incomplete {
   font-size: 0.75rem;
 }
 

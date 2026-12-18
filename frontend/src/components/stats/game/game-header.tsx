@@ -1,5 +1,6 @@
 import Link from "next/link";
 
+import { rowNavigation } from "@/components/ui/row-navigation";
 import { SrOnly } from "@/components/stats/game/game-parts";
 import { TeamLogo } from "@/components/stats/team-logo";
 import type { GameSide, PublicGame } from "@/lib/public-game-data";
@@ -25,11 +26,11 @@ function TeamBlock({ game, side }: Readonly<{ game: PublicGame; side: GameSide }
   const won = sideWon(game, side);
 
   return (
-    <div className={classNames("gm-team", side === "RADIANT" ? "is-radiant" : "is-dire", won === true && "is-winner")}>
+    <div {...rowNavigation} className={classNames("gm-team", side === "RADIANT" ? "is-radiant" : "is-dire", won === true && "is-winner")}>
       <TeamLogo logoUrl={info.team?.logoUrl ?? null} name={name} size={48} />
       <div className="gm-team-text">
         {href ? (
-          <Link className="gm-team-name gm-team-link gm-entity-link" href={href} prefetch={false} title={name}>
+          <Link className="gm-team-name gm-team-link gm-entity-link" data-row-link href={href} prefetch={false} title={name}>
             {name}
           </Link>
         ) : (

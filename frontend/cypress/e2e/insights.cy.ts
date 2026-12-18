@@ -188,7 +188,7 @@ describe("insight feed", () => {
     });
   });
 
-  it("says when nothing passed the check and lists the rules not checked yet on the team", () => {
+  it("shows just a short message when no team insight is available", () => {
     cy.intercept("GET", /\/api\/me\/team\/analytics(\?|$)/, {
       body: {
         data: {
@@ -210,12 +210,8 @@ describe("insight feed", () => {
     cy.wait("@teamInsights", { timeout: 30_000 }).then((call) => {
       expect(new URL(call.request.url).searchParams.has("heroId")).to.eq(false);
     });
-    cy.get('[data-testid="insight-empty"]')
-      .should("contain", "Not enough match data yet")
-      .and("contain", "Play or import more games");
-    cy.get('[data-testid="insight-not-evaluated"]')
-      .should("contain", "Long and short games")
-      .and("contain", "Not enough games yet");
+    cy.get('[data-testid="insight-empty"]').should("have.text", "Insights not available here.");
+    cy.get('[data-testid="insight-feed"], [data-testid="insight-not-evaluated"]').should("not.exist");
     cy.get("#team-analytics").should("exist");
   });
 

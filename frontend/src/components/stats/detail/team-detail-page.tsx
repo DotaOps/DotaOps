@@ -123,13 +123,13 @@ function TeamBody({ detail, scope }: Readonly<{ detail: TeamDetail; scope: Detai
       <>
         {hasDetailScope(scope) ? (
           <EmptyState
-            detail="Only complete games count (all ten players imported). Pick another tournament or patch, or choose All games."
+            detail="Only games with all ten players count. Pick another tournament or patch, or choose All games."
             title={`${name} has no complete games in this scope.`}
           />
         ) : (
           <EmptyState
-            detail="Stats show up here once the team's tournament games are imported. Only complete games count (all ten players imported)."
-            title={`${name} has no imported games yet.`}
+            detail="Team stats require games with all ten players."
+            title={`${name} has no complete games yet.`}
           />
         )}
         {tournaments}
@@ -143,7 +143,7 @@ function TeamBody({ detail, scope }: Readonly<{ detail: TeamDetail; scope: Detai
   return (
     <>
       <DetailSection
-        description="Only complete games count (all ten players imported). Kills, deaths, assists, GPM, XPM, last hits and denies are team totals per game."
+        description="Only games with all ten players count. Kills, deaths, assists, GPM, XPM, last hits and denies are team totals per game."
         id="overview"
         title="Overview"
       >

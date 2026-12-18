@@ -2,6 +2,7 @@
 
 import { useId, useState } from "react";
 
+import { rowNavigation } from "@/components/ui/row-navigation";
 import { HeroIcon } from "@/components/analytics/hero-icon";
 import {
   AbilityIcon,
@@ -188,12 +189,12 @@ export function GameBuilds({ game }: Readonly<{ game: PublicGame }>) {
       title="Builds"
     >
       {game.players.length === 0 || !player ? (
-        <p className="ui-muted gm-empty-note">No players were imported for this game.</p>
+        <p className="ui-muted gm-empty-note">No player stats for this game.</p>
       ) : (
         <div className="gm-builds">
           <PlayerPicker onPick={setSelected} players={game.players} selected={selected} />
-          <div className="gm-builds-head">
-            <PlayerIdentity player={player} size={32} />
+          <div {...rowNavigation} className="gm-builds-head">
+            <PlayerIdentity heroLink player={player} size={32} />
             <div aria-label="Build" className="ui-segmented gm-small-segmented" role="tablist">
               {(Object.keys(TAB_LABELS) as BuildTab[]).map((key) => (
                 <button

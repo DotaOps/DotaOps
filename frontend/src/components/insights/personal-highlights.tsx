@@ -2,6 +2,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useState, type ReactNode } from "react";
 
+import { rowNavigation } from "@/components/ui/row-navigation";
 import { HeroIcon } from "@/components/analytics/hero-icon";
 import { formatDecimal, formatRate, formatWhole } from "@/components/analytics/personal/personal-analytics-format";
 import { ResultStrip } from "@/components/analytics/personal/personal-form-panel";
@@ -21,7 +22,7 @@ function recordText(score: PersonalScore) {
 export function PersonalEvidenceLink({ heroId, children }: Readonly<{ heroId: string | null; children: ReactNode }>) {
   const { filters } = parseAnalyticsUrl(useSearchParams(), true);
   const query = analyticsUrlQuery({ defaultTab: "me", filters, selectedHeroId: heroId, tab: heroId ? "heroes" : "me" });
-  return <Link className="ui-link ins-link" href={query ? `/analitika?${query}` : "/analitika"}>{children}</Link>;
+  return <Link className="ui-link ins-link" data-row-link href={query ? `/analitika?${query}` : "/analitika"}>{children}</Link>;
 }
 
 function Difference({ value, baseline, unit }: Readonly<{
@@ -129,7 +130,7 @@ function RecordBreakdown({ stats }: Readonly<{ stats: PersonalInsightStats }>) {
         <>
           <h3 className="ui-label">Most played heroes · {heroesPlayed} in total</h3>
           {mostPlayed.map((hero) => (
-            <div className="ins-hero" key={hero.id}>
+            <div {...rowNavigation} className="ins-hero" key={hero.id}>
               <PersonalEvidenceLink heroId={hero.id}>
                 <HeroIcon iconUrl={hero.iconUrl} name={hero.name} size={26} />
                 {hero.name ?? "Unknown hero"}
@@ -169,7 +170,7 @@ const VISIBLE_HEROES = 5;
 
 function HeroRow({ hero }: Readonly<{ hero: PersonalHeroComparison }>) {
   return (
-    <li className="ip-comparison">
+    <li {...rowNavigation} className="ip-comparison">
       <div>
         <PersonalEvidenceLink heroId={hero.id}>
           <HeroIcon iconUrl={hero.iconUrl} name={hero.name} size={26} />

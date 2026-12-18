@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 
+import { rowNavigation } from "@/components/ui/row-navigation";
 import { EmptyState, PageHeader } from "@/components/ui/ui";
 import {
   getNotificationInbox,
@@ -216,7 +217,7 @@ function NotificationRow({
   const unread = !notification.readAt;
 
   return (
-    <li className={classNames("notif-item", unread && "is-unread")} data-notification-id={notification.id}>
+    <li {...rowNavigation} className={classNames("notif-item", unread && "is-unread")} data-notification-id={notification.id}>
       <span aria-hidden="true" className="notif-dot" />
       <div className="notif-body">
         <div className="notif-meta">
@@ -229,7 +230,7 @@ function NotificationRow({
         <strong className="notif-title">{notification.title}</strong>
         {notification.message ? <p className="notif-message">{notification.message}</p> : null}
         {link ? (
-          <Link className="ui-link notif-link" href={link.href} onClick={unread ? onRead : undefined}>
+          <Link className="ui-link notif-link" data-row-link href={link.href} onClick={unread ? onRead : undefined}>
             {link.label}
           </Link>
         ) : null}
