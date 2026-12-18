@@ -78,6 +78,32 @@ The three most played catalog heroes are ordered by games and then hero ID. Dura
 positive known durations. Each record gives the number of games and wins. Team and public feeds omit
 `personalStats`.
 
+### Performance over time
+
+`personalStats.progress` and each `mostPlayed[].progress` contain two series ordered oldest first.
+Both use games with a known date after applying the player's filters.
+
+- **Match groups** divides the games into consecutive, non-overlapping groups. The group count is
+  the number of games divided by five, rounded down and limited to 1–12 for a nonempty series.
+  The oldest groups get any extra games. With 253 games the first group contains 22 and the other
+  eleven contain 21 each.
+- **By month** shows up to the latest 24 active calendar months in UTC for the selected series.
+  Months without games are omitted. Points are evenly spaced in both views.
+
+Each period returns its first and last game dates, wins and games. Deaths and kills plus assists
+are normalized per ten minutes, last hits per minute. Rates require a positive duration. Those rates,
+GPM, XPM and KDA are per-game means with separate sample sizes. Missing readings leave gaps.
+The chart average weights each period by the number of games measured for the chosen metric.
+Selecting a point shows its change since the preceding group or active month when both have
+measurements. Win rate differences use percentage points.
+
+Practice suggestions compare the last two match groups even in the monthly view. Each metric requires
+at least five observations and 60% coverage in each group. The UI highlights the largest improvement
+and decline in deaths, kills plus assists, last hits, GPM or XPM. Fewer deaths count as improvement.
+Changes smaller than 5% of the larger value are treated as steady for display. If all changes are
+small, one steady result is shown. These prompts are ideas for reviewing play. Only the rules below
+produce confidence labels.
+
 ## 3. Rules
 
 The personal feed uses `insights-v2`, which adds the duration rule. Other scopes retain `insights-v1`.

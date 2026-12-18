@@ -1,5 +1,30 @@
 /// <reference types="cypress" />
 
+function progressSeries(games: number, wins: number[]) {
+  const groups = wins.map((won, i) => {
+    const size = Math.floor(games / wins.length) + Number(i < games % wins.length);
+    const sample = (value: number) => ({ games: size, value });
+    const day = new Date(Date.UTC(2026, 9, 1 + i * 6));
+    const last = i === wins.length - 1;
+    return {
+      games: size, wins: won, from: day.toISOString(), to: new Date(day.getTime() + 4 * 86400000).toISOString(),
+      deathsPerTen: sample(last ? 1.15 : 1.65), lastHitsPerMinute: sample(last ? 4.1 : 5.2),
+      gpm: sample(420 + i * 5), xpm: sample(540 + i * 6), kda: sample(2 + i / 10),
+      takedownsPerTen: sample(4.5)
+    };
+  });
+  const months = [9, 10, 11].flatMap((month) => {
+    const bucket = groups.filter((group) => new Date(group.from).getUTCMonth() === month);
+    if (!bucket.length) return [];
+    return [{
+      from: bucket[0].from, to: bucket[bucket.length - 1].to,
+      games: bucket.reduce((sum, group) => sum + group.games, 0),
+      wins: bucket.reduce((sum, group) => sum + group.wins, 0)
+    }];
+  });
+  return { groups, months };
+}
+
 // A Steam session and OpenDota history are stubbed so no real player or provider is needed.
 describe("full history on personal Insights", () => {
   let games: number;
@@ -70,7 +95,12 @@ describe("full history on personal Insights", () => {
         recentWins: [true, true, false, false, true, false, true, false, true, true, true, false, true, true, false],
         recent: { record: { games: 15, wins: 9 }, avgKda: 3.2, avgGpm: 482, avgXpm: 601, avgDeaths: 5.3 },
         previous: { record: { games: 15, wins: 7 }, avgKda: 2.8, avgGpm: 450, avgXpm: 581, avgDeaths: 6.4 },
-        mostPlayed: [{ id: "h1", name: "Razor", record: { games: 27, wins: 16 } }],
+        progress: progressSeries(253, [8, 11, 9, 14, 10, 12, 8, 15, 13, 11, 12, 14]),
+        mostPlayed: [
+          { id: "h1", name: "Razor", record: { games: 27, wins: 16 }, progress: progressSeries(27, [3, 2, 4, 3, 4]) },
+          { id: "h2", name: "Nyx Assassin", record: { games: 25, wins: 12 }, progress: progressSeries(25, [2, 4, 3, 1, 2]) },
+          { id: "h3", name: "Juggernaut", record: { games: 16, wins: 10 }, progress: progressSeries(16, [3, 4, 3]) }
+        ],
         shortGames: { games: 143, wins: 76 }, longGames: { games: 110, wins: 61 }
       },
       insights: [], withheld: [{
@@ -79,6 +109,28 @@ describe("full history on personal Insights", () => {
       }]
     } } });
     cy.visit("/analitika?tab=insights&range=90d");
+    cy.get('[data-testid="progress-chart"]', { timeout: 30000 }).should("contain", "66.7%")
+      .and("contain", "+9.5 percentage points vs previous group");
+    cy.get('[data-testid="practice-plan"]').should("contain", "Keep it up · Deaths / 10 min")
+      .and("contain", "Next focus · Last hits / min");
+    cy.get(".ip-point").should("have.length", 12).first().focus();
+    cy.get('[data-testid="progress-chart"]').should("contain", "8W 14L");
+    cy.contains("button", "Razor").click();
+    cy.get(".ip-point").should("have.length", 5);
+    cy.get('[data-testid="progress-chart"]').should("contain", "4W 1L");
+    cy.contains("button", "By month").click();
+    cy.get(".ip-point").should("have.length", 1);
+    cy.get('[data-testid="progress-chart"]').should("contain", "16W 11L");
+    cy.contains(".ip-metrics button", "GPM").click();
+    cy.contains("No recorded values for GPM").should("be.visible");
+    cy.contains("button", "Next focus").click();
+    cy.contains("button", "Match groups").should("have.attr", "aria-pressed", "true");
+    cy.get('[data-testid="progress-chart"]').should("contain", "4.10");
+    cy.get(".ip-point").first().focus();
+    cy.get('[data-testid="progress-chart"]').should("contain", "5.20");
+    cy.contains("button", "Next focus").click();
+    cy.get('[data-testid="progress-chart"]').should("contain", "-1.10 vs previous group");
+    cy.contains("summary", "Recent form, hero records").click();
     cy.get('[data-testid="personal-highlights"]', { timeout: 30000 }).should("contain", "9W 6L")
       .and("contain", "7W 8L").and("contain", "Razor").and("contain", "2-game win streak")
       .and("contain", "76W 67L").and("contain", "61W 49L");
@@ -114,12 +166,14 @@ describe("full history on personal Insights", () => {
     cy.get('[data-testid="history-total"]').should("contain", "253 saved games");
   });
 
-  it("keeps recent imports separate and expands the list of detailed matches", () => {
+  it("shows a single saved game list, retaining pending and failed work without duplicate ready games", () => {
+    games = 25;
     const matches = Array.from({ length: 6 }, (_, index) => ({
       id: `import-${index}`,
-      dotaMatchId: String(9000001234 - index),
+      dotaMatchId: String(9000001233 - index),
       status: index === 5 ? "error" : "ready"
     }));
+    matches.push({ id: "new", dotaMatchId: "9000008888", status: "queued" });
     cy.intercept("GET", "**/api/steam/backend/me/match-imports", { body: { data: matches } });
     cy.intercept("POST", "**/api/steam/backend/me/match-imports/recent", {
       body: { data: { found: 5, queued: 0, requeued: 0, alreadyImported: 5 } }
@@ -128,12 +182,27 @@ describe("full history on personal Insights", () => {
     cy.contains("button", "Import my recent matches", { timeout: 30000 }).click();
     cy.wait("@recent");
     cy.contains("output", "Found 5 recent games. Nothing new to import. 5 already imported.").should("be.visible");
-    cy.contains("a", "Match 9000001234").should("have.attr", "href", "/analitika/igre/9000001234");
-    cy.contains("Match 9000001229").should("not.exist");
-    cy.contains("button", "Show all 6").click();
-    cy.contains("li", "Match 9000001229").should("contain", "Failed").find("a").should("not.exist");
-    cy.contains("button", "Show fewer").click();
-    cy.contains("Match 9000001229").should("not.exist");
+    cy.contains("Match detail requests").should("not.exist");
+    cy.contains("li", "Match 9000008888").should("contain", "Queued");
+    cy.contains("li", "Match 9000001228").should("contain", "Details failed");
+    cy.get('.an-imports a[href="/analitika/igre/9000001233"]').should("have.length", 1);
+  });
+
+  it("refreshes the saved list when a different detail is ready and the queue size stays the same", () => {
+    games = 1;
+    cy.intercept("GET", "**/api/steam/backend/me/match-imports", (req) => {
+      req.reply({ data: [{ id: "latest", dotaMatchId: games === 1 ? "9000001111" : "9000001233", status: "ready" }] });
+    }).as("jobs");
+    cy.intercept("POST", "**/api/steam/backend/me/match-imports/recent", (req) => {
+      games = 2;
+      req.reply({ data: { found: 1, queued: 1, requeued: 0, alreadyImported: 0 } });
+    });
+    cy.visit("/analitika");
+    cy.wait("@jobs");
+    cy.get('[data-testid="history-total"]').should("contain", "1 saved game");
+    cy.contains("button", "Import my recent matches").click();
+    cy.get('[data-testid="history-total"]').should("contain", "2 saved games");
+    cy.get('.an-imports a[href="/analitika/igre/9000001233"]').should("have.length", 1);
   });
 
   it("distinguishes a private account from an unavailable provider and allows retry", () => {

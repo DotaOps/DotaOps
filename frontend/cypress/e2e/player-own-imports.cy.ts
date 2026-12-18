@@ -55,6 +55,12 @@ describe("player own match imports", () => {
     cy.intercept("GET", "**/api/me/match-imports", (request) => {
       request.reply({ data: rows });
     }).as("listImports");
+    cy.intercept("GET", "**/api/me/analytics/history*", (request) => {
+      const games = rows.filter((entry) => entry.status === "READY").map((entry) => ({
+        dotaMatchId: entry.dotaMatchId, matchGameId: entry.id, parsed: true, won: true
+      }));
+      request.reply({ data: { page: 0, size: 20, total: games.length, withDetails: games.length, games } });
+    });
     cy.intercept("POST", "**/api/me/match-imports/recent", (request) => {
       if (found > 0) {
         rows = [row(1, "QUEUED", "waiting_for_parse"), row(2, "READY", "full"), row(3, "ERROR", null)];
@@ -67,14 +73,14 @@ describe("player own match imports", () => {
     login(demoPlayerEmail);
     cy.visit("/analitika");
 
-    cy.contains("No detailed imports yet.", { timeout: 30_000 }).should("be.visible");
+    cy.contains("No saved games yet.", { timeout: 30_000 }).should("be.visible");
     cy.contains("button", "Import my recent matches").click();
     cy.wait("@importRecent");
 
     cy.contains("Found 3 recent games. 3 queued for import.").should("be.visible");
     cy.contains("Match 810000001").should("be.visible");
     cy.contains("Waiting for OpenDota to parse the replay.").should("be.visible");
-    cy.contains("Full stats, including laning, vision and fights.").should("be.visible");
+    cy.contains("li", "Match 810000002").should("contain", "Full stats");
     cy.contains("OpenDota doesn't have this game.").should("be.visible");
   });
 

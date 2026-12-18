@@ -1,7 +1,157 @@
 /* Insight feed (docs/reference/insights.md). */
 
-.ins-population {
-  margin: 0 0 12px;
+.ins-population { margin: 0 0 12px; }
+
+/* Personal progress. The small charts and the main chart share the same scale function. */
+.ip-progress {
+  --ip-gold: var(--ops-secondary);
+  display: grid;
+  min-width: 0;
+  gap: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.ip-progress :is(p, h3, figure, fieldset) { margin: 0; }
+.ip-progress :is(fieldset, button, figure) { min-width: 0; }
+.ip-progress button { cursor: pointer; }
+.ip-progress button:focus-visible { outline: 2px solid var(--ops-cyan); outline-offset: 2px; }
+
+.ip-header,
+.ip-header h3,
+.ip-hero-name,
+.ip-hero-value,
+.ip-readout,
+.ip-readout > div,
+.ip-mean,
+.ip-note-title,
+.ip-note-values {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.ip-header, .ip-readout { justify-content: space-between; flex-wrap: wrap; }
+.ip-header h3 svg { color: var(--ip-gold); }
+.ip-choices, .ip-notes { display: grid; gap: 10px; }
+.ip-choices { grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr)); }
+
+.ip-hero, .ip-note {
+  display: grid;
+  align-content: start;
+  gap: 10px;
+  padding: 14px 16px;
+  text-align: left;
+  color: var(--ops-text);
+  background: var(--ops-surface);
+  border: 1px solid var(--ops-line-soft);
+  border-radius: var(--ops-radius);
+  font: inherit;
+  font-size: .875rem;
+}
+
+.ip-hero:hover, .ip-note:hover { border-color: var(--ops-muted); }
+.ip-hero[aria-pressed="true"] { border-color: var(--ip-gold); background: var(--ops-secondary-soft); }
+.ip-hero-name { font-weight: 650; min-height: 26px; overflow-wrap: anywhere; }
+.ip-hero-name svg { color: var(--ip-gold); }
+.ip-hero-value { gap: 7px; font-size: .8rem; }
+.ip-hero-value strong { font-size: 1.08rem; }
+.ip-spark { position: relative; margin-left: auto; width: 31%; height: 25px; color: var(--ops-cyan); }
+.ip-hero[aria-pressed="true"] .ip-spark { color: var(--ip-gold); }
+
+.ip-chart { min-width: 0; gap: 0; padding: 0 clamp(12px, 2vw, 24px) 16px; }
+.ip-metrics {
+  scroll-margin-top: 6rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 22px;
+  padding: 0;
+  border: 0;
+  border-bottom: 1px solid var(--ops-line-soft);
+}
+.ip-metrics button {
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: var(--ops-muted);
+  font: inherit;
+  font-size: .875rem;
+  padding: 13px 0 11px;
+}
+.ip-metrics button:hover { color: var(--ops-text); }
+.ip-metrics button[aria-pressed="true"] { color: var(--ip-gold); border-color: currentColor; }
+.ip-readout { padding: 16px 0 20px; font-size: .85rem; }
+.ip-readout > div { flex-wrap: wrap; gap: 4px 12px; }
+.ip-readout strong { font-size: 1.6rem; color: var(--ip-gold); }
+.ip-mean, .ip-axis, .ip-footnote { color: var(--ops-muted); font-size: .8125rem; }
+.ip-mean::before { content: ""; width: 25px; border-top: 2px dashed var(--ops-cyan); }
+.ip-plot {
+  display: flex;
+  position: relative;
+  height: clamp(150px, 18vw, 210px);
+  margin: 4px 0 16px 48px;
+  color: var(--ip-gold);
+}
+.ip-lines { position: absolute; inset: 0; height: 100%; width: 100%; overflow: visible; pointer-events: none; }
+.ip-gridline, .ip-baseline { position: absolute; left: 0; right: 0; border-top: 1px solid var(--ops-line-soft); }
+.ip-gridline span {
+  position: absolute;
+  right: calc(100% + 10px);
+  transform: translateY(-50%);
+  font-size: .75rem;
+  color: var(--ops-muted);
+}
+.ip-baseline { border-top: 1px dashed var(--ops-cyan); }
+.ip-point {
+  position: relative;
+  flex: 1;
+  padding: 0;
+  background: transparent;
+  border: none;
+  color: inherit;
+}
+.ip-point[aria-pressed="true"] { background: linear-gradient(transparent, var(--ops-secondary-soft)); }
+.ip-point[aria-pressed="true"]::before {
+  content: "";
+  position: absolute;
+  inset: 0 50% 0 auto;
+  border-left: 1px dotted var(--ops-muted);
+}
+.ip-point span {
+  position: absolute;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  border: 2px solid currentColor;
+  background: var(--ops-surface);
+}
+.ip-point[aria-pressed="true"] span { background: currentColor; box-shadow: 0 0 0 5px var(--ops-secondary-soft); }
+.ip-axis { margin: 0 0 14px 48px; display: flex; justify-content: space-between; gap: 5px; }
+.ip-footnote { line-height: 1.5; }
+.ip-practice { display: grid; gap: 10px; margin-top: 8px; }
+.ip-notes { grid-template-columns: repeat(auto-fit, minmax(min(100%, 365px), 1fr)); }
+.ip-note { padding: 16px 18px; line-height: 1.45; }
+.ip-note-title { color: var(--ops-cyan); font-weight: 650; }
+.ip-note-title svg:last-child { margin-left: auto; }
+.ip-note[data-direction="keep"] .ip-note-title { color: var(--ops-green); }
+.ip-note[data-direction="review"] .ip-note-title { color: var(--ops-danger); }
+.ip-note-values { font-size: 1.2rem; flex-wrap: wrap; }
+.ip-note-values small { color: var(--ops-muted); font-size: .78rem; font-weight: 400; }
+.ip-records[open] summary { margin-bottom: 14px; }
+@media (max-width: 600px) {
+  .ip-choices { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+  .ip-hero { padding: 10px; font-size: .8rem; }
+  .ip-hero-name, .ip-hero-value { gap: 5px; }
+  .ip-hero-value { flex-wrap: wrap; }
+  .ip-hero-value strong { font-size: .95rem; }
+  .ip-spark { width: 100%; height: 18px; }
+  .ip-metrics { gap: 0 14px; }
+  .ip-metrics button { font-size: .8rem; padding: 10px 0; }
+  .ip-axis span:nth-child(2) { display: none; }
+  .ip-point span { width: 7px; height: 7px; }
+  .ip-readout { padding-bottom: 16px; }
+  .ip-note { padding: 12px; }
 }
 
 .ins-highlights {

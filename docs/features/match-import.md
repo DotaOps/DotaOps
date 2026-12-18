@@ -26,8 +26,10 @@ Use **Import my recent matches** for detailed games and replay metrics from the 
 returns `page`, `size` (20), `total`, `withDetails` and `games` in the same format as the snapshot's
 `recentMatches`. Pages start at zero. Only the current player can read this list. It counts games with
 a known outcome and a Dota match ID once, puts undated games last and links only games with a detail page.
-The separate **Match detail requests** section tracks the most recent 100 worker jobs, including pending
-and failed requests. Repeating a full import updates the saved games without scheduling replay jobs.
+**Your imports** also checks the most recent 100 detail jobs. Pending and failed requests appear beside
+the corresponding saved game or above the list if the game is absent from the current page. Completed
+details link from the saved game itself. Repeating a full import updates the saved games without
+scheduling replay jobs.
 
 ## The states of a detailed import
 

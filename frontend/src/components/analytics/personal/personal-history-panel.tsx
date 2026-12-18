@@ -1,17 +1,37 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { HeroIcon } from "@/components/analytics/hero-icon";
+import { ImportActivity, rowNote } from "@/components/analytics/personal/own-match-imports-panel";
 import { formatCount, formatDuration, formatPlayedAt, sideLabel } from "@/components/analytics/personal/personal-analytics-format";
 import { PanelError, PanelLoading } from "@/components/analytics/personal/personal-panel-states";
 import { Section } from "@/components/ui/ui";
 import { useAnalyticsResource } from "@/hooks/use-analytics-resource";
+import type { OwnMatchImports } from "@/hooks/use-own-match-imports";
 import { ownGamePath } from "@/lib/own-game-data";
+import type { OwnMatchImport } from "@/lib/own-match-import-data";
 import { getPersonalMatchHistory, type PersonalRecentMatch } from "@/lib/personal-analytics-data";
 
-function HistoryRow({ match }: Readonly<{ match: PersonalRecentMatch }>) {
+type HistoryItem = Readonly<{ match: PersonalRecentMatch; job?: OwnMatchImport }>;
+
+function DetailStatus({ match, job }: HistoryItem) {
+  if (job && job.status !== "ready") {
+    const status = { error: "Details failed", queued: "Details queued", processing: "Importing details" };
+    return <span className="ui-muted">{status[job.status]} {rowNote(job)}</span>;
+  }
+  if (!match.matchGameId) {
+    return <span className="ui-muted">Personal stats</span>;
+  }
+  return (
+    <span className="ui-muted" title={job ? rowNote(job) ?? undefined : undefined}>
+      {match.parsed ? "Full stats" : "Basic stats"}
+    </span>
+  );
+}
+
+function HistoryRow({ match, job }: HistoryItem) {
   const href = match.matchGameId && match.dotaMatchId ? ownGamePath(match.dotaMatchId) : null;
   const label = `Match ${match.dotaMatchId}`;
   const stats = [
@@ -34,21 +54,36 @@ function HistoryRow({ match }: Readonly<{ match: PersonalRecentMatch }>) {
       </span>
       <span className="an-imports-id">
         {href ? <Link className="an-imports-link" href={href} prefetch={false}>{label}</Link> : label}
-        <span className="ui-muted"> · {href ? "Match details" : "Personal stats"}</span>
+        {" · "}<DetailStatus match={match} job={job} />
       </span>
     </li>
   );
 }
 
-/** Separate from the bounded replay worker queue. No analytics filters apply to this list. */
-export function PersonalHistoryPanel() {
+/** Saved games are independent of analytics filters and the bounded replay worker queue. */
+export function PersonalHistoryPanel({ imports }: Readonly<{ imports: OwnMatchImports }>) {
   const [page, setPage] = useState(0);
+  const jobs = new Map(imports.rows?.map((row) => [row.dotaMatchId, row]));
+  const previousReady = useRef<Set<string> | null>(null);
   const { data, error, reload } = useAnalyticsResource({
     enabled: true,
     errorMessage: () => "Your saved games couldn't be loaded.",
     key: String(page),
     load: (signal) => getPersonalMatchHistory(page, signal)
   });
+
+  // Only refresh when a new detail finishes. A rolling list can stay at 100 ready jobs.
+  useEffect(() => {
+    if (!imports.rows) {
+      return;
+    }
+    const ready = imports.rows.filter((row) => row.status === "ready").map((row) => row.dotaMatchId);
+    const previous = previousReady.current;
+    previousReady.current = new Set(ready);
+    if (previous && ready.some((id) => !previous.has(id))) {
+      reload();
+    }
+  }, [imports.rows, reload]);
 
   function content() {
     if (error) {
@@ -79,7 +114,9 @@ export function PersonalHistoryPanel() {
           </nav>
         ) : null}
         <ul className="ui-card ui-card-flush an-imports-list" data-testid="saved-games">
-          {data.games.map((game) => <HistoryRow key={game.dotaMatchId} match={game} />)}
+          {data.games.map((game) => (
+            <HistoryRow key={game.dotaMatchId} match={game} job={jobs.get(game.dotaMatchId ?? "")} />
+          ))}
         </ul>
       </>
     );
@@ -88,6 +125,7 @@ export function PersonalHistoryPanel() {
   return (
     <Section className="an-imports" title="Your imports"
       description="All saved games, newest first. Analytics filters do not change this list.">
+      <ImportActivity imports={imports} visibleIds={new Set(data?.games.map((game) => game.dotaMatchId ?? ""))} />
       {content()}
     </Section>
   );
