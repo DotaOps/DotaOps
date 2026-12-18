@@ -77,6 +77,29 @@ function rowNote(row: OwnMatchImport) {
   return row.detail ? detailText[row.detail] : null;
 }
 
+export function OwnImportButtons({ imports }: Readonly<{ imports: OwnMatchImports }>) {
+  return (
+    <>
+      <button
+        className="ui-button ui-button-ghost"
+        disabled={imports.busy !== null}
+        onClick={() => void imports.start("recent")}
+        type="button"
+      >
+        {imports.busy === "recent" ? "Starting…" : "Import my recent matches"}
+      </button>
+      <button
+        className="ui-button ui-button-primary"
+        disabled={imports.busy !== null}
+        onClick={() => void imports.start("history")}
+        type="button"
+      >
+        {imports.busy === "history" ? "Importing history…" : "Import full history"}
+      </button>
+    </>
+  );
+}
+
 /** Import feedback stays visible when changing analytics tabs. */
 export function OwnImportNotices({ imports }: Readonly<{ imports: OwnMatchImports }>) {
   const summary = imports.result ? resultText(imports.result) : null;
@@ -86,21 +109,20 @@ export function OwnImportNotices({ imports }: Readonly<{ imports: OwnMatchImport
   return (
     <>
       {imports.startError ? <p className="ui-alert ui-alert-error" role="alert">{imports.startError}</p> : null}
-      {summary ? <p className="ui-alert ui-alert-success" role="status">{summary}</p> : null}
+      {summary ? <output className="ui-alert ui-alert-success">{summary}</output> : null}
       {history && !noHistory ? (
-        <p className={history.imported ? "ui-alert ui-alert-success" : "ui-alert"} role="status">
+        <output className={history.imported ? "ui-alert ui-alert-success" : "ui-alert"}>
           Synced personal stats for {history.imported.toLocaleString("en")} {history.imported === 1 ? "game" : "games"}.
           {history.skipped > 0 ? ` Skipped ${history.skipped.toLocaleString("en")} incomplete records.` : ""}
-        </p>
+        </output>
       ) : null}
       {noHistory || imports.result?.found === 0 ? (
-        <div className="ui-alert" role="status">
+        <output className="ui-alert">
           <strong>OpenDota shows no public games for your account.</strong>
-          <p>
-            In Dota 2, open Settings, then Options, then Social, and turn on <em>Expose Public Match Data</em>. Play a
-            game, wait a few minutes, and try again.
-          </p>
-        </div>
+          <br />
+          In Dota 2, open Settings, then Options, then Social, and turn on <em>Expose Public Match Data</em>. Play a
+          game, wait a few minutes, and try again.
+        </output>
       ) : null}
     </>
   );
@@ -108,10 +130,8 @@ export function OwnImportNotices({ imports }: Readonly<{ imports: OwnMatchImport
 
 /** The player's own imports at the bottom of Me: the newest few, with "Show all". */
 export function OwnImportsSection({ imports }: Readonly<{ imports: OwnMatchImports }>) {
-  const [showAll, setShowAll] = useState(false);
   const { loadError, pending, rows } = imports;
   const imported = rows?.filter((row) => row.status === "ready").length ?? 0;
-  const visible = rows && !showAll ? rows.slice(0, COLLAPSED_ROWS) : rows;
 
   return (
     <Section
@@ -141,37 +161,45 @@ export function OwnImportsSection({ imports }: Readonly<{ imports: OwnMatchImpor
         <p className="ui-muted">No detailed imports yet. Import recent matches to see available replay details here.</p>
       ) : null}
 
-      {visible && visible.length > 0 ? (
-        <ul className="ui-card ui-card-flush an-imports-list">
-          {visible.map((row) => (
-            <li className="an-imports-row" key={row.id}>
-              <span className="an-imports-id">
-                {row.status === "ready" ? (
-                  <Link
-                    className="an-imports-link"
-                    data-tip="Open the game page"
-                    href={ownGamePath(row.dotaMatchId)}
-                    prefetch={false}
-                  >
-                    Match {row.dotaMatchId}
-                  </Link>
-                ) : (
-                  `Match ${row.dotaMatchId}`
-                )}
-              </span>
-              <span className="ui-muted">{formatWhen(row.gameStartedAt ?? row.createdAt)}</span>
-              <span className={statusPill[row.status]}>{statusText[row.status]}</span>
-              <span className="an-imports-note ui-muted">{rowNote(row)}</span>
-            </li>
-          ))}
-        </ul>
-      ) : null}
+      {rows && rows.length > 0 ? <OwnImportList rows={rows} /> : null}
+    </Section>
+  );
+}
 
-      {rows && rows.length > COLLAPSED_ROWS ? (
+function OwnImportList({ rows }: Readonly<{ rows: OwnMatchImport[] }>) {
+  const [showAll, setShowAll] = useState(false);
+  const visible = showAll ? rows : rows.slice(0, COLLAPSED_ROWS);
+
+  return (
+    <>
+      <ul className="ui-card ui-card-flush an-imports-list">
+        {visible.map((row) => (
+          <li className="an-imports-row" key={row.id}>
+            <span className="an-imports-id">
+              {row.status === "ready" ? (
+                <Link
+                  className="an-imports-link"
+                  data-tip="Open the game page"
+                  href={ownGamePath(row.dotaMatchId)}
+                  prefetch={false}
+                >
+                  Match {row.dotaMatchId}
+                </Link>
+              ) : (
+                `Match ${row.dotaMatchId}`
+              )}
+            </span>
+            <span className="ui-muted">{formatWhen(row.gameStartedAt ?? row.createdAt)}</span>
+            <span className={statusPill[row.status]}>{statusText[row.status]}</span>
+            <span className="an-imports-note ui-muted">{rowNote(row)}</span>
+          </li>
+        ))}
+      </ul>
+      {rows.length > COLLAPSED_ROWS ? (
         <button className="ui-button ui-button-quiet ui-button-sm an-imports-more" onClick={() => setShowAll((value) => !value)} type="button">
           {showAll ? "Show fewer" : `Show all ${rows.length}`}
         </button>
       ) : null}
-    </Section>
+    </>
   );
 }

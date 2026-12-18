@@ -970,6 +970,15 @@
         },
         "type" : "object"
       },
+      "ApiResponseMatchHistoryImportResponse" : {
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/MatchHistoryImportResponse"
+          },
+          "meta" : { }
+        },
+        "type" : "object"
+      },
       "ApiResponseMatchImportResponse" : {
         "properties" : {
           "data" : {
@@ -4142,6 +4151,19 @@
           "expectedUpdatedAt" : {
             "format" : "date-time",
             "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "MatchHistoryImportResponse" : {
+        "properties" : {
+          "imported" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "skipped" : {
+            "format" : "int32",
+            "type" : "integer"
           }
         },
         "type" : "object"
@@ -12638,6 +12660,39 @@
           },
           "403" : {
             "$ref" : "#/components/responses/Forbidden"
+          }
+        },
+        "security" : [ {
+          "supabaseBearer" : [ ]
+        }, {
+          "steamSessionCookie" : [ ]
+        } ],
+        "tags" : [ "me" ],
+        "x-dotaops-roles" : [ "player" ]
+      }
+    },
+    "/api/me/match-imports/history" : {
+      "post" : {
+        "operationId" : "meMatchImport_importHistory",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseMatchHistoryImportResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "401" : {
+            "$ref" : "#/components/responses/Unauthorized"
+          },
+          "403" : {
+            "$ref" : "#/components/responses/Forbidden"
+          },
+          "409" : {
+            "$ref" : "#/components/responses/Conflict"
           }
         },
         "security" : [ {

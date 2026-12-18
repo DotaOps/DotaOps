@@ -7,7 +7,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { analyticsErrorMessage } from "@/components/analytics/analytics-errors";
 import { AnalyticsFilterBar, AnalyticsTabs, type AnalyticsTabItem, type FilterOption } from "@/components/analytics/analytics-shell";
 import { PlayerComparisonPanel } from "@/components/analytics/comparison/player-comparison-panel";
-import { OwnImportNotices, OwnImportsSection } from "@/components/analytics/personal/own-match-imports-panel";
+import { OwnImportButtons, OwnImportNotices, OwnImportsSection } from "@/components/analytics/personal/own-match-imports-panel";
 import { formatPlayedAt, personalAnalyticsErrorMessage } from "@/components/analytics/personal/personal-analytics-format";
 import { PersonalBenchmarksPanel } from "@/components/analytics/benchmarks/benchmark-panels";
 import { PersonalFormPanel } from "@/components/analytics/personal/personal-form-panel";
@@ -259,22 +259,7 @@ export function PlayerAnalytics({
               <RefreshCw aria-hidden="true" size={16} />
               Refresh
             </button>
-            <button
-              className="ui-button ui-button-ghost"
-              disabled={imports.busy !== null}
-              onClick={() => void imports.start("recent")}
-              type="button"
-            >
-              {imports.busy === "recent" ? "Starting…" : "Import my recent matches"}
-            </button>
-            <button
-              className="ui-button ui-button-primary"
-              disabled={imports.busy !== null}
-              onClick={() => void imports.start("history")}
-              type="button"
-            >
-              {imports.busy === "history" ? "Importing history…" : "Import full history"}
-            </button>
+            <OwnImportButtons imports={imports} />
           </>
         }
         subtitle={subtitleOf(snapshot.data)}
@@ -340,17 +325,21 @@ export function PlayerAnalytics({
         {tab === "insights" ? (
           <>
             <SnapshotSummary resource={snapshot} />
-            {snapshot.data?.state === "EMPTY" ? (
-              <p className="ui-alert">
-                {hasActiveFilters(filters)
-                  ? "No games match these filters. Reset the filters to see your full history."
-                  : "Use Import full history to bring in personal stats for every public game OpenDota can find."}
-              </p>
-            ) : null}
+            {snapshot.data?.state === "EMPTY" ? <EmptyInsights filtered={hasActiveFilters(filters)} /> : null}
             <PersonalInsightsPanel filters={resolvedFilters} key={refreshVersion} />
           </>
         ) : null}
       </div>
     </div>
+  );
+}
+
+function EmptyInsights({ filtered }: Readonly<{ filtered: boolean }>) {
+  return (
+    <p className="ui-alert">
+      {filtered
+        ? "No games match these filters. Reset the filters to see your full history."
+        : "Use Import full history to bring in personal stats for every public game OpenDota can find."}
+    </p>
   );
 }
