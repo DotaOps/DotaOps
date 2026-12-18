@@ -5046,6 +5046,41 @@
         },
         "type" : "object"
       },
+      "PersonalHeroComparison" : {
+        "properties" : {
+          "avgKda" : {
+            "type" : "number"
+          },
+          "games" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "iconUrl" : {
+            "type" : "string"
+          },
+          "id" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "otherAvgKda" : {
+            "type" : "number"
+          },
+          "otherGames" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "otherWinRate" : {
+            "type" : "number"
+          },
+          "winRate" : {
+            "type" : "number"
+          }
+        },
+        "type" : "object"
+      },
       "PersonalInsightForm" : {
         "properties" : {
           "avgDeaths" : {
@@ -5109,6 +5144,12 @@
           "datedGames" : {
             "format" : "int32",
             "type" : "integer"
+          },
+          "heroComparisons" : {
+            "items" : {
+              "$ref" : "#/components/schemas/PersonalHeroComparison"
+            },
+            "type" : "array"
           },
           "heroesPlayed" : {
             "format" : "int32",

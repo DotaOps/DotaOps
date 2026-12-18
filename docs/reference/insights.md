@@ -78,6 +78,12 @@ The three most played catalog heroes are ordered by games and then hero ID. Dura
 positive known durations. Each record gives the number of games and wins. Team and public feeds omit
 `personalStats`.
 
+`personalStats.heroComparisons` contains one row per eligible hero, ordered by games and then hero ID.
+The hero and the other known heroes must each have at least five games. Each row gives both sample
+sizes, win rates as percentages and mean per-game KDA. A hero's own games never enter that hero's
+baseline. The numbers come from the same calculations as the confidence checks, before ranking or
+limiting the cards. The limits on `insights` and `withheld` do not restrict these records.
+
 ### Performance over time
 
 `personalStats.progress` and each `mostPlayed[].progress` contain two series ordered oldest first.
@@ -96,6 +102,10 @@ GPM, XPM and KDA are per-game means with separate sample sizes. Missing readings
 The chart average weights each period by the number of games measured for the chosen metric.
 Selecting a point shows its change since the preceding group or active month when both have
 measurements. Win rate differences use percentage points.
+Chart segments show improvements in green, declines in red and unchanged values in grey.
+For deaths per ten minutes a decrease counts as an improvement. The selected point also shows
+the signed change. Missing values break the line. Metrics without readings in the selected series
+are hidden. The chart falls back to win rate when a selected metric is unavailable.
 
 Practice suggestions compare the last two match groups even in the monthly view. Each metric requires
 at least five observations and 60% coverage in each group. The UI highlights the largest improvement
@@ -177,11 +187,30 @@ list, and every rule test checks each statement and each "not checked" sentence 
 
 Each card shows the rule, the confidence level, the statement, the value against the baseline, the difference, the
 sample and the period, and opens "How sure is this?" with a plain-language note on the stability check, the coverage
-and the games needed. Below the cards are the rules not checked yet and a closed "Unconfirmed comparisons" list that says in
-plain words what is missing, without z values; the rule set and confidence method versions stay in the API response
-and are not shown on the page. The paths,
+and the games needed. The personal tab shows measured results for recent form, games by duration and
+eligible heroes alongside the progress chart. Only confirmed comparisons receive confidence labels.
+The overview summary stays on Me. The personal and tournament tabs omit rule diagnostics. Team and
+series panels keep the rules not checked yet and a closed "Unconfirmed comparisons" list. All feeds keep
+the rule set, confidence method and diagnostics in their API responses. The paths,
 texts and parsing are in `lib/insight-model.ts`, `lib/insight-parse.ts` and `lib/insight-data.ts`, tested in
 `lib/insights.test.ts`.
+
+### Tournament results
+
+The public tournament panel combines the filtered analytics response with any confirmed comparisons
+from the tournament insights endpoint. The observations below carry no confidence label. The panel
+disappears if neither source has a result, and while the selected filters are changing. A failed
+confidence request leaves the measured results available.
+
+- The hero pool counts named heroes picked at least once. The draft chart ranks up to five heroes
+  by picks with known results or by bans, with alphabetical ties. The win rate uses wins and losses
+  only. The ban share uses games with a recorded draft. Each view needs at least two games in its
+  respective sample.
+- Side balance uses games with a known winning side and shows separate stages or groups when more
+  than one has results. The percentages are Radiant wins divided by decided games in the row.
+- The game differential is wins minus losses on recorded games, including games awaiting import.
+  All teams tied for the largest positive difference appear. The duration gap compares the shortest
+  and longest team averages among teams with five or more imported games and a known average.
 
 ## 7. What the 2026 replay shows
 

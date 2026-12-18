@@ -24,6 +24,7 @@ import type {
   InsightWithheldReason,
   NotEvaluatedRule,
   PersonalFormStats,
+  PersonalHeroComparison,
   PersonalInsightStats,
   PersonalProgress,
   PersonalScore,
@@ -284,6 +285,30 @@ function progress(value: unknown): PersonalProgress {
   };
 }
 
+function comparisonSize(value: unknown) {
+  return typeof value === "number" && Number.isInteger(value) && value > 0 ? value : null;
+}
+
+function measured(value: unknown, max = Infinity) {
+  const parsed = num(value);
+  return parsed !== null && parsed >= 0 && parsed <= max ? parsed : null;
+}
+
+function heroComparison(raw: Json): PersonalHeroComparison | null {
+  const id = text(raw.id);
+  const games = comparisonSize(raw.games);
+  const otherGames = comparisonSize(raw.otherGames);
+  const winRate = measured(raw.winRate, 100);
+  const otherWinRate = measured(raw.otherWinRate, 100);
+  const avgKda = measured(raw.avgKda);
+  const otherAvgKda = measured(raw.otherAvgKda);
+  if (!id || !games || !otherGames || winRate === null || otherWinRate === null
+    || avgKda === null || otherAvgKda === null) {
+    return null;
+  }
+  return { id, name: text(raw.name), iconUrl: text(raw.iconUrl), games, otherGames, winRate, otherWinRate, avgKda, otherAvgKda };
+}
+
 function personalStats(value: unknown): PersonalInsightStats | null {
   if (!isRecord(value)) {
     return null;
@@ -299,6 +324,7 @@ function personalStats(value: unknown): PersonalInsightStats | null {
     currentStreak: count(value.currentStreak),
     datedGames: count(value.datedGames),
     heroesPlayed: count(value.heroesPlayed),
+    heroComparisons: records(value.heroComparisons).map(heroComparison).filter(present),
     longestWinStreak: count(value.longestWinStreak),
     longGames: score(value.longGames),
     mostPlayed,

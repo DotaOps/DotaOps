@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
 import { mapInsightFeed } from "./insight-parse.ts";
-import { changeText, lineSegments, metricText, practiceNotes, reading, seriesMean } from "./personal-progress.ts";
+import { changeText, lineSegments, metricKeys, metricText, practiceNotes, reading, segmentDirection, seriesMean } from "./personal-progress.ts";
 
 function group(games: number, deaths: number, farm: number) {
   const missing = { games: 0, value: null };
@@ -29,6 +29,33 @@ describe("personal progress", () => {
     assert.equal(changeText("gpm", 420, null), null);
     assert.equal(changeText("gpm", null, 420), null);
     assert.equal(changeText("winRate", 0, undefined), null);
+  });
+
+  it("uses the opposite colour for deaths and never invents a direction across missing values", () => {
+    for (const metric of metricKeys) {
+      assert.equal(segmentDirection(metric, 5, 6), metric === "deathsPerTen" ? "improved" : "declined");
+      assert.equal(segmentDirection(metric, 6, 5), metric === "deathsPerTen" ? "declined" : "improved");
+      assert.equal(segmentDirection(metric, 0, 0), "steady");
+      assert.equal(segmentDirection(metric, 0, null), undefined);
+      assert.equal(segmentDirection(metric, null, 0), undefined);
+      assert.equal(segmentDirection(metric, 1, undefined), undefined);
+    }
+    assert.equal(segmentDirection("gpm", 510.2, 510.1), "steady");
+  });
+
+  it("keeps hero records independent of confidence decisions and rejects incomplete samples", () => {
+    const hero = { id: "h", games: 5, otherGames: 45, winRate: 0, otherWinRate: 60, avgKda: 0, otherAvgKda: 2.5 };
+    const feed = mapInsightFeed({
+      scope: { type: "PERSONAL" },
+      personalStats: { heroComparisons: [
+        hero, { ...hero, otherGames: 0 }, { ...hero, winRate: 101 }, { ...hero, avgKda: null }
+      ] }
+    });
+    assert.equal(feed.insights.length, 0);
+    assert.deepEqual(feed.personalStats?.heroComparisons, [{ ...hero, name: null, iconUrl: null }]);
+    const legacy = mapInsightFeed({ scope: { type: "PERSONAL" }, personalStats: {} });
+    assert.deepEqual(legacy.personalStats?.heroComparisons, []);
+    assert.equal(mapInsightFeed({ scope: { type: "TEAM" }, personalStats: feed.personalStats }).personalStats, null);
   });
 
   it("treats fewer deaths as a gain and less farm as a drill, always comparing adjacent groups", () => {

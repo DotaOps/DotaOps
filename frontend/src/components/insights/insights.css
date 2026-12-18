@@ -2,6 +2,55 @@
 
 .ins-population { margin: 0 0 12px; }
 
+/* Tournament observations come from the already filtered Analytics tab. */
+.ti-results, .ti-stats, .ti-charts {
+  display: grid;
+  min-width: 0;
+  gap: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.ti-stats { grid-template-columns: repeat(auto-fit, minmax(min(100%, 245px), 1fr)); }
+.ti-charts { grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); }
+.ti-results > :empty { display: none; }
+.ti-results :is(.ti-chart, .ti-stat) { min-width: 0; gap: 10px; padding: clamp(14px, 2vw, 22px); }
+.ti-results :is(h3, p, ul, ol, fieldset) { margin: 0; min-width: 0; }
+.ti-results p { color: var(--ops-muted); font-size: .84rem; line-height: 1.5; overflow-wrap: anywhere; }
+.ti-stat > strong { color: var(--ops-secondary); font-size: 1.55rem; line-height: 1.15; }
+.ti-head, .ti-row { display: flex; align-items: center; gap: 8px; }
+.ti-head { flex-wrap: wrap; justify-content: space-between; min-height: 40px; }
+.ti-chart :is(ul, ol) { display: grid; padding: 0; list-style: none; gap: 14px; margin-top: 6px; }
+.ti-chart li { display: grid; gap: 7px; min-width: 0; }
+.ti-row { font-size: .875rem; overflow-wrap: anywhere; }
+.ti-sample, .ti-key { margin-left: auto; font-size: .8rem; white-space: nowrap; }
+.ti-row strong { text-align: right; min-width: 4.5em; }
+.ti-bar {
+  position: relative;
+  background: var(--ops-line-soft);
+  overflow: hidden;
+  height: 6px;
+  border-radius: 2px;
+}
+.ti-bar span { display: block; height: 100%; background: var(--ops-secondary); }
+.ti-picks .ti-bar::after, .ti-sides .ti-bar::after {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 50%;
+  width: 2px;
+  background: var(--ops-surface);
+}
+.ti-bans .ti-bar span { background: var(--ops-cyan); }
+.ti-sides .ti-bar { background: var(--ops-danger); }
+.ti-sides .ti-bar span { background: var(--ops-green); }
+.ti-sides b:first-child { color: var(--ops-green); }
+.ti-sides b:last-child { color: var(--ops-danger); }
+.ti-sides li:first-child .ti-bar { height: 10px; }
+.ti-sides li:first-child { font-weight: 650; }
+@media (max-width: 480px) {
+  .ti-row { gap: 5px; font-size: .81rem; }
+  .ti-row strong { min-width: 3.8em; }
+  .ti-chart .ui-segment { padding-inline: 9px; }
+}
+
 /* Personal progress. The small charts and the main chart share the same scale function. */
 .ip-progress {
   --ip-gold: var(--ops-secondary);
@@ -138,7 +187,20 @@
 .ip-note[data-direction="review"] .ip-note-title { color: var(--ops-danger); }
 .ip-note-values { font-size: 1.2rem; flex-wrap: wrap; }
 .ip-note-values small { color: var(--ops-muted); font-size: .78rem; font-weight: 400; }
-.ip-records[open] summary { margin-bottom: 14px; }
+.ins-section [data-trend="improved"] { color: var(--ops-green); }
+.ins-section [data-trend="declined"] { color: var(--ops-danger); }
+.ins-section [data-trend="steady"] { color: var(--ops-muted); }
+.ip-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  font-size: .79rem;
+  margin-bottom: 8px;
+  color: var(--ops-muted);
+}
+.ip-legend [data-trend] { display: inline-flex; align-items: center; gap: 6px; }
+.ip-legend [data-trend]::before { content: ""; width: 15px; border-top: 3px solid currentColor; }
+.ip-difference { font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }
 @media (max-width: 600px) {
   .ip-choices { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
   .ip-hero { padding: 10px; font-size: .8rem; }
@@ -158,7 +220,7 @@
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 410px), 1fr));
   gap: 12px;
-  margin-bottom: 20px;
+  margin-block: 16px;
 }
 
 .ins-highlight {
@@ -183,6 +245,39 @@
 .ins-form th { color: var(--ops-muted); font-weight: 400; }
 .ins-form :is(th, td) { padding: 4px 2px; }
 .ins-form tbody tr:first-child td { font-weight: 700; }
+.ins-form :is(td, th):not(:first-child) { text-align: right; }
+.ins-form tr + tr { border-top: 1px solid var(--ops-line-soft); }
+.ip-comparisons { font-variant-numeric: tabular-nums; }
+.ip-comparisons ul { list-style: none; padding: 0; margin: 0; }
+.ip-comparisons button { align-self: center; }
+.ip-comparison {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) repeat(2, minmax(0, 1fr));
+  align-items: center;
+  gap: 12px;
+}
+.ip-comparisons li { border-top: 1px solid var(--ops-line-soft); padding: 12px 0; }
+.ip-comparison > div, .ip-comparison a {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  overflow-wrap: anywhere;
+}
+.ip-comparison > div:first-child { align-items: start; flex-direction: column; }
+.ip-comparison small, .ip-columns, .ip-mobile-label { font-size: .8rem; color: var(--ops-muted); }
+.ip-comparison .ip-difference { padding: 3px 6px; }
+.ip-comparison > div:not(:first-child) { display: grid; grid-template-columns: 3.6em 5.2em max-content; align-content: start; }
+.ip-comparison .ip-difference:not([data-trend="steady"]) { background: color-mix(in srgb, currentColor 9%, transparent); }
+.ip-mobile-label { display: none; }
+@media (max-width: 940px) {
+  .ip-columns { display: none; }
+  .ip-mobile-label { display: block; grid-column: 1 / -1; }
+  .ip-comparison { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .ip-comparison > div:first-child { grid-column: 1 / -1; }
+  .ip-comparison > div:not(:first-child) { grid-template-columns: auto 1fr; }
+  .ip-comparison .ip-difference { grid-column: 1 / -1; justify-self: start; padding: 3px 4px; }
+}
 
 .ins-score,
 .ins-hero,

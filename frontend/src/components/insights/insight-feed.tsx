@@ -3,8 +3,9 @@
 import Link from "next/link";
 
 import { PanelError, PanelLoading } from "@/components/analytics/personal/personal-panel-states";
-import { PersonalEvidenceLink, PersonalHighlights } from "@/components/insights/personal-highlights";
+import { HeroComparisons, PersonalEvidenceLink, PersonalHighlights } from "@/components/insights/personal-highlights";
 import { PlayerProgress } from "@/components/insights/player-progress";
+import { TournamentResults } from "@/components/insights/tournament-highlights";
 import { EmptyState, Section } from "@/components/ui/ui";
 import { useAnalyticsResource, type AnalyticsResource } from "@/hooks/use-analytics-resource";
 import { ApiRequestError } from "@/lib/api";
@@ -34,8 +35,10 @@ import {
   withheldText,
   type PersonalInsightFilters
 } from "@/lib/insight-model";
+import type { TournamentAnalytics } from "@/lib/public-tournament-analytics-data";
 import type { TournamentAnalyticsFilters } from "@/lib/public-tournament-analytics-model";
 import type { TeamAnalyticsFilters } from "@/lib/team-analytics-data";
+import { tournamentHighlights } from "@/lib/tournament-insights";
 
 import "./insights.css";
 
@@ -164,11 +167,7 @@ function Trends({ feed }: Readonly<{ feed: InsightFeed }>) {
     );
   }
   if (feed.scope.type === "PERSONAL") {
-    return feed.population.games > 0 && !feed.personalStats?.progress.groups.length ? (
-      <p className="ui-muted" data-testid="no-confirmed-trends">
-        No statistically reliable differences stand out in these games.
-      </p>
-    ) : null;
+    return null;
   }
   return (
     <div data-testid="insight-empty">
@@ -180,36 +179,20 @@ function Trends({ feed }: Readonly<{ feed: InsightFeed }>) {
   );
 }
 
-function PersonalResults({ feed }: Readonly<{ feed: InsightFeed }>) {
-  const stats = feed.personalStats;
-  if (!stats || !feed.population.games) {
-    return null;
-  }
-  if (!stats.progress.groups.length) {
-    return <PersonalHighlights stats={stats} />;
-  }
-  return (
-    <>
-      <PlayerProgress stats={stats} />
-      <details className="ins-details ip-records">
-        <summary>Recent form, hero records and game length</summary>
-        <PersonalHighlights stats={stats} />
-      </details>
-    </>
-  );
-}
-
 function InsightFeedBody({ feed }: Readonly<{ feed: InsightFeed }>) {
   const personal = feed.scope.type === "PERSONAL";
+  const stats = personal && feed.population.games > 0 ? feed.personalStats : null;
   return (
     <>
       <p className="ui-muted ins-population" data-testid="insight-population">
         {populationText(feed)}
       </p>
-      <PersonalResults feed={feed} />
+      {stats && stats.progress.groups.length > 0 ? <PlayerProgress stats={stats} /> : null}
       {personal && feed.insights.length > 0 ? <h3 className="ui-label">Confirmed comparisons</h3> : null}
       <Trends feed={feed} />
-      {feed.notEvaluated.length > 0 && (!personal || feed.population.games > 0) ? (
+      {stats ? <PersonalHighlights stats={stats} /> : null}
+      {stats && stats.heroComparisons.length > 0 ? <HeroComparisons rows={stats.heroComparisons} /> : null}
+      {!personal && feed.notEvaluated.length > 0 ? (
         <div className="ins-skipped" data-testid="insight-not-evaluated">
           <span className="ui-label">Not checked yet</span>
           <ul>
@@ -221,7 +204,7 @@ function InsightFeedBody({ feed }: Readonly<{ feed: InsightFeed }>) {
           </ul>
         </div>
       ) : null}
-      {feed.withheld.length > 0 ? (
+      {!personal && feed.withheld.length > 0 ? (
         <details className="ins-details ins-withheld" data-testid="insight-withheld">
           <summary>Unconfirmed comparisons ({feed.withheld.length})</summary>
           <ul>
@@ -270,11 +253,21 @@ export function PersonalInsightsPanel({
     key: personalInsightsPath(filters),
     load: (signal) => getMyInsights(filters, signal)
   });
+  const filtered = filters.from || filters.to || filters.teamId || filters.tournamentId;
   return (
-    <InsightFeedSection
-      description="Your results reflect the games in your filters. Explore changes across your most played heroes and pick a focus for your next games."
-      resource={resource}
-    />
+    <>
+      {resource.data?.population.games === 0 ? (
+        <p className="ui-alert">
+          {filtered
+            ? "No games match these filters. Reset the filters to see your full history."
+            : "Use Import full history to bring in personal stats for every public game OpenDota can find."}
+        </p>
+      ) : null}
+      <InsightFeedSection
+        description="Your results reflect the games in your filters. Explore changes across your most played heroes and pick a focus for your next games."
+        resource={resource}
+      />
+    </>
   );
 }
 
@@ -295,16 +288,39 @@ export function TeamInsightsPanel({
 
 /** A public tournament's feed under the Analytics tab's filters. */
 export function TournamentInsightsPanel({
+  data,
   filters,
   tournamentId
-}: Readonly<{ filters: TournamentAnalyticsFilters; tournamentId: string }>) {
+}: Readonly<{ data: TournamentAnalytics; filters: TournamentAnalyticsFilters; tournamentId: string }>) {
   const resource = useAnalyticsResource({
-    enabled: true,
+    enabled: data.coverage.gamesImported > 0,
     errorMessage: publicMessages,
     key: tournamentInsightsPath(tournamentId, filters),
     load: (signal) => getTournamentInsights(tournamentId, filters, signal)
   });
-  return <InsightFeedSection resource={resource} />;
+  const results = tournamentHighlights(data);
+  const feed = resource.data;
+  const confirmed = feed && feed.insights.length > 0;
+  if (!results && !confirmed) {
+    return null;
+  }
+  const { gamesImported, gamesWithDraft } = data.coverage;
+  const description = gamesImported
+    ? `${gamesImported} imported ${gamesImported === 1 ? "game" : "games"} · ${gamesWithDraft} recorded ${gamesWithDraft === 1 ? "draft" : "drafts"}`
+    : "Based on recorded game results.";
+  return (
+    <div data-testid="insight-feed">
+      <Section className="ins-section" title="Insights" description={description}>
+        {results ? <TournamentResults results={results} /> : null}
+        {confirmed ? (
+          <>
+            <h3 className="ui-label">Confirmed comparisons</h3>
+            <Trends feed={feed} />
+          </>
+        ) : null}
+      </Section>
+    </div>
+  );
 }
 
 /** A public series' feed. */

@@ -406,7 +406,7 @@ export function TournamentAnalyticsView({ tournamentId }: Readonly<{ tournamentI
       ) : null}
 
       {data ? (
-        <AnalyticsBody backwards={backwards} data={data} filters={filters} loading={loading} tournamentId={tournamentId} />
+        <AnalyticsBody showInsights={!backwards && !loading && !failed} data={data} filters={filters} loading={loading} tournamentId={tournamentId} />
       ) : null}
     </div>
   );
@@ -414,13 +414,13 @@ export function TournamentAnalyticsView({ tournamentId }: Readonly<{ tournamentI
 
 /** The loaded analytics; dimmed while the next answer loads. */
 function AnalyticsBody({
-  backwards,
+  showInsights,
   data,
   filters,
   loading,
   tournamentId
 }: Readonly<{
-  backwards: boolean;
+  showInsights: boolean;
   data: TournamentAnalytics;
   filters: TournamentAnalyticsFilters;
   loading: boolean;
@@ -442,7 +442,7 @@ function AnalyticsBody({
           <Teams data={data} />
           <Heroes data={data} />
           <Stages data={data} />
-          {backwards ? null : <TournamentInsightsPanel filters={filters} tournamentId={tournamentId} />}
+          {showInsights ? <TournamentInsightsPanel data={data} filters={filters} tournamentId={tournamentId} /> : null}
         </>
       )}
     </div>

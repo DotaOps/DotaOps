@@ -140,7 +140,7 @@ export function PlayerAnalytics({
   const resolveFilters = () => resolvedFilters;
 
   const snapshot = useAnalyticsResource({
-    enabled: tab === "me" || tab === "insights",
+    enabled: tab === "me",
     errorMessage: personalAnalyticsErrorMessage,
     initial: initialMe?.snapshot ? { data: initialMe.snapshot, key: initialMe.key } : null,
     key: filtersKey,
@@ -235,7 +235,6 @@ export function PlayerAnalytics({
         setRefreshVersion((version) => version + 1);
         break;
       case "insights":
-        snapshot.reload();
         setRefreshVersion((version) => version + 1);
         break;
     }
@@ -263,7 +262,7 @@ export function PlayerAnalytics({
             <OwnImportButtons imports={imports} />
           </>
         }
-        subtitle={subtitleOf(snapshot.data)}
+        subtitle={tab === "insights" ? "Track your progress across games and heroes." : subtitleOf(snapshot.data)}
         title="Analytics"
       />
 
@@ -324,23 +323,9 @@ export function PlayerAnalytics({
           />
         ) : null}
         {tab === "insights" ? (
-          <>
-            {snapshot.data?.state === "EMPTY" ? <EmptyInsights filtered={hasActiveFilters(filters)} /> : null}
-            <PersonalInsightsPanel filters={resolvedFilters} key={refreshVersion} />
-            <SnapshotSummary resource={snapshot} />
-          </>
+          <PersonalInsightsPanel filters={resolvedFilters} key={refreshVersion} />
         ) : null}
       </div>
     </div>
-  );
-}
-
-function EmptyInsights({ filtered }: Readonly<{ filtered: boolean }>) {
-  return (
-    <p className="ui-alert">
-      {filtered
-        ? "No games match these filters. Reset the filters to see your full history."
-        : "Use Import full history to bring in personal stats for every public game OpenDota can find."}
-    </p>
   );
 }

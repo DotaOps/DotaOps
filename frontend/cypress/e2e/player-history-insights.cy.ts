@@ -68,7 +68,7 @@ describe("full history on personal Insights", () => {
     cy.intercept("GET", "**/api/steam/backend/me/analytics/benchmarks*", { body: { data: {} } });
   });
 
-  it("refreshes the feed and summary immediately and keeps history games without a detailed match", () => {
+  it("refreshes Insights immediately, keeping the summary and history on Me", () => {
     cy.intercept("POST", "**/api/steam/backend/me/match-imports/history", (req) => {
       games = 1200;
       req.reply({ data: { imported: games, skipped: 2 } });
@@ -79,8 +79,9 @@ describe("full history on personal Insights", () => {
     cy.wait("@history");
     cy.contains("output", "Synced personal stats for 1,200 games. Skipped 2").should("be.visible");
     cy.get('[data-testid="insight-population"]').should("contain", "Based on 1200 games");
-    cy.get('[data-testid="personal-summary"]').should("contain", "3.25").and("contain", "482");
+    cy.get('[data-testid="personal-summary"]').should("not.exist");
     cy.contains("button", /^Me$/).click();
+    cy.get('[data-testid="personal-summary"]').should("contain", "3.25").and("contain", "482");
     cy.contains('[data-testid="personal-recent-match"]', "9000001234").find("a").should("not.exist");
     cy.contains("a", "9000001233").should("have.attr", "href", "/analitika/igre/9000001233");
   });
@@ -96,6 +97,15 @@ describe("full history on personal Insights", () => {
         recent: { record: { games: 15, wins: 9 }, avgKda: 3.2, avgGpm: 482, avgXpm: 601, avgDeaths: 5.3 },
         previous: { record: { games: 15, wins: 7 }, avgKda: 2.8, avgGpm: 450, avgXpm: 581, avgDeaths: 6.4 },
         progress: progressSeries(253, [8, 11, 9, 14, 10, 12, 8, 15, 13, 11, 12, 14]),
+        heroComparisons: ["Razor", "Nyx Assassin", "Juggernaut", "Slardar", "Night Stalker", "Bounty Hunter"].map((name, i) => {
+          const heroGames = [27, 25, 16, 10, 7, 5][i];
+          const wins = [16, 12, 10, 5, 2, 4][i];
+          return {
+            id: `h${i + 1}`, name, games: heroGames, otherGames: games - heroGames,
+            winRate: 100 * wins / heroGames, otherWinRate: 100 * (137 - wins) / (games - heroGames),
+            avgKda: [3.51, 2.26, 4.1, 2.52, 2.82, 3.74][i], otherAvgKda: 3.01
+          };
+        }),
         mostPlayed: [
           { id: "h1", name: "Razor", record: { games: 27, wins: 16 }, progress: progressSeries(27, [3, 2, 4, 3, 4]) },
           { id: "h2", name: "Nyx Assassin", record: { games: 25, wins: 12 }, progress: progressSeries(25, [2, 4, 3, 1, 2]) },
@@ -103,7 +113,8 @@ describe("full history on personal Insights", () => {
         ],
         shortGames: { games: 143, wins: 76 }, longGames: { games: 110, wins: 61 }
       },
-      insights: [], withheld: [{
+      insights: [], notEvaluated: [{ rule: { id: "personal.duration-split", version: 1 }, reason: "NOT_ENOUGH_GAMES" }],
+      withheld: [{
         id: "gpm", reason: "DIFFERENCE_NOT_STABLE", metric: { key: "gpm", label: "Gold per minute", unit: "per_minute" },
         rule: { id: "personal.recent-form", version: 1 }
       }]
@@ -113,16 +124,26 @@ describe("full history on personal Insights", () => {
       .and("contain", "+9.5 percentage points vs previous group");
     cy.get('[data-testid="practice-plan"]').should("contain", "Keep it up · Deaths / 10 min")
       .and("contain", "Next focus · Last hits / min");
+    cy.get('.ip-plot path[data-trend="improved"]').should("have.length", 6);
+    cy.get('.ip-plot path[data-trend="declined"]').should("have.length", 5);
+    cy.contains(".ip-metrics button", "Deaths / 10 min").click();
+    cy.get('.ip-plot path[data-trend="steady"]').should("have.length", 10);
+    cy.get('.ip-plot path[data-trend="improved"]').should("have.length", 1);
+    cy.get('.ip-readout [data-trend="improved"]').should("contain", "-0.50");
+    cy.contains(".ip-metrics button", "Win rate").click();
     cy.get(".ip-point").should("have.length", 12).first().focus();
     cy.get('[data-testid="progress-chart"]').should("contain", "8W 14L");
     cy.contains("button", "Razor").click();
     cy.get(".ip-point").should("have.length", 5);
     cy.get('[data-testid="progress-chart"]').should("contain", "4W 1L");
+    cy.contains(".ip-metrics button", "GPM").click();
+    cy.get('[data-testid="progress-chart"]').should("contain", "440");
     cy.contains("button", "By month").click();
     cy.get(".ip-point").should("have.length", 1);
     cy.get('[data-testid="progress-chart"]').should("contain", "16W 11L");
-    cy.contains(".ip-metrics button", "GPM").click();
-    cy.contains("No recorded values for GPM").should("be.visible");
+    cy.contains(".ip-metrics button", "GPM").should("not.exist");
+    cy.contains(".ip-metrics button", "Win rate").should("have.attr", "aria-pressed", "true");
+    cy.contains("No recorded values").should("not.exist");
     cy.contains("button", "Next focus").click();
     cy.contains("button", "Match groups").should("have.attr", "aria-pressed", "true");
     cy.get('[data-testid="progress-chart"]').should("contain", "4.10");
@@ -130,17 +151,38 @@ describe("full history on personal Insights", () => {
     cy.get('[data-testid="progress-chart"]').should("contain", "5.20");
     cy.contains("button", "Next focus").click();
     cy.get('[data-testid="progress-chart"]').should("contain", "-1.10 vs previous group");
-    cy.contains("summary", "Recent form, hero records").click();
     cy.get('[data-testid="personal-highlights"]', { timeout: 30000 }).should("contain", "9W 6L")
       .and("contain", "7W 8L").and("contain", "Razor").and("contain", "2-game win streak")
       .and("contain", "76W 67L").and("contain", "61W 49L");
-    cy.contains("a", "Razor").should("have.attr", "href", "/analitika?tab=heroes&range=90d&selectedHeroId=h1");
+    cy.get('.ins-form [data-trend="improved"]').should("contain", "+13.3 pp");
+    cy.get('[data-testid="hero-comparisons"] li').should("have.length", 5);
+    cy.contains(".ip-comparison", "Razor").should("contain", "27 games vs 226").and("contain", "+0.50")
+      .find("a").should("have.attr", "href", "/analitika?tab=heroes&range=90d&selectedHeroId=h1");
+    cy.contains("button", "Show all 6 heroes").click();
+    cy.contains(".ip-comparison", "Bounty Hunter").should("contain", "80.0%");
+    cy.contains("button", "Show fewer heroes").click();
+    cy.get('[data-testid="hero-comparisons"] li').should("have.length", 5);
     cy.get('[data-testid="insight-empty"]').should("not.exist");
-    cy.contains("summary", "Unconfirmed comparisons (1)").click();
-    cy.contains("The difference could be down to chance").should("be.visible");
+    cy.get('[data-testid="personal-summary"], [data-testid="insight-not-evaluated"], [data-testid="insight-withheld"]').should("not.exist");
+    cy.contains("The difference could be down to chance").should("not.exist");
     cy.document().then(({ documentElement }) => {
       expect(documentElement.scrollWidth).to.be.at.most(documentElement.clientWidth);
     });
+  });
+
+  it("shows a short history with no diagnostic lists, missing metrics or practice placeholders", () => {
+    games = 3;
+    cy.intercept("GET", "**/api/steam/backend/me/analytics/insights/v2*", { body: { data: {
+      scope: { type: "PERSONAL" }, population: { games },
+      personalStats: { progress: { groups: [{ games, wins: 1, from: "2026-03-01", to: "2026-03-02" }] } },
+      notEvaluated: [{ rule: { id: "personal.recent-form", version: 1 }, reason: "NOT_ENOUGH_GAMES" }]
+    } } });
+    cy.visit("/analitika?tab=insights");
+    cy.get('[data-testid="progress-chart"]', { timeout: 30000 }).should("contain", "33.3%");
+    cy.get(".ip-metrics button").should("have.length", 1).and("contain", "Win rate");
+    cy.contains("button", "By month").should("not.exist");
+    cy.get('[data-testid="insight-not-evaluated"], [data-testid="practice-plan"], [data-testid="hero-comparisons"]').should("not.exist");
+    cy.contains(/Practice comparisons need|Not checked yet|No statistically reliable/).should("not.exist");
   });
 
   it("reloads saved games on full import and shows older pages without inventing match links", () => {

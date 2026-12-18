@@ -4,7 +4,7 @@ import { useId } from "react";
 
 import type { PersonalProgress, ProgressPeriod } from "@/lib/insight-data";
 import { gamesText, windowText } from "@/lib/insight-model";
-import { changeText, lineSegments, metrics, metricText, reading, seriesMean, type ProgressMetric } from "@/lib/personal-progress";
+import { changeText, lineSegments, metrics, metricText, reading, segmentDirection, seriesMean, type ProgressMetric } from "@/lib/personal-progress";
 
 const monthFormat = new Intl.DateTimeFormat("en", { month: "short", year: "numeric", timeZone: "UTC" });
 
@@ -28,7 +28,8 @@ function x(i: number, count: number) {
   return 100 * (i + 0.5) / count;
 }
 
-function SeriesLines({ values, y, fillId }: Readonly<{
+function SeriesLines({ values, y, fillId, metric }: Readonly<{
+  metric: ProgressMetric;
   values: (number | null)[];
   y: (value: number) => number;
   fillId?: string;
@@ -38,19 +39,23 @@ function SeriesLines({ values, y, fillId }: Readonly<{
       {fillId ? (
         <defs>
           <linearGradient id={fillId} x1="0" x2="0" y1="0" y2="1">
-            <stop offset="0%" stopColor="currentColor" stopOpacity=".22" />
+            <stop offset="0%" stopColor="currentColor" stopOpacity=".10" />
             <stop offset="100%" stopColor="currentColor" stopOpacity=".01" />
           </linearGradient>
         </defs>
       ) : null}
       {lineSegments(values).map((part) => {
-        const path = part.map((i) => `${x(i, values.length)},${y(values[i] ?? 0)}`).join(" L");
+        const path = part.map((i) => `${x(i, values.length)},${y(values[i] ?? 0)}`);
         const start = x(part[0], values.length);
         const end = x(part[part.length - 1], values.length);
         return (
           <g key={start}>
-            {fillId ? <path d={`M${start},100 L${path} L${end},100 Z`} fill={`url(#${fillId})`} /> : null}
-            <path d={`M${path}`} vectorEffect="non-scaling-stroke" fill="none" stroke="currentColor" strokeWidth="2" />
+            {fillId ? <path d={`M${start},100 L${path.join(" L")} L${end},100 Z`} fill={`url(#${fillId})`} /> : null}
+            {part.slice(1).map((i, offset) => (
+              <path key={i} d={`M${path[offset]} L${path[offset + 1]}`}
+                data-trend={segmentDirection(metric, values[i], values[i - 1])}
+                vectorEffect="non-scaling-stroke" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" />
+            ))}
           </g>
         );
       })}
@@ -63,7 +68,7 @@ export function HeroSparkline({ points, metric }: Readonly<{ points: ProgressPer
   if (!lineSegments(values).some((part) => part.length > 1)) {
     return null;
   }
-  return <span className="ip-spark"><SeriesLines values={values} y={chartScale(values, metric).y} /></span>;
+  return <span className="ip-spark"><SeriesLines values={values} y={chartScale(values, metric).y} metric={metric} /></span>;
 }
 
 function pointLabel(point: ProgressPeriod, mode: keyof PersonalProgress, metric: ProgressMetric) {
@@ -90,12 +95,13 @@ export function ProgressChart({ points, mode, metric, picked, onPick }: Readonly
   const values = samples.map((sample) => sample.value);
   const mean = seriesMean(samples);
   if (mean === null) {
-    return <p className="ui-muted">No recorded values for {metrics[metric].label} here. Choose another metric.</p>;
+    return null;
   }
   const index = Math.min(picked ?? points.length - 1, points.length - 1);
   const point = points[index];
   const sample = samples[index];
   const change = changeText(metric, sample.value, values[index - 1]);
+  const trend = segmentDirection(metric, sample.value, values[index - 1]);
   const previous = mode === "months" ? "previous active month" : "previous group";
   const { min, max, y } = chartScale(values, metric);
   const axis = (position: number) => (max - (max - min) * position).toFixed(max - min < 5 ? 2 : 0);
@@ -105,7 +111,7 @@ export function ProgressChart({ points, mode, metric, picked, onPick }: Readonly
         <div aria-live="polite">
           <strong>{metricText(metric, sample.value)}</strong>
           <span>{periodText(point, mode)} · {point.wins}W {point.games - point.wins}L</span>
-          {change ? <span className="ui-muted">{change} vs {previous}</span> : null}
+          {change ? <span data-trend={trend}>{change} vs {previous}</span> : null}
           {sample.games !== point.games ? <span>Measured in {sample.games} of {point.games} games</span> : null}
         </div>
         <span className="ip-mean">Period average {metricText(metric, mean)}</span>
@@ -117,11 +123,12 @@ export function ProgressChart({ points, mode, metric, picked, onPick }: Readonly
           </span>
         ))}
         <span className="ip-baseline" style={{ top: `${y(mean)}%` }} />
-        <SeriesLines values={values} y={y} fillId={fillId} />
+        <SeriesLines values={values} y={y} fillId={fillId} metric={metric} />
         {points.map((period, i) => {
           const value = values[i];
           return (
             <button type="button" className="ip-point" key={`${period.from}-${i}`}
+              data-trend={segmentDirection(metric, value, values[i - 1])}
               aria-pressed={i === index} aria-label={pointLabel(period, mode, metric)}
               onMouseEnter={() => onPick(i)} onClick={() => onPick(i)} onFocus={() => onPick(i)}>
               {value !== null ? <span style={{ top: `${y(value)}%` }} /> : null}
@@ -134,6 +141,14 @@ export function ProgressChart({ points, mode, metric, picked, onPick }: Readonly
         <span>{mode === "months" ? "Active months" : "Oldest → newest"}</span>
         <span>{monthFormat.format(new Date(points[points.length - 1].to))}</span>
       </div>
+      {points.length > 1 ? (
+        <div className="ip-legend">
+          <span data-trend="improved">Improved</span>
+          <span data-trend="declined">Declined</span>
+          <span data-trend="steady">Unchanged</span>
+          {metric === "deathsPerTen" ? <span>Fewer deaths are better.</span> : null}
+        </div>
+      ) : null}
       <p className="ui-muted ip-footnote">
         {metrics[metric].help}. {seriesDescription(mode, points.length)}
         {" "}Select a point for the dates and sample.
