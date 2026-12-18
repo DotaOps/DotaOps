@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 
+import { rowNavigation } from "@/components/ui/row-navigation";
 import { HeroIcon } from "@/components/analytics/hero-icon";
 import { gameHeroHref } from "@/lib/public-game-format";
 import type { TournamentHeroMeta } from "@/lib/public-tournament-analytics-data";
@@ -19,7 +20,7 @@ function PaceCard({ pace }: Readonly<{ pace: Pace }>) {
       <h3 className="ui-label">Game length gap</h3>
       <strong>{formatDurationClock(pace.gap)}</strong>
       <p>Team averages ranged from {formatDurationClock(pace.first.seconds)} ({pace.first.name}) to{" "}
-        {formatDurationClock(pace.last.seconds)} ({pace.last.name}) with at least {pace.minimum} imported games.</p>
+        {formatDurationClock(pace.last.seconds)} ({pace.last.name}) with at least {pace.minimum} games per team.</p>
     </div>
   );
 }
@@ -43,10 +44,10 @@ function DraftRow({ row, bans, drafts }: Readonly<{ row: TournamentHeroMeta; ban
   const rate = bans ? 100 * row.bans / drafts : 100 * row.wins / decided;
   const name = row.hero?.name ?? "";
   return (
-    <li>
+    <li {...rowNavigation}>
       <div className="ti-row">
         <HeroIcon iconUrl={row.hero?.iconUrl ?? null} name={name} size={24} />
-        {href ? <Link className="ui-link" href={href} prefetch={false}>{name}</Link> : <span>{name}</span>}
+        {href ? <Link className="ui-link" data-row-link href={href} prefetch={false}>{name}</Link> : <span>{name}</span>}
         <span className="ui-muted ti-sample">
           {bans ? `${row.bans} / ${drafts}` : `${row.wins}W ${row.losses}L`}
         </span>

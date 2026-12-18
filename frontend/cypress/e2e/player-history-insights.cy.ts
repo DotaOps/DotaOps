@@ -61,6 +61,7 @@ describe("full history on personal Insights", () => {
     cy.intercept("GET", "**/api/steam/backend/me/analytics/insights/v2*", (req) => {
       req.reply({ data: {
         scope: { type: "PERSONAL" }, population: { games, standaloneGames: games },
+        personalStats: games ? { shortGames: { games, wins: Math.floor(games / 2) } } : null,
         insights: [], withheld: [], notEvaluated: []
       } });
     }).as("feed");
@@ -74,7 +75,7 @@ describe("full history on personal Insights", () => {
       req.reply({ data: { imported: games, skipped: 2 } });
     }).as("history");
     cy.visit("/analitika?tab=insights");
-    cy.get('[data-testid="insight-population"]', { timeout: 30000 }).should("contain", "Based on 0 games");
+    cy.get('[data-testid="insight-empty"]', { timeout: 30000 }).should("have.text", "Insights not available here.");
     cy.contains("button", "Import full history").click();
     cy.wait("@history");
     cy.contains("output", "Synced personal stats for 1,200 games. Skipped 2").should("be.visible");
@@ -206,6 +207,10 @@ describe("full history on personal Insights", () => {
     cy.get('[data-testid="saved-games"] li').first().should("contain", "Match 9000001234");
     cy.reload();
     cy.get('[data-testid="history-total"]').should("contain", "253 saved games");
+    cy.get('[data-testid="saved-games"] li').first().find(".an-history-hero").click();
+    cy.location("pathname").should("eq", "/analitika");
+    cy.get('[data-testid="saved-games"] li').eq(1).find(".an-history-hero").click();
+    cy.location("pathname").should("eq", "/analitika/igre/9000001233");
   });
 
   it("shows a single saved game list, retaining pending and failed work without duplicate ready games", () => {

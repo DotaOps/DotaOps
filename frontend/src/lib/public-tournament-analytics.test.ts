@@ -3,8 +3,6 @@ import { describe, it } from "node:test";
 
 import {
   EMPTY_TOURNAMENT_ANALYTICS_FILTERS,
-  coverageMissing,
-  coverageSummary,
   formatDurationClock,
   formatRatePct,
   hasTournamentAnalyticsFilters,
@@ -183,14 +181,6 @@ describe("tournament analytics filters", () => {
 });
 
 describe("tournament analytics texts", () => {
-  it("describes coverage", () => {
-    assert.equal(coverageSummary({ gamesImported: 3, gamesPlayed: 5 }), "3 of 5 played games imported");
-    assert.equal(coverageSummary({ gamesImported: 1, gamesPlayed: 1 }), "1 of 1 played game imported");
-    assert.equal(coverageSummary({ gamesImported: 0, gamesPlayed: 0 }), "No games played in this scope yet.");
-    assert.equal(coverageMissing({ gamesFailed: 1, gamesNotImported: 3, gamesPending: 2 }), "2 pending, 1 failed, 3 not imported");
-    assert.equal(coverageMissing({ gamesFailed: 0, gamesNotImported: 0, gamesPending: 0 }), null);
-  });
-
   it("formats stages, rates and durations, with a dash for no value", () => {
     assert.equal(stageSplitLabel({ groupName: "Group A", stage: "Groups" }), "Groups · Group A");
     assert.equal(stageSplitLabel({ groupName: null, stage: null }), "Main stage");

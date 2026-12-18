@@ -1,5 +1,6 @@
 "use client";
 
+import { rowNavigation } from "@/components/ui/row-navigation";
 import { GameSection, NotParsed, PlayerIdentity } from "@/components/stats/game/game-parts";
 import type { GamePlayer, GamePlayerVision, GameSide, PublicGame } from "@/lib/public-game-data";
 import { formatCount, formatDecimal, formatShare, formatSlash, sideLabel, teamLabel } from "@/lib/public-game-format";
@@ -97,9 +98,9 @@ export function GameVision({ game }: Readonly<{ game: PublicGame }>) {
                       </th>
                     </tr>
                     {players.map((player) => (
-                      <tr key={player.slot}>
+                      <tr {...rowNavigation} key={player.slot}>
                         <th className="gm-identity" scope="row">
-                          <PlayerIdentity player={player} />
+                          <PlayerIdentity heroLink player={player} />
                         </th>
                         {COLUMNS.map((column) => (
                           <td className={classNames("ui-num", column.hide && `gm-hide-${column.hide}`)} key={column.key}>

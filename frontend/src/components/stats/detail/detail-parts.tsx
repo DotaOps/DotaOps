@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useRef } from "react";
 import type { ReactNode, Ref } from "react";
 
+import { rowNavigation } from "@/components/ui/row-navigation";
 import { HeroIcon } from "@/components/analytics/hero-icon";
 import { TeamLogo } from "@/components/stats/team-logo";
 import type { DetailHeroRef, DetailPlayerRef, DetailTeamRef } from "@/lib/public-detail-data";
@@ -281,9 +282,13 @@ export function DetailTable<Row>({
               </tr>
             ) : null}
             {group.rows.map((row, index) => (
-              <tr className={classNames(small?.(row) && "is-small-sample")} key={rowKey(row, index)}>
-                {columns.map((column) => (
-                  <td className={classNames(cellClass(column), column.dim?.(row) && "is-dim")} key={column.key}>
+              <tr {...rowNavigation} className={classNames(small?.(row) && "is-small-sample")} key={rowKey(row, index)}>
+                {columns.map((column, columnIndex) => (
+                  <td
+                    className={classNames(cellClass(column), column.dim?.(row) && "is-dim")}
+                    data-row-link={columnIndex === 0 ? "" : undefined}
+                    key={column.key}
+                  >
                     {column.render(row)}
                   </td>
                 ))}

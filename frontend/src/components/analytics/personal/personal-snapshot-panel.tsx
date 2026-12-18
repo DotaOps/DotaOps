@@ -12,6 +12,7 @@ import {
   formatWhole,
   sideLabel
 } from "@/components/analytics/personal/personal-analytics-format";
+import { rowNavigation } from "@/components/ui/row-navigation";
 import { PanelError, PanelLoading, PersonalEmptyState } from "@/components/analytics/personal/personal-panel-states";
 import { HeroIcon } from "@/components/analytics/hero-icon";
 import { Section } from "@/components/ui/ui";
@@ -111,12 +112,13 @@ function HeroesTable({ heroLink, heroes }: Readonly<{ heroLink?: HeroLink; heroe
         </thead>
         <tbody>
           {heroes.map((hero) => (
-            <tr key={hero.heroId}>
+            <tr {...rowNavigation} key={hero.heroId}>
               <td>
                 {heroLink && hero.heroId ? (
                   <a
                     className="an-hero-cell an-hero-link"
                     data-tip={`Open your stats on ${hero.name ?? "this hero"}`}
+                    data-row-link
                     href={heroLink.href(hero.heroId)}
                     onClick={(event) => {
                       if (plainClick(event)) {

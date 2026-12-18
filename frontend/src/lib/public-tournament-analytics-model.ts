@@ -110,24 +110,6 @@ export function withScopeValue(filters: TournamentAnalyticsFilters, value: strin
 
 /* Texts */
 
-export function coverageSummary(coverage: { gamesImported: number; gamesPlayed: number }) {
-  if (coverage.gamesPlayed === 0) {
-    return "No games played in this scope yet.";
-  }
-  const games = coverage.gamesPlayed === 1 ? "game" : "games";
-  return `${coverage.gamesImported} of ${coverage.gamesPlayed} played ${games} imported`;
-}
-
-/** What is missing from the sample, e.g. `"2 pending, 1 failed, 3 not imported"`; `null` when nothing is. */
-export function coverageMissing(coverage: { gamesFailed: number; gamesNotImported: number; gamesPending: number }) {
-  const parts = [
-    coverage.gamesPending > 0 ? `${coverage.gamesPending} pending` : null,
-    coverage.gamesFailed > 0 ? `${coverage.gamesFailed} failed` : null,
-    coverage.gamesNotImported > 0 ? `${coverage.gamesNotImported} not imported` : null
-  ].filter((part): part is string => part !== null);
-  return parts.length > 0 ? parts.join(", ") : null;
-}
-
 /** `"Groups · Group A"`, `"Playoffs"`, `"Main stage"` for a series without a stage. */
 export function stageSplitLabel(split: { groupName: string | null; stage: string | null }) {
   const stage = split.stage ?? "Main stage";

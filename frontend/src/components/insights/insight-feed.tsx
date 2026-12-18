@@ -2,11 +2,12 @@
 
 import Link from "next/link";
 
+import { rowNavigation } from "@/components/ui/row-navigation";
 import { PanelError, PanelLoading } from "@/components/analytics/personal/personal-panel-states";
 import { HeroComparisons, PersonalEvidenceLink, PersonalHighlights } from "@/components/insights/personal-highlights";
 import { PlayerProgress } from "@/components/insights/player-progress";
 import { TournamentResults } from "@/components/insights/tournament-highlights";
-import { EmptyState, Section } from "@/components/ui/ui";
+import { Section } from "@/components/ui/ui";
 import { useAnalyticsResource, type AnalyticsResource } from "@/hooks/use-analytics-resource";
 import { ApiRequestError } from "@/lib/api";
 import {
@@ -23,7 +24,6 @@ import {
   insightDeltaText,
   insightHref,
   insightValueText,
-  notEvaluatedReasonText,
   personalInsightsPath,
   populationText,
   ruleLabel,
@@ -32,7 +32,6 @@ import {
   teamInsightsPath,
   tournamentInsightsPath,
   windowText,
-  withheldText,
   type PersonalInsightFilters
 } from "@/lib/insight-model";
 import type { TournamentAnalytics } from "@/lib/public-tournament-analytics-data";
@@ -42,12 +41,7 @@ import { tournamentHighlights } from "@/lib/tournament-insights";
 
 import "./insights.css";
 
-/*
- * The insight feed (35. Implementiraj confidence-aware Insight Feed, docs/reference/insights.md): what passed the confidence
- * check, with its evidence and a link to the numbers; what was held back and why; and the rules that could not run.
- */
-
-const DESCRIPTION = "Key trends and standout patterns from your matches.";
+const UNAVAILABLE = "Insights not available here.";
 
 type Messages = Partial<Record<400 | 401 | 403 | 404, string>>;
 
@@ -76,7 +70,7 @@ const teamMessages = errorMessage({
 
 const publicMessages = errorMessage({
   400: "These filters can't be used.",
-  404: "Insights aren't available here."
+  404: UNAVAILABLE
 });
 
 function EvidenceLink({ insight }: Readonly<{ insight: Insight }>) {
@@ -88,11 +82,11 @@ function EvidenceLink({ insight }: Readonly<{ insight: Insight }>) {
     return <PersonalEvidenceLink heroId={insight.link.id}>{target.label} →</PersonalEvidenceLink>;
   }
   return target.href.startsWith("#") ? (
-    <a className="ui-link ins-link" href={target.href}>
+    <a className="ui-link ins-link" data-row-link href={target.href}>
       {target.label} →
     </a>
   ) : (
-    <Link className="ui-link ins-link" href={target.href}>
+    <Link className="ui-link ins-link" data-row-link href={target.href}>
       {target.label} →
     </Link>
   );
@@ -105,7 +99,7 @@ function InsightCard({ insight }: Readonly<{ insight: Insight }>) {
   const stability = stabilityText(confidence);
 
   return (
-    <li className="ui-card ins-card" data-level={confidence.level} data-testid="insight">
+    <li {...rowNavigation} className="ui-card ins-card" data-level={confidence.level} data-testid="insight">
       <div className="ins-card-head">
         <span className="ui-label">{ruleLabel(insight.rule.id)}</span>
         <span className={confidence.level === "HIGH" ? "ui-pill ui-pill-ok" : "ui-pill ui-pill-warn"}>
@@ -159,29 +153,32 @@ function InsightCard({ insight }: Readonly<{ insight: Insight }>) {
 }
 
 function Trends({ feed }: Readonly<{ feed: InsightFeed }>) {
-  if (feed.insights.length) {
-    return (
-      <ul className="ins-list">
-        {feed.insights.map((insight) => <InsightCard insight={insight} key={insight.id} />)}
-      </ul>
-    );
-  }
-  if (feed.scope.type === "PERSONAL") {
+  if (!feed.insights.length) {
     return null;
   }
   return (
-    <div data-testid="insight-empty">
-      <EmptyState
-        detail="Play or import more games to uncover reliable trends and performance patterns."
-        title="Not enough match data yet"
-      />
-    </div>
+    <ul className="ins-list">
+      {feed.insights.map((insight) => <InsightCard insight={insight} key={insight.id} />)}
+    </ul>
   );
+}
+
+function InsightsUnavailable({ id }: Readonly<{ id?: string }>) {
+  return <p className="ui-muted" data-testid="insight-empty" id={id}>{UNAVAILABLE}</p>;
+}
+
+function personalResults(feed: InsightFeed) {
+  const stats = feed.scope.type === "PERSONAL" && feed.population.games > 0 ? feed.personalStats : null;
+  if (!stats) {
+    return null;
+  }
+  return stats.recent || stats.shortGames || stats.longGames || stats.mostPlayed.length ||
+    stats.progress.groups.length || stats.heroComparisons.length ? stats : null;
 }
 
 function InsightFeedBody({ feed }: Readonly<{ feed: InsightFeed }>) {
   const personal = feed.scope.type === "PERSONAL";
-  const stats = personal && feed.population.games > 0 ? feed.personalStats : null;
+  const stats = personalResults(feed);
   return (
     <>
       <p className="ui-muted ins-population" data-testid="insight-population">
@@ -192,40 +189,21 @@ function InsightFeedBody({ feed }: Readonly<{ feed: InsightFeed }>) {
       <Trends feed={feed} />
       {stats ? <PersonalHighlights stats={stats} /> : null}
       {stats && stats.heroComparisons.length > 0 ? <HeroComparisons rows={stats.heroComparisons} /> : null}
-      {!personal && feed.notEvaluated.length > 0 ? (
-        <div className="ins-skipped" data-testid="insight-not-evaluated">
-          <span className="ui-label">Not checked yet</span>
-          <ul>
-            {feed.notEvaluated.map((entry) => (
-              <li key={entry.rule.id}>
-                <strong>{ruleLabel(entry.rule.id)}</strong>: {notEvaluatedReasonText(entry.reason)}. {entry.detail}
-              </li>
-            ))}
-          </ul>
-        </div>
-      ) : null}
-      {!personal && feed.withheld.length > 0 ? (
-        <details className="ins-details ins-withheld" data-testid="insight-withheld">
-          <summary>Unconfirmed comparisons ({feed.withheld.length})</summary>
-          <ul>
-            {feed.withheld.map((entry) => (
-              <li key={entry.id}>
-                <span className="ui-label">{ruleLabel(entry.rule.id)}</span> · {withheldText(entry)}
-              </li>
-            ))}
-          </ul>
-        </details>
-      ) : null}
     </>
   );
 }
 
 function InsightFeedSection({
-  description = DESCRIPTION,
+  description,
   id,
   resource,
   title = "Insights"
 }: Readonly<{ description?: string; id?: string; resource: AnalyticsResource<InsightFeed>; title?: string }>) {
+  const feed = resource.data;
+  if (resource.error === UNAVAILABLE || (feed && !feed.insights.length && !personalResults(feed))) {
+    return <InsightsUnavailable id={id} />;
+  }
+
   function content() {
     if (resource.status === "error") {
       return <PanelError message={resource.error ?? "Insights couldn't be loaded."} onRetry={resource.reload} />;
@@ -253,21 +231,11 @@ export function PersonalInsightsPanel({
     key: personalInsightsPath(filters),
     load: (signal) => getMyInsights(filters, signal)
   });
-  const filtered = filters.from || filters.to || filters.teamId || filters.tournamentId;
   return (
-    <>
-      {resource.data?.population.games === 0 ? (
-        <p className="ui-alert">
-          {filtered
-            ? "No games match these filters. Reset the filters to see your full history."
-            : "Use Import full history to bring in personal stats for every public game OpenDota can find."}
-        </p>
-      ) : null}
-      <InsightFeedSection
-        description="Your results reflect the games in your filters. Explore changes across your most played heroes and pick a focus for your next games."
-        resource={resource}
-      />
-    </>
+    <InsightFeedSection
+      description="Your results reflect the games in your filters. Explore changes across your most played heroes and pick a focus for your next games."
+      resource={resource}
+    />
   );
 }
 
@@ -302,15 +270,17 @@ export function TournamentInsightsPanel({
   const feed = resource.data;
   const confirmed = feed && feed.insights.length > 0;
   if (!results && !confirmed) {
-    return null;
+    if (resource.status === "loading") {
+      return <PanelLoading label="Loading insights" />;
+    }
+    if (resource.status === "error" && resource.error !== UNAVAILABLE) {
+      return <PanelError message={resource.error ?? "Insights couldn't be loaded."} onRetry={resource.reload} />;
+    }
+    return <InsightsUnavailable />;
   }
-  const { gamesImported, gamesWithDraft } = data.coverage;
-  const description = gamesImported
-    ? `${gamesImported} imported ${gamesImported === 1 ? "game" : "games"} · ${gamesWithDraft} recorded ${gamesWithDraft === 1 ? "draft" : "drafts"}`
-    : "Based on recorded game results.";
   return (
     <div data-testid="insight-feed">
-      <Section className="ins-section" title="Insights" description={description}>
+      <Section className="ins-section" title="Insights">
         {results ? <TournamentResults results={results} /> : null}
         {confirmed ? (
           <>

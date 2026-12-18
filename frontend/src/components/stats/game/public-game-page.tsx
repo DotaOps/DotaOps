@@ -30,7 +30,7 @@ const SECTIONS = [
 /** What a PARTIAL game lacks, in one sentence. */
 function partialNote(game: PublicGame) {
   return game.parsed
-    ? "Partial data: this game was imported before the timeline, the builds and the kills at minute 10 were stored. Sections without data are marked Not parsed."
+    ? "The timeline, builds and kills at minute 10 are unavailable for this game."
     : "Partial data: the replay of this game was not parsed, so only the scoreboard, the draft and the result are known. Sections without data are marked Not parsed.";
 }
 

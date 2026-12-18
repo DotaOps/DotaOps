@@ -136,7 +136,7 @@ export function TeamMemberPanel({
         ) : null}
 
         {stats && stats.gamesPlayed === 0 ? (
-          <p className="ui-muted">No analyzed matches yet. Stats show up once this player&apos;s tournament games are imported.</p>
+          <p className="ui-muted">No match stats available yet.</p>
         ) : null}
       </aside>
     </div>

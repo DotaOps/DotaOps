@@ -23,7 +23,7 @@ export function MatchHistoryList({
   matches: AnalyticsMatchHistory[];
 }>) {
   if (matches.length === 0) {
-    return <AnalyticsEmptyBlock title={emptyText} detail="Match history rows will appear after imported match records are processed." />;
+    return <AnalyticsEmptyBlock title={emptyText} detail="No matches in this selection." />;
   }
 
   return (
@@ -77,7 +77,7 @@ export function PlayerHeroPerformanceTable({
     return (
       <AnalyticsEmptyBlock
         title="No hero-specific analytics yet."
-        detail="Hero breakdown rows will appear after imported matches link heroes to your player profile."
+        detail="No heroes are linked to this player in the selected games."
       />
     );
   }
@@ -153,7 +153,7 @@ export function HeroMatrix({
   selectedHeroId?: string | null;
 }>) {
   if (heroes.length === 0) {
-    return <AnalyticsEmptyBlock title="No hero metrics available." detail="Hero performance rows will appear after imported matches include hero data." />;
+    return <AnalyticsEmptyBlock title="No hero metrics available." detail="No hero results match the current filters." />;
   }
 
   return (

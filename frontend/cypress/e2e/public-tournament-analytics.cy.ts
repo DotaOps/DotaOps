@@ -1,8 +1,8 @@
 /// <reference types="cypress" />
 
 /**
- * The Analytics tab of a public tournament as a guest (32. Implementiraj Tournament Analytics V1): the coverage note
- * matches the API, a team filter narrows the answer, and the tab stays inside a phone's width.
+ * The Analytics tab of a public tournament as a guest (32. Implementiraj Tournament Analytics V1): public results, team filters
+ * and layout at phone widths.
  *
  * The tournament and team are found through the public API, never hardcoded. Pass the API base as
  * `--env API_URL=<backend>/api` (default: the README's http://localhost:8080/api).
@@ -27,13 +27,6 @@ interface Pick {
 
 function apiUrl(): Cypress.Chainable<string> {
   return cy.env(["API_URL"]).then((env) => String(env.API_URL || DEFAULT_API_URL).replace(/\/+$/, ""));
-}
-
-function summary(coverage: Coverage) {
-  if (coverage.gamesPlayed === 0) {
-    return "No games played in this scope yet.";
-  }
-  return `${coverage.gamesImported} of ${coverage.gamesPlayed} played ${coverage.gamesPlayed === 1 ? "game" : "games"} imported`;
 }
 
 /** The first public tournament with matches and an imported game, else the first one with matches. */
@@ -105,13 +98,14 @@ describe("tournament analytics tab (guest)", () => {
     cy.clearLocalStorage();
   });
 
-  it("shows the coverage of the whole tournament and narrows to a team", () => {
+  it("shows tournament stats without import notices and narrows to a team", () => {
     pickTournament().then((pick) => {
       cy.intercept("GET", `**/public/tournaments/${pick.tournamentId}/analytics*`).as("analytics");
       openAnalyticsTab(pick);
       cy.wait("@analytics", { timeout: LOAD }).its("request.url").should("not.include", "teamId=");
 
-      cy.get(".td-an-coverage", { timeout: LOAD }).should("contain.text", summary(pick.coverage));
+      cy.get(".td-an-body", { timeout: LOAD }).should("be.visible").and("not.contain.text", "imported");
+      cy.get(".td-an-coverage").should("not.exist");
       if (pick.coverage.gamesImported > 0) {
         cy.contains("h3", "Teams").should("be.visible");
         cy.contains("h3", "Hero meta").should("be.visible");
@@ -134,7 +128,7 @@ describe("tournament analytics tab (guest)", () => {
     });
   });
 
-  it("shows filtered tournament results without confidence placeholders and hides an empty panel", () => {
+  it("shows filtered tournament results without confidence placeholders and keeps the empty state short", () => {
     pickTournament().then((pick) => {
       const base = `**/public/tournaments/${pick.tournamentId}`;
       const data = {
@@ -142,7 +136,7 @@ describe("tournament analytics tab (guest)", () => {
         coverage: { gamesPlayed: 12, gamesImported: 12, gamesWithDraft: 10 },
         sides: { games: 12, radiantWins: 7, direWins: 5 },
         heroes: [
-          { hero: { name: "Razor" }, picks: 8, wins: 3, losses: 5 },
+          { hero: { name: "Razor", slug: "razor" }, picks: 8, wins: 3, losses: 5 },
           { hero: { name: "Chen" }, picks: 1, wins: 1, losses: 0, bans: 8 }
         ]
       };
@@ -160,12 +154,16 @@ describe("tournament analytics tab (guest)", () => {
       cy.wait("@insights");
       cy.get('[data-testid="tournament-sides"]').should("contain", "Radiant led by 2 games");
       cy.get('[data-testid="tournament-draft"]').should("contain", "Razor").and("contain", "37.5%");
+      cy.window().then((win) => { cy.stub(win, "open").as("openHero"); });
+      cy.contains('[data-testid="tournament-draft"] li', "Razor").find("strong").click({ ctrlKey: true });
+      cy.get("@openHero").should("have.been.calledOnceWithExactly",
+        new URL("/stats/heroes/razor", Cypress.config("baseUrl")!).href, "_blank", "noopener");
       cy.contains('[data-testid="tournament-draft"] button', "Bans").click();
       cy.get('[data-testid="tournament-draft"]').should("contain", "Chen").and("contain", "80%");
       cy.get('[data-testid="insight-empty"], [data-testid="insight-withheld"]').should("not.exist");
       cy.contains(".ui-field", "From").find("input").type("2026-12-31");
       cy.get(".td-an[aria-busy='false']").should("exist");
-      cy.get(".td-an-coverage").should("contain", "No games played");
+      cy.get('[data-testid="insight-empty"]').should("have.text", "Insights not available here.");
       cy.get('[data-testid="insight-feed"]').should("not.exist");
     });
   });
@@ -173,7 +171,7 @@ describe("tournament analytics tab (guest)", () => {
   it("says so when the date range is backwards", () => {
     pickTournament().then((pick) => {
       openAnalyticsTab(pick);
-      cy.get(".td-an-coverage", { timeout: LOAD }).should("be.visible");
+      cy.get(".td-an-body", { timeout: LOAD }).should("be.visible");
       cy.contains(".ui-field", "From").find("input").type("2026-12-31");
       cy.contains(".ui-field", "To").find("input").type("2026-01-01");
       cy.contains("The start date is after the end date.").should("be.visible");
@@ -184,7 +182,7 @@ describe("tournament analytics tab (guest)", () => {
     cy.viewport(375, 812);
     pickTournament().then((pick) => {
       openAnalyticsTab(pick);
-      cy.get(".td-an-coverage", { timeout: LOAD }).should("be.visible");
+      cy.get(".td-an-body", { timeout: LOAD }).should("be.visible");
       cy.document().should((doc) => {
         const { clientWidth, scrollWidth } = doc.documentElement;
         expect(scrollWidth, `scrollWidth <= clientWidth (${clientWidth})`).to.be.at.most(clientWidth);

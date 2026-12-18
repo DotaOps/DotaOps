@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useMemo } from "react";
 
+import { rowNavigation } from "@/components/ui/row-navigation";
 import { MatchHistoryList } from "@/components/analytics/analytics-tables";
 import {
   countMetricValue,
@@ -91,11 +92,12 @@ function EnrichedMatchHistoryTable({
         </thead>
         <tbody>
           {matches.slice(0, 12).map((match, index) => (
-            <tr key={`${match.matchId ?? match.dotaMatchId ?? "match"}-${match.matchGameId ?? index}`}>
+            <tr {...rowNavigation} key={`${match.matchId ?? match.dotaMatchId ?? "match"}-${match.matchGameId ?? index}`}>
               <td>
                 {match.dotaMatchId && publicIds.has(match.dotaMatchId) ? (
                   <Link
                     className="cmp-game-link"
+                    data-row-link
                     href={publicGamePath(match.dotaMatchId)}
                     prefetch={false}
                   >

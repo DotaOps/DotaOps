@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 
+import { rowNavigation } from "@/components/ui/row-navigation";
 import { HeroIcon } from "@/components/analytics/hero-icon";
 import {
   GameSection,
@@ -223,9 +224,9 @@ function PlayerLaningTable({ game, laning }: Readonly<{ game: PublicGame; laning
                 </th>
               </tr>
               {players.map((player) => (
-                <tr key={player.slot}>
+                <tr {...rowNavigation} key={player.slot}>
                   <th className="gm-identity" scope="row">
-                    <PlayerIdentity player={player} />
+                    <PlayerIdentity heroLink player={player} />
                   </th>
                   {COLUMNS.map((column) => (
                     <Cell column={column} key={column.key} laning={laning} player={player} />
@@ -291,8 +292,8 @@ function LaningBody({ game, laning }: Readonly<{ game: PublicGame; laning: GameL
           <h3 className="gm-subtitle">Jungle and roaming</h3>
           <ul className="gm-unlaned-list">
             {[...unlaned.radiant, ...unlaned.dire].map((player) => (
-              <li className={player.side === "RADIANT" ? "is-radiant" : "is-dire"} key={player.slot}>
-                <PlayerIdentity player={player} size={24} />
+              <li {...rowNavigation} className={player.side === "RADIANT" ? "is-radiant" : "is-dire"} key={player.slot}>
+                <PlayerIdentity heroLink player={player} size={24} />
                 <span className="ui-muted gm-unlaned-role">
                   {sideLabel(player.side)} · {player.isRoaming ? "Roaming" : player.lane === 4 || player.lane === 5 ? "Jungle" : "No lane"}
                 </span>

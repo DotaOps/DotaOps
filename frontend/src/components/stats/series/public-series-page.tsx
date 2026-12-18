@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 
+import { rowNavigation } from "@/components/ui/row-navigation";
 import { SeriesInsightsPanel } from "@/components/insights/insight-feed";
 import { GameLoadingSkeleton } from "@/components/stats/game/game-loading-skeleton";
 import { SrOnly } from "@/components/stats/game/game-parts";
@@ -35,11 +36,11 @@ function SeriesTeamBlock({
   const href = gameTeamHref(team);
 
   return (
-    <div className={classNames("gm-team", isWinner && "is-winner")}>
+    <div {...rowNavigation} className={classNames("gm-team", isWinner && "is-winner")}>
       <TeamLogo logoUrl={team?.logoUrl ?? null} name={name} size={48} />
       <div className="gm-team-text">
         {href ? (
-          <Link className="gm-team-name gm-team-link gm-entity-link" href={href} prefetch={false} title={name}>
+          <Link className="gm-team-name gm-team-link gm-entity-link" data-row-link href={href} prefetch={false} title={name}>
             {name}
           </Link>
         ) : (

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { PointerEvent as ReactPointerEvent, ReactNode } from "react";
 
+import { rowNavigation } from "@/components/ui/row-navigation";
 import { HeroIcon } from "@/components/analytics/hero-icon";
 import { TeamLogo } from "@/components/stats/team-logo";
 import { StatsValueChart, statsValueSpread } from "@/components/stats/stats-value-chart";
@@ -263,7 +264,7 @@ function StatsGrid<Row extends { games: number | null }>({
           const small = isSmallSample(row.games);
 
           return (
-            <tr className={classNames(small && "is-small-sample")} key={rowKey(row, rowIndex)}>
+            <tr {...rowNavigation} className={classNames(small && "is-small-sample")} key={rowKey(row, rowIndex)}>
               <td className="st-rank ui-num">{rankOffset + rowIndex + 1}</td>
               {columns.map(({ column, hide }, index) => {
                 const custom = identityCell(row, column);
@@ -277,6 +278,7 @@ function StatsGrid<Row extends { games: number | null }>({
                       index === 0 && "st-identity",
                       hideClass(hide)
                     )}
+                    data-row-link={column.key === "name" ? "" : undefined}
                     data-col={charted ? column.key : undefined}
                     data-row={charted ? rowIndex : undefined}
                     key={column.key}

@@ -113,10 +113,7 @@ function PlayerBody({ detail, scope }: Readonly<{ detail: PlayerDetail; scope: D
         {hasDetailScope(scope) ? (
           <EmptyState detail="Pick another tournament or patch, or choose All games." title={`${name} has no games in this scope.`} />
         ) : (
-          <EmptyState
-            detail="Stats show up here once the player's tournament games are imported."
-            title={`${name} has no imported games yet.`}
-          />
+          <EmptyState title={`${name} has no game stats yet.`} />
         )}
         {tournaments}
       </>

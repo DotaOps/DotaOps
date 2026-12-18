@@ -1,5 +1,8 @@
 "use client";
 
+import Link from "next/link";
+import { useMemo } from "react";
+
 import { TeamBenchmarksPanel } from "@/components/analytics/benchmarks/benchmark-panels";
 import { HeroIcon } from "@/components/analytics/hero-icon";
 import {
@@ -19,11 +22,16 @@ import {
   StateNote
 } from "@/components/analytics/personal/personal-panel-states";
 import { TeamInsightsPanel } from "@/components/insights/insight-feed";
-import { SeriesGameLinks, usePublicSeriesGames, type SeriesGamesById } from "@/components/tournaments/series-game-links";
+import { SeriesGameLinks } from "@/components/tournaments/series-game-links";
+import { rowNavigation } from "@/components/ui/row-navigation";
 import { EmptyState, Section } from "@/components/ui/ui";
 import { useAnalyticsResource } from "@/hooks/use-analytics-resource";
+import { usePublicGames } from "@/hooks/use-public-games";
 import { ApiRequestError } from "@/lib/api";
 import { publicGamesQuery } from "@/lib/public-games-data";
+import { teamGameLinks } from "@/lib/public-games-model";
+import { publicSeriesPath } from "@/lib/public-series-format";
+import { playerPagePath } from "@/lib/public-stats-paths";
 import {
   getTeamAnalytics,
   teamAnalyticsQuery,
@@ -138,36 +146,46 @@ function TeamForm({ analytics }: Readonly<{ analytics: TeamAnalytics }>) {
   );
 }
 
-/** The series, newest first; a series with public games links them ("G1 G2 G3"), the others have no links. */
-function SeriesList({
-  analytics,
-  seriesGames
-}: Readonly<{ analytics: TeamAnalytics; seriesGames: SeriesGamesById | null }>) {
+type TeamLinks = ReturnType<typeof teamGameLinks>;
+type LinkedStats = Readonly<{ analytics: TeamAnalytics; links: TeamLinks }>;
+
+function RowName({ href, label }: Readonly<{ href?: string | null; label: string }>) {
+  return href ? <Link className="ui-link" data-row-link href={href} prefetch={false}>{label}</Link> : label;
+}
+
+function SeriesList({ analytics, links }: LinkedStats) {
   if (analytics.series.length === 0) {
     return <p className="ui-muted">No series in this selection.</p>;
   }
 
   return (
     <ul className="ui-card ui-card-flush ui-list an-team-matches" data-testid="team-series">
-      {analytics.series.map((series) => (
-        <li key={series.matchId}>
-          <strong>
-            vs {series.opponentName ?? "Unknown opponent"}{" "}
-            {series.scoreFor !== null && series.scoreAgainst !== null ? `${series.scoreFor}–${series.scoreAgainst}` : null}
-          </strong>
-          <span className="ui-muted">
-            <span className={seriesResultPill[series.result]}>{seriesResultLabel[series.result]}</span>{" "}
-            {series.tournamentName ?? "Tournament unknown"}
-            {series.roundName ? ` · ${series.roundName}` : null} · {formatPlayedAt(series.playedAt)}
-          </span>
-          <SeriesGameLinks games={seriesGames?.get(series.matchId.toLowerCase())} />
-        </li>
-      ))}
+      {analytics.series.map((series) => {
+        const id = series.matchId.toLowerCase();
+        const opponent = links.opponents.get(id);
+        const games = links.series.get(id);
+        const name = series.opponentName ?? "Unknown opponent";
+        const score = series.scoreFor !== null && series.scoreAgainst !== null ? `${series.scoreFor}–${series.scoreAgainst}` : null;
+        return (
+          <li {...rowNavigation} key={series.matchId}>
+            <strong>
+              vs {opponent ? <Link className="ui-link" href={opponent} prefetch={false}>{name}</Link> : name}{" "}
+              {games ? <RowName href={publicSeriesPath(series.matchId)} label={score ?? "Series"} /> : score}
+            </strong>
+            <span className="ui-muted">
+              <span className={seriesResultPill[series.result]}>{seriesResultLabel[series.result]}</span>{" "}
+              {series.tournamentName ?? "Tournament unknown"}
+              {series.roundName ? ` · ${series.roundName}` : null} · {formatPlayedAt(series.playedAt)}
+            </span>
+            <SeriesGameLinks games={games} />
+          </li>
+        );
+      })}
     </ul>
   );
 }
 
-function HeroPool({ analytics }: Readonly<{ analytics: TeamAnalytics }>) {
+function HeroPool({ analytics, links }: LinkedStats) {
   if (analytics.heroPool.length === 0) {
     return <p className="ui-muted">No heroes in this selection.</p>;
   }
@@ -186,11 +204,11 @@ function HeroPool({ analytics }: Readonly<{ analytics: TeamAnalytics }>) {
         </thead>
         <tbody>
           {analytics.heroPool.map((hero) => (
-            <tr key={hero.heroId}>
+            <tr {...rowNavigation} key={hero.heroId}>
               <td>
                 <span className="an-hero-cell">
                   <HeroIcon iconUrl={hero.iconUrl} name={hero.name} size={28} />
-                  {hero.name ?? "Unknown hero"}
+                  <RowName href={links.heroes.get(hero.heroId.toLowerCase())} label={hero.name ?? "Unknown hero"} />
                 </span>
               </td>
               <td className="ui-num" data-label="Games">
@@ -234,9 +252,9 @@ function Players({ analytics }: Readonly<{ analytics: TeamAnalytics }>) {
         </thead>
         <tbody>
           {analytics.players.map((player) => (
-            <tr key={player.profileId}>
+            <tr {...rowNavigation} key={player.profileId}>
               <td>
-                {player.displayName ?? "Unknown player"}{" "}
+                <RowName href={playerPagePath(player.profileId)} label={player.displayName ?? "Unknown player"} />{" "}
                 {player.currentMember ? null : (
                   <span className="ui-pill" title="Played for this team then, not on the roster now">
                     Former
@@ -269,7 +287,7 @@ function Players({ analytics }: Readonly<{ analytics: TeamAnalytics }>) {
   );
 }
 
-function Tournaments({ analytics }: Readonly<{ analytics: TeamAnalytics }>) {
+function Tournaments({ analytics, links }: LinkedStats) {
   if (analytics.tournaments.length < 2) {
     return null;
   }
@@ -289,8 +307,13 @@ function Tournaments({ analytics }: Readonly<{ analytics: TeamAnalytics }>) {
           </thead>
           <tbody>
             {analytics.tournaments.map((tournament) => (
-              <tr key={tournament.tournamentId}>
-                <td>{tournament.tournamentName ?? "Unknown tournament"}</td>
+              <tr {...rowNavigation} key={tournament.tournamentId}>
+                <td>
+                  <RowName
+                    href={links.tournaments.get(tournament.tournamentId.toLowerCase())}
+                    label={tournament.tournamentName ?? "Unknown tournament"}
+                  />
+                </td>
                 <td className="ui-num" data-label="Games">
                   {formatCount(tournament.games)}
                 </td>
@@ -314,9 +337,9 @@ function Tournaments({ analytics }: Readonly<{ analytics: TeamAnalytics }>) {
 
 function TeamAnalyticsContent({
   analytics,
-  seriesGames,
+  links,
   title
-}: Readonly<{ analytics: TeamAnalytics; seriesGames: SeriesGamesById | null; title: string }>) {
+}: LinkedStats & Readonly<{ title: string }>) {
   const reasons = partialReasons(analytics);
   const description =
     analytics.scope.access === "organizer"
@@ -328,7 +351,7 @@ function TeamAnalyticsContent({
       <Section action={<StateBadge state="EMPTY" />} description={description} title={title}>
         <div data-testid="team-analytics-empty">
           <EmptyState
-            detail="Only tournament games linked to this team count. Own imports never count for a team."
+            detail="Only tournament games linked to this team count."
             title="No team games for the selected filters."
           />
         </div>
@@ -354,12 +377,12 @@ function TeamAnalyticsContent({
         <Players analytics={analytics} />
       </Section>
       <Section title="Hero pool">
-        <HeroPool analytics={analytics} />
+        <HeroPool analytics={analytics} links={links} />
       </Section>
       <Section title="Series">
-        <SeriesList analytics={analytics} seriesGames={seriesGames} />
+        <SeriesList analytics={analytics} links={links} />
       </Section>
-      <Tournaments analytics={analytics} />
+      <Tournaments analytics={analytics} links={links} />
     </>
   );
 }
@@ -381,9 +404,10 @@ export function TeamAnalyticsView({
     load: (signal) => getTeamAnalytics(teamId, filters, signal)
   });
   // Links to the public game pages of the series; private tournaments have none.
-  const seriesGames = usePublicSeriesGames(
+  const games = usePublicGames(
     enabled ? publicGamesQuery({ teamId, tournamentId: filters.tournamentId }) : null
   );
+  const links = useMemo(() => teamGameLinks(games ?? [], teamId), [games, teamId]);
 
   if (resource.status === "error") {
     return <PanelError message={resource.error ?? teamAnalyticsErrorMessage(null)} onRetry={resource.reload} />;
@@ -399,7 +423,7 @@ export function TeamAnalyticsView({
       {empty ? null : <TeamInsightsPanel enabled={enabled} filters={filters} teamId={teamId} />}
       {/* The team insights link here. */}
       <div id="team-analytics">
-        <TeamAnalyticsContent analytics={resource.data} seriesGames={seriesGames} title={title} />
+        <TeamAnalyticsContent analytics={resource.data} links={links} title={title} />
       </div>
       {empty ? null : <TeamBenchmarksPanel enabled={enabled} filters={filters} teamId={teamId} />}
     </>

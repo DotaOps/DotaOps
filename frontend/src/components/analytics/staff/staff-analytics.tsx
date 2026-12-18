@@ -362,7 +362,7 @@ function OrganizerRoleAnalyticsPanel({
           icon={DatabaseZap}
           label="Processed games"
           value={countMetricValue(analytics.processedMatchGames)}
-          delta="imported match data"
+          delta="with match stats"
           tone="red"
         />
         <TelemetryCard
@@ -673,8 +673,8 @@ function PublicAggregatePanel({
         ) : null}
         {!publicAggregateError && allEmpty(snapshot) ? (
           <AnalyticsEmptyBlock
-            title="No imported match analytics yet."
-            detail="Import OpenDota matches first. Analytics will appear after processing."
+            title="No match analytics yet."
+            detail="No games with stats match the current filters."
           />
         ) : null}
       </section>
@@ -735,7 +735,7 @@ function PublicAggregatePanel({
               <SectionHeader
                 eyebrow="Player telemetry"
                 title="Player Performance"
-                description="Public player metrics from imported match player records."
+                description="Player performance in public matches."
               />
               <PlayerMatrix players={snapshot.players} />
             </div>
@@ -786,7 +786,7 @@ function RecentImportsList({ imports }: Readonly<{ imports: RecentImportMetric[]
 
 function TeamMatrix({ teams }: Readonly<{ teams: TeamAnalyticsMetric[] }>) {
   if (teams.length === 0) {
-    return <AnalyticsEmptyBlock title="No team metrics available." detail="Team comparison stays empty until imported team match data is processed." />;
+    return <AnalyticsEmptyBlock title="No team metrics available." detail="No team results match the current filters." />;
   }
 
   return (
@@ -813,7 +813,7 @@ function TeamMatrix({ teams }: Readonly<{ teams: TeamAnalyticsMetric[] }>) {
 
 function PlayerMatrix({ players }: Readonly<{ players: PlayerAnalyticsMetric[] }>) {
   if (players.length === 0) {
-    return <AnalyticsEmptyBlock title="No player metrics available." detail="Player telemetry will populate from imported OpenDota player records." />;
+    return <AnalyticsEmptyBlock title="No player metrics available." detail="No player results match the current filters." />;
   }
 
   return (

@@ -78,7 +78,7 @@ public final class TournamentInsightRules {
                 SIDE_FULL,
                 0.08,
                 1,
-                side + " won " + wins + " of " + decided.size() + " imported games ("
+                side + " won " + wins + " of " + decided.size() + " games analyzed ("
                         + InsightRules.percent(comparison.subject()) + "), compared with an even 50%.",
                 InsightRules.window(decided, GameRow::playedAt),
                 EVEN,
@@ -136,7 +136,7 @@ public final class TournamentInsightRules {
                     HERO_FULL,
                     0.20,
                     eligible.size(),
-                    name + " won " + wins + " of the " + picks.size() + " imported games it was picked in ("
+                    name + " won " + wins + " of the " + picks.size() + " games it was picked in ("
                             + InsightRules.percent(comparison.subject()) + "), compared with an even 50%.",
                     InsightRules.window(gamesByHero.get(heroId), GameRow::playedAt),
                     EVEN,

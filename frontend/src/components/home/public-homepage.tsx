@@ -162,11 +162,11 @@ function Figures({
 }: Readonly<{ durationCard: PreviewCard; homepageData: PublicHomepageData; teamCard: PreviewCard }>) {
   const games = homepageData.analyzedMatchesCount;
   const figures = [
-    games !== null && games > 0 ? { label: "Games analyzed", value: formatStatsValue(games, "count") } : null,
+    games !== null && games > 0 ? { href: "/stats?tab=matches", label: "Games analyzed", value: formatStatsValue(games, "count") } : null,
     homepageData.publicTournamentCount > 0
-      ? { label: "Public tournaments", value: formatStatsValue(homepageData.publicTournamentCount, "count") }
+      ? { href: "/turnirji", label: "Public tournaments", value: formatStatsValue(homepageData.publicTournamentCount, "count") }
       : null,
-    durationCard.note === null ? { label: "Average game", value: durationCard.title } : null
+    durationCard.note === null ? { href: "/stats?tab=matches", label: "Average game", value: durationCard.title } : null
   ].filter((figure) => figure !== null);
   const topTeam = teamCard.note === null ? homepageData.topTeams[0] : null;
   const topTeamSeries = teamCard.stats.find((stat) => stat.label === "Series")?.value ?? null;
@@ -180,7 +180,7 @@ function Figures({
       {figures.map((figure) => (
         <div key={figure.label}>
           <dt>{figure.label}</dt>
-          <dd>{figure.value}</dd>
+          <dd><Link href={figure.href}>{figure.value}</Link></dd>
         </div>
       ))}
       {topTeam ? (
@@ -331,7 +331,7 @@ export function PublicHomepage({
 
           <div className="lp-hero-copy">
             <h1>
-              <span>Run the tournament.</span> <span>Read the game.</span>
+              <span>DOTA 2 TOURNAMENTS</span> <span>&amp; ANALYTICS</span>
             </h1>
             {season ? <p className="lp-hero-source">{season}</p> : null}
             <span aria-hidden="true" className="pb-rule" />
@@ -347,7 +347,7 @@ export function PublicHomepage({
           <SectionTitle big="minute by minute" id="lp-games-title" small="Every game," />
           <span aria-hidden="true" className="pb-rule" />
           <p className="lp-lead">
-            Each imported game gets its own page: the draft, gold and experience curves, every kill and teamfight, and
+            Each game has its own page with the draft, gold and experience curves, every kill and teamfight, and
             a win probability line from the first minute to the last. The hero, team and player tables add them up
             across all public tournaments.
           </p>

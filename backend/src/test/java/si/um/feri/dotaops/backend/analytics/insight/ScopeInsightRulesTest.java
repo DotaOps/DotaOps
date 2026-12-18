@@ -123,7 +123,7 @@ class ScopeInsightRulesTest {
             assertThat(insight.confidence().test()).isEqualTo("one-proportion");
             assertThat(insight.link()).isEqualTo(TOURNAMENT_LINK);
             assertThat(insight.statement())
-                    .isEqualTo("Radiant won 30 of 40 imported games (75%), compared with an even 50%.");
+                    .isEqualTo("Radiant won 30 of 40 games analyzed (75%), compared with an even 50%.");
         });
         InsightFixtures.assertDescriptive(feed);
 
@@ -171,7 +171,7 @@ class ScopeInsightRulesTest {
                     assertThat(insight.link().slug()).isEqualTo("hero-1");
                     assertThat(insight.confidence().comparisons()).isEqualTo(1);
                     assertThat(insight.statement()).isEqualTo(
-                            "Hero 1 won 12 of the 12 imported games it was picked in (100%), compared with an even 50%.");
+                            "Hero 1 won 12 of the 12 games it was picked in (100%), compared with an even 50%.");
                 });
         InsightFixtures.assertDescriptive(feed);
     }

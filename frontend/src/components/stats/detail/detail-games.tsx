@@ -2,10 +2,9 @@
 
 import { ChevronLeft, ChevronRight, Trophy } from "lucide-react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
-import type { MouseEvent } from "react";
 
+import { rowNavigation } from "@/components/ui/row-navigation";
 import { HeroIcon } from "@/components/analytics/hero-icon";
 import { detailGamesErrorMessage } from "@/components/stats/detail/detail-errors";
 import { DetailError, DetailSection, EmptyNote, SrOnly } from "@/components/stats/detail/detail-parts";
@@ -36,7 +35,7 @@ const RESULT_TITLES: Record<DetailKind, string> = {
 const DESCRIPTIONS: Record<DetailKind, string> = {
   hero: "Public tournament games with this hero, newest first; the hero is outlined. Dates are UTC and the score is the kill score.",
   player: "The player's public tournament games, newest first; the player's hero is outlined. Dates are UTC and the score is the kill score.",
-  team: "The team's public tournament games, newest first. The list also has games with fewer than ten imported players, which the numbers above leave out. Dates are UTC and the score is the kill score."
+  team: "The team's public tournament games, newest first. The list also has games with fewer than ten players, which the numbers above leave out. Dates are UTC and the score is the kill score."
 };
 
 function focusOf(filter: DetailGamesFilter): DetailGameFocus {
@@ -99,14 +98,11 @@ function SideCell({
   );
 }
 
-function GameRowView({
-  onOpen,
-  row
-}: Readonly<{ onOpen: (event: MouseEvent<HTMLTableRowElement>, href: string) => void; row: DetailGameRow }>) {
+function GameRowView({ row }: Readonly<{ row: DetailGameRow }>) {
   const { base } = row;
 
   return (
-    <tr className="dt-game-row" onClick={(event) => onOpen(event, base.href)}>
+    <tr {...rowNavigation} className="dt-game-row">
       <td className="dt-games-when">
         <span className="dt-game-line">{base.date ?? "—"}</span>
         {base.time ? <span className="dt-game-sub dt-hide-xs">{base.time}</span> : null}
@@ -127,7 +123,7 @@ function GameRowView({
         />
       </td>
       <td className="dt-games-score">
-        <Link aria-label={base.ariaLabel} className="dt-game-link" href={base.href} prefetch={false}>
+        <Link aria-label={base.ariaLabel} className="dt-game-link" data-row-link href={base.href} prefetch={false}>
           {base.scoreText}
         </Link>
         {base.parsed ? null : (
@@ -186,7 +182,6 @@ export function DetailGames({
   scope: DetailScope;
   state: DetailUrlState;
 }>) {
-  const router = useRouter();
   const sectionRef = useRef<HTMLElement | null>(null);
   const key = filter ? detailGamesApiPath(filter, scope, state.page) : "";
   const resource = useAnalyticsResource<PublicGamesPage>({
@@ -218,28 +213,6 @@ export function DetailGames({
     if (section && section.getBoundingClientRect().top < 0) {
       section.scrollIntoView({ block: "start" });
     }
-  }
-
-  // The whole row opens the game; links, a text selection and modifier clicks keep their usual meaning.
-  function openRow(event: MouseEvent<HTMLTableRowElement>, href: string) {
-    if (event.defaultPrevented || event.button !== 0) {
-      return;
-    }
-
-    if (event.target instanceof Element && event.target.closest("a, button")) {
-      return;
-    }
-
-    if (window.getSelection()?.toString()) {
-      return;
-    }
-
-    if (event.metaKey || event.ctrlKey || event.shiftKey) {
-      window.open(href, "_blank", "noopener");
-      return;
-    }
-
-    router.push(href);
   }
 
   let body;
@@ -302,7 +275,7 @@ export function DetailGames({
             </thead>
             <tbody>
               {rows.map((row) => (
-                <GameRowView key={row.base.key} onOpen={openRow} row={row} />
+                <GameRowView key={row.base.key} row={row} />
               ))}
             </tbody>
           </table>

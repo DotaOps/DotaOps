@@ -28,7 +28,7 @@ export const playerProductionDashboardData: PlayerDashboardData = {
   },
   hero: {
     description:
-      "Review your team workspace, browse tournaments, and open public analytics. Personal match metrics will appear when imported match data is available.",
+      "Review your team workspace, browse tournaments, and open public analytics.",
     label: "Player workspace",
     name: "Player Hub",
     recentForm: [],

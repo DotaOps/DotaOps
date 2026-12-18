@@ -1,5 +1,6 @@
 import Link from "next/link";
 
+import { rowNavigation } from "@/components/ui/row-navigation";
 import { TeamLogo } from "@/components/stats/team-logo";
 import { SeriesGameLinks, type SeriesGamesById } from "@/components/tournaments/series-game-links";
 import { publicSeriesPath } from "@/lib/public-series-format";
@@ -91,12 +92,13 @@ export function MatchesView({
         const hasScore = match.status === "finished" || match.status === "live";
 
         return (
-          <li className="td-match" key={match.id}>
+          <li {...rowNavigation} className="td-match" key={match.id}>
             <span className="td-match-when ui-muted">
               {match.scheduledAt ? formatDateTime(match.scheduledAt) : "Not scheduled"}
               {hasSeriesPage(match, [match.teamA.id, match.teamB.id]) ? (
                 <Link
                   className="td-series-link"
+                  data-row-link
                   href={publicSeriesPath(match.id)}
                   prefetch={false}
                   title={`${match.teamA.name} vs ${match.teamB.name}: series overview`}
@@ -130,7 +132,7 @@ function TeamNameLink({ name, slug }: { name: string; slug: string | null | unde
   const href = teamPagePath(slug);
 
   return href ? (
-    <Link className="td-team-link" href={href} prefetch={false}>{name}</Link>
+    <Link className="td-team-link" data-row-link href={href} prefetch={false}>{name}</Link>
   ) : (
     <>{name}</>
   );
@@ -174,7 +176,7 @@ export function StandingsView({
                     </thead>
                     <tbody>
                       {rows.map((row) => (
-                        <tr key={row.teamId}>
+                        <tr {...rowNavigation} key={row.teamId}>
                           <td className="ui-num ui-muted">{row.rank}</td>
                           <td><strong><TeamNameLink name={row.teamName} slug={teamSlugs?.get(row.teamId.toLowerCase())} /></strong></td>
                           <td className="ui-num">{row.matchWins}-{row.matchLosses}-{row.matchDraws}</td>
@@ -194,7 +196,7 @@ export function StandingsView({
                     <li className="ui-muted">No teams assigned yet.</li>
                   ) : (
                     group.teams.map((team) => (
-                      <li key={team.id}>
+                      <li {...rowNavigation} key={team.id}>
                         <span><TeamNameLink name={team.name} slug={team.slug} /></span>
                         {team.seedNumber ? <span className="ui-muted">Seed {team.seedNumber}</span> : null}
                       </li>
@@ -227,7 +229,7 @@ function RosterName({ member }: Readonly<{ member: PublicRosterMember }>) {
   const href = playerPagePath(member.profileId);
 
   return href ? (
-    <Link className="td-roster-name" href={href} prefetch={false}>{member.name}</Link>
+    <Link data-row-link className="td-roster-name" href={href} prefetch={false}>{member.name}</Link>
   ) : (
     <span className="td-roster-name" title="Player without an account">{member.name}</span>
   );
@@ -245,7 +247,7 @@ function RosterList({ members }: Readonly<{ members: readonly PublicRosterMember
         const badge = rosterBadge(member);
 
         return (
-          <li key={rosterKey(member, index)}>
+          <li {...rowNavigation} key={rosterKey(member, index)}>
             <RosterName member={member} />
             {badge ? <span className="td-role">{badge}</span> : null}
           </li>
@@ -265,7 +267,7 @@ function BenchList({ members }: Readonly<{ members: readonly PublicRosterMember[
           const badge = rosterBadge(member);
 
           return (
-            <li key={rosterKey(member, index)}>
+            <li {...rowNavigation} key={rosterKey(member, index)}>
               <RosterName member={member} />
               {badge ? <span className="td-bench-role">{badge}</span> : null}
             </li>
@@ -383,7 +385,7 @@ export function BracketMatchCard({ match }: Readonly<{ match: BracketMatch }>) {
         BO{match.bestOf}
         {match.status === "live" ? <span className="ui-pill ui-pill-accent">Live</span> : null}
         {hasSeriesPage(match, match.slots.slice(0, 2).map((slot) => slot.teamId)) && match.slots.length >= 2 ? (
-          <Link className="td-bseries" href={publicSeriesPath(match.matchId)} prefetch={false}>
+          <Link data-row-link className="td-bseries" href={publicSeriesPath(match.matchId)} prefetch={false}>
             Series
           </Link>
         ) : null}
@@ -443,6 +445,7 @@ export function BracketView({ bracket, label = "Bracket" }: Readonly<{ bracket: 
         {layout.nodes.map((node) => (
           <article
             aria-label={bracketMatchLabel(node.match)}
+            {...rowNavigation}
             className="td-bmatch"
             key={node.match.matchId}
             style={{ left: columnLeft(node.column), top: rowTop(node.row), width: COLUMN_WIDTH }}

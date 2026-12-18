@@ -150,7 +150,7 @@ describe("public pages from a tournament (guest)", () => {
     });
   });
 
-  it("links a match row to its series page", () => {
+  it("opens a series from the score and keeps a short empty state for inconclusive insights", () => {
     pickTournament().then((pick) => {
       if (!pick.match) {
         cy.log("The tournament has no match with both teams; nothing to link.");
@@ -158,11 +158,65 @@ describe("public pages from a tournament (guest)", () => {
       }
 
       expect(pick.match.matchId, "match id").to.match(UUID);
+      cy.intercept("GET", `**/public/matches/${pick.match.matchId}/insights*`, {
+        body: { data: {
+          scope: { type: "SERIES" }, population: { games: 2 }, insights: [],
+          notEvaluated: [{ rule: { id: "series.economy" }, reason: "NOT_ENOUGH_GAMES" }]
+        } }
+      }).as("seriesInsights");
       cy.visit(`/turnirji/${pick.tournamentSlug}`, { timeout: FIRST_LOAD });
       hydratedTab("Matches").click();
-      cy.get(`a.td-series-link[href="/stats/series/${pick.match.matchId}"]`, { timeout: LOAD }).first().click();
+      const path = `/stats/series/${pick.match.matchId}`;
+      cy.get(`a.td-series-link[href="${path}"]`, { timeout: LOAD }).first().closest("li.td-match").as("matchRow");
+      cy.window().then((win) => { cy.stub(win, "open").as("openTab"); });
+      cy.get("@matchRow").find(".ui-pill").click({ ctrlKey: true });
+      cy.get("@openTab").should("have.been.calledOnceWithExactly", new URL(path, Cypress.config("baseUrl")!).href, "_blank", "noopener");
+      cy.get("@matchRow").find(".td-score").click();
       cy.location("pathname", { timeout: FIRST_LOAD }).should("eq", `/stats/series/${pick.match.matchId}`);
       cy.get("h1", { timeout: FIRST_LOAD }).should("contain.text", pick.match.teamA?.name ?? "");
+      cy.wait("@seriesInsights");
+      cy.get("#insights").should("have.text", "Insights not available here.");
+      cy.get('[data-testid="series-coverage"], [data-testid="insight-not-evaluated"]').should("not.exist");
+      cy.get(".sr-panel").should("not.contain.text", "imported");
+      cy.get(".sr-panel").then(($panel) => {
+        const game = $panel.find('.sr-games-table a[href^="/stats/matches/"]').first();
+        if (game.length) {
+          cy.wrap(game).closest("tr").find("td").last().click();
+          cy.location("pathname").should("eq", game.attr("href"));
+        }
+      });
+    });
+  });
+
+  it("opens the selected game instead of the surrounding series from a game badge", () => {
+    apiUrl().then((api) => {
+      cy.request(`${api}/public/games?size=1`).then(({ body }) => {
+        const game = body.data.items[0];
+        expect(game.tournament.slug).to.be.a("string").and.have.length.greaterThan(0);
+        cy.visit(`/turnirji/${game.tournament.slug}`, { timeout: FIRST_LOAD });
+        hydratedTab("Matches").click();
+        const path = `/stats/matches/${game.dotaMatchId}`;
+        cy.get(`.td-match a.td-game-link[href="${path}"]`, { timeout: LOAD }).first().click();
+        cy.location("pathname", { timeout: FIRST_LOAD }).should("eq", path);
+      });
+    });
+  });
+
+  it("keeps team names independent of the series link on a phone", () => {
+    cy.viewport(375, 812);
+    pickTournament().then((pick) => {
+      cy.visit(`/turnirji/${pick.tournamentSlug}`, { timeout: FIRST_LOAD });
+      hydratedTab("Matches").click();
+      cy.get("li.td-match", { timeout: LOAD }).then(($rows) => {
+        const $link = $rows.has("a.td-series-link").find("a.td-team-link").first();
+        if (!$link.length) {
+          cy.log("No series has a public team link.");
+          return;
+        }
+        const path = $link.attr("href");
+        cy.wrap($link).click();
+        cy.location("pathname", { timeout: FIRST_LOAD }).should("eq", path);
+      });
     });
   });
 

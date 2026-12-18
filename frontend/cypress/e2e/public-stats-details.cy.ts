@@ -88,7 +88,7 @@ function firstRowLink(kind: Kind) {
     .first();
 }
 
-/** Clicks the link and checks that the page it opens is titled with the row's name. */
+/** Click the rank, outside the link, and check that the row keeps its destination and filters. */
 function openRowPage(kind: Kind) {
   firstRowLink(kind).then(($link) => {
     const href = String($link.attr("href"));
@@ -96,7 +96,7 @@ function openRowPage(kind: Kind) {
     const [pathname, query = ""] = href.split("?");
 
     expect(name, "row name").not.to.eq("");
-    cy.wrap($link).click();
+    cy.wrap($link).closest("tr").find("td.st-rank").click();
     cy.location("pathname", { timeout: FIRST_LOAD }).should("eq", pathname);
     cy.location("search").should("eq", query ? `?${query}` : "");
     // The row's text may hold a logo's initials before the name.

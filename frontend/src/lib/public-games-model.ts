@@ -1,6 +1,6 @@
 import type { StatsPageInfo } from "@/lib/public-stats-data";
 
-import { teamPagePath, type StatsDetailScope } from "./public-stats-paths.ts";
+import { heroPagePath, teamPagePath, type StatsDetailScope } from "./public-stats-paths.ts";
 import { formatStatsValue } from "./public-stats-table.ts";
 
 /**
@@ -436,6 +436,38 @@ export interface SeriesGameLink {
   /** For example `Game 2: Team Falcons won (Radiant)`. */
   title: string;
   winnerSide: GameSide | null;
+}
+
+function addHeroLinks(players: readonly PublicGamePlayer[], heroes: Map<string, string>) {
+  for (const { hero } of players) {
+    const href = heroPagePath(hero?.slug);
+    if (hero?.id && href) {
+      heroes.set(hero.id.toLowerCase(), href);
+    }
+  }
+}
+
+/** Reuse the team's public games for destinations that are absent from its private analytics response. */
+export function teamGameLinks(items: readonly PublicGameListItem[], teamId: string) {
+  const heroes = new Map<string, string>();
+  const tournaments = new Map<string, string>();
+  const opponents = new Map<string, string>();
+  for (const { radiant, dire, series, tournament } of items) {
+    if (tournament?.id && tournament.slug) {
+      tournaments.set(tournament.id.toLowerCase(), `/turnirji/${encodeURIComponent(tournament.slug)}`);
+    }
+    addHeroLinks(radiant.players, heroes);
+    addHeroLinks(dire.players, heroes);
+    const ownSide = [radiant, dire].find((side) => side.team?.id?.toLowerCase() === teamId.toLowerCase());
+    if (series?.id && ownSide) {
+      const opponent = ownSide === radiant ? dire.team : radiant.team;
+      const href = teamPagePath(opponent?.slug);
+      if (href) {
+        opponents.set(series.id.toLowerCase(), href);
+      }
+    }
+  }
+  return { heroes, opponents, series: groupPublicGamesBySeries(items), tournaments };
 }
 
 function compareMatchIds(left: string, right: string) {

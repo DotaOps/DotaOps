@@ -51,7 +51,7 @@ function expectGameRows() {
     .find('a[href^="/stats/matches/"]')
     .should("have.attr", "href")
     .and("match", /^\/stats\/matches\/\d+$/);
-  cy.contains('section[aria-label="Games"] strong', /^[\d,]+ games?\b/).should("be.visible");
+  cy.contains('nav[aria-label="Pages of games"] > span', /^[\d,]+–[\d,]+ of [\d,]+ games?\b/).should("be.visible");
   cy.get('section[aria-label="Games"] thead').should("contain.text", "Radiant").and("contain.text", "Dire");
 }
 

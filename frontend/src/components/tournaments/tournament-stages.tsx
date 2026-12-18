@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 
+import { rowNavigation } from "@/components/ui/row-navigation";
 import { BracketMatchCard, BracketView, StandingsView } from "@/components/tournaments/tournament-views";
 import { getPublicTournamentBracket, type BracketMatch, type TournamentBracket } from "@/lib/tournament-bracket-data";
 import type { GroupStanding, PublicTournamentGroup } from "@/lib/tournament-group-data";
@@ -218,6 +219,7 @@ function SwissView({ label, matches }: Readonly<{ label: string; matches: Bracke
                       .slice(0, 2)
                       .map((slot) => slot.label)
                       .join(" vs ")}`}
+                    {...rowNavigation}
                     className="td-bmatch td-swiss-match"
                     key={match.matchId}
                   >

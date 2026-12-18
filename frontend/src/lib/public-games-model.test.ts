@@ -6,6 +6,7 @@ import {
   formatGameStart,
   gameStageText,
   groupPublicGamesBySeries,
+  teamGameLinks,
   mapPublicGamesPage,
   publicGamePath,
   publicGameRow,
@@ -210,6 +211,22 @@ describe("publicGamesPlayerName", () => {
     assert.equal(publicGamesPlayerName(games, "00000000-0000-0000-0000-000000000000"), null);
     assert.equal(publicGamesPlayerName(games, null), null);
     assert.equal(publicGamesPlayerName([], PLAYER), null);
+  });
+});
+
+describe("teamGameLinks", () => {
+  it("uses the opposite side and actual slugs, without making links for missing destinations", () => {
+    const item = mapOne({
+      dire: { team: { id: "team-b", slug: "liquid" }, players: [{ hero: { ...hero(7, "Razor"), slug: "razor" } }] }
+    });
+    const links = teamGameLinks([item], "TEAM-B");
+    assert.equal(links.opponents.get(SERIES.toLowerCase()), "/stats/teams/team-falcons");
+    assert.equal(links.heroes.get("hero-7"), "/stats/heroes/razor");
+    assert.equal(links.heroes.has("hero-2"), false);
+    assert.equal(links.tournaments.get("t-1"), "/turnirji/ti-2026");
+    assert.equal(teamGameLinks([item], "team-a").opponents.get(SERIES.toLowerCase()), "/stats/teams/liquid");
+    assert.equal(teamGameLinks([item], "unknown").opponents.size, 0);
+    assert.equal(teamGameLinks([], "team-a").series.size, 0);
   });
 });
 

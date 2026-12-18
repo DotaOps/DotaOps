@@ -72,7 +72,7 @@ function heroCard(hero: HeroStatsRow | null): HomePreviewCard {
       key: "hero",
       label: "Most played hero",
       media: { imageUrl: null, kind: "hero", name: null },
-      note: "Hero stats appear once public tournament games are imported.",
+      note: "No hero stats yet.",
       stats: [],
       title: "No data"
     };
@@ -101,7 +101,7 @@ function teamCard(team: TeamStatsRow | null): HomePreviewCard {
       key: "team",
       label: "Most wins",
       media: { kind: "team", logoUrl: null, name: null },
-      note: "Team stats appear once public tournament games are imported.",
+      note: "No team stats yet.",
       stats: [],
       title: "No data"
     };
@@ -132,7 +132,7 @@ function durationCard(averageSeconds: number | null, games: number | null): Home
       key: "duration",
       label: "Average game",
       media: { kind: "duration" },
-      note: "Game lengths appear once public tournament games are imported.",
+      note: "No game lengths yet.",
       stats: [],
       title: "No data"
     };
