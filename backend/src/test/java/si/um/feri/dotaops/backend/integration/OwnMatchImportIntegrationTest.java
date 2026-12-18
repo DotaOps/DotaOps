@@ -136,6 +136,10 @@ class OwnMatchImportIntegrationTest extends PostgresIntegrationTestSupport {
                 .andExpect(jsonPath("$.data.population.games").value(1200))
                 .andExpect(jsonPath("$.data.population.standaloneGames").value(1200))
                 .andExpect(jsonPath("$.data.personalStats.heroesPlayed").value(2))
+                .andExpect(jsonPath("$.data.personalStats.heroComparisons.length()").value(2))
+                .andExpect(jsonPath("$.data.personalStats.heroComparisons[0].games").value(600))
+                .andExpect(jsonPath("$.data.personalStats.heroComparisons[0].otherGames").value(600))
+                .andExpect(jsonPath("$.data.personalStats.heroComparisons[0].avgKda").isNumber())
                 .andExpect(jsonPath("$.data.personalStats.progress.groups.length()").value(12))
                 .andExpect(jsonPath("$.data.personalStats.progress.groups[0].wins").value(100))
                 .andExpect(jsonPath("$.data.personalStats.progress.groups[11].wins").value(0))
@@ -162,6 +166,7 @@ class OwnMatchImportIntegrationTest extends PostgresIntegrationTestSupport {
                         .header("Authorization", auth))
                 .andExpect(jsonPath("$.data.population.games").value(0))
                 .andExpect(jsonPath("$.data.personalStats.heroesPlayed").value(0))
+                .andExpect(jsonPath("$.data.personalStats.heroComparisons").isEmpty())
                 .andExpect(jsonPath("$.data.personalStats.progress.groups").isEmpty())
                 .andExpect(jsonPath("$.data.personalStats.recent").doesNotExist());
         mockMvc.perform(get("/api/me/analytics/insights/v2").param("from", "2023-11-15T00:00:00Z")

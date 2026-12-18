@@ -144,7 +144,7 @@ describe("insight feed", () => {
     cy.intercept("GET", /\/api\/me\/match-imports(\?|$)/, { body: { data: [] } });
   });
 
-  it("shows the personal insights with their evidence, the held-back list and follows the filters", () => {
+  it("shows personal insights with their evidence, hides diagnostic lists and follows the filters", () => {
     cy.intercept("GET", PERSONAL_URL, { body: { data: personalFeed } }).as("personal");
     login(demoPlayerEmail);
     cy.visit("/analitika?tab=insights");
@@ -170,10 +170,8 @@ describe("insight feed", () => {
       .should("contain", "Medium confidence")
       .find("a")
       .should("have.attr", "href", `/analitika?tab=heroes&selectedHeroId=${HERO_ID}`);
-    cy.get('[data-testid="insight-withheld"]').contains("summary", "Unconfirmed comparisons (1)").click();
-    cy.get('[data-testid="insight-withheld"]')
-      .should("contain", "GPM — The difference could be down to chance")
-      .and("not.contain", "|z|");
+    cy.get('[data-testid="insight-withheld"]').should("not.exist");
+    cy.get('[data-testid="personal-summary"]').should("not.exist");
     cy.get('[data-testid="insight-feed"]')
       .should("contain", "Your results reflect the games in your filters.")
       .and("not.contain", "confidence check")

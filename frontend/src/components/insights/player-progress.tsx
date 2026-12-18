@@ -44,12 +44,7 @@ function PracticePlan({ groups, onExplore, player }: Readonly<{
 }>) {
   const notes = practiceNotes(groups);
   if (!notes.length) {
-    return (
-      <p className="ui-muted ip-footnote">
-        {player} · Practice comparisons need data from at least five games and 60% of each of the last two groups.
-        For your next games, note where you were when each team fight started.
-      </p>
-    );
+    return null;
   }
   return (
     <section className="ip-practice" data-testid="practice-plan">
@@ -81,18 +76,21 @@ function PracticePlan({ groups, onExplore, player }: Readonly<{
 
 export function PlayerProgress({ stats }: Readonly<{ stats: PersonalInsightStats }>) {
   const [heroId, setHeroId] = useState<string | null>(null);
-  const [mode, setMode] = useState<Mode>("groups");
-  const [metric, setMetric] = useState<ProgressMetric>("winRate");
+  const [grouping, setMode] = useState<Mode>("groups");
+  const [preferredMetric, setMetric] = useState<ProgressMetric>("winRate");
   const [picked, setPicked] = useState<number | null>(null);
   const chart = useRef<HTMLFieldSetElement>(null);
   const heroes = stats.mostPlayed.filter((hero) => hero.progress.groups.length > 0);
   const selected = heroes.find((hero) => hero.id === heroId);
   const progress = selected?.progress ?? stats.progress;
+  const mode = progress[grouping].length ? grouping : "groups";
   const points = progress[mode];
+  const available = metricKeys.filter((key) => points.some((point) => reading(point, key).value !== null));
+  const metric = available.includes(preferredMetric) ? preferredMetric : "winRate";
 
-  function showSeries(id: string | null, grouping: Mode) {
+  function showSeries(id: string | null, nextMode: Mode) {
     setHeroId(id);
-    setMode(grouping);
+    setMode(nextMode);
     setPicked(null);
   }
 
@@ -107,12 +105,14 @@ export function PlayerProgress({ stats }: Readonly<{ stats: PersonalInsightStats
     <section className="ip-progress" data-testid="player-progress">
       <div className="ip-header">
         <h3 className="ui-label"><Activity size={17} aria-hidden="true" /> Performance over time</h3>
-        <fieldset className="ui-segmented" aria-label="Group games by">
-          <button className={`ui-segment${mode === "groups" ? " is-active" : ""}`} type="button"
-            aria-pressed={mode === "groups"} onClick={() => showSeries(heroId, "groups")}>Match groups</button>
-          <button className={`ui-segment${mode === "months" ? " is-active" : ""}`} type="button"
-            aria-pressed={mode === "months"} onClick={() => showSeries(heroId, "months")}>By month</button>
-        </fieldset>
+        {progress.months.length > 0 ? (
+          <fieldset className="ui-segmented" aria-label="Group games by">
+            <button className={`ui-segment${mode === "groups" ? " is-active" : ""}`} type="button"
+              aria-pressed={mode === "groups"} onClick={() => showSeries(heroId, "groups")}>Match groups</button>
+            <button className={`ui-segment${mode === "months" ? " is-active" : ""}`} type="button"
+              aria-pressed={mode === "months"} onClick={() => showSeries(heroId, "months")}>By month</button>
+          </fieldset>
+        ) : null}
       </div>
       <div className="ip-choices">
         <HeroChoice hero={null} points={stats.progress[mode]} metric={metric} active={!selected}
@@ -124,7 +124,7 @@ export function PlayerProgress({ stats }: Readonly<{ stats: PersonalInsightStats
       </div>
       <div className="ui-card ip-chart">
         <fieldset ref={chart} tabIndex={-1} className="ip-metrics" aria-label="Chart metric">
-          {metricKeys.map((key) => (
+          {available.map((key) => (
             <button type="button" key={key} aria-pressed={key === metric} onClick={() => setMetric(key)}>
               {metrics[key].label}
             </button>

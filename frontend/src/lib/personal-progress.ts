@@ -24,12 +24,32 @@ export function metricText(metric: ProgressMetric, value: number | null) {
   return value.toFixed(metrics[metric].digits) + (metric === "winRate" ? "%" : "");
 }
 
-/** Win rates are already percentages. Report the absolute difference in percentage points. */
-export function changeText(metric: ProgressMetric, current: number | null, previous: number | null | undefined) {
+export function changeDirection(delta: number, lowerIsBetter = false) {
+  if (delta === 0) {
+    return "steady";
+  }
+  const improvement = lowerIsBetter ? delta < 0 : delta > 0;
+  return improvement ? "improved" : "declined";
+}
+
+function difference(metric: ProgressMetric, current: number | null, previous: number | null | undefined) {
   if (current === null || previous == null) {
     return null;
   }
-  const delta = Number((current - previous).toFixed(metrics[metric].digits));
+  return Number((current - previous).toFixed(metrics[metric].digits));
+}
+
+export function segmentDirection(metric: ProgressMetric, current: number | null, previous: number | null | undefined) {
+  const delta = difference(metric, current, previous);
+  return delta === null ? undefined : changeDirection(delta, metric === "deathsPerTen");
+}
+
+/** Win rates are already percentages. Report the absolute difference in percentage points. */
+export function changeText(metric: ProgressMetric, current: number | null, previous: number | null | undefined) {
+  const delta = difference(metric, current, previous);
+  if (delta === null) {
+    return null;
+  }
   if (delta === 0) {
     return "No change";
   }
@@ -93,11 +113,11 @@ function practiceNote(previous: ProgressPeriod, latest: ProgressPeriod, metric: 
     || previousGames < previous.games * 0.6 || currentGames < latest.games * 0.6) {
     return null;
   }
-  const delta = metric === "deathsPerTen" ? before - now : now - before;
-  const size = Math.abs(delta) / (Math.max(before, now) || 1);
+  const size = Math.abs(now - before) / (Math.max(before, now) || 1);
   // Use 5% only to avoid spotlighting tiny changes. This is not a significance test.
-  const change = delta > 0 ? "keep" : "review";
-  const direction = size < 0.05 ? "steady" : change;
+  const trend = segmentDirection(metric, now, before);
+  const change = trend === "improved" ? "keep" : "review";
+  const direction = size < 0.05 || trend === "steady" ? "steady" : change;
   const drill = direction === "review" ? practice[metric].review : practice[metric].keep;
   return { metric, before, now, previousGames, currentGames, direction, drill, size };
 }

@@ -57,7 +57,7 @@ class PersonalInsightRulesTest {
         var games = List.of(personalGame(1, true, 1, 0, 0, 530, HERO, true),
                 personalGame(24 * 366, false, 1, 4, 1, 430, otherHero, true),
                 personalGame(-1, false, 2, 0, 2, 200, HERO, true));
-        var stats = PersonalInsightStats.from(games);
+        var stats = feed(games).personalStats();
         assertThat(stats.progress().months()).extracting(PersonalProgress.Period::wins).containsExactly(0, 1);
         assertThat(stats.progress().groups()).singleElement().satisfies(group -> assertThat(group.games()).isEqualTo(2));
         assertThat(stats.mostPlayed().getFirst().record().games()).isEqualTo(2);
@@ -83,14 +83,14 @@ class PersonalInsightRulesTest {
         var games = List.of(personalGame(1, false, 1, 0, 2, null, HERO, true),
                 personalGame(2, false, 3, 0, 1, null, HERO, true),
                 personalGame(-1, true, 0, 1, 0, 500, HERO, true));
-        var stats = PersonalInsightStats.from(games);
+        var stats = feed(games).personalStats();
         assertThat(stats.recentWins()).containsExactly(false, false);
         assertThat(stats.currentStreak()).isEqualTo(2);
         assertThat(stats.longestWinStreak()).isZero();
         assertThat(stats.previous()).isNull();
         assertThat(stats.recent().avgGpm()).isNull();
         assertThat(stats.longGames()).isEqualTo(new PersonalInsightStats.Score(3, 1));
-        assertThat(PersonalInsightStats.from(List.of()).recent()).isNull();
+        assertThat(feed(List.of()).personalStats().recent()).isNull();
     }
 
     @Test
@@ -238,6 +238,40 @@ class PersonalInsightRulesTest {
     }
 
     @Test
+    void showsTheActualHeroAndOtherHeroRecordsEvenWhenTheDifferenceIsUnstable() {
+        List<HeroGameFact> games = new ArrayList<>();
+        for (int i = 0; i < 5; i++) {
+            games.add(personalGame(2 * i + 1, i < 3, 5, 2, 1, 400, HERO, true));
+            games.add(personalGame(2 * i + 2, i < 2, 4, 2, 1, 450, new UUID(7, 2), true));
+        }
+        games.add(personalGame(11, true, 50, 0, 0, 500, null, true));
+        var feed = feed(games);
+        assertThat(feed.withheld()).anyMatch(item -> item.rule().equals(PersonalInsightRules.HERO_VS_REST));
+        assertThat(feed.insights()).noneMatch(item -> item.rule().equals(PersonalInsightRules.HERO_VS_REST));
+        var records = feed.personalStats().heroComparisons();
+        assertThat(records).hasSize(2);
+        var hero = records.getFirst();
+        assertThat(hero.id()).isEqualTo(HERO);
+        assertThat(hero.games()).isEqualTo(5);
+        assertThat(hero.otherGames()).isEqualTo(5);
+        assertThat(hero.winRate()).isEqualByComparingTo("60");
+        assertThat(hero.otherWinRate()).isEqualByComparingTo("40");
+        assertThat(hero.avgKda()).isEqualByComparingTo("3");
+        assertThat(hero.otherAvgKda()).isEqualByComparingTo("2.50");
+        assertThat(feed(games.subList(0, 9)).personalStats().heroComparisons()).isEmpty();
+    }
+
+    @Test
+    void includesAllEligibleHeroesBeyondTheTrendAndWithheldLimits() {
+        var games = java.util.stream.IntStream.range(0, 126)
+                .mapToObj(i -> personalGame(i + 1, true, 1, 1, 1, 400, new UUID(7, i % 25), true)).toList();
+        var stats = feed(games).personalStats();
+        assertThat(stats.heroComparisons()).hasSize(25);
+        assertThat(stats.heroComparisons().getFirst().games()).isEqualTo(6);
+        assertThat(stats.mostPlayed()).hasSize(3);
+    }
+
+    @Test
     void theSameGamesInAnyOrderGiveTheSameFeed() {
         List<HeroGameFact> games = new ArrayList<>();
         for (int index = 0; index < 40; index++) {
@@ -252,7 +286,7 @@ class PersonalInsightRulesTest {
     }
 
     private static InsightFeed feed(List<HeroGameFact> facts) {
-        return InsightFixtures.feed(PersonalInsightRules.evaluate(
-                PersonalInsightRules.population(facts, NO_FILTERS).games()));
+        return PersonalInsightRules.feed(InsightFixtures.NOW, null, null,
+                PersonalInsightRules.population(facts, NO_FILTERS).games());
     }
 }

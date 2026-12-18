@@ -187,6 +187,18 @@ export interface ProgressHero {
   progress: PersonalProgress;
 }
 
+export interface PersonalHeroComparison {
+  id: string;
+  name: string | null;
+  iconUrl: string | null;
+  games: number;
+  otherGames: number;
+  winRate: number;
+  otherWinRate: number;
+  avgKda: number;
+  otherAvgKda: number;
+}
+
 export interface PersonalInsightStats {
   datedGames: number;
   recentWins: boolean[];
@@ -195,6 +207,7 @@ export interface PersonalInsightStats {
   currentStreak: number;
   longestWinStreak: number;
   heroesPlayed: number;
+  heroComparisons: PersonalHeroComparison[];
   mostPlayed: ProgressHero[];
   progress: PersonalProgress;
   shortGames: PersonalScore | null;

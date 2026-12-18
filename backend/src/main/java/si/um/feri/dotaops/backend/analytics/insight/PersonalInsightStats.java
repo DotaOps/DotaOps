@@ -23,6 +23,7 @@ public record PersonalInsightStats(
         int longestWinStreak,
         int heroesPlayed,
         List<Hero> mostPlayed,
+        List<HeroComparison> heroComparisons,
         Score shortGames,
         Score longGames,
         PersonalProgress progress
@@ -36,6 +37,20 @@ public record PersonalInsightStats(
 
     @Schema(name = "PersonalInsightHero")
     public record Hero(UUID id, String name, String iconUrl, Score record, PersonalProgress progress) {
+    }
+
+    /** Observations for every eligible hero, before the confidence and display limits on trend cards. */
+    @Schema(name = "PersonalHeroComparison")
+    public record HeroComparison(UUID id, String name, String iconUrl, int games, int otherGames,
+            BigDecimal winRate, BigDecimal otherWinRate, BigDecimal avgKda, BigDecimal otherAvgKda) {
+        static HeroComparison of(HeroGameFact hero, InsightCandidate wins, InsightCandidate kda) {
+            return new HeroComparison(hero.heroId(), hero.heroName(), hero.heroIconUrl(),
+                    wins.games(), wins.baselineGames(),
+                    InsightEngine.shown(wins.comparison().subject(), wins.measure()),
+                    InsightEngine.shown(wins.comparison().baseline(), wins.measure()),
+                    InsightEngine.shown(kda.comparison().subject(), kda.measure()),
+                    InsightEngine.shown(kda.comparison().baseline(), kda.measure()));
+        }
     }
 
     @Schema(name = "PersonalInsightForm")
@@ -54,7 +69,7 @@ public record PersonalInsightStats(
     }
 
     /** Input has known outcomes, newest first. Only the time-based facts require a known start time. */
-    static PersonalInsightStats from(List<HeroGameFact> games) {
+    static PersonalInsightStats from(List<HeroGameFact> games, List<HeroComparison> comparisons) {
         var dated = games.stream().filter(game -> game.playedAt() != null).toList();
         int window = Math.min(PersonalInsightRules.FORM_WINDOW, dated.size() / 2);
         boolean comparable = window >= PersonalInsightRules.MINIMUM;
@@ -70,7 +85,7 @@ public record PersonalInsightStats(
                 recent.isEmpty() ? null : Form.of(recent),
                 comparable ? Form.of(dated.subList(window, 2 * window)) : null,
                 (int) dated.stream().takeWhile(game -> game.won().equals(dated.getFirst().won())).count(),
-                longestRun(dated), heroes.size(), mostPlayed,
+                longestRun(dated), heroes.size(), mostPlayed, comparisons,
                 Score.of(games.stream().filter(PersonalInsightRules::shortGame).toList()),
                 Score.of(games.stream().filter(PersonalInsightRules::longGame).toList()),
                 PersonalProgress.from(dated));

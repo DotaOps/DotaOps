@@ -192,7 +192,7 @@ public final class InsightEngine {
                 candidate.link()), null);
     }
 
-    private static BigDecimal shown(double value, InsightCandidate.Measure measure) {
+    static BigDecimal shown(double value, InsightCandidate.Measure measure) {
         return round(value * measure.scale(), measure.decimals());
     }
 

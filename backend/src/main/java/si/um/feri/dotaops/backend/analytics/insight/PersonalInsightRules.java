@@ -65,11 +65,13 @@ public final class PersonalInsightRules {
     /** Both the record and the confidence checks read the same filtered, newest-first population. */
     public static InsightFeed feed(OffsetDateTime asOf, InsightFeed.Scope scope, InsightFeed.Population population,
             List<HeroGameFact> games) {
-        return InsightEngine.feed(asOf, scope, population, evaluate(games), PersonalInsightStats.from(games));
+        var heroes = heroVsRest(games);
+        var results = List.of(recentForm(games), heroes.rule(), durationSplit(games));
+        return InsightEngine.feed(asOf, scope, population, results,
+                PersonalInsightStats.from(games, heroes.comparisons()));
     }
 
-    public static List<RuleResult> evaluate(List<HeroGameFact> population) {
-        return List.of(recentForm(population), heroVsRest(population), durationSplit(population));
+    private record HeroAnalysis(RuleResult rule, List<PersonalInsightStats.HeroComparison> comparisons) {
     }
 
     /** Same boundary and effect threshold as the team rule, counting only games of known length. */
@@ -164,7 +166,7 @@ public final class PersonalInsightRules {
     }
 
     /** Each hero with enough games against the player's games on other heroes. */
-    static RuleResult heroVsRest(List<HeroGameFact> population) {
+    private static HeroAnalysis heroVsRest(List<HeroGameFact> population) {
         Map<UUID, List<HeroGameFact>> byHero = new LinkedHashMap<>();
         for (HeroGameFact game : population) {
             if (game.heroId() != null) {
@@ -178,14 +180,16 @@ public final class PersonalInsightRules {
                 .toList();
         if (eligible.isEmpty()) {
             int most = byHero.values().stream().mapToInt(List::size).max().orElse(0);
-            return RuleResult.notEvaluated(new InsightFeed.NotEvaluated(HERO_VS_REST,
+            var skipped = RuleResult.notEvaluated(new InsightFeed.NotEvaluated(HERO_VS_REST,
                     InsightFeed.NotEvaluatedReason.NO_ELIGIBLE_SUBJECT,
                     "Hero comparisons need a hero with at least " + MINIMUM + " games and " + MINIMUM
                             + " games on other heroes.",
                     most, MINIMUM));
+            return new HeroAnalysis(skipped, List.of());
         }
 
         int comparisons = 2 * eligible.size();
+        List<PersonalInsightStats.HeroComparison> records = new ArrayList<>();
         List<InsightCandidate> candidates = new ArrayList<>();
         for (List<HeroGameFact> heroGames : eligible) {
             HeroGameFact hero = heroGames.get(0);
@@ -203,21 +207,27 @@ public final class PersonalInsightRules {
                     "Your games on other heroes",
                     InsightRules.window(rest, HeroGameFact::playedAt),
                     new InsightFeed.Link(InsightFeed.LinkTarget.PERSONAL_HERO, hero.heroId(), hero.heroSlug()));
-            add(candidates, InsightRules.compare(frame, Measure.WIN_RATE, 0.15, heroGames, rest,
+            var winRate = InsightRules.compare(frame, Measure.WIN_RATE, 0.15, heroGames, rest,
                     game -> InsightRules.win(game.won()),
                     groups -> "You won " + groups.wins() + " of " + InsightRules.games(groups.games()) + " on "
                             + name + " (" + InsightRules.percent(groups.comparison().subject())
                             + "), compared with " + InsightRules.percent(groups.comparison().baseline())
-                            + " in your " + InsightRules.games(groups.baselineGames()) + " on other heroes."));
-            add(candidates, InsightRules.compare(frame, Measure.KDA, 1.0, heroGames, rest,
+                            + " in your " + InsightRules.games(groups.baselineGames()) + " on other heroes.");
+            var kda = InsightRules.compare(frame, Measure.KDA, 1.0, heroGames, rest,
                     game -> InsightRules.kda(game.kills(), game.deaths(), game.assists()),
                     groups -> "Your average KDA on " + name + " is "
                             + Measure.KDA.format(groups.comparison().subject()) + " over "
                             + InsightRules.games(groups.games()) + ", compared with "
                             + Measure.KDA.format(groups.comparison().baseline()) + " in your "
-                            + InsightRules.games(groups.baselineGames()) + " on other heroes."));
+                            + InsightRules.games(groups.baselineGames()) + " on other heroes.");
+            add(candidates, winRate);
+            add(candidates, kda);
+            if (winRate != null && kda != null) {
+                records.add(PersonalInsightStats.HeroComparison.of(hero, winRate, kda));
+            }
         }
-        return new RuleResult(candidates, List.of());
+        records.sort(Comparator.comparingInt(PersonalInsightStats.HeroComparison::games).reversed());
+        return new HeroAnalysis(new RuleResult(candidates, List.of()), List.copyOf(records));
     }
 
     private static void add(List<InsightCandidate> candidates, InsightCandidate candidate) {

@@ -3,7 +3,7 @@
 import Link from "next/link";
 
 import { PanelError, PanelLoading } from "@/components/analytics/personal/personal-panel-states";
-import { PersonalEvidenceLink, PersonalHighlights } from "@/components/insights/personal-highlights";
+import { HeroComparisons, PersonalEvidenceLink, PersonalHighlights } from "@/components/insights/personal-highlights";
 import { PlayerProgress } from "@/components/insights/player-progress";
 import { EmptyState, Section } from "@/components/ui/ui";
 import { useAnalyticsResource, type AnalyticsResource } from "@/hooks/use-analytics-resource";
@@ -164,11 +164,7 @@ function Trends({ feed }: Readonly<{ feed: InsightFeed }>) {
     );
   }
   if (feed.scope.type === "PERSONAL") {
-    return feed.population.games > 0 && !feed.personalStats?.progress.groups.length ? (
-      <p className="ui-muted" data-testid="no-confirmed-trends">
-        No statistically reliable differences stand out in these games.
-      </p>
-    ) : null;
+    return null;
   }
   return (
     <div data-testid="insight-empty">
@@ -180,36 +176,20 @@ function Trends({ feed }: Readonly<{ feed: InsightFeed }>) {
   );
 }
 
-function PersonalResults({ feed }: Readonly<{ feed: InsightFeed }>) {
-  const stats = feed.personalStats;
-  if (!stats || !feed.population.games) {
-    return null;
-  }
-  if (!stats.progress.groups.length) {
-    return <PersonalHighlights stats={stats} />;
-  }
-  return (
-    <>
-      <PlayerProgress stats={stats} />
-      <details className="ins-details ip-records">
-        <summary>Recent form, hero records and game length</summary>
-        <PersonalHighlights stats={stats} />
-      </details>
-    </>
-  );
-}
-
 function InsightFeedBody({ feed }: Readonly<{ feed: InsightFeed }>) {
   const personal = feed.scope.type === "PERSONAL";
+  const stats = personal && feed.population.games > 0 ? feed.personalStats : null;
   return (
     <>
       <p className="ui-muted ins-population" data-testid="insight-population">
         {populationText(feed)}
       </p>
-      <PersonalResults feed={feed} />
+      {stats && stats.progress.groups.length > 0 ? <PlayerProgress stats={stats} /> : null}
       {personal && feed.insights.length > 0 ? <h3 className="ui-label">Confirmed comparisons</h3> : null}
       <Trends feed={feed} />
-      {feed.notEvaluated.length > 0 && (!personal || feed.population.games > 0) ? (
+      {stats ? <PersonalHighlights stats={stats} /> : null}
+      {stats && stats.heroComparisons.length > 0 ? <HeroComparisons rows={stats.heroComparisons} /> : null}
+      {!personal && feed.notEvaluated.length > 0 ? (
         <div className="ins-skipped" data-testid="insight-not-evaluated">
           <span className="ui-label">Not checked yet</span>
           <ul>
@@ -221,7 +201,7 @@ function InsightFeedBody({ feed }: Readonly<{ feed: InsightFeed }>) {
           </ul>
         </div>
       ) : null}
-      {feed.withheld.length > 0 ? (
+      {!personal && feed.withheld.length > 0 ? (
         <details className="ins-details ins-withheld" data-testid="insight-withheld">
           <summary>Unconfirmed comparisons ({feed.withheld.length})</summary>
           <ul>
@@ -270,11 +250,21 @@ export function PersonalInsightsPanel({
     key: personalInsightsPath(filters),
     load: (signal) => getMyInsights(filters, signal)
   });
+  const filtered = filters.from || filters.to || filters.teamId || filters.tournamentId;
   return (
-    <InsightFeedSection
-      description="Your results reflect the games in your filters. Explore changes across your most played heroes and pick a focus for your next games."
-      resource={resource}
-    />
+    <>
+      {resource.data?.population.games === 0 ? (
+        <p className="ui-alert">
+          {filtered
+            ? "No games match these filters. Reset the filters to see your full history."
+            : "Use Import full history to bring in personal stats for every public game OpenDota can find."}
+        </p>
+      ) : null}
+      <InsightFeedSection
+        description="Your results reflect the games in your filters. Explore changes across your most played heroes and pick a focus for your next games."
+        resource={resource}
+      />
+    </>
   );
 }
 
