@@ -24,7 +24,8 @@ public record PersonalInsightStats(
         int heroesPlayed,
         List<Hero> mostPlayed,
         Score shortGames,
-        Score longGames
+        Score longGames,
+        PersonalProgress progress
 ) {
     @Schema(name = "PersonalInsightScore")
     public record Score(int games, int wins) {
@@ -34,7 +35,7 @@ public record PersonalInsightStats(
     }
 
     @Schema(name = "PersonalInsightHero")
-    public record Hero(UUID id, String name, String iconUrl, Score record) {
+    public record Hero(UUID id, String name, String iconUrl, Score record, PersonalProgress progress) {
     }
 
     @Schema(name = "PersonalInsightForm")
@@ -60,11 +61,10 @@ public record PersonalInsightStats(
         var recent = comparable ? dated.subList(0, window) : dated;
         var heroes = games.stream().filter(game -> game.heroId() != null)
                 .collect(Collectors.groupingBy(HeroGameFact::heroId));
-        var mostPlayed = heroes.values().stream().map(rows -> {
-            var hero = rows.getFirst();
-            return new Hero(hero.heroId(), hero.heroName(), hero.heroIconUrl(), Score.of(rows));
-        }).sorted(Comparator.comparingInt((Hero hero) -> hero.record().games()).reversed()
-                .thenComparing(Hero::id)).limit(3).toList();
+        var mostPlayed = heroes.values().stream()
+                .sorted(Comparator.comparingInt(List<HeroGameFact>::size).reversed()
+                        .thenComparing(rows -> rows.getFirst().heroId()))
+                .limit(3).map(PersonalInsightStats::heroStats).toList();
 
         return new PersonalInsightStats(dated.size(), recent.stream().map(HeroGameFact::won).toList(),
                 recent.isEmpty() ? null : Form.of(recent),
@@ -72,7 +72,13 @@ public record PersonalInsightStats(
                 (int) dated.stream().takeWhile(game -> game.won().equals(dated.getFirst().won())).count(),
                 longestRun(dated), heroes.size(), mostPlayed,
                 Score.of(games.stream().filter(PersonalInsightRules::shortGame).toList()),
-                Score.of(games.stream().filter(PersonalInsightRules::longGame).toList()));
+                Score.of(games.stream().filter(PersonalInsightRules::longGame).toList()),
+                PersonalProgress.from(dated));
+    }
+
+    private static Hero heroStats(List<HeroGameFact> rows) {
+        var hero = rows.getFirst();
+        return new Hero(hero.heroId(), hero.heroName(), hero.heroIconUrl(), Score.of(rows), PersonalProgress.from(rows));
     }
 
     private static int longestRun(List<HeroGameFact> dated) {

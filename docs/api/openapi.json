@@ -5078,6 +5078,9 @@
           "name" : {
             "type" : "string"
           },
+          "progress" : {
+            "$ref" : "#/components/schemas/PersonalProgress"
+          },
           "record" : {
             "$ref" : "#/components/schemas/PersonalInsightScore"
           }
@@ -5127,6 +5130,9 @@
           "previous" : {
             "$ref" : "#/components/schemas/PersonalInsightForm"
           },
+          "progress" : {
+            "$ref" : "#/components/schemas/PersonalProgress"
+          },
           "recent" : {
             "$ref" : "#/components/schemas/PersonalInsightForm"
           },
@@ -5165,6 +5171,74 @@
           "withDetails" : {
             "format" : "int32",
             "type" : "integer"
+          }
+        },
+        "type" : "object"
+      },
+      "PersonalProgress" : {
+        "properties" : {
+          "groups" : {
+            "items" : {
+              "$ref" : "#/components/schemas/PersonalProgressPeriod"
+            },
+            "type" : "array"
+          },
+          "months" : {
+            "items" : {
+              "$ref" : "#/components/schemas/PersonalProgressPeriod"
+            },
+            "type" : "array"
+          }
+        },
+        "type" : "object"
+      },
+      "PersonalProgressPeriod" : {
+        "properties" : {
+          "deathsPerTen" : {
+            "$ref" : "#/components/schemas/PersonalProgressSample"
+          },
+          "from" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "games" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "gpm" : {
+            "$ref" : "#/components/schemas/PersonalProgressSample"
+          },
+          "kda" : {
+            "$ref" : "#/components/schemas/PersonalProgressSample"
+          },
+          "lastHitsPerMinute" : {
+            "$ref" : "#/components/schemas/PersonalProgressSample"
+          },
+          "takedownsPerTen" : {
+            "$ref" : "#/components/schemas/PersonalProgressSample"
+          },
+          "to" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "wins" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "xpm" : {
+            "$ref" : "#/components/schemas/PersonalProgressSample"
+          }
+        },
+        "type" : "object"
+      },
+      "PersonalProgressSample" : {
+        "properties" : {
+          "games" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "value" : {
+            "type" : "number"
           }
         },
         "type" : "object"

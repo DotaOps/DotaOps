@@ -158,6 +158,35 @@ export interface PersonalFormStats {
   avgXpm: number | null;
 }
 
+export interface ProgressSample {
+  games: number;
+  value: number | null;
+}
+
+export interface ProgressPeriod extends PersonalScore {
+  from: string;
+  to: string;
+  deathsPerTen: ProgressSample;
+  takedownsPerTen: ProgressSample;
+  lastHitsPerMinute: ProgressSample;
+  gpm: ProgressSample;
+  xpm: ProgressSample;
+  kda: ProgressSample;
+}
+
+export interface PersonalProgress {
+  groups: ProgressPeriod[];
+  months: ProgressPeriod[];
+}
+
+export interface ProgressHero {
+  id: string;
+  name: string | null;
+  iconUrl: string | null;
+  record: PersonalScore;
+  progress: PersonalProgress;
+}
+
 export interface PersonalInsightStats {
   datedGames: number;
   recentWins: boolean[];
@@ -166,7 +195,8 @@ export interface PersonalInsightStats {
   currentStreak: number;
   longestWinStreak: number;
   heroesPlayed: number;
-  mostPlayed: { id: string; name: string | null; iconUrl: string | null; record: PersonalScore }[];
+  mostPlayed: ProgressHero[];
+  progress: PersonalProgress;
   shortGames: PersonalScore | null;
   longGames: PersonalScore | null;
 }

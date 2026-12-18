@@ -36,6 +36,46 @@ class PersonalInsightRulesTest {
         assertThat(stats.currentStreak()).isEqualTo(1);
         assertThat(stats.longestWinStreak()).isEqualTo(1);
         assertThat(stats.mostPlayed().getFirst().record()).isEqualTo(new PersonalInsightStats.Score(253, 127));
+        var groups = stats.progress().groups();
+        assertThat(groups).hasSize(12);
+        assertThat(groups.stream().mapToInt(PersonalProgress.Period::games).sum()).isEqualTo(253);
+        assertThat(groups.stream().mapToInt(PersonalProgress.Period::wins).sum()).isEqualTo(127);
+        assertThat(groups.getFirst().games()).isEqualTo(22);
+        assertThat(groups.getFirst().from()).isEqualTo(InsightFixtures.NOW.minusHours(253));
+        assertThat(groups.getLast().to()).isEqualTo(InsightFixtures.NOW.minusHours(1));
+        assertThat(groups.getLast().gpm().games()).isEqualTo(1);
+        assertThat(groups.getLast().gpm().value()).isEqualByComparingTo("500");
+        assertThat(groups.getFirst().gpm().value()).isNull();
+        assertThat(groups.getFirst().deathsPerTen().value()).isEqualByComparingTo("0.5");
+        assertThat(groups.getFirst().lastHitsPerMinute().value()).isEqualByComparingTo("2.50");
+        assertThat(groups.getFirst().takedownsPerTen().value()).isEqualByComparingTo("2");
+    }
+
+    @Test
+    void progressRetainsInactiveGapsAndSeparatesHeroesAcrossTheYearBoundary() {
+        var otherHero = new UUID(7, 2);
+        var games = List.of(personalGame(1, true, 1, 0, 0, 530, HERO, true),
+                personalGame(24 * 366, false, 1, 4, 1, 430, otherHero, true),
+                personalGame(-1, false, 2, 0, 2, 200, HERO, true));
+        var stats = PersonalInsightStats.from(games);
+        assertThat(stats.progress().months()).extracting(PersonalProgress.Period::wins).containsExactly(0, 1);
+        assertThat(stats.progress().groups()).singleElement().satisfies(group -> assertThat(group.games()).isEqualTo(2));
+        assertThat(stats.mostPlayed().getFirst().record().games()).isEqualTo(2);
+        assertThat(stats.mostPlayed().getFirst().progress().months()).singleElement().satisfies(month -> {
+            assertThat(month.games()).isEqualTo(1);
+            assertThat(month.gpm().value()).isEqualByComparingTo("530");
+        });
+        assertThat(PersonalProgress.from(List.of()).months()).isEmpty();
+    }
+
+    @Test
+    void monthsAreBoundedButAllDatedGamesStayInTheGroups() {
+        var games = java.util.stream.IntStream.range(0, 30)
+                .mapToObj(i -> personalGame(1 + i * 32 * 24, true, 2, 0, 4, 400, HERO, true)).toList();
+        var progress = PersonalProgress.from(games);
+        assertThat(progress.months()).hasSize(24);
+        assertThat(progress.months().getFirst().from()).isEqualTo(games.get(23).playedAt());
+        assertThat(progress.groups()).hasSize(6).allMatch(period -> period.games() == 5);
     }
 
     @Test

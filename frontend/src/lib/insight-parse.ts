@@ -25,7 +25,10 @@ import type {
   NotEvaluatedRule,
   PersonalFormStats,
   PersonalInsightStats,
+  PersonalProgress,
   PersonalScore,
+  ProgressPeriod,
+  ProgressSample,
   WithheldInsight
 } from "./insight-data";
 
@@ -244,6 +247,43 @@ function form(value: unknown): PersonalFormStats | null {
   };
 }
 
+function progressSample(value: unknown, total: number): ProgressSample {
+  const raw = record(value);
+  const games = num(raw.games);
+  const mean = num(raw.value);
+  if (!games || !Number.isInteger(games) || games < 0 || games > total || mean === null || mean < 0) {
+    return { games: 0, value: null };
+  }
+  return { games, value: mean };
+}
+
+function period(raw: Json): ProgressPeriod | null {
+  const results = score(raw);
+  const from = text(raw.from);
+  const to = text(raw.to);
+  if (!results || !from || !to || !(Date.parse(from) <= Date.parse(to))) {
+    return null;
+  }
+  const read = (sample: unknown) => progressSample(sample, results.games);
+  return {
+    ...results, from, to,
+    deathsPerTen: read(raw.deathsPerTen),
+    takedownsPerTen: read(raw.takedownsPerTen),
+    lastHitsPerMinute: read(raw.lastHitsPerMinute),
+    gpm: read(raw.gpm),
+    xpm: read(raw.xpm),
+    kda: read(raw.kda)
+  };
+}
+
+function progress(value: unknown): PersonalProgress {
+  const raw = record(value);
+  return {
+    groups: records(raw.groups).map(period).filter(present),
+    months: records(raw.months).map(period).filter(present)
+  };
+}
+
 function personalStats(value: unknown): PersonalInsightStats | null {
   if (!isRecord(value)) {
     return null;
@@ -251,7 +291,9 @@ function personalStats(value: unknown): PersonalInsightStats | null {
   const mostPlayed = records(value.mostPlayed).flatMap((hero) => {
     const id = text(hero.id);
     const results = score(hero.record);
-    return id && results ? [{ id, name: text(hero.name), iconUrl: text(hero.iconUrl), record: results }] : [];
+    return id && results
+      ? [{ id, name: text(hero.name), iconUrl: text(hero.iconUrl), record: results, progress: progress(hero.progress) }]
+      : [];
   });
   return {
     currentStreak: count(value.currentStreak),
@@ -260,6 +302,7 @@ function personalStats(value: unknown): PersonalInsightStats | null {
     longestWinStreak: count(value.longestWinStreak),
     longGames: score(value.longGames),
     mostPlayed,
+    progress: progress(value.progress),
     previous: form(value.previous),
     recent: form(value.recent),
     recentWins: Array.isArray(value.recentWins) ? value.recentWins.filter((result) => typeof result === "boolean") : [],

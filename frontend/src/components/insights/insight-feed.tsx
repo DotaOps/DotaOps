@@ -4,6 +4,7 @@ import Link from "next/link";
 
 import { PanelError, PanelLoading } from "@/components/analytics/personal/personal-panel-states";
 import { PersonalEvidenceLink, PersonalHighlights } from "@/components/insights/personal-highlights";
+import { PlayerProgress } from "@/components/insights/player-progress";
 import { EmptyState, Section } from "@/components/ui/ui";
 import { useAnalyticsResource, type AnalyticsResource } from "@/hooks/use-analytics-resource";
 import { ApiRequestError } from "@/lib/api";
@@ -163,7 +164,7 @@ function Trends({ feed }: Readonly<{ feed: InsightFeed }>) {
     );
   }
   if (feed.scope.type === "PERSONAL") {
-    return feed.population.games > 0 ? (
+    return feed.population.games > 0 && !feed.personalStats?.progress.groups.length ? (
       <p className="ui-muted" data-testid="no-confirmed-trends">
         No statistically reliable differences stand out in these games.
       </p>
@@ -179,6 +180,25 @@ function Trends({ feed }: Readonly<{ feed: InsightFeed }>) {
   );
 }
 
+function PersonalResults({ feed }: Readonly<{ feed: InsightFeed }>) {
+  const stats = feed.personalStats;
+  if (!stats || !feed.population.games) {
+    return null;
+  }
+  if (!stats.progress.groups.length) {
+    return <PersonalHighlights stats={stats} />;
+  }
+  return (
+    <>
+      <PlayerProgress stats={stats} />
+      <details className="ins-details ip-records">
+        <summary>Recent form, hero records and game length</summary>
+        <PersonalHighlights stats={stats} />
+      </details>
+    </>
+  );
+}
+
 function InsightFeedBody({ feed }: Readonly<{ feed: InsightFeed }>) {
   const personal = feed.scope.type === "PERSONAL";
   return (
@@ -186,7 +206,8 @@ function InsightFeedBody({ feed }: Readonly<{ feed: InsightFeed }>) {
       <p className="ui-muted ins-population" data-testid="insight-population">
         {populationText(feed)}
       </p>
-      {feed.personalStats && feed.population.games > 0 ? <PersonalHighlights stats={feed.personalStats} /> : null}
+      <PersonalResults feed={feed} />
+      {personal && feed.insights.length > 0 ? <h3 className="ui-label">Confirmed comparisons</h3> : null}
       <Trends feed={feed} />
       {feed.notEvaluated.length > 0 && (!personal || feed.population.games > 0) ? (
         <div className="ins-skipped" data-testid="insight-not-evaluated">
@@ -251,7 +272,7 @@ export function PersonalInsightsPanel({
   });
   return (
     <InsightFeedSection
-      description="Your results reflect the games in your filters. Recent form uses up to 15 games per group. Only reliable differences are highlighted as trends."
+      description="Your results reflect the games in your filters. Explore changes across your most played heroes and pick a focus for your next games."
       resource={resource}
     />
   );
