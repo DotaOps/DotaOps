@@ -6,21 +6,24 @@ import { useTournamentLiveRefresh } from "@/hooks/use-tournament-live-refresh";
 import { ApiRequestError } from "@/lib/api";
 import {
   hasPendingImports,
+  importMatchHistory,
   importRecentMatches,
   listOwnMatchImports,
+  type MatchHistoryResult,
   type OwnMatchImport,
   type RecentMatchImportResult
 } from "@/lib/own-match-import-data";
 
 export interface OwnMatchImports {
-  busy: boolean;
+  busy: "history" | "recent" | null;
+  history: MatchHistoryResult | null;
   loadError: string | null;
   pending: boolean;
   reload: () => Promise<void>;
   result: RecentMatchImportResult | null;
   /** Null until the first list arrives. */
   rows: OwnMatchImport[] | null;
-  start: () => Promise<void>;
+  start: (mode: "history" | "recent") => Promise<void>;
   startError: string | null;
 }
 
@@ -47,9 +50,7 @@ function startErrorMessage(error: unknown) {
 }
 
 /**
- * "Import my recent matches" (plan section 3.2): the player's own imports, the action that queues the last 50 public
- * games, and a short poll only while an import is still running. `onImportsSettled` runs when the last running import
- * finishes, so the analytics can reload.
+ * History is available as soon as the request returns. Only recent match details need polling.
  */
 export function useOwnMatchImports({
   enabled,
@@ -62,7 +63,8 @@ export function useOwnMatchImports({
   const [loadError, setLoadError] = useState<string | null>(null);
   const [startError, setStartError] = useState<string | null>(null);
   const [result, setResult] = useState<RecentMatchImportResult | null>(null);
-  const [busy, setBusy] = useState(false);
+  const [history, setHistory] = useState<MatchHistoryResult | null>(null);
+  const [busy, setBusy] = useState<OwnMatchImports["busy"]>(null);
   const settledRef = useRef(onImportsSettled);
 
   useEffect(() => {
@@ -101,20 +103,29 @@ export function useOwnMatchImports({
     }
   });
 
-  const start = useCallback(async () => {
-    setBusy(true);
+  const start = useCallback(async (mode: "history" | "recent") => {
+    setBusy(mode);
     setStartError(null);
     setResult(null);
+    setHistory(null);
 
     try {
-      setResult(await importRecentMatches());
+      if (mode === "history") {
+        const stats = await importMatchHistory();
+        setHistory(stats);
+        if (stats.imported > 0) {
+          settledRef.current();
+        }
+      } else {
+        setResult(await importRecentMatches());
+        await reload();
+      }
     } catch (caught) {
       setStartError(startErrorMessage(caught));
     } finally {
-      await reload();
-      setBusy(false);
+      setBusy(null);
     }
   }, [reload]);
 
-  return { busy, loadError, pending, reload, result, rows, start, startError };
+  return { busy, history, loadError, pending, reload, result, rows, start, startError };
 }

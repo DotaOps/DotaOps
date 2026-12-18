@@ -24,6 +24,7 @@ Stanje 4. 12. 2026 (benchmarki dodani 6. 12. 2026), preverjeno proti kontrolerje
 | `/api/me/analytics/benchmarks` | `PLAYER` | `MePersonalAnalyticsController` | Osebni benchmarki, OpenDota percentili (#165) |
 | `/api/me/team/analytics` | `PLAYER` | `MeAnalyticsController` | Analitika trenutne ekipe |
 | `POST /api/me/match-imports/recent` | `PLAYER` | `MeMatchImportController` | "Import my recent matches" (vrne `202`) |
+| `POST /api/me/match-imports/history` | `PLAYER` | `MeMatchImportController` | "Import full history" (vrne `200`) |
 | `/api/me/match-imports` | `PLAYER` | `MeMatchImportController` | Seznam igralcevih lastnih importov |
 | `/api/teams/{teamId}/analytics` | `PLAYER`, `ADMIN` | `TeamAnalyticsController` | Team Analytics V1 (#169) |
 | `/api/teams/{teamId}/benchmarks` | `PLAYER`, `ADMIN` | `TeamAnalyticsController` | Benchmarki po poziciji (#165) |
@@ -179,6 +180,14 @@ turnirske igre (`matches` in `tournaments` sta inner join), zato standalone igre
 matches" tu se niso vidne (glej Znane omejitve).
 
 ### Lastni importi (`/api/me/match-imports`)
+
+`POST /api/me/match-imports/history` pridobi osebne statistike vseh javno dostopnih iger
+povezanega računa, vključno z nestandardnimi načini igre. Odgovor `200` vsebuje `imported`
+(število različnih uporabnih iger v odgovoru ponudnika, vključno z že znanimi) in `skipped`
+(neveljaven ID, manjkajoč rezultat, stran ali KDA). Obe števili sta pri prazni zgodovini nič.
+Dostop, omejitev pogostosti zahtev in napake so enaki kot pri `/recent`.
+Uvoz shrani osebne podatke v `personal_match_history` in ne ustvarja opravil v čakalni vrsti.
+Pri prekrivanju ima podrobni zapis igralca prednost, zato se igra šteje samo enkrat.
 
 `POST /api/me/match-imports/recent` ("Import my recent matches", plan 3.2) prebere zadnjih 50 javnih iger
 igralcevega povezanega Steam racuna z OpenDota in jih postavi v vrsto kot standalone importe za worker. Nove igre

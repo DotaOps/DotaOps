@@ -260,6 +260,9 @@ function ProfileEditor({ initialProfile }: { initialProfile: CurrentUserProfile 
               <span className="ui-muted">@{profile.nickname}</span>
             ) : null}
             <span className="ui-pill">{roleLabel(profile.role)}</span>
+            {profile.role === "player" ? (
+              <Link className="ui-link" href="/analitika?tab=insights">My Insights</Link>
+            ) : null}
             {isUploadingAvatar ? <span className="ui-muted">Uploading avatar…</span> : null}
           </div>
         </div>

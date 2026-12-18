@@ -9,6 +9,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.RowMapper;
 import org.springframework.stereotype.Repository;
 
 import si.um.feri.dotaops.backend.analytics.domain.AnalyticsFilters;
@@ -63,17 +64,20 @@ public class PersonalAnalyticsRepository {
             order by coalesce(mg.id, m.id), mp.id
             """;
 
-    /**
-     * Every non-cancelled game in which the profile has a player row and that matches the team, tournament and hero
-     * filters, one row per game, unknown outcomes and missing played-at times included. The time range is not applied
-     * here: the service applies it, so it can still count the games it could not place in time.
-     */
     public List<PersonalGameFact> findGameFacts(UUID profileId, AnalyticsFilters filters) {
+        return findGames(profileId, filters, true, this::mapFact);
+    }
+
+    /** Heroes and Insights compare a hero with the whole population, so the hero filter is applied later. */
+    public List<HeroGameFact> findHeroGameFacts(UUID profileId, AnalyticsFilters filters) {
+        return findGames(profileId, filters, false, this::mapHeroFact);
+    }
+
+    private <T> List<T> findGames(UUID profileId, AnalyticsFilters filters, boolean withHero, RowMapper<T> mapper) {
         List<Object> parameters = new ArrayList<>();
         parameters.add(profileId);
-        String scope = scopeClauses(filters, true, parameters);
-        return jdbcTemplate.query(
-                """
+        String scope = scopeClauses(filters, withHero, parameters);
+        String detailed = """
                 select distinct on (coalesce(mg.id, m.id))
                   coalesce(mg.id, m.id) as game_key,
                   mg.id as match_game_id,
@@ -85,66 +89,56 @@ public class PersonalAnalyticsRepository {
                   mp.hero_id,
                   coalesce(h.dota_hero_id, mp.dota_hero_id) as dota_hero_id,
                   h.localized_name as hero_name,
-                  coalesce(h.icon_url, h.image_url) as hero_icon_url,
-                  coalesce(mp.team_side, case mp.is_radiant when true then 'RADIANT' when false then 'DIRE' end)
-                    as side,
-                  outcome.won,
-                  mp.kills,
-                  mp.deaths,
-                  mp.assists,
-                  mp.gold_per_min,
-                  mp.xp_per_min,
-                  mp.hero_damage,
-                  coalesce(mg.duration_seconds, mp.duration_seconds) as duration_seconds,
-                  mg.opendota_parse_version is not null as parsed
-                """ + OWN_GAMES_FROM + scope + ONE_ROW_PER_GAME,
-                this::mapFact,
-                parameters.toArray());
-    }
-
-    /**
-     * The same population as {@link #findGameFacts} for Hero Analytics V2, with the per-game values the hero view
-     * compares. The hero filter is not applied here: the player's baseline is every hero in the scope, so the service
-     * narrows to the hero itself.
-     */
-    public List<HeroGameFact> findHeroGameFacts(UUID profileId, AnalyticsFilters filters) {
-        List<Object> parameters = new ArrayList<>();
-        parameters.add(profileId);
-        String scope = scopeClauses(filters, false, parameters);
-        return jdbcTemplate.query(
-                """
-                select distinct on (coalesce(mg.id, m.id))
-                  coalesce(mg.id, m.id) as game_key,
-                  mg.id as match_game_id,
-                  coalesce(mg.dota_match_id, m.dota_match_id) as dota_match_id,
-                  coalesce(mg.started_at, m.started_at) as played_at,
-                  m.id is null as standalone,
-                  t.title as tournament_name,
-                  mp.hero_id,
-                  coalesce(h.dota_hero_id, mp.dota_hero_id) as dota_hero_id,
-                  h.localized_name as hero_name,
                   h.slug as hero_slug,
                   coalesce(h.icon_url, h.image_url) as hero_icon_url,
                   coalesce(h.is_active, false) as hero_active,
+                  coalesce(mp.team_side, case mp.is_radiant when true then 'RADIANT' when false then 'DIRE' end)
+                    as side,
                   outcome.won,
-                  mp.kills,
-                  mp.deaths,
-                  mp.assists,
-                  mp.last_hits,
-                  mp.denies,
-                  mp.gold_per_min,
-                  mp.xp_per_min,
-                  mp.net_worth,
-                  mp.hero_damage,
-                  mp.tower_damage,
-                  mp.hero_healing,
-                  mp.level,
+                  mp.kills, mp.deaths, mp.assists, mp.last_hits, mp.denies,
+                  mp.gold_per_min, mp.xp_per_min, mp.net_worth, mp.hero_damage,
+                  mp.tower_damage, mp.hero_healing, mp.level,
                   coalesce(mg.duration_seconds, mp.duration_seconds) as duration_seconds,
                   mg.opendota_parse_version is not null as parsed
-                """ + OWN_GAMES_FROM + scope + ONE_ROW_PER_GAME,
-                this::mapHeroFact,
-                parameters.toArray());
+                """ + OWN_GAMES_FROM + scope + ONE_ROW_PER_GAME;
+        if (filters.teamId() != null || filters.tournamentId() != null) {
+            return jdbcTemplate.query(detailed, mapper, parameters.toArray());
+        }
+
+        parameters.add(profileId);
+        String heroClause = "";
+        if (withHero && filters.heroId() != null) {
+            heroClause = " and h.id = ?";
+            parameters.add(filters.heroId());
+        }
+        return jdbcTemplate.query("(" + detailed + ") union all " + HISTORY + heroClause, mapper, parameters.toArray());
     }
+
+    // Only the currently linked account. A complete player row takes precedence, including when a
+    // tournament game was cancelled or filtered out. A queued import without a player row does not.
+    private static final String HISTORY = """
+            select ph.id, null::uuid, ph.dota_match_id, ph.played_at, true,
+                   null::text, null::text, h.id, ph.dota_hero_id, h.localized_name, h.slug,
+                   coalesce(h.icon_url, h.image_url), coalesce(h.is_active, false),
+                   case when ph.radiant then 'RADIANT' else 'DIRE' end, ph.won,
+                   ph.kills, ph.deaths, ph.assists, ph.last_hits, ph.denies,
+                   ph.gold_per_min, ph.xp_per_min, ph.net_worth, ph.hero_damage,
+                   ph.tower_damage, ph.hero_healing, ph.level, ph.duration_seconds, false
+            from public.personal_match_history ph
+            join public.profiles p on p.id = ph.profile_id
+            left join public.heroes h on h.dota_hero_id = ph.dota_hero_id
+            where ph.profile_id = ?
+              and (p.opendota_account_id = ph.account_id
+                or (coalesce(p.opendota_account_id, 0) = 0 and p.steam_id = (76561197960265728 + ph.account_id)::text))
+              and not exists (
+                select 1
+                from public.match_players mp
+                left join public.match_games mg on mg.id = mp.match_game_id
+                left join public.matches m on m.id = coalesce(mg.match_id, mp.match_id)
+                where mp.profile_id = ph.profile_id
+                  and ltrim(coalesce(mg.dota_match_id, m.dota_match_id), '0') = ph.dota_match_id
+              )
+            """;
 
     /** One catalog hero by its internal id, active or not; empty when the id is not in the catalog. */
     public Optional<CatalogHero> findCatalogHero(UUID heroId) {
@@ -249,8 +243,8 @@ public class PersonalAnalyticsRepository {
                 resultSet.getInt("kills"),
                 resultSet.getInt("deaths"),
                 resultSet.getInt("assists"),
-                resultSet.getInt("last_hits"),
-                resultSet.getInt("denies"),
+                resultSet.getObject("last_hits", Integer.class),
+                resultSet.getObject("denies", Integer.class),
                 resultSet.getObject("gold_per_min", Integer.class),
                 resultSet.getObject("xp_per_min", Integer.class),
                 resultSet.getObject("net_worth", Integer.class),

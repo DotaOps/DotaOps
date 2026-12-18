@@ -169,8 +169,8 @@ function resultPill(won: boolean | null) {
 
 function RecentMatchRow({ match }: Readonly<{ match: PersonalRecentMatch }>) {
   const where = [match.tournamentName, match.teamName].filter(Boolean).join(" · ");
-  // Every game the player played in has an own game page; one of a public tournament sends them on to the public page.
-  const href = match.dotaMatchId ? ownGamePath(match.dotaMatchId) : null;
+  // History summaries have a Dota ID but no detailed game page until the match is imported.
+  const href = match.matchGameId && match.dotaMatchId ? ownGamePath(match.dotaMatchId) : null;
   const content = (
     <>
       <HeroIcon iconUrl={match.heroIconUrl} name={match.heroName} size={40} />
@@ -178,7 +178,7 @@ function RecentMatchRow({ match }: Readonly<{ match: PersonalRecentMatch }>) {
       <span className="an-match-badges">
         {match.context ? <span className="ui-pill">{contextLabel[match.context]}</span> : null}
         {match.parsed === false ? (
-          <span className="ui-pill ui-pill-warn" title="OpenDota has no parsed replay; advanced stats are missing.">
+          <span className="ui-pill ui-pill-warn" title="Replay details are not included in these stats.">
             Basic stats
           </span>
         ) : null}
@@ -250,7 +250,7 @@ export function SnapshotLists({
           ) : (
             <ul className="ui-card ui-card-flush an-matches">
               {snapshot.recentMatches.map((match) => (
-                <RecentMatchRow key={match.matchGameId} match={match} />
+                <RecentMatchRow key={match.matchGameId ?? match.dotaMatchId} match={match} />
               ))}
             </ul>
           )}

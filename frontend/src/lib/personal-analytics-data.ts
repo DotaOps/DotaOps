@@ -84,7 +84,7 @@ export interface PersonalRecentMatch {
   heroId: string | null;
   heroName: string | null;
   kills: number | null;
-  matchGameId: string;
+  matchGameId: string | null;
   parsed: boolean | null;
   playedAt: string | null;
   side: PersonalGameSide | null;
@@ -305,7 +305,8 @@ export function mapPersonalRecentMatch(value: unknown): PersonalRecentMatch | nu
   }
 
   const matchGameId = nullableText(value.matchGameId);
-  if (!matchGameId) {
+  const dotaMatchId = nullableDotaMatchId(value.dotaMatchId);
+  if (!matchGameId && !dotaMatchId) {
     return null;
   }
 
@@ -313,7 +314,7 @@ export function mapPersonalRecentMatch(value: unknown): PersonalRecentMatch | nu
     assists: nullableCount(value.assists),
     context: gameContext(value.context),
     deaths: nullableCount(value.deaths),
-    dotaMatchId: nullableDotaMatchId(value.dotaMatchId),
+    dotaMatchId,
     durationSeconds: nullableCount(value.durationSeconds),
     gpm: nullableNumber(value.gpm),
     heroIconUrl: nullableText(value.heroIconUrl),

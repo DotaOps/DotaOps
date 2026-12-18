@@ -3,8 +3,7 @@ import { importErrorCode, type MatchImportErrorCode } from "@/lib/linked-match-g
 import type { MatchImportStatus } from "@/lib/match-import-data";
 
 /**
- * The signed-in player's own imports (plan section 3.2): `/api/me/match-imports`. The backend worker fetches the
- * games and, for recent unparsed ones, waits for an OpenDota parse; this client only queues and lists.
+ * The worker fetches full details for recent games. History imports personal stats directly.
  */
 
 /**
@@ -29,6 +28,11 @@ export interface RecentMatchImportResult {
   found: number;
   queued: number;
   requeued: number;
+}
+
+export interface MatchHistoryResult {
+  imported: number;
+  skipped: number;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -99,6 +103,14 @@ export async function listOwnMatchImports() {
 
 export async function importRecentMatches() {
   return mapRecentMatchImportResult(await postApiAuthenticated<unknown>("/me/match-imports/recent", {}));
+}
+
+export async function importMatchHistory(): Promise<MatchHistoryResult> {
+  const result = await postApiAuthenticated<unknown>("/me/match-imports/history", {});
+  if (!isRecord(result) || typeof result.imported !== "number" || typeof result.skipped !== "number") {
+    throw new Error("Invalid match history response.");
+  }
+  return { imported: count(result.imported), skipped: count(result.skipped) };
 }
 
 /** True while any import still has work to do, so the list is worth refreshing. */

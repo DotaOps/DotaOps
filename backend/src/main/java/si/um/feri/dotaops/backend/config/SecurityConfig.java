@@ -159,7 +159,8 @@ public class SecurityConfig {
                                 "/api/me/analytics/games/*",
                                 "/api/me/team/analytics",
                                 "/api/me/match-imports").hasRole("PLAYER")
-                        .requestMatchers(HttpMethod.POST, "/api/me/match-imports/recent").hasRole("PLAYER")
+                        .requestMatchers(HttpMethod.POST, "/api/me/match-imports/recent",
+                                "/api/me/match-imports/history").hasRole("PLAYER")
                         .requestMatchers(HttpMethod.GET, "/api/teams/*/analytics", "/api/teams/*/benchmarks",
                                 "/api/teams/*/insights")
                                 .hasAnyRole("PLAYER", "ADMIN")

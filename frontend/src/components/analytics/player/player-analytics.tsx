@@ -7,7 +7,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { analyticsErrorMessage } from "@/components/analytics/analytics-errors";
 import { AnalyticsFilterBar, AnalyticsTabs, type AnalyticsTabItem, type FilterOption } from "@/components/analytics/analytics-shell";
 import { PlayerComparisonPanel } from "@/components/analytics/comparison/player-comparison-panel";
-import { OwnImportNotices, OwnImportsSection } from "@/components/analytics/personal/own-match-imports-panel";
+import { OwnImportButtons, OwnImportNotices, OwnImportsSection } from "@/components/analytics/personal/own-match-imports-panel";
 import { formatPlayedAt, personalAnalyticsErrorMessage } from "@/components/analytics/personal/personal-analytics-format";
 import { PersonalBenchmarksPanel } from "@/components/analytics/benchmarks/benchmark-panels";
 import { PersonalFormPanel } from "@/components/analytics/personal/personal-form-panel";
@@ -139,7 +139,7 @@ export function PlayerAnalytics({
   const resolveFilters = () => resolvedFilters;
 
   const snapshot = useAnalyticsResource({
-    enabled: tab === "me",
+    enabled: tab === "me" || tab === "insights",
     errorMessage: personalAnalyticsErrorMessage,
     initial: initialMe?.snapshot ? { data: initialMe.snapshot, key: initialMe.key } : null,
     key: filtersKey,
@@ -234,6 +234,7 @@ export function PlayerAnalytics({
         setRefreshVersion((version) => version + 1);
         break;
       case "insights":
+        snapshot.reload();
         setRefreshVersion((version) => version + 1);
         break;
     }
@@ -258,9 +259,7 @@ export function PlayerAnalytics({
               <RefreshCw aria-hidden="true" size={16} />
               Refresh
             </button>
-            <button className="ui-button ui-button-primary" disabled={imports.busy} onClick={() => void imports.start()} type="button">
-              {imports.busy ? "Starting…" : "Import my recent matches"}
-            </button>
+            <OwnImportButtons imports={imports} />
           </>
         }
         subtitle={subtitleOf(snapshot.data)}
@@ -323,8 +322,24 @@ export function PlayerAnalytics({
             refreshVersion={refreshVersion}
           />
         ) : null}
-        {tab === "insights" ? <PersonalInsightsPanel filters={resolvedFilters} key={refreshVersion} /> : null}
+        {tab === "insights" ? (
+          <>
+            <SnapshotSummary resource={snapshot} />
+            {snapshot.data?.state === "EMPTY" ? <EmptyInsights filtered={hasActiveFilters(filters)} /> : null}
+            <PersonalInsightsPanel filters={resolvedFilters} key={refreshVersion} />
+          </>
+        ) : null}
       </div>
     </div>
+  );
+}
+
+function EmptyInsights({ filtered }: Readonly<{ filtered: boolean }>) {
+  return (
+    <p className="ui-alert">
+      {filtered
+        ? "No games match these filters. Reset the filters to see your full history."
+        : "Use Import full history to bring in personal stats for every public game OpenDota can find."}
+    </p>
   );
 }
