@@ -30,7 +30,7 @@ class NotificationInboxItemTest {
                 "registrationId", UUID.randomUUID().toString())));
 
         assertThat(item.target()).isEqualTo(new NotificationInboxItem.Target(TOURNAMENT_ID, "winter-cup-2026", MATCH_ID));
-        assertThat(item.title()).isEqualTo("Tekma je načrtovana");
+        assertThat(item.title()).isEqualTo("Match scheduled");
         assertThat(item.readAt()).isNull();
         assertThat(item.createdAt()).isEqualTo(NOW);
     }
@@ -53,8 +53,8 @@ class NotificationInboxItemTest {
                 UUID.randomUUID(),
                 NotificationType.MATCH_SCHEDULED,
                 NotificationChannel.IN_APP,
-                "Tekma je načrtovana",
-                "Tvoja ekipa ima novo tekmo.",
+                "Match scheduled",
+                "Your team has a new match.",
                 payload,
                 NotificationStatus.DELIVERED,
                 0,

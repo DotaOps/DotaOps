@@ -25,7 +25,6 @@ function login(email: string) {
   cy.get('input[type="email"]').clear().type(email);
   cy.get('input[type="password"]').clear().type(demoPassword, { log: false });
   cy.contains("button", /^Login$/).click();
-  cy.contains("button", /^Skip$/, { timeout: 20_000 }).click({ force: true });
   cy.location("pathname", { timeout: 30_000 }).should("not.eq", "/login");
 }
 

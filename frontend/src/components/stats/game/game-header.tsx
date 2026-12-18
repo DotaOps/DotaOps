@@ -124,8 +124,11 @@ function SeriesStrip({ game }: Readonly<{ game: PublicGame }>) {
   );
 }
 
-/** Title, teams and kill score, the facts of the game, and the series strip. */
-export function GameHeader({ game }: Readonly<{ game: PublicGame }>) {
+/**
+ * Title, teams and kill score, the facts of the game, and the series strip. On the player's own game page (`own`), a
+ * game without a tournament is marked as theirs, with a link back to their analytics.
+ */
+export function GameHeader({ game, own = false }: Readonly<{ game: PublicGame; own?: boolean }>) {
   const radiantName = teamLabel(game.radiant.team, "RADIANT");
   const direName = teamLabel(game.dire.team, "DIRE");
   const stage = stageLabel(game.series);
@@ -146,6 +149,13 @@ export function GameHeader({ game }: Readonly<{ game: PublicGame }>) {
             ) : (
               <span>{game.tournament.title}</span>
             )
+          ) : own ? (
+            <>
+              <Link className="gm-eyebrow-link" href="/analitika">
+                Your analytics
+              </Link>
+              <span>Your game</span>
+            </>
           ) : (
             <span>Public game</span>
           )}

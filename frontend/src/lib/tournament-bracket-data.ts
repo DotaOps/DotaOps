@@ -30,6 +30,8 @@ export interface BracketMatch {
   bestOf: number;
   bracketPosition: number | null;
   bracketSection: BracketSection | null;
+  /** The match's group in a group stage; `null` elsewhere. */
+  groupId: string | null;
   matchCode: string;
   matchId: string;
   roundName: string | null;
@@ -219,6 +221,7 @@ function mapMatch(value: unknown): BracketMatch {
     bestOf: numberValue(value.bestOf, 1),
     bracketPosition,
     bracketSection: normalizeSection(value.bracketSection),
+    groupId: nullableText(value.groupId),
     matchCode: bracketPosition ? `R${roundNumber}-M${bracketPosition}` : `R${roundNumber}-${shortMatchId(matchId)}`,
     matchId,
     roundName: nullableText(value.roundName),

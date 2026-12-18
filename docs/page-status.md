@@ -49,10 +49,7 @@ Each has a short English page in front of it: see [Features](features/README.md)
 
 ## Not written yet
 
-| Page | Where it will go |
-| --- | --- |
-| Contribution statement: who built what | [Evidence](evidence/README.md) |
-| How-to guides: add an endpoint, run with Docker | [How-to guides](how-to/README.md) |
+None at the moment.
 
 ## Rules for a page
 

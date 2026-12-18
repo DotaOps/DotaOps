@@ -5,11 +5,19 @@ import java.util.UUID;
 
 import si.um.feri.dotaops.backend.tournament.domain.PublicTournamentGroup;
 
+/**
+ * A tournament group as the public tournament page shows it.
+ *
+ * @param stageName the stage the group belongs to; null for a group without one
+ * @param format    {@code round_robin}, {@code gsl} or {@code swiss}; null for a group that does not say (a round robin)
+ */
 public record PublicTournamentGroupResponse(
         UUID groupId,
         UUID tournamentId,
         String groupName,
         int displayOrder,
+        String stageName,
+        String format,
         List<PublicTeamResponse> teams
 ) {
 
@@ -19,6 +27,8 @@ public record PublicTournamentGroupResponse(
                 group.tournamentId(),
                 group.name(),
                 group.sortOrder(),
+                group.stageName(),
+                group.format(),
                 group.teams().stream()
                         .map(PublicTeamResponse::from)
                         .toList());

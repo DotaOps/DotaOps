@@ -20,6 +20,7 @@ The analytics that a signed-in player reads about their own games and their team
 | Form and progress | `GET /api/me/analytics/form`, `/progress` | Recent form, and change over time |
 | Benchmarks | `GET /api/me/analytics/benchmarks` | How do I compare with other players of the same hero? |
 | Insights | `GET /api/me/analytics/insights/v2` | What stands out in my games? |
+| Game page | `GET /api/me/analytics/games/{dotaMatchId}` | What happened in one of my games? ([own-game-api.md](../reference/own-game-api.md)) |
 
 ## What a team member can read
 
@@ -51,7 +52,7 @@ The analytics that a signed-in player reads about their own games and their team
 | --- | --- |
 | Code | `analytics/service/PersonalAnalyticsService.java`, `TeamAnalyticsService.java`, `HeroAnalyticsService.java`, `BenchmarkService.java`, `InsightFeedService.java`, `AnalyticsComparisonService.java` |
 | Insight rules | `analytics/insight/` |
-| Contracts | [personal-analytics-snapshot-api.md](../reference/personal-analytics-snapshot-api.md), [team-analytics-api.md](../reference/team-analytics-api.md), [hero-analytics-v2.md](../reference/hero-analytics-v2.md), [analytics-benchmarks.md](../reference/analytics-benchmarks.md), [insights.md](../reference/insights.md) |
+| Contracts | [personal-analytics-snapshot-api.md](../reference/personal-analytics-snapshot-api.md), [own-game-api.md](../reference/own-game-api.md), [team-analytics-api.md](../reference/team-analytics-api.md), [hero-analytics-v2.md](../reference/hero-analytics-v2.md), [analytics-benchmarks.md](../reference/analytics-benchmarks.md), [insights.md](../reference/insights.md) |
 | Older contract of all analytics endpoints | [backend-analytics-api.md](../reference/backend-analytics-api.md) (in Slovenian) |
 | Tests | `PersonalAnalyticsIntegrationTest`, `TeamAnalyticsIntegrationTest`, `BenchmarkIntegrationTest`, `InsightFeedIntegrationTest`, `AnalyticsComparisonIntegrationTest` |
 

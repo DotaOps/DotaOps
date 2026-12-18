@@ -6,8 +6,8 @@ Every address of the web application: what it shows, who can open it, and which 
 
 ## In short
 
-- 21 pages and 4 route handlers. Route names are Slovenian; the interface text is English.
-- Twelve pages are public and seven need a sign-in. Two of those seven also need a role.
+- 22 pages and 4 route handlers. Route names are Slovenian; the interface text is English.
+- Twelve pages are public and eight need a sign-in. Three of those eight also need a role.
 - The frontend only decides what to show. The backend checks every request again.
 
 ## Public pages
@@ -36,6 +36,7 @@ with its data.
 | `/obvestila` | Notification inbox | Signed in | `/api/me/notifications` |
 | `/ekipe` | Own team: roster, invitations, join requests, registrations | Signed in; hidden for organizers | `/api/me/team`, `/api/teams/...` |
 | `/analitika` | Personal and team analytics; system-wide for an admin | Signed in; hidden for organizers | `/api/me/analytics/...`, `/api/teams/{id}/...` |
+| `/analitika/igre/[dotaMatchId]` | A game the player played in; a public game goes on to `/stats/matches/[dotaMatchId]` ([own-game-api.md](own-game-api.md)) | Player | `/api/me/analytics/games/{id}` |
 | `/organizator` | Tournament management | Organizer or admin | `/api/organizer/...` |
 | `/admin/audit` | Audit log | Admin | `/api/admin/audit-logs` |
 
@@ -67,7 +68,7 @@ A tab or a filter is a query parameter, so a link opens the same view.
 3. A guest on a private page goes to `/login?next=...`. A wrong role sees a notice in place of the page.
 4. `proxy.ts` only refreshes the Supabase session. It does not block a route.
 
-An unknown tournament, hero, player or team shows the route's own not-found page.
+An unknown tournament, hero, player, team or game shows the route's own not-found page.
 
 ## Where to look
 

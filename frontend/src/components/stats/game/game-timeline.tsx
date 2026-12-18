@@ -1,5 +1,6 @@
 "use client";
 
+import { Info } from "lucide-react";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import type { KeyboardEvent, PointerEvent, RefObject } from "react";
 
@@ -22,6 +23,7 @@ import {
   buildWinProbabilityChart,
   formatWinChance,
   winChanceText,
+  WIN_PROBABILITY_HINT,
   winProbabilityLabel,
   winProbabilitySummary,
   type WinProbabilityChart
@@ -389,7 +391,7 @@ function WinProbabilityStrip({
   );
 }
 
-/** The strip with its label and the note that it is a DotaOps model estimate. */
+/** The strip with its label and an info button that says what the estimate is based on. */
 function WinProbability({
   chart,
   hoverMinute,
@@ -406,11 +408,10 @@ function WinProbability({
   return (
     <div className="gm-wp">
       <p className="gm-wp-head">
-        <span className="gm-wp-label">{winProbabilityLabel(line)}</span>
-        <span className="gm-wp-note">
-          Estimated from the gold and XP lead, towers, barracks and Aegis by a model trained on this season&apos;s pro
-          games; not a Valve or OpenDota value.
-        </span>
+        <span className="gm-wp-label">{winProbabilityLabel()}</span>
+        <button aria-label={WIN_PROBABILITY_HINT} className="gm-wp-info" data-tip={WIN_PROBABILITY_HINT} type="button">
+          <Info aria-hidden="true" size={13} />
+        </button>
       </p>
       <WinProbabilityStrip
         chart={chart}

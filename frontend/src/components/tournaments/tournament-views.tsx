@@ -4,8 +4,15 @@ import { TeamLogo } from "@/components/stats/team-logo";
 import { SeriesGameLinks, type SeriesGamesById } from "@/components/tournaments/series-game-links";
 import { publicSeriesPath } from "@/lib/public-series-format";
 import { playerPagePath, teamPagePath } from "@/lib/public-stats-paths";
-import { rosterRoleLabel, splitRoster, type PublicTournamentTeam } from "@/lib/public-tournament-teams";
+import {
+  rosterBadge,
+  splitRoster,
+  teamCardSubtitle,
+  type PublicRosterMember,
+  type PublicTournamentTeam
+} from "@/lib/public-tournament-teams";
 import { layoutBracket } from "@/lib/bracket-layout";
+import { matchRoundLabel, swissStandings } from "@/lib/tournament-stages";
 import type { BracketMatch, BracketSlot, TournamentBracket } from "@/lib/tournament-bracket-data";
 import type { GroupStanding, PublicTournamentGroup } from "@/lib/tournament-group-data";
 import type { MatchTeam, TournamentMatch } from "@/lib/tournament-match-data";
@@ -94,11 +101,11 @@ export function MatchesView({
                   prefetch={false}
                   title={`${match.teamA.name} vs ${match.teamB.name}: series overview`}
                 >
-                  {match.groupName ?? match.roundName ?? `Round ${match.roundNumber || 1}`} · BO{match.bestOf}
+                  {matchRoundLabel(match)} · BO{match.bestOf}
                 </Link>
               ) : (
                 <span>
-                  {match.groupName ?? match.roundName ?? `Round ${match.roundNumber || 1}`} · BO{match.bestOf}
+                  {matchRoundLabel(match)} · BO{match.bestOf}
                 </span>
               )}
               <SeriesGameLinks games={gamesBySeries?.get(match.id.toLowerCase())} />
@@ -145,9 +152,10 @@ export function StandingsView({
     <div className="ui-stack">
       <div className="td-groups">
         {ordered.map((group) => {
-          const rows = standings
+          const ranked = standings
             .filter((standing) => standing.groupId === group.groupId)
             .sort((left, right) => left.rank - right.rank);
+          const rows = group.format === "swiss" ? swissStandings(ranked) : ranked;
 
           return (
             <section className="ui-card ui-card-flush" key={group.groupId}>
@@ -198,30 +206,48 @@ export function StandingsView({
           );
         })}
       </div>
-      <p className="ui-muted">
-        Win 3 points, draw 1, loss 0. Ties are broken by points, match wins, game difference, then game wins.
-      </p>
+      {ordered.some((group) => group.format !== "swiss") ? (
+        <p className="ui-muted">
+          Win 3 points, draw 1, loss 0. Ties are broken by points, match wins, game difference, then game wins.
+        </p>
+      ) : null}
+      {ordered.some((group) => group.format === "swiss") ? (
+        <p className="ui-muted">
+          A Swiss stage ranks by series won, then fewest series lost. Ties are broken by game difference, then game wins.
+        </p>
+      ) : null}
     </div>
   );
 }
 
 /* Teams */
 
-function RosterList({ members }: Readonly<{ members: PublicTournamentTeam["roster"] }>) {
+/** A roster player's name: a link to their player page, or text for a player without an account. */
+function RosterName({ member }: Readonly<{ member: PublicRosterMember }>) {
+  const href = playerPagePath(member.profileId);
+
+  return href ? (
+    <Link className="td-roster-name" href={href} prefetch={false}>{member.name}</Link>
+  ) : (
+    <span className="td-roster-name" title="Player without an account">{member.name}</span>
+  );
+}
+
+function rosterKey(member: PublicRosterMember, index: number) {
+  return member.profileId ?? `${member.name}:${index}`;
+}
+
+/** The starters as rows, each with its role badge when the roster gives a role. */
+function RosterList({ members }: Readonly<{ members: readonly PublicRosterMember[] }>) {
   return (
     <ul className="td-roster">
       {members.map((member, index) => {
-        const href = playerPagePath(member.profileId);
-        const role = rosterRoleLabel(member.role);
+        const badge = rosterBadge(member);
 
         return (
-          <li key={member.profileId ?? `${member.name}:${index}`}>
-            {href ? (
-              <Link className="td-roster-name" href={href} prefetch={false}>{member.name}</Link>
-            ) : (
-              <span className="td-roster-name" title="Player without an account">{member.name}</span>
-            )}
-            {role ? <span className="ui-muted">{role}</span> : null}
+          <li key={rosterKey(member, index)}>
+            <RosterName member={member} />
+            {badge ? <span className="td-role">{badge}</span> : null}
           </li>
         );
       })}
@@ -229,9 +255,31 @@ function RosterList({ members }: Readonly<{ members: PublicTournamentTeam["roste
   );
 }
 
+/** Bench players and staff: a compact footer pinned to the card's bottom, so cards in a row keep their starters aligned. */
+function BenchList({ members }: Readonly<{ members: readonly PublicRosterMember[] }>) {
+  return (
+    <div className="td-bench">
+      <h4 className="td-bench-label">Bench</h4>
+      <ul className="td-bench-list">
+        {members.map((member, index) => {
+          const badge = rosterBadge(member);
+
+          return (
+            <li key={rosterKey(member, index)}>
+              <RosterName member={member} />
+              {badge ? <span className="td-bench-role">{badge}</span> : null}
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+}
+
 /**
  * The approved teams with the roster each registered for this tournament (its snapshot, not today's team). Team names
- * link to the team page and players to their player page; a disbanded team and a player without an account stay text.
+ * link to the team page (the whole card does, when there is one) and players to their player page; a disbanded team
+ * and a player without an account stay text.
  */
 export function TeamsView({ teams }: Readonly<{ teams: readonly PublicTournamentTeam[] }>) {
   return (
@@ -239,35 +287,29 @@ export function TeamsView({ teams }: Readonly<{ teams: readonly PublicTournament
       {teams.map((team) => {
         const href = teamPagePath(team.slug);
         const { bench, starters } = splitRoster(team.roster);
+        const subtitle = teamCardSubtitle(team);
 
         return (
-          <section aria-label={team.name} className="ui-card td-team-card" key={team.id}>
+          <section aria-label={team.name} className={classNames("ui-card td-team-card", href && "is-linked")} key={team.id}>
             <header className="td-team-card-head">
-              <TeamLogo logoUrl={team.logoUrl} name={team.name} size={32} />
+              <span className="td-team-card-logo">
+                <TeamLogo logoUrl={team.logoUrl} name={team.name} size={36} />
+              </span>
               <div className="td-team-card-title">
                 {href ? (
                   <Link className="td-team-card-name" href={href} prefetch={false}>{team.name}</Link>
                 ) : (
                   <span className="td-team-card-name">{team.name}</span>
                 )}
-                {team.tag || team.seedNumber ? (
-                  <span className="ui-muted">
-                    {[team.tag, team.seedNumber ? `Seed ${team.seedNumber}` : null].filter(Boolean).join(" · ")}
-                  </span>
-                ) : null}
+                {subtitle ? <span className="ui-muted">{subtitle}</span> : null}
               </div>
             </header>
             {team.roster.length === 0 ? (
               <p className="ui-muted td-roster-empty">No roster submitted.</p>
             ) : (
               <>
-                <RosterList members={starters} />
-                {bench.length > 0 ? (
-                  <>
-                    <h4 className="ui-label td-roster-bench">Bench</h4>
-                    <RosterList members={bench} />
-                  </>
-                ) : null}
+                {starters.length > 0 ? <RosterList members={starters} /> : null}
+                {bench.length > 0 ? <BenchList members={bench} /> : null}
               </>
             )}
           </section>
@@ -319,7 +361,8 @@ function rowTop(row: number) {
   return HEADER_HEIGHT + row * ROW_HEIGHT;
 }
 
-function BracketMatchCard({ match }: Readonly<{ match: BracketMatch }>) {
+/** A match's two teams, scores and best-of, as one bracket card shows them; Swiss rounds reuse it. */
+export function BracketMatchCard({ match }: Readonly<{ match: BracketMatch }>) {
   return (
     <>
       {match.slots.slice(0, 2).map((slot, index) => {
@@ -359,7 +402,7 @@ function bracketMatchLabel(match: BracketMatch) {
  * The bracket as bracket pages draw it: the upper (or only) bracket on top, the lower bracket under it and the grand
  * final to their right, with lines from each match to the one its winner plays next (layout in bracket-layout.ts).
  */
-export function BracketView({ bracket }: Readonly<{ bracket: TournamentBracket }>) {
+export function BracketView({ bracket, label = "Bracket" }: Readonly<{ bracket: Pick<TournamentBracket, "matches">; label?: string }>) {
   const layout = layoutBracket(bracket.matches);
   const nodes = new Map(layout.nodes.map((node) => [node.match.matchId, node]));
   const width = Math.max(COLUMN_WIDTH, columnLeft(layout.columns - 1) + COLUMN_WIDTH);
@@ -382,7 +425,7 @@ export function BracketView({ bracket }: Readonly<{ bracket: TournamentBracket }
 
   return (
     <div className="td-bracket">
-      <section aria-label="Bracket" className="td-bracket-canvas" style={{ height, width }}>
+      <section aria-label={label} className="td-bracket-canvas" style={{ height, width }}>
         <svg aria-hidden="true" className="td-bracket-lines" height={height} width={width}>
           {lines.map((line) => (
             <path d={line.d} key={line.key} />

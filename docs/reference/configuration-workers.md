@@ -42,6 +42,7 @@ What each setting changes is explained in [Import settings](../features/match-im
 | `OPENDOTA_RETRY_BACKOFF` | `250ms` | Wait between those tries |
 | `DOTAOPS_HERO_BOOTSTRAP_ENABLED` | `true` | Fills the hero list at startup when it is empty or old |
 | `DOTAOPS_HERO_BOOTSTRAP_MAX_AGE` | `7d` | Age at which the hero list counts as old |
+| `DOTAOPS_CATALOG_BOOTSTRAP_ENABLED` | `true` | Fills the item, ability and patch lists at startup when one is empty or OpenDota has a new patch |
 
 ## Notification worker
 

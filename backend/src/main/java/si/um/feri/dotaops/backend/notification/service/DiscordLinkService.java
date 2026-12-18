@@ -10,6 +10,9 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionOperations;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.util.UriComponentsBuilder;
 
 import si.um.feri.dotaops.backend.auth.service.CurrentUserProvider;
@@ -32,6 +35,8 @@ import si.um.feri.dotaops.backend.notification.web.DiscordLinkStatusResponse;
  * Discord returns the browser to the frontend, which calls {@link #complete}: the code is exchanged, the account read,
  * the user added to the DotaOps server (the bot can only message people it shares a server with) and the account id
  * saved. The user's access token is used for those two calls and then dropped; nothing of it is stored or logged.
+ * The link and a welcome direct message ("Discord connected") are written in one transaction, so a link that is saved
+ * always gets its message.
  */
 @Service
 public class DiscordLinkService {
@@ -47,8 +52,10 @@ public class DiscordLinkService {
     private final NotificationChannelProperties.Discord settings;
     private final DiscordApiClient discord;
     private final DiscordAccountRepository accounts;
+    private final NotificationOutboxService notifications;
     private final CurrentUserProvider currentUserProvider;
     private final RequestRateLimiter rateLimiter;
+    private final TransactionOperations transactions;
     private final Clock clock;
     private final DiscordLinkState linkState;
 
@@ -57,25 +64,32 @@ public class DiscordLinkService {
             NotificationChannelProperties properties,
             DiscordApiClient discord,
             DiscordAccountRepository accounts,
+            NotificationOutboxService notifications,
             CurrentUserProvider currentUserProvider,
-            RequestRateLimiter rateLimiter
+            RequestRateLimiter rateLimiter,
+            PlatformTransactionManager transactionManager
     ) {
-        this(properties, discord, accounts, currentUserProvider, rateLimiter, Clock.systemUTC());
+        this(properties, discord, accounts, notifications, currentUserProvider, rateLimiter,
+                new TransactionTemplate(transactionManager), Clock.systemUTC());
     }
 
     DiscordLinkService(
             NotificationChannelProperties properties,
             DiscordApiClient discord,
             DiscordAccountRepository accounts,
+            NotificationOutboxService notifications,
             CurrentUserProvider currentUserProvider,
             RequestRateLimiter rateLimiter,
+            TransactionOperations transactions,
             Clock clock
     ) {
         this.settings = properties.discord();
         this.discord = discord;
         this.accounts = accounts;
+        this.notifications = notifications;
         this.currentUserProvider = currentUserProvider;
         this.rateLimiter = rateLimiter;
+        this.transactions = transactions;
         this.clock = clock;
         this.linkState = settings.clientSecret() == null
                 ? null
@@ -128,7 +142,12 @@ public class DiscordLinkService {
             }
 
             joinServer(profileId, discordUserId, accessToken);
-            accounts.link(profileId, discordUserId, displayName(user));
+            String name = displayName(user);
+            // Only the database writes are in the transaction, not the calls to Discord above.
+            transactions.executeWithoutResult(status -> {
+                accounts.link(profileId, discordUserId, name);
+                notifications.createDiscordLinkedNotification(profileId, clock.instant());
+            });
         } catch (DiscordUnreachableException exception) {
             throw unavailable();
         }
