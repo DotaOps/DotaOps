@@ -5,6 +5,7 @@ import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.UUID;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import io.swagger.v3.oas.annotations.media.Schema;
 
 /**
@@ -20,7 +21,8 @@ public record InsightFeed(
         Population population,
         List<Insight> insights,
         List<Withheld> withheld,
-        List<NotEvaluated> notEvaluated
+        List<NotEvaluated> notEvaluated,
+        @JsonInclude(JsonInclude.Include.NON_NULL) PersonalInsightStats personalStats
 ) {
 
     public enum ScopeType {

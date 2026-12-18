@@ -1,0 +1,94 @@
+"use client";
+
+import Link from "next/link";
+import { useState } from "react";
+
+import { HeroIcon } from "@/components/analytics/hero-icon";
+import { formatCount, formatDuration, formatPlayedAt, sideLabel } from "@/components/analytics/personal/personal-analytics-format";
+import { PanelError, PanelLoading } from "@/components/analytics/personal/personal-panel-states";
+import { Section } from "@/components/ui/ui";
+import { useAnalyticsResource } from "@/hooks/use-analytics-resource";
+import { ownGamePath } from "@/lib/own-game-data";
+import { getPersonalMatchHistory, type PersonalRecentMatch } from "@/lib/personal-analytics-data";
+
+function HistoryRow({ match }: Readonly<{ match: PersonalRecentMatch }>) {
+  const href = match.matchGameId && match.dotaMatchId ? ownGamePath(match.dotaMatchId) : null;
+  const label = `Match ${match.dotaMatchId}`;
+  const stats = [
+    match.side ? sideLabel[match.side] : null,
+    match.gpm === null ? null : `${match.gpm} GPM`,
+    match.xpm === null ? null : `${match.xpm} XPM`
+  ].filter(Boolean).join(" · ");
+  return (
+    <li className="an-imports-row an-history-row">
+      <span className="an-history-hero">
+        <HeroIcon iconUrl={match.heroIconUrl} name={match.heroName} size={28} />
+        {match.heroName ?? "Unknown hero"}
+      </span>
+      <span className="ui-muted">{formatPlayedAt(match.playedAt, true)}</span>
+      <span className="ui-mono">
+        {match.won === null ? "—" : <strong className={match.won ? "an-history-win" : "an-history-loss"}>{match.won ? "Win" : "Loss"}</strong>}
+        {" · "}{formatCount(match.kills)}/{formatCount(match.deaths)}/{formatCount(match.assists)}
+        {" · "}{formatDuration(match.durationSeconds)}
+        {stats ? <small className="an-history-stats ui-muted">{stats}</small> : null}
+      </span>
+      <span className="an-imports-id">
+        {href ? <Link className="an-imports-link" href={href} prefetch={false}>{label}</Link> : label}
+        <span className="ui-muted"> · {href ? "Match details" : "Personal stats"}</span>
+      </span>
+    </li>
+  );
+}
+
+/** Separate from the bounded replay worker queue. No analytics filters apply to this list. */
+export function PersonalHistoryPanel() {
+  const [page, setPage] = useState(0);
+  const { data, error, reload } = useAnalyticsResource({
+    enabled: true,
+    errorMessage: () => "Your saved games couldn't be loaded.",
+    key: String(page),
+    load: (signal) => getPersonalMatchHistory(page, signal)
+  });
+
+  function content() {
+    if (error) {
+      return <PanelError message={error} onRetry={page ? () => setPage(0) : reload} />;
+    }
+    if (!data) {
+      return <PanelLoading label="Loading saved games" />;
+    }
+    if (!data.total) {
+      return <p className="ui-muted">No saved games yet. Choose Import full history to load your public games.</p>;
+    }
+    const first = page * data.size;
+    const last = first + data.games.length;
+    return (
+      <>
+        <p className="ui-muted" data-testid="history-total">
+          <strong>{formatCount(data.total)} saved {data.total === 1 ? "game" : "games"}</strong>
+          {" · "}{formatCount(data.withDetails)} with match details
+          {" · "}{formatCount(data.total - data.withDetails)} with personal stats only
+        </p>
+        {data.total > data.size ? (
+          <nav aria-label="Saved games" className="an-history-pages">
+            <button type="button" className="ui-button ui-button-quiet ui-button-sm" disabled={!page}
+              onClick={() => setPage(page - 1)}>Previous</button>
+            <span className="ui-muted">{first + 1}–{last} of {formatCount(data.total)}</span>
+            <button type="button" className="ui-button ui-button-quiet ui-button-sm" disabled={last >= data.total}
+              onClick={() => setPage(page + 1)}>Next</button>
+          </nav>
+        ) : null}
+        <ul className="ui-card ui-card-flush an-imports-list" data-testid="saved-games">
+          {data.games.map((game) => <HistoryRow key={game.dotaMatchId} match={game} />)}
+        </ul>
+      </>
+    );
+  }
+
+  return (
+    <Section className="an-imports" title="Your imports"
+      description="All saved games, newest first. Analytics filters do not change this list.">
+      {content()}
+    </Section>
+  );
+}

@@ -109,7 +109,7 @@ class OwnMatchImportIntegrationTest extends PostgresIntegrationTestSupport {
         var games = IntStream.range(0, 1200)
                 .mapToObj(i -> new PlayerMatchHistory.Game(
                         start + i, 1_700_000_000L + i * 3600L, i < 600 ? hero : hero + 1,
-                        true, i < 600, 4, 2, 6, 510, 610, null, null, null, 18000, null, null, 19, 2100))
+                        true, i < 600, 4, 2, 6, 510, 610, null, null, null, 18000, null, null, 19, i < 600 ? 2400 : 2399))
                 .toList();
         when(openDotaClient.fetchPlayerHistory(accountId)).thenReturn(new PlayerMatchHistory(games, 2));
         String auth = bearer(authUserId);
@@ -125,17 +125,43 @@ class OwnMatchImportIntegrationTest extends PostgresIntegrationTestSupport {
         assertThat(jdbcTemplate.queryForObject(
                 "select has_table_privilege('authenticated', 'public.personal_match_history', 'select')",
                 Boolean.class)).isFalse();
+        assertHistoryPagesAndInsights(auth, start);
+        assertHistoryFiltersAndPrivacy(auth, heroId);
+        assertDetailedGameTakesPrecedence(auth, start);
+    }
+
+    private void assertHistoryPagesAndInsights(String auth, long start) throws Exception {
         mockMvc.perform(get("/api/me/analytics/insights/v2").header("Authorization", auth))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.population.games").value(1200))
                 .andExpect(jsonPath("$.data.population.standaloneGames").value(1200))
+                .andExpect(jsonPath("$.data.personalStats.heroesPlayed").value(2))
+                .andExpect(jsonPath("$.data.personalStats.longGames.wins").value(600))
+                .andExpect(jsonPath("$.data.personalStats.shortGames.wins").value(0))
+                .andExpect(jsonPath("$.data.insights[*].rule.id", hasItem("personal.duration-split")))
                 .andExpect(jsonPath("$.data.insights[*].rule.id", hasItem("personal.hero-vs-rest")));
+        mockMvc.perform(get("/api/me/analytics/history").header("Authorization", auth))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.total").value(1200))
+                .andExpect(jsonPath("$.data.withDetails").value(0))
+                .andExpect(jsonPath("$.data.games.length()").value(20))
+                .andExpect(jsonPath("$.data.games[0].dotaMatchId").value(Long.toString(start + 1199)));
+        mockMvc.perform(get("/api/me/analytics/history?page=59").header("Authorization", auth))
+                .andExpect(jsonPath("$.data.games[19].dotaMatchId").value(Long.toString(start)));
+        mockMvc.perform(get("/api/me/analytics/history?page=60").header("Authorization", auth))
+                .andExpect(status().isBadRequest());
+    }
+
+    private void assertHistoryFiltersAndPrivacy(String auth, UUID heroId) throws Exception {
         mockMvc.perform(get("/api/me/analytics/insights/v2").param("teamId", UUID.randomUUID().toString())
                         .header("Authorization", auth))
-                .andExpect(jsonPath("$.data.population.games").value(0));
+                .andExpect(jsonPath("$.data.population.games").value(0))
+                .andExpect(jsonPath("$.data.personalStats.heroesPlayed").value(0))
+                .andExpect(jsonPath("$.data.personalStats.recent").doesNotExist());
         mockMvc.perform(get("/api/me/analytics/insights/v2").param("from", "2023-11-15T00:00:00Z")
                         .header("Authorization", auth))
-                .andExpect(jsonPath("$.data.population.games").value(1198));
+                .andExpect(jsonPath("$.data.population.games").value(1198))
+                .andExpect(jsonPath("$.data.personalStats.datedGames").value(1198));
         mockMvc.perform(get("/api/me/analytics/snapshot").param("heroId", heroId.toString())
                         .header("Authorization", auth))
                 .andExpect(jsonPath("$.data.summary.games").value(600))
@@ -147,7 +173,11 @@ class OwnMatchImportIntegrationTest extends PostgresIntegrationTestSupport {
         upsertProfile(other, "player");
         mockMvc.perform(get("/api/me/analytics/insights/v2").header("Authorization", bearer(other)))
                 .andExpect(jsonPath("$.data.population.games").value(0));
+        mockMvc.perform(get("/api/me/analytics/history").header("Authorization", bearer(other)))
+                .andExpect(jsonPath("$.data.total").value(0));
+    }
 
+    private void assertDetailedGameTakesPrecedence(String auth, long start) throws Exception {
         // A detailed import of the first win replaces it with a loss, keeping the total unchanged.
         MatchImport detailed = matchImportRepository.createQueued(Long.toString(start), profileId);
         jdbcTemplate.update("""
@@ -157,9 +187,14 @@ class OwnMatchImportIntegrationTest extends PostgresIntegrationTestSupport {
         mockMvc.perform(get("/api/me/analytics/snapshot").header("Authorization", auth))
                 .andExpect(jsonPath("$.data.summary.games").value(1200))
                 .andExpect(jsonPath("$.data.summary.wins").value(599));
+        mockMvc.perform(get("/api/me/analytics/history").header("Authorization", auth))
+                .andExpect(jsonPath("$.data.total").value(1200))
+                .andExpect(jsonPath("$.data.withDetails").value(1));
         jdbcTemplate.update("update public.profiles set opendota_account_id = null, steam_id = null where id = ?", profileId);
         mockMvc.perform(get("/api/me/analytics/insights/v2").header("Authorization", auth))
                 .andExpect(jsonPath("$.data.population.games").value(1));
+        mockMvc.perform(get("/api/me/analytics/history").header("Authorization", auth))
+                .andExpect(jsonPath("$.data.total").value(1));
     }
 
     private UUID historyHero(int id) {
@@ -192,6 +227,9 @@ class OwnMatchImportIntegrationTest extends PostgresIntegrationTestSupport {
                 .thenReturn(new PlayerMatchHistory(List.of(), 0))
                 .thenThrow(new OpenDotaClientException(OpenDotaErrorCode.PROVIDER_UNAVAILABLE, "down"));
         mockMvc.perform(post("/api/me/match-imports/history")).andExpect(status().isUnauthorized());
+        mockMvc.perform(get("/api/me/analytics/history")).andExpect(status().isUnauthorized());
+        mockMvc.perform(get("/api/me/analytics/history?page=-1").header("Authorization", auth))
+                .andExpect(status().isBadRequest());
         mockMvc.perform(post("/api/me/match-imports/history").header("Authorization", auth))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.imported").value(0));

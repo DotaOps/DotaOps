@@ -20,6 +20,40 @@ class PersonalInsightRulesTest {
     private static final AnalyticsFilters NO_FILTERS = new AnalyticsFilters(null, null, null, null, 10);
 
     @Test
+    void showsTheActualRecordEvenWhenNoComparisonPasses() {
+        List<HeroGameFact> games = new ArrayList<>();
+        for (int i = 0; i < 253; i++) {
+            games.add(personalGame(i + 1, i % 2 == 0, 5, 2, 3, i == 0 ? 500 : null, HERO, true));
+        }
+        var feed = PersonalInsightRules.feed(InsightFixtures.NOW, null, null, games);
+        assertThat(feed.insights()).isEmpty();
+        var stats = feed.personalStats();
+        assertThat(stats.recent().record()).isEqualTo(new PersonalInsightStats.Score(15, 8));
+        assertThat(stats.previous().record()).isEqualTo(new PersonalInsightStats.Score(15, 7));
+        assertThat(stats.recent().avgKda()).isEqualByComparingTo("4");
+        assertThat(stats.recent().avgGpm()).isEqualByComparingTo("500");
+        assertThat(stats.previous().avgGpm()).isNull();
+        assertThat(stats.currentStreak()).isEqualTo(1);
+        assertThat(stats.longestWinStreak()).isEqualTo(1);
+        assertThat(stats.mostPlayed().getFirst().record()).isEqualTo(new PersonalInsightStats.Score(253, 127));
+    }
+
+    @Test
+    void aSmallOrUndatedSampleStillHasFactsWithoutInventingAComparison() {
+        var games = List.of(personalGame(1, false, 1, 0, 2, null, HERO, true),
+                personalGame(2, false, 3, 0, 1, null, HERO, true),
+                personalGame(-1, true, 0, 1, 0, 500, HERO, true));
+        var stats = PersonalInsightStats.from(games);
+        assertThat(stats.recentWins()).containsExactly(false, false);
+        assertThat(stats.currentStreak()).isEqualTo(2);
+        assertThat(stats.longestWinStreak()).isZero();
+        assertThat(stats.previous()).isNull();
+        assertThat(stats.recent().avgGpm()).isNull();
+        assertThat(stats.longGames()).isEqualTo(new PersonalInsightStats.Score(3, 1));
+        assertThat(PersonalInsightStats.from(List.of()).recent()).isNull();
+    }
+
+    @Test
     void aClearChangeInRecentFormIsAnInsightWithItsEvidence() {
         List<HeroGameFact> games = new ArrayList<>();
         for (int index = 0; index < 30; index++) {
@@ -67,7 +101,7 @@ class PersonalInsightRulesTest {
         assertThat(feed.insights()).isEmpty();
         assertThat(feed.withheld()).isEmpty();
         assertThat(feed.notEvaluated()).extracting(entry -> entry.rule().id())
-                .containsExactly("personal.hero-vs-rest", "personal.recent-form");
+                .containsExactly("personal.duration-split", "personal.hero-vs-rest", "personal.recent-form");
         assertThat(feed.notEvaluated()).filteredOn(entry -> entry.rule().equals(PersonalInsightRules.RECENT_FORM))
                 .singleElement()
                 .satisfies(entry -> {

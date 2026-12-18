@@ -3,6 +3,7 @@
 import Link from "next/link";
 
 import { PanelError, PanelLoading } from "@/components/analytics/personal/personal-panel-states";
+import { PersonalEvidenceLink, PersonalHighlights } from "@/components/insights/personal-highlights";
 import { EmptyState, Section } from "@/components/ui/ui";
 import { useAnalyticsResource, type AnalyticsResource } from "@/hooks/use-analytics-resource";
 import { ApiRequestError } from "@/lib/api";
@@ -79,6 +80,9 @@ function EvidenceLink({ insight }: Readonly<{ insight: Insight }>) {
   if (!target) {
     return null;
   }
+  if (insight.link?.target === "PERSONAL_HERO" || insight.link?.target === "PERSONAL_OVERVIEW") {
+    return <PersonalEvidenceLink heroId={insight.link.id}>{target.label} →</PersonalEvidenceLink>;
+  }
   return target.href.startsWith("#") ? (
     <a className="ui-link ins-link" href={target.href}>
       {target.label} →
@@ -150,27 +154,41 @@ function InsightCard({ insight }: Readonly<{ insight: Insight }>) {
   );
 }
 
+function Trends({ feed }: Readonly<{ feed: InsightFeed }>) {
+  if (feed.insights.length) {
+    return (
+      <ul className="ins-list">
+        {feed.insights.map((insight) => <InsightCard insight={insight} key={insight.id} />)}
+      </ul>
+    );
+  }
+  if (feed.scope.type === "PERSONAL") {
+    return feed.population.games > 0 ? (
+      <p className="ui-muted" data-testid="no-confirmed-trends">
+        No statistically reliable differences stand out in these games.
+      </p>
+    ) : null;
+  }
+  return (
+    <div data-testid="insight-empty">
+      <EmptyState
+        detail="Play or import more games to uncover reliable trends and performance patterns."
+        title="Not enough match data yet"
+      />
+    </div>
+  );
+}
+
 function InsightFeedBody({ feed }: Readonly<{ feed: InsightFeed }>) {
+  const personal = feed.scope.type === "PERSONAL";
   return (
     <>
       <p className="ui-muted ins-population" data-testid="insight-population">
         {populationText(feed)}
       </p>
-      {feed.insights.length === 0 ? (
-        <div data-testid="insight-empty">
-          <EmptyState
-            detail="Play or import more games to uncover reliable trends and performance patterns."
-            title="Not enough match data yet"
-          />
-        </div>
-      ) : (
-        <ul className="ins-list">
-          {feed.insights.map((insight) => (
-            <InsightCard insight={insight} key={insight.id} />
-          ))}
-        </ul>
-      )}
-      {feed.notEvaluated.length > 0 ? (
+      {feed.personalStats && feed.population.games > 0 ? <PersonalHighlights stats={feed.personalStats} /> : null}
+      <Trends feed={feed} />
+      {feed.notEvaluated.length > 0 && (!personal || feed.population.games > 0) ? (
         <div className="ins-skipped" data-testid="insight-not-evaluated">
           <span className="ui-label">Not checked yet</span>
           <ul>
@@ -184,7 +202,7 @@ function InsightFeedBody({ feed }: Readonly<{ feed: InsightFeed }>) {
       ) : null}
       {feed.withheld.length > 0 ? (
         <details className="ins-details ins-withheld" data-testid="insight-withheld">
-          <summary>Needs more games ({feed.withheld.length})</summary>
+          <summary>Unconfirmed comparisons ({feed.withheld.length})</summary>
           <ul>
             {feed.withheld.map((entry) => (
               <li key={entry.id}>
@@ -233,7 +251,7 @@ export function PersonalInsightsPanel({
   });
   return (
     <InsightFeedSection
-      description="Hero comparisons use all games in your filters. Recent form compares your latest 15 games with the previous 15, or smaller groups when fewer games are available."
+      description="Your results reflect the games in your filters. Recent form uses up to 15 games per group. Only reliable differences are highlighted as trends."
       resource={resource}
     />
   );

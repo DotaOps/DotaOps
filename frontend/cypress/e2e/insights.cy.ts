@@ -170,12 +170,12 @@ describe("insight feed", () => {
       .should("contain", "Medium confidence")
       .find("a")
       .should("have.attr", "href", `/analitika?tab=heroes&selectedHeroId=${HERO_ID}`);
-    cy.get('[data-testid="insight-withheld"]').contains("summary", "Needs more games (1)").click();
+    cy.get('[data-testid="insight-withheld"]').contains("summary", "Unconfirmed comparisons (1)").click();
     cy.get('[data-testid="insight-withheld"]')
-      .should("contain", "GPM — Not enough recent games to spot a clear pattern")
+      .should("contain", "GPM — The difference could be down to chance")
       .and("not.contain", "|z|");
     cy.get('[data-testid="insight-feed"]')
-      .should("contain", "Key trends and standout patterns from your matches.")
+      .should("contain", "Your results reflect the games in your filters.")
       .and("not.contain", "confidence check")
       .and("not.contain", "insights-v1")
       .and("not.contain", "confidence-v1");

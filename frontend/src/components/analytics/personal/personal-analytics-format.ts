@@ -25,7 +25,7 @@ export function formatRecord(wins: number | null, losses: number | null) {
   return wins === null || losses === null ? NO_VALUE : `${wins}–${losses}`;
 }
 
-export function formatPlayedAt(value: string | null) {
+export function formatPlayedAt(value: string | null, includeYear = false) {
   if (!value) {
     return "Played time unknown";
   }
@@ -33,7 +33,9 @@ export function formatPlayedAt(value: string | null) {
   const parsed = new Date(value);
   return Number.isNaN(parsed.getTime())
     ? "Played time unknown"
-    : new Intl.DateTimeFormat("en", { day: "numeric", hour: "2-digit", minute: "2-digit", month: "short" }).format(parsed);
+    : new Intl.DateTimeFormat("en", {
+        day: "numeric", hour: "2-digit", minute: "2-digit", month: "short", year: includeYear ? "numeric" : undefined
+      }).format(parsed);
 }
 
 export function formatDuration(seconds: number | null) {

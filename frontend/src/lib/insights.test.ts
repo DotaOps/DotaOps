@@ -156,6 +156,25 @@ describe("insight feed texts", () => {
     );
   });
 
+  it("keeps personal results without a trend and rejects impossible or out-of-scope scores", () => {
+    const personalStats = {
+      heroesPlayed: 73,
+      recent: { record: { games: 15, wins: 9 }, avgKda: 2.4 },
+      recentWins: [true, false, "false"],
+      longGames: { games: 125, wins: 55 },
+      shortGames: { games: 0, wins: 1 },
+      mostPlayed: [{ id: "h", name: "Razor", record: { games: 13, wins: 7 } }, { id: "bad" }]
+    };
+    const { personalStats: stats } = mapInsightFeed({ ...FEED, insights: [], personalStats });
+    assert.deepEqual(stats?.recentWins, [true, false]);
+    assert.equal(stats?.mostPlayed.length, 1);
+    assert.equal(stats?.recent?.avgGpm, null);
+    assert.equal(stats?.shortGames, null);
+    assert.equal(stats?.longGames?.wins, 55);
+    assert.equal(mapInsightFeed({ ...FEED, scope: { type: "TEAM" }, personalStats }).personalStats, null);
+    assert.equal(mapInsightFeed(FEED).personalStats, null);
+  });
+
   it("explains a held-back comparison in plain words, without statistics", () => {
     const [entry] = mapInsightFeed(FEED).withheld;
     const heroEntry = {
@@ -167,10 +186,10 @@ describe("insight feed texts", () => {
     };
 
     assert.equal(withheldText(entry), "Gold per minute — Too many matches are missing this stat");
-    assert.equal(withheldText(heroEntry), "Tiny · Gold per minute — Needs more matches to confirm a trend");
+    assert.equal(withheldText(heroEntry), "Tiny · Gold per minute — The difference could be down to chance");
     assert.equal(
       withheldText({ ...entry, reason: "DIFFERENCE_NOT_STABLE" }),
-      "Gold per minute — Not enough recent games to spot a clear pattern"
+      "Gold per minute — The difference could be down to chance"
     );
     assert.equal(
       withheldText({ ...heroEntry, reason: "SAMPLE_TOO_SMALL", sample: { ...entry.sample, games: 3, minimum: 5 } }),

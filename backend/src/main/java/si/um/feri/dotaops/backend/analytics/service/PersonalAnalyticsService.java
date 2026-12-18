@@ -27,6 +27,7 @@ import si.um.feri.dotaops.backend.analytics.web.PersonalAnalyticsFiltersResponse
 import si.um.feri.dotaops.backend.analytics.web.PersonalAnalyticsFormResponse;
 import si.um.feri.dotaops.backend.analytics.web.PersonalAnalyticsSnapshotResponse;
 import si.um.feri.dotaops.backend.analytics.web.PersonalAnalyticsState;
+import si.um.feri.dotaops.backend.analytics.web.PersonalMatchHistoryResponse;
 import si.um.feri.dotaops.backend.auth.domain.AuthenticatedActor;
 import si.um.feri.dotaops.backend.auth.domain.ProfileRole;
 import si.um.feri.dotaops.backend.auth.service.CurrentUserProvider;
@@ -107,6 +108,22 @@ public class PersonalAnalyticsService {
                         timed.isEmpty() ? null : timed.get(timed.size() - 1).playedAt(),
                         timed.isEmpty() ? null : timed.get(0).playedAt()),
                 timed.stream().limit(MAX_RECENT_MATCHES).map(PersonalAnalyticsService::recentMatch).toList());
+    }
+
+    @Transactional(readOnly = true)
+    public PersonalMatchHistoryResponse history(int page) {
+        UUID profileId = requirePlayer().profileId();
+        if (page < 0) {
+            throw new BadRequestException("The page number must be non-negative.");
+        }
+        var rows = repository.history(profileId, page, MAX_RECENT_MATCHES);
+        if (rows.isEmpty() && page > 0) {
+            throw new BadRequestException("This page is outside your match history.");
+        }
+        return new PersonalMatchHistoryResponse(page, MAX_RECENT_MATCHES,
+                rows.isEmpty() ? 0 : rows.getFirst().total(),
+                rows.isEmpty() ? 0 : rows.getFirst().withDetails(),
+                rows.stream().map(row -> recentMatch(row.game())).toList());
     }
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)

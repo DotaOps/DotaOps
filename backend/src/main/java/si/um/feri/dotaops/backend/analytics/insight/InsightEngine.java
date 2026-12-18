@@ -59,6 +59,16 @@ public final class InsightEngine {
             InsightFeed.Population population,
             List<RuleResult> results
     ) {
+        return feed(asOf, scope, population, results, null);
+    }
+
+    static InsightFeed feed(
+            OffsetDateTime asOf,
+            InsightFeed.Scope scope,
+            InsightFeed.Population population,
+            List<RuleResult> results,
+            PersonalInsightStats personalStats
+    ) {
         List<Ranked> shown = new ArrayList<>();
         List<InsightFeed.Withheld> withheld = new ArrayList<>();
         List<InsightFeed.NotEvaluated> notEvaluated = new ArrayList<>();
@@ -89,13 +99,14 @@ public final class InsightEngine {
 
         return new InsightFeed(
                 asOf,
-                RULE_SET,
+                personalStats == null ? RULE_SET : "insights-v2",
                 InsightConfidence.METHOD,
                 scope,
                 population,
                 List.copyOf(insights),
                 List.copyOf(withheld.subList(0, Math.min(MAX_WITHHELD, withheld.size()))),
-                List.copyOf(notEvaluated));
+                List.copyOf(notEvaluated),
+                personalStats);
     }
 
     /**

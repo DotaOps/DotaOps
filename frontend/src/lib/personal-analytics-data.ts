@@ -492,3 +492,17 @@ export async function getPersonalRecentForm(filters: PersonalAnalyticsFilters | 
     await getApiAuthenticated<unknown>(`/me/analytics/form${personalAnalyticsQuery(filters)}`, undefined, { signal })
   );
 }
+
+export async function getPersonalMatchHistory(page: number, signal: AbortSignal) {
+  const data = await getApiAuthenticated<unknown>(`/me/analytics/history?page=${page}`, undefined, { signal });
+  if (!isRecord(data) || data.page !== page || !Array.isArray(data.games)) {
+    throw new Error("Invalid personal history page.");
+  }
+  const total = nullableCount(data.total);
+  const withDetails = nullableCount(data.withDetails);
+  const size = nullableCount(data.size);
+  if (total === null || withDetails === null || withDetails > total || !size) {
+    throw new Error("Invalid personal history totals.");
+  }
+  return { games: mapList(data.games, mapPersonalRecentMatch), page, size, total, withDetails };
+}

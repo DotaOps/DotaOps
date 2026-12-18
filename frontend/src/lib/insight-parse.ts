@@ -23,6 +23,9 @@ import type {
   InsightWindow,
   InsightWithheldReason,
   NotEvaluatedRule,
+  PersonalFormStats,
+  PersonalInsightStats,
+  PersonalScore,
   WithheldInsight
 } from "./insight-data";
 
@@ -218,6 +221,52 @@ function present<T>(value: T | null): value is T {
   return value !== null;
 }
 
+function score(value: unknown): PersonalScore | null {
+  const { games, wins } = record(value);
+  if (typeof games !== "number" || typeof wins !== "number" || !Number.isInteger(games) || !Number.isInteger(wins)) {
+    return null;
+  }
+  return games > 0 && wins >= 0 && wins <= games ? { games, wins } : null;
+}
+
+function form(value: unknown): PersonalFormStats | null {
+  const stats = record(value);
+  const results = score(stats.record);
+  if (!results) {
+    return null;
+  }
+  return {
+    record: results,
+    avgKda: num(stats.avgKda),
+    avgDeaths: num(stats.avgDeaths),
+    avgGpm: num(stats.avgGpm),
+    avgXpm: num(stats.avgXpm)
+  };
+}
+
+function personalStats(value: unknown): PersonalInsightStats | null {
+  if (!isRecord(value)) {
+    return null;
+  }
+  const mostPlayed = records(value.mostPlayed).flatMap((hero) => {
+    const id = text(hero.id);
+    const results = score(hero.record);
+    return id && results ? [{ id, name: text(hero.name), iconUrl: text(hero.iconUrl), record: results }] : [];
+  });
+  return {
+    currentStreak: count(value.currentStreak),
+    datedGames: count(value.datedGames),
+    heroesPlayed: count(value.heroesPlayed),
+    longestWinStreak: count(value.longestWinStreak),
+    longGames: score(value.longGames),
+    mostPlayed,
+    previous: form(value.previous),
+    recent: form(value.recent),
+    recentWins: Array.isArray(value.recentWins) ? value.recentWins.filter((result) => typeof result === "boolean") : [],
+    shortGames: score(value.shortGames)
+  };
+}
+
 /** The feed; malformed entries are dropped, never shown half-filled. */
 export function mapInsightFeed(value: unknown): InsightFeed {
   const source = record(value);
@@ -229,6 +278,7 @@ export function mapInsightFeed(value: unknown): InsightFeed {
     confidenceMethod: text(source.confidenceMethod),
     insights: records(source.insights).map(mapInsight).filter(present),
     notEvaluated: records(source.notEvaluated).map(notEvaluated).filter(present),
+    personalStats: scope.type === "PERSONAL" ? personalStats(source.personalStats) : null,
     population: {
       excludedGames: count(population.excludedGames),
       firstPlayedAt: text(population.firstPlayedAt),

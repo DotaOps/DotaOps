@@ -65,7 +65,22 @@ count only in the personal feed, and the feed says how many there are (`populati
 The same games and the same rule set give the same feed: no randomness, a fixed order (level, score, metric
 priority, `|z|`, id) and values rounded half-up (score and factors to 3 decimals, z to 2).
 
-## 3. Rules (`insights-v1`)
+### Personal results
+
+The personal feed includes `personalStats` for the same filtered games, even if `insights` is empty.
+These are observed results. They carry no confidence label. The latest outcomes run newest first, and
+the current streak and longest run of wins count only dated games. Recent and previous form use the
+same equal windows as the recent-form rule. Below ten dated games, recent form uses all dated games and
+there is no previous window. KDA here is the mean of individual game ratios. Missing economy stats
+are excluded from averages. The overview's overall KDA still uses total kills, assists and deaths.
+
+The three most played catalog heroes are ordered by games and then hero ID. Duration records only count
+positive known durations. Each record gives the number of games and wins. Team and public feeds omit
+`personalStats`.
+
+## 3. Rules
+
+The personal feed uses `insights-v2`, which adds the duration rule. Other scopes retain `insights-v1`.
 
 Each rule has an id and a version. A change to a rule's games, metrics or thresholds gets a new version, and a change
 to the gates or factors gets a new confidence method.
@@ -74,6 +89,7 @@ to the gates or factors gets a new confidence method.
 | --- | --- | --- | --- | --- |
 | `personal.recent-form` v1 | The last w games against the w before them, w = min(15, half the games), at least 5 | win rate 15 pp, KDA 0.5, GPM 40, XPM 40, deaths 1.0 | 5, 15 | 5 |
 | `personal.hero-vs-rest` v1 | One hero against the player's other heroes; heroes with 5+ games and 5+ games on others | win rate 15 pp, KDA 1.0 | 5, 15 | 2 × eligible heroes |
+| `personal.duration-split` v1 | Games lasting at least 40 minutes against shorter games | win rate 15 pp | 5, 15 | 1 |
 | `team.recent-form` v1 | The team's last w games against the w before them, as above | win rate 15 pp, team kills and team deaths per game 4 | 5, 15 | 3 |
 | `team.duration-split` v1 | Games of 40 minutes or longer against shorter games, 5 of each | win rate 15 pp | 5, 15 | 1 |
 | `tournament.side-balance` v1 | The leading side's win rate against an even 50% | win rate 8 pp | 10, 40 | 1 |
@@ -135,7 +151,7 @@ list, and every rule test checks each statement and each "not checked" sentence 
 
 Each card shows the rule, the confidence level, the statement, the value against the baseline, the difference, the
 sample and the period, and opens "How sure is this?" with a plain-language note on the stability check, the coverage
-and the games needed. Below the cards are the rules not checked yet and a closed "Needs more games" list that says in
+and the games needed. Below the cards are the rules not checked yet and a closed "Unconfirmed comparisons" list that says in
 plain words what is missing, without z values; the rule set and confidence method versions stay in the API response
 and are not shown on the page. The paths,
 texts and parsing are in `lib/insight-model.ts`, `lib/insight-parse.ts` and `lib/insight-data.ts`, tested in
