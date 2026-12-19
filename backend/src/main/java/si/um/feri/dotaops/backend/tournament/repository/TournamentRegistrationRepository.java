@@ -52,21 +52,10 @@ public class TournamentRegistrationRepository {
                 teamId);
     }
 
-    public boolean existsByTournamentIdAndTeamId(UUID tournamentId, UUID teamId) {
-        Boolean exists = jdbcTemplate.queryForObject(
-                """
-                select exists (
-                  select 1
-                  from public.tournament_registrations
-                  where tournament_id = ?
-                    and team_id = ?
-                )
-                """,
-                Boolean.class,
-                tournamentId,
-                teamId);
-
-        return Boolean.TRUE.equals(exists);
+    public Optional<TournamentRegistration> findByTournamentIdAndTeamId(UUID tournamentId, UUID teamId) {
+        return jdbcTemplate.query(
+                selectRegistrationSql() + " where tr.tournament_id = ? and tr.team_id = ?",
+                this::mapRegistration, tournamentId, teamId).stream().findFirst();
     }
 
     public Optional<TournamentRegistration> findById(UUID registrationId) {
@@ -154,6 +143,24 @@ public class TournamentRegistrationRepository {
     }
 
     public record ApprovedTeamCounts(long approved, long checkedIn) {
+    }
+
+    /** Called under the tournament and team locks. Replace the old roster in the same transaction. */
+    public TournamentRegistration reapply(CreateTournamentRegistrationCommand command, int rosterSize) {
+        TournamentRegistration registration = jdbcTemplate.queryForObject(
+                """
+                update public.tournament_registrations
+                set attempt = 2, status = 'pending', captain_profile_id = ?, message = ?, contact_email = ?,
+                    reviewed_by = null, reviewed_at = null, seed_number = null, checked_in_at = null,
+                    created_at = now(), updated_at = now()
+                where tournament_id = ? and team_id = ? and status = 'rejected' and attempt = 1
+                """ + returningRegistrationSql(),
+                this::mapRegistration, command.captainProfileId(), command.message(), command.contactEmail(),
+                command.tournamentId(), command.teamId());
+        jdbcTemplate.update("delete from public.tournament_registration_members where registration_id = ?",
+                registration.id());
+        snapshotActiveRoster(registration.id(), command.teamId(), command.captainProfileId(), rosterSize);
+        return registration;
     }
 
     public TournamentRegistration create(CreateTournamentRegistrationCommand command, int rosterSnapshotSize) {
@@ -346,6 +353,7 @@ public class TournamentRegistrationRepository {
         return """
                 select
                   tr.id,
+                  tr.attempt,
                   tr.tournament_id,
                   t.slug as tournament_slug,
                   t.title as tournament_title,
@@ -377,6 +385,7 @@ public class TournamentRegistrationRepository {
         return """
                 returning
                   id,
+                  attempt,
                   tournament_id,
                   (
                     select t.slug
@@ -430,6 +439,7 @@ public class TournamentRegistrationRepository {
     private TournamentRegistration mapRegistration(ResultSet resultSet, int rowNumber) throws SQLException {
         return new TournamentRegistration(
                 resultSet.getObject("id", UUID.class),
+                resultSet.getInt("attempt"),
                 resultSet.getObject("tournament_id", UUID.class),
                 resultSet.getString("tournament_slug"),
                 resultSet.getString("tournament_title"),

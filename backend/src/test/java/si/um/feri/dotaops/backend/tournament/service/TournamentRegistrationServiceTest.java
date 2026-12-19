@@ -141,7 +141,8 @@ class TournamentRegistrationServiceTest {
         when(currentUserProvider.requireActor()).thenReturn(actor(CAPTAIN_PROFILE_ID, ProfileRole.PLAYER));
         when(tournamentRepository.findById(TOURNAMENT_ID)).thenReturn(Optional.of(openTournament()));
         when(teamRepository.findById(TEAM_ID)).thenReturn(Optional.of(team(CAPTAIN_PROFILE_ID)));
-        when(registrationRepository.existsByTournamentIdAndTeamId(TOURNAMENT_ID, TEAM_ID)).thenReturn(true);
+        when(registrationRepository.findByTournamentIdAndTeamId(TOURNAMENT_ID, TEAM_ID))
+                .thenReturn(Optional.of(registration(TournamentRegistrationStatus.PENDING)));
 
         assertThatThrownBy(() -> service.registerTeam(TOURNAMENT_ID, new CreateTournamentRegistrationRequest(
                 TEAM_ID,
@@ -157,7 +158,6 @@ class TournamentRegistrationServiceTest {
         when(currentUserProvider.requireActor()).thenReturn(actor(CAPTAIN_PROFILE_ID, ProfileRole.PLAYER));
         when(tournamentRepository.findById(TOURNAMENT_ID)).thenReturn(Optional.of(openTournament()));
         when(teamRepository.findById(TEAM_ID)).thenReturn(Optional.of(team(CAPTAIN_PROFILE_ID)));
-        when(registrationRepository.existsByTournamentIdAndTeamId(TOURNAMENT_ID, TEAM_ID)).thenReturn(false);
         when(registrationRepository.countActiveRosterMembers(TEAM_ID)).thenReturn(5);
         when(registrationRepository.create(any(CreateTournamentRegistrationCommand.class), eq(5)))
                 .thenThrow(new DataIntegrityViolationException(
@@ -303,7 +303,7 @@ class TournamentRegistrationServiceTest {
         var response = service.approveRegistration(
                 TOURNAMENT_ID,
                 REGISTRATION_ID,
-                new ReviewTournamentRegistrationRequest(1, null));
+                new ReviewTournamentRegistrationRequest(1, null, null));
 
         assertThat(response.status()).isEqualTo("approved");
         verify(databaseActorContext).apply(actor(ORGANIZER_PROFILE_ID, ProfileRole.ORGANIZER));
@@ -381,7 +381,7 @@ class TournamentRegistrationServiceTest {
         assertThatThrownBy(() -> service.rejectRegistration(
                 TOURNAMENT_ID,
                 REGISTRATION_ID,
-                new ReviewTournamentRegistrationRequest(null, TournamentRegistrationStatus.PENDING)))
+                new ReviewTournamentRegistrationRequest(null, TournamentRegistrationStatus.PENDING, null)))
                 .isInstanceOf(StaleStateException.class)
                 .satisfies(error -> assertThat(((ApiException) error).getCode()).isEqualTo(ApiErrorCode.STALE_STATE));
 
@@ -404,7 +404,7 @@ class TournamentRegistrationServiceTest {
         var response = service.rejectRegistration(
                 TOURNAMENT_ID,
                 REGISTRATION_ID,
-                new ReviewTournamentRegistrationRequest(null, TournamentRegistrationStatus.APPROVED));
+                new ReviewTournamentRegistrationRequest(null, TournamentRegistrationStatus.APPROVED, null));
 
         assertThat(response.status()).isEqualTo("rejected");
     }
@@ -417,7 +417,7 @@ class TournamentRegistrationServiceTest {
         var response = service.approveRegistration(
                 TOURNAMENT_ID,
                 REGISTRATION_ID,
-                new ReviewTournamentRegistrationRequest(null, TournamentRegistrationStatus.PENDING));
+                new ReviewTournamentRegistrationRequest(null, TournamentRegistrationStatus.PENDING, null));
 
         assertThat(response.status()).isEqualTo("approved");
         verify(registrationRepository, never()).updateStatus(any(), any(), any(), any(), any());
@@ -431,7 +431,8 @@ class TournamentRegistrationServiceTest {
             assertThat(from.canBeReviewedTo(from)).isFalse();
             for (TournamentRegistrationStatus to : TournamentRegistrationStatus.values()) {
                 if (to != from && to != TournamentRegistrationStatus.PENDING) {
-                    assertThat(from.canBeReviewedTo(to)).as("%s -> %s", from, to).isTrue();
+                    assertThat(from.canBeReviewedTo(to)).as("%s -> %s", from, to)
+                            .isEqualTo(from != TournamentRegistrationStatus.REJECTED);
                 }
             }
         }
@@ -445,7 +446,7 @@ class TournamentRegistrationServiceTest {
         assertThatThrownBy(() -> service.approveRegistration(
                 TOURNAMENT_ID,
                 REGISTRATION_ID,
-                new ReviewTournamentRegistrationRequest(1, null)))
+                new ReviewTournamentRegistrationRequest(1, null, null)))
                 .isInstanceOf(ConflictException.class)
                 .hasMessage("Tournament already has the maximum number of approved teams.");
     }
@@ -726,6 +727,7 @@ class TournamentRegistrationServiceTest {
     private static TournamentRegistration registration(TournamentRegistrationStatus status, OffsetDateTime checkedInAt) {
         return new TournamentRegistration(
                 REGISTRATION_ID,
+                1,
                 TOURNAMENT_ID,
                 "mid-wars-open",
                 "Mid Wars Open",

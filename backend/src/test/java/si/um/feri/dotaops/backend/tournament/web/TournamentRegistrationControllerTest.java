@@ -163,6 +163,7 @@ class TournamentRegistrationControllerTest {
     private static TournamentRegistrationResponse response(String status) {
         return new TournamentRegistrationResponse(
                 REGISTRATION_ID,
+                1,
                 TOURNAMENT_ID,
                 "mid-wars-open",
                 "Mid Wars Open",

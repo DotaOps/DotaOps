@@ -25,6 +25,7 @@ import si.um.feri.dotaops.backend.tournament.domain.TournamentMatch;
 import si.um.feri.dotaops.backend.tournament.domain.TournamentStaffRole;
 import si.um.feri.dotaops.backend.tournament.domain.TournamentStatus;
 import si.um.feri.dotaops.backend.tournament.dto.CancelMatchRequest;
+import si.um.feri.dotaops.backend.tournament.dto.ChangeMatchFormatRequest;
 import si.um.feri.dotaops.backend.tournament.dto.MatchActionRequest;
 import si.um.feri.dotaops.backend.tournament.dto.MatchResponse;
 import si.um.feri.dotaops.backend.tournament.dto.ScheduleMatchRequest;
@@ -89,6 +90,27 @@ public class MatchManagementService {
                 .stream()
                 .map(MatchResponse::from)
                 .toList();
+    }
+
+    @Transactional
+    public MatchResponse changeFormat(UUID matchId, ChangeMatchFormatRequest request) {
+        AuthenticatedActor actor = currentUserProvider.requireActor();
+        TournamentMatch match = lockEditableMatch(actor, matchId, MatchAction.CHANGE_FORMAT, request.expectedUpdatedAt());
+        Integer bestOf = request.bestOf();
+        if (bestOf == null || (bestOf != 1 && bestOf != 3 && bestOf != 5)) {
+            throw new BadRequestException("Choose BO1, BO3 or BO5.");
+        }
+        if (match.bestOf() == bestOf) {
+            return MatchResponse.from(match);
+        }
+        if (match.scoreA() != 0 || match.scoreB() != 0 || match.winnerTeamId() != null
+                || matchRepository.hasRecordedGames(matchId)) {
+            throw new ConflictException("The series format is locked after a score or game import.");
+        }
+        databaseActorContext.apply(actor);
+        return matchRepository.changeFormat(matchId, bestOf)
+                .map(MatchResponse::from)
+                .orElseThrow(() -> new ResourceNotFoundException("Match", "id", matchId));
     }
 
     @Transactional

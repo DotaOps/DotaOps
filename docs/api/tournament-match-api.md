@@ -58,6 +58,8 @@ The public path of a match is `/public/matches/{matchId}`, with the match id as 
 | Check in | `POST /tournaments/{id}/registrations/{registrationId}/check-in` | `TournamentRegistrationResponse` | `tournament-registration-data` |
 | A team's registrations | `GET /teams/{teamId}/tournament-registrations` | `List<TournamentRegistrationResponse>` | `tournament-registration-data`, `team-data` |
 
+A registration includes `attempt` (1 or 2). The same endpoint accepts the second submission only after rejection. Include `expectedAttempt` and `expectedStatus` on reviews to detect an outdated decision.
+
 The service checks who may register or check in (the captain or staff), the registration window, capacity and the team's eligibility. These routes stay under `/tournaments/{id}/...` because they act on behalf of a team, not as an organizer.
 
 ## Organizer and admin: `/organizer/**`, roles ORGANIZER or ADMIN, plus a staff check per tournament
@@ -69,9 +71,11 @@ The service checks who may register or check in (the captain or staff), the regi
 | Registrations | `GET /organizer/tournaments/{id}/registrations`, `POST /organizer/tournaments/{id}/registrations/{registrationId}/{approve\|reject\|waitlist}` | `organizer-tournament-data`, `tournament-registration-data` |
 | Groups | `GET\|POST /organizer/tournaments/{id}/groups`, `GET /organizer/tournaments/{id}/standings`, `GET\|POST /organizer/tournament-groups/{groupId}/teams`, `DELETE /organizer/tournament-groups/{groupId}/teams/{teamId}` (204), `POST /organizer/tournament-groups/{groupId}/matches` | `tournament-group-data` |
 | Bracket | `GET /organizer/tournaments/{id}/bracket?stageName`, `POST /organizer/tournaments/{id}/bracket/generate` | `tournament-bracket-data` |
-| Matches | `GET /organizer/tournaments/{id}/matches`, `PATCH /organizer/matches/{matchId}/{schedule\|result}`, `POST /organizer/matches/{matchId}/{start\|finish\|cancel}` | `tournament-match-data` |
+| Matches | `GET /organizer/tournaments/{id}/matches`, `PATCH /organizer/matches/{matchId}/{schedule\|format\|result}`, `POST /organizer/matches/{matchId}/{start\|finish\|cancel}` | `tournament-match-data` |
 | Linked games | `GET\|POST /organizer/matches/{matchId}/games`, `POST /organizer/matches/{matchId}/games/series`, `PUT /organizer/matches/{matchId}/games/{gameNumber}/sides`, `DELETE /organizer/matches/{matchId}/games/{gameNumber}` | `linked-match-game-data` |
 | Analytics | `GET /organizer/tournaments/{id}/analytics` | `analytics-data` |
+
+The match format endpoint accepts `bestOf` (1, 3 or 5) and optional `expectedUpdatedAt`. See [match lifecycle](../reference/match-lifecycle.md) for restrictions.
 
 Organizer routes return the full rows, including drafts and private fields. Public routes return projections of the same data, filtered by the visibility rule above. The organizer routes were not merged in #154.
 

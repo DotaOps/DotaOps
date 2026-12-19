@@ -272,10 +272,10 @@ function HeaderAction({
 
     return (
       <div className="td-cta">
-        <span className={registrationStatusPill(status)}>Registered · {registrationStatusLabel(status)}</span>
+        <span className={registrationStatusPill(status)}>{status === "rejected" ? "Application" : "Registered"} · {registrationStatusLabel(status)}</span>
         {!panelOpen ? (
-          <button className={reg.canCheckIn ? "ui-button ui-button-primary" : "ui-button ui-button-ghost"} onClick={onOpen} type="button">
-            {reg.canCheckIn ? "Check in" : "View registration"}
+          <button className={reg.canCheckIn || reg.canReapply ? "ui-button ui-button-primary" : "ui-button ui-button-ghost"} onClick={onOpen} type="button">
+            {reg.canCheckIn ? "Check in" : reg.canReapply ? "Reapply" : "View registration"}
           </button>
         ) : null}
       </div>

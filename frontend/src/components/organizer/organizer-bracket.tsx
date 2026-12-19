@@ -5,6 +5,7 @@ import type { FormEvent } from "react";
 
 import { apiProblem } from "@/components/organizer/organizer-shared";
 import { BracketView } from "@/components/tournaments/tournament-views";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { EmptyState } from "@/components/ui/ui";
 import { ApiRequestError } from "@/lib/api";
 import type { OrganizerTournament } from "@/lib/organizer-tournament-data";
@@ -22,6 +23,7 @@ import {
   type OrganizerGroupsData,
   type TournamentGroup
 } from "@/lib/tournament-group-data";
+import { bracketByes } from "@/lib/tournament-operations";
 import type { TournamentRegistration } from "@/lib/tournament-registration-data";
 
 import "@/components/tournaments/tournaments.css";
@@ -46,21 +48,24 @@ export function OrganizerBracket({
       {tournament.format === "groups_playoff" || roundRobin ? (
         <OrganizerGroups approved={approved} onChanged={onChanged} tournament={tournament} />
       ) : null}
-      {!roundRobin ? <BracketSection approvedCount={approved.length} onChanged={onChanged} tournament={tournament} /> : null}
+      {!roundRobin ? <BracketSection approved={approved} onChanged={onChanged} tournament={tournament} /> : null}
     </div>
   );
 }
 
 function BracketSection({
-  approvedCount,
+  approved,
   onChanged,
   tournament
 }: {
-  approvedCount: number;
+  approved: TournamentRegistration[];
   onChanged: () => void;
   tournament: OrganizerTournament;
 }) {
   const tournamentId = tournament.id;
+  const approvedCount = approved.length;
+  const byes = bracketByes(approvedCount);
+  const [confirmRebuild, setConfirmRebuild] = useState(false);
   const canGenerate = tournament.status !== "finished" && tournament.status !== "archived";
   const [state, setState] = useState<Load<TournamentBracket | null>>({ status: "loading" });
   const [error, setError] = useState<string | null>(null);
@@ -84,23 +89,33 @@ function BracketSection({
     Promise.resolve().then(load).catch(() => undefined);
   }, [load]);
 
-  async function generate() {
+  async function generate(forceRegenerate = false) {
     if (!canGenerate || isGenerating) return;
     setIsGenerating(true);
     setError(null);
 
     try {
-      setState({ data: await generateOrganizerTournamentBracket(tournamentId, { stageName: "Playoffs" }), status: "ready" });
+      setState({ data: await generateOrganizerTournamentBracket(tournamentId, { stageName: "Playoffs", forceRegenerate }), status: "ready" });
       onChanged();
     } catch (caught) {
       setError(apiProblem(caught, "The bracket couldn't be generated.").message);
     } finally {
       setIsGenerating(false);
+      setConfirmRebuild(false);
     }
   }
 
   const bracket = state.status === "ready" ? state.data : null;
   const hasBracket = Boolean(bracket && bracket.matches.length > 0);
+  const seeded = new Set(bracket?.matches
+    .filter((match) => match.roundNumber === 1)
+    .flatMap((match) => match.slots.map((slot) => slot.teamId).filter(Boolean)));
+  const rosterChanged = hasBracket && tournament.format !== "groups_playoff" &&
+    (seeded.size !== approvedCount || approved.some((team) => !seeded.has(team.teamId)));
+  const replaceable = canGenerate && bracket?.matches.every((match) =>
+    ["scheduled", "ready"].includes(match.status) ||
+    (match.status === "finished" && match.slots.some((slot) => slot.isBye))
+  );
 
   return (
     <section className="ui-section">
@@ -113,6 +128,32 @@ function BracketSection({
 
       {state.status === "loading" ? <span aria-hidden="true" className="ui-bone org-block-bone" /> : null}
       {state.status === "error" ? <p className="ui-alert ui-alert-error">{state.message}</p> : null}
+
+      {rosterChanged && canGenerate ? (
+        <div className="ui-alert">
+          The approved teams have changed since this bracket was created.
+          {replaceable && approvedCount >= 2 ? (
+            <button type="button" className="ui-button ui-button-ghost ui-button-sm" onClick={() => setConfirmRebuild(true)}>
+              Rebuild bracket
+            </button>
+          ) : null}
+        </div>
+      ) : null}
+      {confirmRebuild && rosterChanged && replaceable ? (
+        <ConfirmDialog
+          confirmLabel="Rebuild bracket"
+          danger
+          isWorking={isGenerating}
+          onCancel={() => setConfirmRebuild(false)}
+          onConfirm={() => void generate(true)}
+          title="Replace the existing bracket?"
+        >
+          <p className="ui-muted">
+            This will reseed {approvedCount} teams and clear individual match times and format changes.
+            A bracket with live matches, results or imports cannot be replaced.
+          </p>
+        </ConfirmDialog>
+      ) : null}
 
       {state.status === "ready" && hasBracket && bracket ? <BracketView bracket={bracket} /> : null}
 
@@ -133,7 +174,9 @@ function BracketSection({
               ? "Approve at least two teams first."
               : tournament.format === "groups_playoff"
                 ? "The top two teams from each completed group qualify for the playoffs."
-                : `${approvedCount} approved teams will be seeded into the bracket.`
+                : byes > 0
+                  ? `${approvedCount} approved teams. ${byes === 1 ? "The top seed advances" : `The top ${byes} seeds advance`} automatically to round 2.`
+                  : `${approvedCount} approved teams will be seeded into the bracket.`
           }
           title="No bracket yet."
         />

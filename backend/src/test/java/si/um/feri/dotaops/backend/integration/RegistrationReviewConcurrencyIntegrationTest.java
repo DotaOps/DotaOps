@@ -181,6 +181,85 @@ class RegistrationReviewConcurrencyIntegrationTest extends PostgresIntegrationTe
                 .andExpect(jsonPath("$.data.status").value("rejected"));
     }
 
+    @Test
+    void rejectionClosesEachAttemptAndOnlyTheCaptainCanReapplyOnce() throws Exception {
+        UUID captain = UUID.randomUUID();
+        UUID team = createSoloTeam(captain);
+        UUID registration = apply(team, captain, 1);
+        assertThat(unreadApplications(registration)).isOne();
+        mockMvc.perform(review(registration, "reject", "pending", organizerAuthUserId)).andExpect(status().isOk());
+        assertThat(unreadApplications(registration)).isZero();
+        mockMvc.perform(review(registration, "approve", "rejected", organizerAuthUserId)).andExpect(status().isConflict());
+        mockMvc.perform(review(registration, "waitlist", "rejected", organizerAuthUserId)).andExpect(status().isConflict());
+        mockMvc.perform(application(team, secondOrganizerAuthUserId)).andExpect(status().isForbidden());
+
+        assertThat(apply(team, captain, 2)).isEqualTo(registration);
+        assertThat(unreadApplications(registration)).isOne();
+        mockMvc.perform(post(reviewPath(registration, "approve")).header("Authorization", bearer(organizerAuthUserId))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"expectedStatus":"pending", "expectedAttempt":1}
+                                """))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("STALE_STATE"));
+        mockMvc.perform(review(registration, "reject", "pending", organizerAuthUserId)).andExpect(status().isOk());
+        mockMvc.perform(application(team, captain)).andExpect(status().isConflict());
+        assertThat(statusOf(registration)).isEqualTo("rejected");
+        assertThat(unreadApplications(registration)).isZero();
+    }
+
+    @Test
+    void approvalResolvesOnlyItsOwnInboxRequestAndWaitlistedTeamsCanStillBeApproved() throws Exception {
+        UUID first = UUID.randomUUID();
+        UUID second = UUID.randomUUID();
+        UUID a = apply(createSoloTeam(first), first, 1);
+        UUID b = apply(createSoloTeam(second), second, 1);
+        mockMvc.perform(review(a, "approve", "pending", organizerAuthUserId)).andExpect(status().isOk());
+        assertThat(unreadApplications(a)).isZero();
+        assertThat(unreadApplications(b)).isOne();
+        mockMvc.perform(review(a, "waitlist", "approved", organizerAuthUserId)).andExpect(status().isOk());
+        mockMvc.perform(review(a, "approve", "waitlisted", organizerAuthUserId)).andExpect(status().isOk());
+        assertThat(statusOf(a)).isEqualTo("approved");
+    }
+
+    private UUID createSoloTeam(UUID captain) {
+        UUID profile = upsertProfile(captain, "player");
+        String suffix = uniqueSuffix();
+        jdbcTemplate.update("update public.tournaments set settings = jsonb_build_object('teamSize', 1) where id = ?",
+                tournamentId);
+        UUID team = jdbcTemplate.queryForObject("""
+                insert into public.teams (name, slug, captain_profile_id) values (?, ?, ?) returning id
+                """, UUID.class, "Solo " + suffix, "solo-" + suffix, profile);
+        jdbcTemplate.update("insert into public.team_members (team_id, profile_id) values (?, ?)", team, profile);
+        return team;
+    }
+
+    private RequestBuilder application(UUID team, UUID actor) throws Exception {
+        return post("/api/tournaments/" + tournamentId + "/registrations")
+                .header("Authorization", bearer(actor))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                        {"teamId":"%s"}
+                        """.formatted(team));
+    }
+
+    private UUID apply(UUID team, UUID captain, int attempt) throws Exception {
+        var result = mockMvc.perform(application(team, captain))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.data.attempt").value(attempt))
+                .andExpect(jsonPath("$.data.status").value("pending"))
+                .andExpect(jsonPath("$.data.members.length()").value(1))
+                .andReturn();
+        return UUID.fromString(objectMapper.readTree(result.getResponse().getContentAsString()).path("data").path("id").asText());
+    }
+
+    private int unreadApplications(UUID registration) {
+        return jdbcTemplate.queryForObject("""
+                select count(*) from public.notification_outbox
+                where type = 'team_application_submitted' and channel = 'in_app'
+                  and payload ->> 'registrationId' = ? and read_at is null
+                """, Integer.class, registration.toString());
+    }
+
     private List<MockHttpServletResponse> runAtOnce(List<RequestBuilder> requests) throws Exception {
         CyclicBarrier start = new CyclicBarrier(requests.size());
         ExecutorService executor = Executors.newFixedThreadPool(requests.size());

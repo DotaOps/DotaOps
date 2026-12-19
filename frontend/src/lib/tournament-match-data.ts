@@ -316,6 +316,12 @@ export async function getOrganizerTournamentMatches(tournamentId: string) {
   );
 }
 
+export async function changeOrganizerMatchFormat(matchId: string, bestOf: number, expectedUpdatedAt?: string) {
+  return mapTournamentMatch(
+    await patchApiAuthenticated<unknown>(`/organizer/matches/${matchId}/format`, { bestOf, expectedUpdatedAt })
+  );
+}
+
 export async function scheduleOrganizerMatch(
   matchId: string,
   payload: MatchSchedulePayload

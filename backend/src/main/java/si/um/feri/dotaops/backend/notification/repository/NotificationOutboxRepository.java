@@ -174,6 +174,16 @@ public class NotificationOutboxRepository {
     }
 
     @Transactional
+    public void markApplicationRead(UUID organizerId, String eventKey) {
+        jdbcTemplate.update("""
+                update public.notification_outbox
+                set read_at = now(), updated_at = now()
+                where recipient_profile_id = ? and channel = 'in_app'
+                  and type = 'team_application_submitted' and event_key = ? and read_at is null
+                """, organizerId, eventKey);
+    }
+
+    @Transactional
     public int markAllRead(UUID recipientProfileId) {
         return jdbcTemplate.update(
                 """

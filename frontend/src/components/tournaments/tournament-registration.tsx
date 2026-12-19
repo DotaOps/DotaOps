@@ -63,7 +63,7 @@ export function TournamentRegistration({
     </>
   );
 
-  if (reg.registration) {
+  if (reg.registration && !reg.canReapply) {
     const registration = reg.registration;
     const facts: Array<[string, string]> = [
       ["Submitted", registration.createdAt ? formatDateTime(registration.createdAt) : "—"],
@@ -81,6 +81,13 @@ export function TournamentRegistration({
           </div>
           <span className={statusPill[registration.displayStatus]}>{statusText[registration.displayStatus]}</span>
         </div>
+        {registration.status === "rejected" ? (
+          <p className="ui-section-desc">
+            {registration.attempt >= 2
+              ? "Both applications were rejected. Your team has no attempts left for this tournament."
+              : "Only the captain can reapply, once, while registration is open."}
+          </p>
+        ) : null}
         <dl className="td-facts">
           {facts.map(([label, value]) => (
             <div key={label}>
@@ -115,6 +122,10 @@ export function TournamentRegistration({
           </p>
         </div>
       </div>
+
+      {reg.canReapply ? (
+        <p className="ui-alert">Your first application was rejected. Check your roster before sending the final application.</p>
+      ) : null}
 
       {reg.warnings.length > 0 ? (
         <ul className="td-warnings">
@@ -161,7 +172,7 @@ export function TournamentRegistration({
 
       <div className="ui-row">
         <button className="ui-button ui-button-primary" disabled={!reg.canSubmit || reg.isMutating} type="submit">
-          {reg.isMutating ? "Sending…" : "Send registration"}
+          {reg.isMutating ? "Sending…" : reg.canReapply ? "Send final application" : "Send registration"}
         </button>
         <button className="ui-button ui-button-quiet" onClick={onClose} type="button">
           Cancel

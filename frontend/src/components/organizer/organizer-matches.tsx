@@ -6,12 +6,13 @@ import type { FormEvent } from "react";
 
 import { OrganizerImport } from "@/components/organizer/organizer-import";
 import { OrganizerMatchGames } from "@/components/organizer/organizer-match-games";
-import { apiProblem, formatWhen, fromLocalInput, toLocalInput } from "@/components/organizer/organizer-shared";
+import { apiProblem, formatWhen, fromLocalInput, openDateTimePicker, toLocalInput } from "@/components/organizer/organizer-shared";
 import { EmptyState } from "@/components/ui/ui";
 import { isStaleState } from "@/lib/api";
 import type { OrganizerTournament } from "@/lib/organizer-tournament-data";
 import {
   cancelOrganizerMatch,
+  changeOrganizerMatchFormat,
   finishOrganizerMatch,
   getOrganizerTournamentMatches,
   scheduleOrganizerMatch,
@@ -19,6 +20,7 @@ import {
   submitOrganizerMatchResult,
   type TournamentMatch
 } from "@/lib/tournament-match-data";
+import { finalScores, seriesWinner } from "@/lib/tournament-operations";
 import { classNames } from "@/lib/utils";
 
 type Group = { key: string; label: string; matches: TournamentMatch[] };
@@ -146,6 +148,7 @@ function MatchRow({
   onToggle: () => void;
 }) {
   const status = statusOf(match);
+  const bye = status === "finished" && Boolean(match.winnerTeamId) && !hasBothTeams(match);
   const showScore = status === "live" || status === "finished";
   const isWinnerA = status === "finished" && match.winnerTeamId !== null && match.winnerTeamId === match.teamA.id;
   const isWinnerB = status === "finished" && match.winnerTeamId !== null && match.winnerTeamId === match.teamB.id;
@@ -158,13 +161,13 @@ function MatchRow({
         <span className="org-match-round ui-muted">{round}</span>
         <span className="org-match-teams">
           <span className={classNames("org-match-team", isWinnerA && "is-winner", (match.teamA.isTbd || match.teamA.isBye) && "is-tbd")}>
-            {match.teamA.name}
+            {bye && !match.teamA.id ? "—" : match.teamA.name}
           </span>
           <span className="org-match-score ui-num">
-            {showScore ? `${match.scoreA} – ${match.scoreB}` : <span className="ui-muted">vs</span>}
+            {bye ? "BYE" : showScore ? `${match.scoreA} – ${match.scoreB}` : <span className="ui-muted">vs</span>}
           </span>
           <span className={classNames("org-match-team", isWinnerB && "is-winner", (match.teamB.isTbd || match.teamB.isBye) && "is-tbd")}>
-            {match.teamB.name}
+            {bye && !match.teamB.id ? "—" : match.teamB.name}
           </span>
         </span>
         <span className="org-match-meta ui-muted">
@@ -195,16 +198,16 @@ function MatchActions({ canEdit, match, onChanged }: {
   const [cancelReason, setCancelReason] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [isMutating, setIsMutating] = useState(false);
+  const [hasGames, setHasGames] = useState(false);
   const [isCorrecting, setIsCorrecting] = useState(false);
 
   const a = Number(scoreA);
   const b = Number(scoreB);
-  const scoresValid = Number.isInteger(a) && Number.isInteger(b) && a >= 0 && b >= 0;
-  // A result is final only when one side reached the wins a best-of-N needs; the winner follows from the score.
   const winsNeeded = Math.floor(match.bestOf / 2) + 1;
-  const isComplete = scoresValid && Math.max(a, b) === winsNeeded && Math.min(a, b) < winsNeeded;
-  const winner = isComplete ? (a > b ? match.teamA : match.teamB) : null;
+  const side = seriesWinner(match.bestOf, scoreA, scoreB);
+  const winner = side === "A" ? match.teamA : side === "B" ? match.teamB : null;
   const resultChanged = a !== match.scoreA || b !== match.scoreB;
+  const hasDraft = scoreA === "" || scoreB === "" || resultChanged || scheduledAt !== toLocalInput(match.scheduledAt);
   const canStart = ready && status !== "live" && !closed;
   const canFinish = Boolean(match.winnerTeamId) && !closed;
 
@@ -285,9 +288,63 @@ function MatchActions({ canEdit, match, onChanged }: {
     <div className="org-match-panel">
       {error ? <p className="ui-alert ui-alert-error" role="alert">{error}</p> : null}
 
+      {!closed ? (
+        <div className="ui-row" role="group" aria-label="Series format">
+          <span className="ui-label">Series</span>
+          {[1, 3, 5].map((bestOf) => (
+            <button
+              aria-pressed={bestOf === match.bestOf}
+              className={classNames("ui-button ui-button-sm", bestOf === match.bestOf ? "ui-button-primary" : "ui-button-ghost")}
+              disabled={isMutating || hasGames || hasDraft}
+              key={bestOf}
+              onClick={() => {
+                if (bestOf !== match.bestOf) {
+                  void run(() => changeOrganizerMatchFormat(match.id, bestOf, version), "The series format couldn't be saved.");
+                }
+              }}
+              type="button"
+            >
+              BO{bestOf}
+            </button>
+          ))}
+          {hasDraft ? (
+            <button type="button" className="ui-button ui-button-quiet ui-button-sm" disabled={isMutating}
+              onClick={() => {
+                setScheduledAt(toLocalInput(match.scheduledAt));
+                setScoreA(String(match.scoreA));
+                setScoreB(String(match.scoreB));
+                setError(null);
+              }}>
+              Reset edits
+            </button>
+          ) : null}
+          <span className="ui-field-hint">
+            {hasGames ? "Locked after game import." : hasDraft ? "Save or reset your edits first." : "Applies immediately to this match only."}
+          </span>
+        </div>
+      ) : null}
+
       {ready ? (
         <form className="org-result" onSubmit={saveResult}>
-          <span className="ui-label">Result</span>
+          <div className="ui-row" role="group" aria-label="Fill final score">
+            <span className="ui-label">Result</span>
+            {finalScores(match.bestOf).map(([left, right]) => (
+              <button
+                aria-label={`${match.teamA.name} ${left}, ${match.teamB.name} ${right}`}
+                aria-pressed={Boolean(winner) && a === left && b === right}
+                className="ui-button ui-button-ghost ui-button-sm ui-num"
+                disabled={isMutating}
+                key={`${left}-${right}`}
+                onClick={() => {
+                  setScoreA(String(left));
+                  setScoreB(String(right));
+                }}
+                type="button"
+              >
+                {left}–{right}
+              </button>
+            ))}
+          </div>
           <div className="org-result-row">
             <label className="org-result-team">
               <span>{match.teamA.name}</span>
@@ -345,7 +402,7 @@ function MatchActions({ canEdit, match, onChanged }: {
         <p className="ui-muted">Results and game imports open once both teams are known.</p>
       )}
 
-      {ready ? <OrganizerMatchGames match={match} /> : null}
+      {ready ? <OrganizerMatchGames match={match} onRecordedChange={setHasGames} /> : null}
 
       {!closed ? <div className="org-match-tools">
         <form className="org-schedule" onSubmit={saveSchedule}>
@@ -354,6 +411,7 @@ function MatchActions({ canEdit, match, onChanged }: {
             className="ui-input"
             disabled={isMutating || status === "live"}
             onChange={(event) => setScheduledAt(event.target.value)}
+            onClick={openDateTimePicker}
             type="datetime-local"
             value={scheduledAt}
           />

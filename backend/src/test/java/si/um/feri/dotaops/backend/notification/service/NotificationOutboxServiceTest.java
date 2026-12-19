@@ -286,6 +286,7 @@ class NotificationOutboxServiceTest {
     private static TournamentRegistration registration() {
         return new TournamentRegistration(
                 REGISTRATION_ID,
+                1,
                 TOURNAMENT_ID,
                 "mid-wars-open",
                 "Mid Wars Open",

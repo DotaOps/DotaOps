@@ -1,6 +1,7 @@
 package si.um.feri.dotaops.backend.notification.service;
 
 import java.util.Optional;
+import java.util.UUID;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
@@ -21,6 +22,11 @@ public class NotificationOutboxWriter {
 
     public NotificationOutboxWriter(NotificationOutboxRepository notificationOutboxRepository) {
         this.notificationOutboxRepository = notificationOutboxRepository;
+    }
+
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void markApplicationRead(UUID organizerId, String eventKey) {
+        notificationOutboxRepository.markApplicationRead(organizerId, eventKey);
     }
 
     /** Returns the new row, or empty when a row with the same event key already exists for that recipient. */
