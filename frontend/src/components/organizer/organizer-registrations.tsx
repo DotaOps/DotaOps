@@ -3,7 +3,7 @@
 import { formatWhen } from "@/components/organizer/organizer-shared";
 import { EmptyState } from "@/components/ui/ui";
 import type { OrganizerTournament } from "@/lib/organizer-tournament-data";
-import { acceptsRegistrationChanges, isTournamentWindowOpen } from "@/lib/tournament-phase";
+import { acceptsRegistrationChanges, type organizerCheckInPhase } from "@/lib/tournament-phase";
 import type { TournamentRegistration } from "@/lib/tournament-registration-data";
 
 export type ReviewAction = "approve" | "check-in" | "reject" | "waitlist";
@@ -40,15 +40,15 @@ function TeamCell({ registration }: { registration: TournamentRegistration }) {
 
 /** Pending reviews first, then accepted teams, with the rest folded away. */
 export function OrganizerRegistrations({
+  checkInPhase,
   isMutating,
   onReview,
-  referenceTime,
   registrations,
   tournament
 }: {
+  checkInPhase: ReturnType<typeof organizerCheckInPhase>;
   isMutating: boolean;
   onReview: (registration: TournamentRegistration, action: ReviewAction) => void;
-  referenceTime: number;
   registrations: TournamentRegistration[];
   tournament: OrganizerTournament;
 }) {
@@ -61,10 +61,7 @@ export function OrganizerRegistrations({
   const full = accepted.length >= tournament.maxTeams;
   const checkedIn = accepted.filter((registration) => registration.displayStatus === "checked-in").length;
   const canReview = acceptsRegistrationChanges(tournament.status);
-  const canCheckIn = canReview && tournament.settings.checkInEnabled &&
-    isTournamentWindowOpen(referenceTime, tournament.checkInOpensAt, tournament.checkInClosesAt);
-  const canRejectNoShow = canReview && tournament.settings.checkInEnabled &&
-    Boolean(tournament.checkInClosesAt && Date.parse(tournament.checkInClosesAt) < referenceTime);
+  const canRejectNoShow = checkInPhase === "closed";
 
   if (registrations.length === 0) {
     return (
@@ -146,14 +143,15 @@ export function OrganizerRegistrations({
                     {isCheckedIn ? (
                       <span className="ui-pill ui-pill-ok">Checked in</span>
                     ) : null}
-                    {!isCheckedIn && canCheckIn ? (
+                    {!isCheckedIn && checkInPhase === "open" ? (
                       <button
+                        aria-label={`Confirm attendance for ${registration.teamName}`}
                         className="ui-button ui-button-ghost ui-button-sm"
                         disabled={isMutating}
                         onClick={() => onReview(registration, "check-in")}
                         type="button"
                       >
-                        Check in
+                        Confirm attendance
                       </button>
                     ) : null}
                     {!isCheckedIn && canReview && !canRejectNoShow ? (

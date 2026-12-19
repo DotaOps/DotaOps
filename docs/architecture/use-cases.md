@@ -31,7 +31,6 @@ flowchart LR
         inbox(["Read notifications"])
         roster(["Manage the roster"])
         register(["Register the team for a tournament"])
-        checkin(["Check the team in"])
     end
 
     guest --- browse
@@ -45,7 +44,6 @@ flowchart LR
     player --- inbox
     captain --- roster
     captain --- register
-    captain --- checkin
     signin --- steam
     player -.->|"can also do what a"| guest
     captain -.->|"is a"| player
@@ -65,6 +63,7 @@ flowchart LR
         create(["Create and publish a tournament"])
         staff(["Manage the staff"])
         review(["Review registrations and seed teams"])
+        checkin(["Confirm team attendance"])
         bracket(["Create groups and generate the bracket"])
         run(["Schedule, start and finish matches"])
         result(["Enter a result"])
@@ -78,6 +77,7 @@ flowchart LR
     organizer --- create
     organizer --- staff
     organizer --- review
+    organizer --- checkin
     organizer --- bracket
     referee --- run
     referee --- result

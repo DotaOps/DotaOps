@@ -19,6 +19,21 @@ export function isTournamentWindowOpen(
   return (!opensAt || Date.parse(opensAt) <= now) && (!closesAt || Date.parse(closesAt) >= now);
 }
 
+export function organizerCheckInPhase(
+  now: number,
+  tournament: {
+    status: string;
+    settings: { checkInEnabled: boolean };
+    checkInOpensAt: string | null;
+    checkInClosesAt: string | null;
+  }
+) {
+  const { status, settings, checkInOpensAt, checkInClosesAt } = tournament;
+  if (!settings.checkInEnabled || !acceptsRegistrationChanges(status)) return "inactive";
+  if (isTournamentWindowOpen(now, checkInOpensAt, checkInClosesAt)) return "open";
+  return checkInClosesAt && Date.parse(checkInClosesAt) < now ? "closed" : "upcoming";
+}
+
 /**
  * Phase comes from the backend status only. Dates never promote a tournament to
  * "live" or "finished"; a published tournament whose start has passed is still

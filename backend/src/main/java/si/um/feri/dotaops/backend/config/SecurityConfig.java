@@ -169,6 +169,8 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST, "/api/match-imports").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.POST, "/api/match-imports/*/retry").hasAnyRole("ORGANIZER", "ADMIN")
                         .requestMatchers(HttpMethod.GET, "/api/match-imports/**").authenticated()
+                        .requestMatchers(HttpMethod.POST, "/api/tournaments/*/registrations/*/check-in")
+                                .hasAnyRole("ORGANIZER", "ADMIN")
                         .requestMatchers(HttpMethod.GET,
                                 "/api/profiles/**",
                                 "/api/tournaments/**",

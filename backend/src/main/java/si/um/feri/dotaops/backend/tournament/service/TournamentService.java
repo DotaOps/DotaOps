@@ -313,7 +313,7 @@ public class TournamentService {
             throw new ConflictException("At least %d active approved teams are required to start.".formatted(minTeams));
         }
         if (tournament.settings().checkInEnabled() && teams.approved() != teams.checkedIn()) {
-            throw new ConflictException("All approved teams must check in before the tournament starts.");
+            throw new ConflictException("Confirm attendance for all approved teams before starting the tournament.");
         }
 
         databaseActorContext.apply(actor);

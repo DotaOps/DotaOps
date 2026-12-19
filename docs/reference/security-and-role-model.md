@@ -295,7 +295,7 @@ Matrika je normativna. Kjer endpoint še ne obstaja, zamrzne njegov prihodnji au
 | Cancel/withdraw registration | NE | NE | DA — samo lastna ekipa in dovoljen pred-lock lifecycle | NE; manager uporablja review/reject workflow | DA — izjemni backend tok |
 | Read own-team registration | NE | DA — kot aktiven član, sanitiziran team scope | DA — lastna ekipa, tudi captain-private kontaktni podatki | Samo če upravlja povezani turnir | DA |
 | Approve/reject/waitlist | NE | NE | NE | DA — samo managed tournament | DA |
-| Check-in | NE | NE | DA — lastna registrirana ekipa | DA — samo managed tournament | DA |
+| Potrditev prisotnosti (check-in) | NE | NE | NE | DA — samo za turnir, ki ga upravlja | DA |
 | Public groups/standings/bracket | DA — samo public lifecycle | DA | DA | DA | DA |
 | Manage groups/standings/bracket | NE | NE | NE | DA — samo managed tournament | DA |
 | Public match schedule/result | DA — samo public tournament lifecycle in minimalni DTO | DA | DA | DA | DA |
@@ -347,7 +347,7 @@ Tournament_staff **owner** in **organizer** podelita upravljanje turnirja profil
 | **Profile** | Public minimal DTO; self full DTO; drugi private samo admin/support | Self za dovoljena polja; role/security spremembe samo admin |
 | **Team** | Public active projection; private data za aktivnega člana; admin | PLAYER + actor.profileId = captain_profile_id za lastno aktivno ekipo; admin override |
 | **Tournament** | Public samo po public lifecycle; manager vidi managed object | ORGANIZER + organizer ownership ali tournament_staff owner/organizer relation; admin |
-| **Registration** | Public samo sanitiziran approved projection; team/member/captain in manager dobijo ustrezen private scope | Captain lastne ekipe create/cancel/check-in; tournament manager review; admin |
+| **Registration** | Public samo sanitiziran approved projection; team/member/captain in manager dobijo ustrezen private scope | Kapetan prijavi svojo ekipo. Organizator turnirja ali administrator pregleda prijavo in potrdi prisotnost. |
 | **Match** | Public minimal schedule/result samo prek public tournament lifecycle; manager private | Podeduje manage capability iz povezanega tournament_id; admin |
 | **MatchImport** | Requester/self profile ali manager povezanega match/tournamenta; public le izrecno sanitiziran status | Enak ali strožji scope kot read/create; poljubni import ID nikoli ni dovoljenje |
 | **Notification** | recipient_profile_id = actor.profileId; admin diagnostics | Recipient samo dovoljeni read marker prek Springa; processing/admin samo admin |

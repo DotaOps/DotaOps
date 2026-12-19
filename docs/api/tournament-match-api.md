@@ -55,20 +55,22 @@ The public path of a match is `/public/matches/{matchId}`, with the match id as 
 | Use case | Route | DTO | Consumer |
 | --- | --- | --- | --- |
 | Register a team | `POST /tournaments/{id}/registrations` (201) | `TournamentRegistrationResponse` | `tournament-registration-data` |
-| Check in | `POST /tournaments/{id}/registrations/{registrationId}/check-in` | `TournamentRegistrationResponse` | `tournament-registration-data` |
 | A team's registrations | `GET /teams/{teamId}/tournament-registrations` | `List<TournamentRegistrationResponse>` | `tournament-registration-data`, `team-data` |
 
 A registration includes `attempt` (1 or 2). The same endpoint accepts the second submission only after rejection. Include `expectedAttempt` and `expectedStatus` on reviews to detect an outdated decision.
 
-The service checks who may register or check in (the captain or staff), the registration window, capacity and the team's eligibility. These routes stay under `/tournaments/{id}/...` because they act on behalf of a team, not as an organizer.
+The service checks the captain's authority, the registration window and team eligibility. Team members can read the attendance status. A player who tries to confirm attendance receives HTTP 403.
 
-## Organizer and admin: `/organizer/**`, roles ORGANIZER or ADMIN, plus a staff check per tournament
+## Organizer and admin
+
+Organizers must manage the tournament to confirm attendance. Admins retain access. The check-in route keeps its existing URL and returns `TournamentRegistrationResponse` with `checkedInAt` set.
 
 | Area | Routes | Consumer |
 | --- | --- | --- |
 | Tournaments | `GET /organizer/tournaments`, `GET /organizer/tournaments/{id}`, `POST /organizer/tournaments` (201), `PATCH /organizer/tournaments/{id}`, `POST\|DELETE /organizer/tournaments/{id}/image`, `POST /organizer/tournaments/{id}/{publish\|start\|finish\|archive}` | `organizer-tournament-data` |
 | Staff | `GET\|POST /organizer/tournaments/{id}/staff`, `DELETE /organizer/tournaments/{id}/staff/{profileId}` | `organizer-tournament-data` |
 | Registrations | `GET /organizer/tournaments/{id}/registrations`, `POST /organizer/tournaments/{id}/registrations/{registrationId}/{approve\|reject\|waitlist}` | `organizer-tournament-data`, `tournament-registration-data` |
+| Confirm team attendance | `POST /tournaments/{id}/registrations/{registrationId}/check-in` | `tournament-registration-data` |
 | Groups | `GET\|POST /organizer/tournaments/{id}/groups`, `GET /organizer/tournaments/{id}/standings`, `GET\|POST /organizer/tournament-groups/{groupId}/teams`, `DELETE /organizer/tournament-groups/{groupId}/teams/{teamId}` (204), `POST /organizer/tournament-groups/{groupId}/matches` | `tournament-group-data` |
 | Bracket | `GET /organizer/tournaments/{id}/bracket?stageName`, `POST /organizer/tournaments/{id}/bracket/generate` | `tournament-bracket-data` |
 | Matches | `GET /organizer/tournaments/{id}/matches`, `PATCH /organizer/matches/{matchId}/{schedule\|format\|result}`, `POST /organizer/matches/{matchId}/{start\|finish\|cancel}` | `tournament-match-data` |
