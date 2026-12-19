@@ -24,6 +24,7 @@ import org.springframework.web.multipart.MultipartFile;
 import si.um.feri.dotaops.backend.common.api.ApiResponse;
 import si.um.feri.dotaops.backend.common.pagination.PageResponse;
 import si.um.feri.dotaops.backend.tournament.dto.CreateTournamentRequest;
+import si.um.feri.dotaops.backend.tournament.dto.ResetTournamentRequest;
 import si.um.feri.dotaops.backend.tournament.dto.TournamentDetailResponse;
 import si.um.feri.dotaops.backend.tournament.dto.TournamentPublicResponse;
 import si.um.feri.dotaops.backend.tournament.dto.TournamentResponse;
@@ -109,6 +110,13 @@ public class TournamentController {
     @PostMapping("/organizer/tournaments/{tournamentId}/start")
     ApiResponse<TournamentResponse> startTournament(@PathVariable UUID tournamentId) {
         return ApiResponse.of(tournamentService.startTournament(tournamentId));
+    }
+
+    @PostMapping("/organizer/tournaments/{tournamentId}/reset")
+    ApiResponse<TournamentResponse> resetTournament(
+            @PathVariable UUID tournamentId, @Valid @RequestBody ResetTournamentRequest request
+    ) {
+        return ApiResponse.of(tournamentService.resetTournament(tournamentId, request.expectedUpdatedAt()));
     }
 
     @PostMapping("/organizer/tournaments/{tournamentId}/finish")
