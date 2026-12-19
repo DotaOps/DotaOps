@@ -26,7 +26,7 @@ All paths start with `/api`.
 - Match and game: `scheduled`, `ready`, `live`, `finished`, `cancelled`.
 - Registration: `pending`, `approved`, `rejected`, `waitlisted`.
 
-Organizers move a tournament through its lifecycle with `publish`, `start`, `finish` and `archive`. A match moves through `start`, `finish`, `cancel`, `restore` and `result`.
+Organizers move a tournament through its lifecycle with `publish`, `start`, `reset`, `finish` and `archive`. A match moves through `start`, `finish`, `cancel`, `restore` and `result`.
 
 ## Public: no login needed
 
@@ -71,7 +71,7 @@ Reducing `maxTeams` below the number of approved teams returns HTTP 409. Moving 
 
 | Area | Routes | Consumer |
 | --- | --- | --- |
-| Tournaments | `DELETE /organizer/tournaments/{id}` (204, permanent in any status), `GET /organizer/tournaments`, `GET /organizer/tournaments/{id}`, `POST /organizer/tournaments` (201), `PATCH /organizer/tournaments/{id}`, `POST\|DELETE /organizer/tournaments/{id}/image`, `POST /organizer/tournaments/{id}/{publish\|start\|finish\|archive}` | `organizer-tournament-data` |
+| Tournaments | `DELETE /organizer/tournaments/{id}` (204, permanent in any status), `GET /organizer/tournaments`, `GET /organizer/tournaments/{id}`, `POST /organizer/tournaments` (201), `PATCH /organizer/tournaments/{id}`, `POST\|DELETE /organizer/tournaments/{id}/image`, `POST /organizer/tournaments/{id}/{publish\|start\|reset\|finish\|archive}` | `organizer-tournament-data` |
 | Staff | `GET\|POST /organizer/tournaments/{id}/staff`, `DELETE /organizer/tournaments/{id}/staff/{profileId}` | `organizer-tournament-data` |
 | Registrations | `GET /organizer/tournaments/{id}/registrations`, `POST /organizer/tournaments/{id}/registrations/{registrationId}/{approve\|reject\|waitlist}` | `organizer-tournament-data`, `tournament-registration-data` |
 | Confirm team attendance | `POST /tournaments/{id}/registrations/{registrationId}/check-in` | `tournament-registration-data` |
@@ -91,6 +91,7 @@ Organizer routes return the full rows, including drafts and private fields. Publ
 - Replacing unplayed group fixtures requires `replaceFixtures: true`. A stale revision or a locked schedule returns 409. A partially scheduled legacy event may generate the remaining fixtures while retaining every scheduled group and its matches.
 - Bracket generation accepts an optional `teamOrder` containing every active approved team ID in seed order for direct elimination. For group playoffs the server determines the seeds from the completed standings.
 - `POST /organizer/matches/{matchId}/restore` accepts the same `expectedUpdatedAt` as a match start. It restores a cancelled series to live, scheduled or ready.
+- `POST /organizer/tournaments/{id}/reset` accepts `expectedUpdatedAt` from the live tournament detail. A tournament manager or admin can reset a live tournament to `published`. The response is the updated tournament. A stale tournament version or any other status returns 409. This action removes all competition data and match notifications, preserving registration decisions, check-ins, seeds, visibility, dates and settings.
 - Tournament managers and admins can permanently delete a tournament at any stage. This removes its registrations, fixtures, results, groups, staff assignments and related notifications. Teams, profiles and separately stored image files remain.
 
 ## Deprecated, removed on 1 February 2027

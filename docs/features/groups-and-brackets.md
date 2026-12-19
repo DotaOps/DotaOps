@@ -60,6 +60,12 @@ When a match finishes, its winner is written into the slot that points to it.
 - The database allows one match per stage, round and bracket position.
 - Groups cannot be changed after the playoffs are generated.
 
+## Resetting a live tournament
+
+Open **Settings** and choose **Reset tournament**. Confirming permanently removes all groups, brackets, matches, linked games and results for that tournament. The tournament returns to **Published** and the organizer sees the registrations again. Team approvals, attendance, registration seeds, dates and settings stay in place. The original registration and check-in windows still apply.
+
+Generate a new schedule or bracket, then choose **Start tournament**. An old reset confirmation cannot reset this new run.
+
 ## Where to look
 
 | What | Where |

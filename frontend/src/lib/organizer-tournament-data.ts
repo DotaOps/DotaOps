@@ -403,6 +403,12 @@ export async function startOrganizerTournament(tournamentId: string) {
   );
 }
 
+export async function resetOrganizerTournament(tournamentId: string, expectedUpdatedAt: string) {
+  return asTournament(
+    await postApiAuthenticated<unknown>(`/organizer/tournaments/${tournamentId}/reset`, { expectedUpdatedAt })
+  );
+}
+
 export async function finishOrganizerTournament(tournamentId: string) {
   return asTournament(
     await postApiAuthenticated<unknown>(`/organizer/tournaments/${tournamentId}/finish`, {})

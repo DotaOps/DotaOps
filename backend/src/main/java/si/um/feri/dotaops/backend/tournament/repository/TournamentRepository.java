@@ -88,18 +88,38 @@ public class TournamentRepository {
                 """, Boolean.class, tournamentId, tournamentId));
     }
 
+    public Optional<Tournament> resetCompetition(UUID tournamentId) {
+        // Keep registration decisions and check-ins, including when their original windows have closed.
+        jdbcTemplate.update("""
+                delete from public.notification_outbox n using public.matches m
+                where m.tournament_id = ? and n.payload->>'matchId' = m.id::text
+                """, tournamentId);
+        deleteMatchSlots(tournamentId);
+        jdbcTemplate.update("delete from public.matches where tournament_id = ?", tournamentId);
+        jdbcTemplate.update("delete from public.tournament_groups where tournament_id = ?", tournamentId);
+        return jdbcTemplate.query("""
+                update public.tournaments
+                set status = 'published', updated_at = now()
+                where id = ? and status = 'live'
+                """ + returningTournamentSql(), this::mapTournament, tournamentId).stream().findFirst();
+    }
+
     public void deleteTournament(UUID tournamentId) {
         // Remove dependent slot and registration references before their source rows cascade.
         jdbcTemplate.update("delete from public.notification_outbox where payload->>'tournamentId' = ?", tournamentId.toString());
-        jdbcTemplate.update("""
-                delete from public.match_slots s using public.matches m
-                where s.match_id = m.id and m.tournament_id = ?
-                """, tournamentId);
+        deleteMatchSlots(tournamentId);
         jdbcTemplate.update("""
                 delete from public.tournament_group_teams t using public.tournament_groups g
                 where t.group_id = g.id and g.tournament_id = ?
                 """, tournamentId);
         jdbcTemplate.update("delete from public.tournaments where id = ?", tournamentId);
+    }
+
+    private void deleteMatchSlots(UUID tournamentId) {
+        jdbcTemplate.update("""
+                delete from public.match_slots s using public.matches m
+                where s.match_id = m.id and m.tournament_id = ?
+                """, tournamentId);
     }
 
     public List<Tournament> findPublicVisible(String search, int size, long offset) {

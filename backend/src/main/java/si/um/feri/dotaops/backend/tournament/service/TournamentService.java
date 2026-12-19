@@ -23,6 +23,7 @@ import si.um.feri.dotaops.backend.auth.service.CurrentUserProvider;
 import si.um.feri.dotaops.backend.common.error.BadRequestException;
 import si.um.feri.dotaops.backend.common.error.ConflictException;
 import si.um.feri.dotaops.backend.common.error.ResourceNotFoundException;
+import si.um.feri.dotaops.backend.common.error.StaleStateException;
 import si.um.feri.dotaops.backend.common.pagination.PageResponse;
 import si.um.feri.dotaops.backend.common.security.DatabaseActorContext;
 import si.um.feri.dotaops.backend.storage.service.StoredImage;
@@ -335,6 +336,27 @@ public class TournamentService {
         return tournamentRepository.start(tournamentId)
                 .map(TournamentResponse::from)
                 .orElseThrow(() -> new ResourceNotFoundException("Tournament", "id", tournamentId));
+    }
+
+    @Transactional
+    public TournamentResponse resetTournament(UUID tournamentId, OffsetDateTime expectedUpdatedAt) {
+        AuthenticatedActor actor = currentUserProvider.requireActor();
+        tournamentRepository.lockForUpdate(tournamentId);
+        Tournament tournament = findTournament(tournamentId);
+        ensureCanManage(actor, tournamentId);
+        if (tournament.status() != TournamentStatus.LIVE) {
+            throw new ConflictException("Only a live tournament can be reset.");
+        }
+        // A delayed confirmation must never erase the next run of the same tournament.
+        if (expectedUpdatedAt == null || !expectedUpdatedAt.isEqual(tournament.updatedAt())) {
+            throw new StaleStateException("The tournament has changed. Review it before resetting.");
+        }
+
+        databaseActorContext.apply(actor);
+        return tournamentRepository.resetCompetition(tournamentId)
+                .map(updated -> TournamentResponse.from(updated, actor.requireProfileId().equals(updated.organizerProfileId())
+                        ? TournamentStaffRole.OWNER : TournamentStaffRole.ORGANIZER))
+                .orElseThrow(() -> new ConflictException("The tournament is no longer live."));
     }
 
     @Transactional

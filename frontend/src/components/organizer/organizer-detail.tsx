@@ -39,6 +39,7 @@ import {
   getOrganizerTournament,
   publishOrganizerTournament,
   removeOrganizerTournamentImage,
+  resetOrganizerTournament,
   startOrganizerTournament,
   updateOrganizerTournament,
   uploadOrganizerTournamentImage,
@@ -115,6 +116,7 @@ export function OrganizerDetail({
   const [isMutating, setIsMutating] = useState(false);
   const [confirm, setConfirm] = useState<keyof typeof lifecycleActions | null>(null);
   const [selectedMatch, setSelectedMatch] = useState<string | null>(null);
+  const [resetVersion, setResetVersion] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [rejecting, setRejecting] = useState<TournamentRegistration | null>(null);
@@ -165,6 +167,32 @@ export function OrganizerDetail({
   const defaultTab: DetailTab = canManage && tournament.status === "finished" ? "bracket"
     : canManage && tournament.status !== "live" ? "registrations" : matchTab;
   const confirmedAction = confirm ? lifecycleActions[confirm] : null;
+
+  async function resetTournament() {
+    if (isMutating || !resetVersion) return;
+    setIsMutating(true);
+    setProblem(null);
+    setNotice(null);
+    try {
+      const updated = await resetOrganizerTournament(tournament.id, resetVersion);
+      // Ignore any detail refresh that began before the reset completed.
+      loadVersion.current++;
+      setTournament(updated);
+      setSelectedMatch(null);
+      onTabChange("registrations");
+      setNotice("Tournament reset. Approvals and attendance are saved. You can now create a new schedule.");
+      onListChanged();
+      router.refresh();
+      void refreshUnreadCount(true);
+    } catch (caught) {
+      setProblem(apiProblem(caught, "The tournament couldn't be reset."));
+      if (isStaleState(caught)) void reload();
+    } finally {
+      setResetVersion(null);
+      setIsMutating(false);
+      window.scrollTo({ top: 0 });
+    }
+  }
 
   async function permanentlyDelete() {
     if (isMutating) return;
@@ -363,7 +391,7 @@ export function OrganizerDetail({
         {canManage && activeTab === "bracket" ? (
           registrations ? (
             <OrganizerBracket
-              key={tournament.format}
+              key={`${tournament.format}-${tournament.status}`}
               onChanged={() => void reload().then(() => router.refresh())}
               onMatches={(id) => { setSelectedMatch(id ?? null); onTabChange("matches"); }}
               registrations={registrations}
@@ -373,6 +401,7 @@ export function OrganizerDetail({
         ) : null}
         {canOfficiate && activeTab === "matches" ? (
           <OrganizerMatches
+            key={tournament.status}
             selectedMatch={selectedMatch}
             onShowAll={() => setSelectedMatch(null)}
             onSetup={canManage ? () => onTabChange("bracket") : undefined}
@@ -387,6 +416,7 @@ export function OrganizerDetail({
             isMutating={isMutating}
             key={tournament.updatedAt ?? tournament.id}
             onArchive={() => setConfirm("archive")}
+            onReset={() => setResetVersion(tournament.updatedAt)}
             onDelete={() => { setDeleteError(null); setDeleting(true); }}
             onRemoveImage={() =>
               run(() => removeOrganizerTournamentImage(tournament.id), "Photo removed.", "The photo couldn't be removed.")
@@ -402,6 +432,27 @@ export function OrganizerDetail({
           />
         ) : null}
       </div>
+
+      {canManage && resetVersion ? (
+        <ConfirmDialog
+          cancelLabel="No"
+          confirmLabel="Yes, reset tournament"
+          danger
+          isWorking={isMutating}
+          onCancel={() => setResetVersion(null)}
+          onConfirm={() => void resetTournament()}
+          title="Reset this tournament?"
+        >
+          <p className="ui-muted">
+            <strong>{tournament.title}</strong> will return to Published. All registrations, approvals,
+            check-ins, dates and tournament settings will be kept.
+          </p>
+          <p className="ui-alert">
+            All groups, brackets, matches, linked games and results will be permanently removed.
+            This cannot be undone.
+          </p>
+        </ConfirmDialog>
+      ) : null}
 
       {canManage && deleting ? (
         <ConfirmDialog
@@ -467,6 +518,7 @@ function SettingsTab({
   isMutating,
   onArchive,
   onDelete,
+  onReset,
   onRemoveImage,
   onSave,
   onUploadImage,
@@ -476,6 +528,7 @@ function SettingsTab({
   isMutating: boolean;
   onArchive: () => void;
   onDelete: () => void;
+  onReset: () => void;
   onRemoveImage: () => Promise<boolean>;
   onSave: (form: TournamentFormState) => Promise<boolean>;
   onUploadImage: (file: File) => Promise<boolean>;
@@ -520,6 +573,19 @@ function SettingsTab({
         onChange={(key, value) => setForm((current) => ({ ...current, [key]: value }))}
         onSubmit={() => void onSave(form)}
       />
+
+      {tournament.status === "live" ? (
+        <section className="org-danger">
+          <div>
+            <h2 className="ui-section-title">Start over with the same teams</h2>
+            <p className="ui-section-desc">Clear the schedule and results. Keep registrations and check-ins.</p>
+          </div>
+          <button className="ui-button ui-button-danger" disabled={isMutating || !tournament.updatedAt}
+            onClick={onReset} type="button">
+            Reset tournament
+          </button>
+        </section>
+      ) : null}
 
       {canArchive(tournament.status) ? (
         <section className="org-danger">
