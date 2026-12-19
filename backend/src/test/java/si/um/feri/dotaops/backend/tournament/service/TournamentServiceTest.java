@@ -439,7 +439,7 @@ class TournamentServiceTest {
 
         assertThatThrownBy(() -> tournamentService.startTournament(TOURNAMENT_ID))
                 .isInstanceOf(ConflictException.class)
-                .hasMessageContaining("must check in");
+                .hasMessageContaining("Confirm attendance for all approved teams");
         verify(tournamentRepository, never()).start(TOURNAMENT_ID);
     }
 

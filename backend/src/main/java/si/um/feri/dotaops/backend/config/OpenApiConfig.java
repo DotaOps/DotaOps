@@ -71,6 +71,7 @@ public class OpenApiConfig {
             Map.entry("/api/auth/", "auth"),
             Map.entry("/api/me/", "me"),
             Map.entry("/api/me", "me"),
+            Map.entry("/api/tournaments/{tournamentId}/registrations/{registrationId}/check-in", "organizer"),
             Map.entry("/api/organizer/", "organizer"),
             Map.entry("/api/admin/", "admin"));
 

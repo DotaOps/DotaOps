@@ -8,7 +8,7 @@ How an organizer creates a tournament and takes it from a draft to a finished ev
 
 - An organizer creates a tournament as a draft, publishes it, starts it and finishes it.
 - The format decides which stages exist: groups, a playoff bracket, or both.
-- The owner can add staff who help run it.
+- Settings hides the form for adding staff. Managers can still review and revoke existing staff access.
 
 ## Lifecycle
 
@@ -28,7 +28,7 @@ The status `registration` also exists. It behaves like `published`: both are pub
 | Step | Needs |
 | --- | --- |
 | Publish | A title, a slug, a start time, valid dates and valid settings |
-| Start | The start time has passed; enough approved teams; all of them checked in, when check-in is on |
+| Start | The start time has arrived, enough teams are approved and the organizer has confirmed their attendance if required |
 | Finish | A completed playoff final, or completed round-robin fixtures; no match still open |
 
 ## Formats
@@ -64,7 +64,7 @@ The status `registration` also exists. It behaves like `published`: both are pub
 | --- | --- |
 | Create a tournament | An organizer or admin |
 | Manage it | Its owner, its staff with the role `organizer`, or an admin |
-| Add and remove staff | A manager of the tournament |
+| Manage staff through the API | A manager of the tournament |
 | Read it | Anyone, once it is public |
 
 ## Where to look

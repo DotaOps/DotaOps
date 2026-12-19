@@ -7,6 +7,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useCurrentUserProfile } from "@/components/current-user-profile-context";
 import { usePublicSeriesGames } from "@/components/tournaments/series-game-links";
 import { TournamentAnalyticsView } from "@/components/tournaments/tournament-analytics";
+import { TournamentBanner } from "@/components/tournaments/tournament-image";
 import { TournamentNotFound } from "@/components/tournaments/tournament-not-found";
 import {
   TournamentRegistration,
@@ -168,6 +169,7 @@ export function TournamentDetail({
       </Link>
 
       <header className="td-header">
+        <TournamentBanner imageUrl={tournament.imageUrl} />
         <div className="td-header-main">
           <div className="ui-row">
             <h1 className="ui-page-title">{tournament.title}</h1>
@@ -275,8 +277,8 @@ function HeaderAction({
       <div className="td-cta">
         <span className={registrationStatusPill(status)}>{status === "rejected" ? "Application" : "Registered"} · {registrationStatusLabel(status)}</span>
         {!panelOpen ? (
-          <button className={reg.canCheckIn || reg.canReapply ? "ui-button ui-button-primary" : "ui-button ui-button-ghost"} onClick={onOpen} type="button">
-            {reg.canCheckIn ? "Check in" : applicationAction}
+          <button className={reg.canReapply ? "ui-button ui-button-primary" : "ui-button ui-button-ghost"} onClick={onOpen} type="button">
+            {applicationAction}
           </button>
         ) : null}
       </div>

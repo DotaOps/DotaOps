@@ -4,11 +4,12 @@ import Image from "next/image";
 import { useCallback, useState } from "react";
 
 import { initials } from "@/components/ui/ui";
+import { tournamentImageSource } from "@/lib/tournament-image";
 
 /** The source to show: the photo's URL until it fails to load, then none. */
 function useImageSource(imageUrl: string | null | undefined) {
   const [failedUrl, setFailedUrl] = useState<string | null>(null);
-  const source = imageUrl && imageUrl !== failedUrl ? imageUrl : null;
+  const source = tournamentImageSource(imageUrl, failedUrl);
   // A server-rendered picture can fail before React is listening, and then onError never fires: check once mounted.
   const checkLoaded = useCallback(
     (image: HTMLImageElement | null) => {
@@ -20,6 +21,29 @@ function useImageSource(imageUrl: string | null | undefined) {
   );
 
   return { checkLoaded, markFailed: () => setFailedUrl(source), source };
+}
+
+/** The detail header keeps its compact layout when the photo is missing or fails to load. */
+export function TournamentBanner({ imageUrl }: Readonly<{ imageUrl?: string | null }>) {
+  const { checkLoaded, markFailed, source } = useImageSource(imageUrl);
+
+  if (!source) return null;
+
+  return (
+    <div className="td-banner">
+      <Image
+        alt=""
+        fill
+        key={source}
+        loading="eager"
+        onError={markFailed}
+        ref={checkLoaded}
+        sizes="(max-width: 860px) 100vw, 64vw"
+        src={source}
+        unoptimized
+      />
+    </div>
+  );
 }
 
 /** A small photo for a tournament row, or the title's initials when there is no photo. */

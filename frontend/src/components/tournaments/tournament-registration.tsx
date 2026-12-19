@@ -69,9 +69,13 @@ export function TournamentRegistration({
     const facts: Array<[string, string]> = [
       ["Submitted", registration.createdAt ? formatDateTime(registration.createdAt) : "—"],
       ["Reviewed", registration.reviewedAt ? formatDateTime(registration.reviewedAt) : "Not yet"],
-      ["Seed", registration.seedNumber ? `#${registration.seedNumber}` : "Not assigned"],
-      ["Checked in", registration.checkedInAt ? formatDateTime(registration.checkedInAt) : "Not yet"]
+      ["Seed", registration.seedNumber ? `#${registration.seedNumber}` : "Not assigned"]
     ];
+    if (tournament.checkInEnabled && registration.status === "approved") {
+      facts.push(["Attendance", registration.checkedInAt
+        ? `Confirmed · ${formatDateTime(registration.checkedInAt)}`
+        : "Not confirmed by the organizer"]);
+    }
 
     return (
       <section aria-label="Your registration" className="ui-card td-panel">
@@ -99,11 +103,6 @@ export function TournamentRegistration({
         </dl>
         {feedback}
         <div className="ui-row">
-          {reg.canCheckIn ? (
-            <button className="ui-button ui-button-primary" disabled={reg.isMutating} onClick={() => void reg.checkIn()} type="button">
-              {reg.isMutating ? "Checking in…" : "Check in"}
-            </button>
-          ) : null}
           <button className="ui-button ui-button-quiet" onClick={onClose} type="button">
             Close
           </button>

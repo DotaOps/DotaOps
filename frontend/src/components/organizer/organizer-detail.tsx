@@ -50,7 +50,7 @@ import {
   type TournamentRegistration
 } from "@/lib/tournament-registration-data";
 import { refreshUnreadCount } from "@/lib/notification-unread";
-import { acceptsRegistrationChanges } from "@/lib/tournament-phase";
+import { acceptsRegistrationChanges, organizerCheckInPhase } from "@/lib/tournament-phase";
 import { classNames } from "@/lib/utils";
 
 const reviewNotice: Record<ReviewAction, string> = {
@@ -142,7 +142,9 @@ export function OrganizerDetail({
 
   const pending = (registrations ?? []).filter((registration) => registration.status === "pending").length;
   const approved = (registrations ?? []).filter((registration) => registration.status === "approved");
+  const checkInPhase = organizerCheckInPhase(referenceTime, tournament);
   const missingCheckIns = tournament.settings.checkInEnabled ? approved.filter((team) => !team.checkedInAt).length : 0;
+  const remainingTeams = `${missingCheckIns} ${missingCheckIns === 1 ? "team" : "teams"}`;
   const belowMinimum = approved.length < tournament.settings.minTeams;
   const beforeStart = Boolean(tournament.startsAt && Date.parse(tournament.startsAt) > referenceTime);
   const startBlocked = beforeStart || belowMinimum || missingCheckIns > 0;
@@ -271,7 +273,18 @@ export function OrganizerDetail({
           {belowMinimum ? (
             <span>Approve at least {tournament.settings.minTeams} teams to start.</span>
           ) : null}
-          {missingCheckIns > 0 ? <span>Waiting for check-in from {missingCheckIns} {missingCheckIns === 1 ? "team" : "teams"}.</span> : null}
+          {missingCheckIns > 0 && checkInPhase === "upcoming" ? (
+            <span>Check-in for {remainingTeams} opens {formatWhen(tournament.checkInOpensAt, timeZone)}.</span>
+          ) : null}
+          {missingCheckIns > 0 && checkInPhase === "open" ? (
+            <span>
+              Confirm attendance for {remainingTeams} in Registrations.
+              {tournament.checkInClosesAt ? ` Check-in closes ${formatWhen(tournament.checkInClosesAt, timeZone)}.` : ""}
+            </span>
+          ) : null}
+          {missingCheckIns > 0 && checkInPhase === "closed" ? (
+            <span>Check-in closed with {remainingTeams} unconfirmed. Review no-shows in Registrations.</span>
+          ) : null}
           {pending > 0 ? <span>{pending} pending {pending === 1 ? "application" : "applications"}.</span> : null}
         </div>
       ) : null}
@@ -299,7 +312,13 @@ export function OrganizerDetail({
           registrations === null ? (
             <span aria-hidden="true" className="ui-bone org-block-bone" />
           ) : (
-            <OrganizerRegistrations isMutating={isMutating} onReview={review} referenceTime={referenceTime} registrations={registrations} tournament={tournament} />
+            <OrganizerRegistrations
+              checkInPhase={checkInPhase}
+              isMutating={isMutating}
+              onReview={review}
+              registrations={registrations}
+              tournament={tournament}
+            />
           )
         ) : null}
         {canManage && activeTab === "bracket" ? (

@@ -122,6 +122,28 @@ class TournamentRegistrationControllerTest {
     }
 
     @Test
+    void playerCannotCheckInViaDirectRequest() throws Exception {
+        mockMvc.perform(post("/api/tournaments/{id}/registrations/{registrationId}/check-in", TOURNAMENT_ID, REGISTRATION_ID)
+                        .header("Authorization", bearerToken()))
+                .andExpect(status().isForbidden());
+
+        Mockito.verifyNoInteractions(registrationService);
+    }
+
+    @Test
+    void organizerCheckInDelegatesToServiceForTournamentAuthorization() throws Exception {
+        when(authenticatedProfileRepository.findByAuthUserId(AUTH_USER_ID))
+                .thenReturn(Optional.of(authenticatedProfile(ProfileRole.ORGANIZER)));
+        when(registrationService.checkInRegistration(TOURNAMENT_ID, REGISTRATION_ID))
+                .thenReturn(response("approved"));
+
+        mockMvc.perform(post("/api/tournaments/{id}/registrations/{registrationId}/check-in", TOURNAMENT_ID, REGISTRATION_ID)
+                        .header("Authorization", bearerToken()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.id").value(REGISTRATION_ID.toString()));
+    }
+
+    @Test
     void organizerApproveRouteDelegatesToService() throws Exception {
         when(authenticatedProfileRepository.findByAuthUserId(AUTH_USER_ID))
                 .thenReturn(Optional.of(authenticatedProfile(ProfileRole.ORGANIZER)));

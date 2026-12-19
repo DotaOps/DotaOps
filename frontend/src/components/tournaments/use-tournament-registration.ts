@@ -13,7 +13,6 @@ import {
 } from "@/lib/tournament-registration-context";
 import { acceptsRegistrationChanges, formatShortDate, isTournamentWindowOpen } from "@/lib/tournament-phase";
 import {
-  checkInTournamentRegistration,
   submitTeamTournamentRegistration,
   type TournamentRegistration
 } from "@/lib/tournament-registration-data";
@@ -120,11 +119,6 @@ export function useTournamentRegistration(
   const rosterReady = requiredTeamSize === null || rosterCount === requiredTeamSize;
   const canReapply = isCaptain && registrationOpen && registration?.status === "rejected" && registration.attempt === 1;
   const canSubmit = isCaptain && (!registration || canReapply) && hasRealTournamentId && registrationOpen && rosterReady;
-  const canCheckIn = Boolean(
-    isCaptain && acceptsRegistrations && tournament.checkInEnabled &&
-    registration?.status === "approved" && !registration.checkedInAt &&
-    isTournamentWindowOpen(referenceTime, tournament.checkInOpensAt, tournament.checkInClosesAt)
-  );
   const organizerHref = `/organizator?tournamentId=${encodeURIComponent(manageableTournamentId ?? tournament.id)}&slug=${encodeURIComponent(tournament.slug)}&view=registrations`;
 
   const warnings = useMemo(() => {
@@ -180,35 +174,11 @@ export function useTournamentRegistration(
     }
   }
 
-  async function checkIn() {
-    if (!registration || !canCheckIn || isMutating) {
-      return;
-    }
-
-    setIsMutating(true);
-    setError(null);
-    setNotice(null);
-
-    try {
-      const checkedIn = await checkInTournamentRegistration(tournament.id, registration.id);
-      loadVersion.current++;
-      setRegistration(checkedIn);
-      setNotice("Checked in.");
-      router.refresh();
-    } catch (caught) {
-      setError(requestErrorMessage(caught));
-    } finally {
-      setIsMutating(false);
-    }
-  }
-
   return {
     acceptsRegistrations,
     activeMembers,
-    canCheckIn,
     canReapply,
     canSubmit,
-    checkIn,
     data,
     error,
     hasTeam,

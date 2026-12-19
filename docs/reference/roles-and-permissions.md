@@ -41,8 +41,8 @@ A signed-in user without a profile has the role `visitor` and can only create th
 | Read a public tournament, its bracket, matches and standings | Yes | Yes | Yes | Yes |
 | Create a tournament | No | No | Yes | Yes |
 | Edit, publish, change status, manage staff | No | No | Owner or staff organizer | Yes |
-| Register a team; check in | No | Captain | – | – |
-| Approve, reject, waitlist, seed; check a team in | No | No | Owner or staff organizer | Yes |
+| Register a team | No | Captain | – | – |
+| Approve, reject, waitlist, seed or confirm attendance | No | No | Owner or staff organizer | Yes |
 | Create groups, generate fixtures and the bracket | No | No | Owner or staff organizer | Yes |
 | Schedule, start, finish and cancel a match; enter a result | No | No | Owner, staff organizer or referee | Yes |
 | Read the organizer view of a tournament | No | No | Owner or any staff | Yes |

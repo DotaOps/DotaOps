@@ -23,7 +23,7 @@ flowchart TB
     review{"Organizer:<br/>approve?"}
     out(["The team waits or is out"])
     notify["Backend:<br/>notify the captain"]
-    checkin["Captain:<br/>check in"]
+    checkin["Organizer:<br/>confirm attendance if required"]
     build["Organizer:<br/>seed the teams, create groups, generate the bracket"]
     begin["Organizer:<br/>start the tournament"]
     matches(["The matches begin"])
@@ -64,8 +64,8 @@ Each box starts with who acts. These are activity diagrams drawn as Mermaid flow
 | --- | --- | --- |
 | Create, publish, start, finish | The status goes `draft`, `published`, `live`, `finished`, `archived` | [Tournaments](tournaments.md) |
 | Register the team | Only the captain; the roster is copied at that moment | [Registration and check-in](registration-and-check-in.md) |
-| Approve, reject, waitlist | A review can change an earlier decision | [Registration and check-in](registration-and-check-in.md) |
-| Check in | Optional; when it is on, every approved team checks in before the start | [Registration and check-in](registration-and-check-in.md) |
+| Approve, reject, waitlist | The organizer can approve a waitlisted team. A rejected team must apply again and has two attempts in total. | [Registration and check-in](registration-and-check-in.md) |
+| Check in | If enabled, the organizer confirms each approved team's attendance before starting. | [Registration and check-in](registration-and-check-in.md) |
 | Seed, groups, bracket | The same seeds always give the same bracket | [Groups and brackets](groups-and-brackets.md) |
 | Schedule and start a match | Starting needs both teams and a scheduled time that has passed | [Matches and results](matches-and-results.md) |
 | Link the games | The request only queues the game; a worker imports it | [Match import](match-import.md) |

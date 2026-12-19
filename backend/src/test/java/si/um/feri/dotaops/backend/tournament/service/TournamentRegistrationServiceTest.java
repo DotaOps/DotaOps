@@ -452,28 +452,26 @@ class TournamentRegistrationServiceTest {
     }
 
     @Test
-    void approvedCaptainCanCheckInWhenWindowIsOpen() {
-        AuthenticatedActor actor = actor(CAPTAIN_PROFILE_ID, ProfileRole.PLAYER);
-        when(currentUserProvider.requireActor()).thenReturn(actor);
+    void organizerCanConfirmAttendanceForAnApprovedTeamDuringCheckIn() {
+        mockOrganizerReview(TournamentRegistrationStatus.APPROVED);
         when(tournamentRepository.findById(TOURNAMENT_ID)).thenReturn(Optional.of(tournament(
                 TournamentStatus.PUBLISHED,
                 settings(true),
                 NOW.minusHours(1),
                 NOW.plusHours(1))));
-        when(registrationRepository.findByIdAndTournamentId(REGISTRATION_ID, TOURNAMENT_ID))
-                .thenReturn(Optional.of(registration(TournamentRegistrationStatus.APPROVED)));
         when(registrationRepository.checkIn(REGISTRATION_ID, TOURNAMENT_ID))
-                .thenReturn(Optional.of(registration(TournamentRegistrationStatus.APPROVED)));
+                .thenReturn(Optional.of(registration(TournamentRegistrationStatus.APPROVED, NOW)));
         when(registrationRepository.findMembers(REGISTRATION_ID)).thenReturn(List.of());
 
         var response = service.checkInRegistration(TOURNAMENT_ID, REGISTRATION_ID);
 
         assertThat(response.status()).isEqualTo("approved");
-        verify(databaseActorContext).apply(actor);
+        assertThat(response.checkedInAt()).isEqualTo(NOW);
+        verify(databaseActorContext).apply(actor(ORGANIZER_PROFILE_ID, ProfileRole.ORGANIZER));
     }
 
     @Test
-    void formerRegistrationCaptainCannotCheckInAfterCaptainTransfer() {
+    void activeCaptainCannotConfirmAttendanceEvenDuringCheckIn() {
         when(currentUserProvider.requireActor()).thenReturn(actor(CAPTAIN_PROFILE_ID, ProfileRole.PLAYER));
         when(tournamentRepository.findById(TOURNAMENT_ID)).thenReturn(Optional.of(tournament(
                 TournamentStatus.PUBLISHED,
@@ -482,25 +480,46 @@ class TournamentRegistrationServiceTest {
                 NOW.plusHours(1))));
         when(registrationRepository.findByIdAndTournamentId(REGISTRATION_ID, TOURNAMENT_ID))
                 .thenReturn(Optional.of(registration(TournamentRegistrationStatus.APPROVED)));
-        when(teamRepository.findByIdForUpdate(TEAM_ID)).thenReturn(Optional.of(team(OTHER_PROFILE_ID)));
 
         assertThatThrownBy(() -> service.checkInRegistration(TOURNAMENT_ID, REGISTRATION_ID))
-                .isInstanceOf(AccessDeniedException.class)
-                .hasMessage("Only the current active team captain or tournament organizer can check in this team.");
+                .isInstanceOf(AccessDeniedException.class);
 
+        verify(registrationRepository, never()).findByIdAndTournamentId(any(), any());
         verify(registrationRepository, never()).checkIn(REGISTRATION_ID, TOURNAMENT_ID);
     }
 
     @Test
+    void unrelatedOrganizerCannotConfirmOrRetrieveAttendanceOnRetry() {
+        when(currentUserProvider.requireActor()).thenReturn(actor(OTHER_PROFILE_ID, ProfileRole.ORGANIZER));
+        when(tournamentRepository.findById(TOURNAMENT_ID)).thenReturn(Optional.of(openTournament()));
+        when(registrationRepository.findByIdAndTournamentId(REGISTRATION_ID, TOURNAMENT_ID))
+                .thenReturn(Optional.of(registration(TournamentRegistrationStatus.APPROVED, NOW)));
+
+        assertThatThrownBy(() -> service.checkInRegistration(TOURNAMENT_ID, REGISTRATION_ID))
+                .isInstanceOf(AccessDeniedException.class);
+
+        verify(tournamentRepository).canManage(TOURNAMENT_ID, OTHER_PROFILE_ID, false);
+        verify(registrationRepository, never()).checkIn(any(), any());
+    }
+
+    @Test
+    void organizerCannotConfirmAttendanceWhenCheckInIsDisabled() {
+        mockOrganizerReview(TournamentRegistrationStatus.APPROVED);
+
+        assertThatThrownBy(() -> service.checkInRegistration(TOURNAMENT_ID, REGISTRATION_ID))
+                .isInstanceOf(ConflictException.class)
+                .hasMessage("Check-in is not enabled for this tournament.");
+        verify(registrationRepository, never()).checkIn(any(), any());
+    }
+
+    @Test
     void checkInOutsideWindowIsRejected() {
-        when(currentUserProvider.requireActor()).thenReturn(actor(CAPTAIN_PROFILE_ID, ProfileRole.PLAYER));
+        mockOrganizerReview(TournamentRegistrationStatus.APPROVED);
         when(tournamentRepository.findById(TOURNAMENT_ID)).thenReturn(Optional.of(tournament(
                 TournamentStatus.PUBLISHED,
                 settings(true),
                 NOW.plusHours(1),
                 NOW.plusHours(2))));
-        when(registrationRepository.findByIdAndTournamentId(REGISTRATION_ID, TOURNAMENT_ID))
-                .thenReturn(Optional.of(registration(TournamentRegistrationStatus.APPROVED)));
 
         assertThatThrownBy(() -> service.checkInRegistration(TOURNAMENT_ID, REGISTRATION_ID))
                 .isInstanceOf(BadRequestException.class)
@@ -509,18 +528,16 @@ class TournamentRegistrationServiceTest {
 
     @Test
     void rejectedRegistrationCannotCheckIn() {
-        when(currentUserProvider.requireActor()).thenReturn(actor(CAPTAIN_PROFILE_ID, ProfileRole.PLAYER));
+        mockOrganizerReview(TournamentRegistrationStatus.REJECTED);
         when(tournamentRepository.findById(TOURNAMENT_ID)).thenReturn(Optional.of(tournament(
                 TournamentStatus.PUBLISHED,
                 settings(true),
                 NOW.minusHours(1),
                 NOW.plusHours(1))));
-        when(registrationRepository.findByIdAndTournamentId(REGISTRATION_ID, TOURNAMENT_ID))
-                .thenReturn(Optional.of(registration(TournamentRegistrationStatus.REJECTED)));
 
         assertThatThrownBy(() -> service.checkInRegistration(TOURNAMENT_ID, REGISTRATION_ID))
                 .isInstanceOf(ConflictException.class)
-                .hasMessage("Only approved registrations can check in.");
+                .hasMessage("You can only confirm attendance for approved teams.");
     }
 
     @Test

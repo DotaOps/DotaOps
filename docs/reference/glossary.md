@@ -24,7 +24,7 @@ The words that DotaOps, its code and these pages use. Look a word up here when a
 | Captain | kapetan | The member who manages the team. A right on one team, not a role | `teams.captain_profile_id` |
 | Manual player | ročno dodan igralec | A roster entry for a person without an account | `team_manual_players` |
 | Registration | prijava ekipe | A team's entry to one tournament: pending, approved, rejected or waitlisted | `tournament_registrations` |
-| Check-in | potrditev udeležbe | A team confirms shortly before the start that it will play | `tournament_registrations.checked_in_at` |
+| Check-in | potrditev udeležbe | The organizer confirms a team's presence before the start | `tournament_registrations.checked_in_at` |
 | Seed | nosilec | A team's starting rank; it decides the first pairings | `seed_number` |
 | Group stage | skupinski del | Every team of a group plays every other one | `tournament_groups` |
 | Standings | lestvica | The order of a group by results | computed |

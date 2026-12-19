@@ -144,10 +144,13 @@ export function OrganizerForm({
               onChange={(event) => onChange("checkInEnabled", event.target.checked)}
               type="checkbox"
             />
-            <span>Teams must check in before the start</span>
+            <span>Require the organizer to confirm team attendance before the start</span>
           </label>
           {form.checkInEnabled ? (
             <>
+              <p className="ui-section-desc ui-field-wide">
+                During check-in, open Registrations and confirm each team once you see they are present.
+              </p>
               <Field error={fieldError(errors, "checkInOpensAt")} label="Check-in opens">
                 <input
                   className="ui-input"

@@ -153,8 +153,8 @@ public class TournamentRegistrationService {
         AuthenticatedActor actor = currentUserProvider.requireActor();
         tournamentRepository.lockForUpdate(tournamentId);
         Tournament tournament = ensureTournamentExists(tournamentId);
+        ensureCanManage(actor, tournamentId);
         TournamentRegistration registration = findRegistration(tournamentId, registrationId);
-        ensureCanCheckIn(actor, registration, tournamentId);
         if (registration.checkedInAt() != null) {
             return toResponse(registration);
         }
@@ -284,28 +284,6 @@ public class TournamentRegistrationService {
         throw new AccessDeniedException("Only the tournament owner, tournament organizers, or admins can manage registrations.");
     }
 
-    private void ensureCanCheckIn(AuthenticatedActor actor, TournamentRegistration registration, UUID tournamentId) {
-        UUID profileId = actor.requireProfileId();
-        if (actor.isAdmin()) {
-            return;
-        }
-
-        if (actor.role() == ProfileRole.ORGANIZER
-                && tournamentRepository.canManage(tournamentId, profileId, false)) {
-            return;
-        }
-
-        Team team = teamRepository.findByIdForUpdate(registration.teamId())
-                .orElseThrow(() -> new ResourceNotFoundException("Team", "id", registration.teamId()));
-        if (actor.role() == ProfileRole.PLAYER
-                && profileId.equals(team.captainProfileId())
-                && teamMemberRepository.existsActive(team.id(), profileId)) {
-            return;
-        }
-
-        throw new AccessDeniedException("Only the current active team captain or tournament organizer can check in this team.");
-    }
-
     private void ensureRegistrationWindowOpen(Tournament tournament) {
         if (tournament.status() == TournamentStatus.FINISHED) {
             throw new ConflictException("Finished tournaments do not accept registrations.");
@@ -372,7 +350,7 @@ public class TournamentRegistrationService {
             throw new ConflictException("Check-in is closed for this tournament.");
         }
         if (registration.status() != TournamentRegistrationStatus.APPROVED) {
-            throw new ConflictException("Only approved registrations can check in.");
+            throw new ConflictException("You can only confirm attendance for approved teams.");
         }
 
         if (!tournament.settings().checkInEnabled()) {

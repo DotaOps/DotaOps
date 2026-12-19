@@ -8,7 +8,7 @@ How a team enters a tournament, and how the organizer decides who plays.
 
 - The captain registers the team. The organizer approves, rejects or waitlists it.
 - A registration stores a **snapshot of the roster**. Later changes to the team do not change it.
-- Check-in is optional. When it is on, every approved team must check in before the tournament starts.
+- Check-in is optional. When enabled, the organizer must confirm attendance for every approved team before starting the tournament.
 
 ## The flow
 
@@ -26,7 +26,7 @@ stateDiagram-v2
 ```
 
 Rejection is final for that attempt. A captain can submit once more after the first rejection. The second application replaces the roster snapshot and starts at `pending`. Waitlisting does not use another attempt.
-Checking in is not a status: it sets `checked_in_at` on an approved registration.
+Confirming attendance sets `checked_in_at` and keeps the registration approved.
 
 ## Who can do what
 
@@ -35,7 +35,7 @@ Checking in is not a status: it sets `checked_in_at` on an approved registration
 | Register a team | Its captain |
 | See a team's registrations | Its active members |
 | Approve, reject, waitlist, set a seed | The tournament's owner, its staff organizers, or an admin |
-| Check in | The team's captain, or a tournament organizer |
+| Confirm attendance | The tournament's owner, its staff organizers, or an admin |
 
 ## Rules
 
@@ -52,9 +52,11 @@ Checking in is not a status: it sets `checked_in_at` on an approved registration
 - A registration that has checked in can no longer be reviewed.
 - Reviews stop when the tournament is live.
 
-**To check in:**
+**Confirming attendance**
 
-- Check-in is enabled, its window is open, and the registration is approved.
+- Open **Registrations** during the check-in window. Under **Accepted**, select **Confirm attendance** for each team once you have verified it is present.
+- Captains and players can see the confirmation time in their registration. They cannot confirm their own attendance.
+- After check-in closes, review unconfirmed teams and reject no-shows before starting. The minimum team count still applies.
 
 ## What else happens
 

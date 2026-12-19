@@ -167,6 +167,60 @@ a.tl-row:focus-visible {
   max-width: 70ch;
 }
 
+/* Keep the controls on the dark side of the photo, even with a bright upload. */
+.td-header:has(> .td-banner) {
+  --ops-muted: var(--ops-muted-strong);
+  position: relative;
+  isolation: isolate;
+  flex-direction: column;
+  justify-content: center;
+  gap: 20px;
+  min-height: clamp(300px, 24vw, 420px);
+  padding: clamp(24px, 2.6vw, 48px);
+  overflow: hidden;
+  border: 1px solid var(--ops-line);
+  border-radius: var(--ops-radius);
+  background: var(--ops-bg-soft);
+  overflow-wrap: anywhere;
+}
+
+.td-banner {
+  position: absolute;
+  z-index: -1;
+  inset: 0 0 0 36%;
+  mask-image: linear-gradient(90deg, transparent, rgb(0 0 0 / 12%) 25%, #000 62%);
+  pointer-events: none;
+}
+
+.td-banner img {
+  object-fit: cover;
+}
+
+.td-banner ~ .td-header-main,
+.td-banner ~ .td-cta {
+  max-width: min(52%, 70ch);
+}
+
+.td-banner ~ .td-header-main .ui-row {
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+.td-banner ~ .td-header-main .ui-page-title,
+.td-banner ~ .td-header-main .td-facts-line {
+  text-wrap: balance;
+}
+
+.td-banner ~ .td-header-main .ui-pill {
+  order: -1;
+  background: var(--ops-bg-soft);
+}
+
+.td-banner ~ .td-cta-note {
+  max-width: min(52%, 50ch);
+  text-align: left;
+}
+
 .td-facts-line {
   margin: 0;
   color: var(--ops-muted);
@@ -702,6 +756,23 @@ a.td-team-card-name:hover {
 .tl-bone-row { height: 64px; border-radius: 0; }
 
 @media (max-width: 860px) {
+  .td-header:has(> .td-banner) {
+    min-height: 0;
+    padding: clamp(112px, 34vw, 280px) 20px 24px;
+  }
+
+  .td-banner {
+    inset: 0 0 auto;
+    height: clamp(140px, 42vw, 340px);
+    mask-image: linear-gradient(#000 50%, transparent 90%);
+  }
+
+  .td-banner ~ .td-header-main,
+  .td-banner ~ .td-cta,
+  .td-banner ~ .td-cta-note {
+    max-width: 100%;
+  }
+
   .tl-row {
     grid-template-columns: minmax(0, 1fr) auto;
     gap: 8px 16px;

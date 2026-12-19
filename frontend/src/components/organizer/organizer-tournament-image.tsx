@@ -52,8 +52,8 @@ export function OrganizerTournamentImage({
         <div>
           <h2 className="ui-section-title">Tournament photo</h2>
           <p className="ui-section-desc">
-            Shown on the tournament&apos;s card on the home page and next to its title on the Tournaments list. PNG, JPEG or
-            WebP, up to 5 MB; a wide picture (about 16:7) fits best.
+            Shown at the top of the tournament page, on the home page and in the tournaments list.
+            Use a wide photo (about 16:7) with the subject near the center. PNG, JPEG or WebP, up to 5 MB.
           </p>
         </div>
         <div className="ui-row">
@@ -91,7 +91,7 @@ export function OrganizerTournamentImage({
           <TournamentCover imageUrl={imageUrl} sizes="440px" title={title} />
         </div>
       ) : (
-        <p className="org-image-empty ui-muted">No photo yet. The card and the list show the title&apos;s initials.</p>
+        <p className="org-image-empty ui-muted">No photo yet. The tournament page will show a text header.</p>
       )}
     </section>
   );

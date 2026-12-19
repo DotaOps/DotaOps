@@ -20492,8 +20492,8 @@
         }, {
           "steamSessionCookie" : [ ]
         } ],
-        "tags" : [ "player" ],
-        "x-dotaops-roles" : [ "visitor", "player", "organizer", "admin" ]
+        "tags" : [ "organizer" ],
+        "x-dotaops-roles" : [ "organizer", "admin" ]
       }
     }
   },
