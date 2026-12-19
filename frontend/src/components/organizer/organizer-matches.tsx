@@ -134,6 +134,31 @@ export function OrganizerMatches({ canImportStandalone, onChanged, tournament }:
   );
 }
 
+function SeriesSummary({ match }: { match: TournamentMatch }) {
+  const finished = statusOf(match) === "finished";
+  const bye = finished && Boolean(match.winnerTeamId) && !hasBothTeams(match);
+  const score = finished || statusOf(match) === "live"
+    ? `${match.scoreA} – ${match.scoreB}`
+    : <span className="ui-muted">vs</span>;
+
+  function teamLabel(team: TournamentMatch["teamA"]) {
+    const won = finished && match.winnerTeamId !== null && match.winnerTeamId === team.id;
+    return (
+      <span className={classNames("org-match-team", won && "is-winner", (team.isTbd || team.isBye) && "is-tbd")}>
+        {bye && !team.id ? "—" : team.name}
+      </span>
+    );
+  }
+
+  return (
+    <span className="org-match-teams">
+      {teamLabel(match.teamA)}
+      <span className="org-match-score ui-num">{bye ? "BYE" : score}</span>
+      {teamLabel(match.teamB)}
+    </span>
+  );
+}
+
 function MatchRow({
   canEdit,
   isOpen,
@@ -148,10 +173,6 @@ function MatchRow({
   onToggle: () => void;
 }) {
   const status = statusOf(match);
-  const bye = status === "finished" && Boolean(match.winnerTeamId) && !hasBothTeams(match);
-  const showScore = status === "live" || status === "finished";
-  const isWinnerA = status === "finished" && match.winnerTeamId !== null && match.winnerTeamId === match.teamA.id;
-  const isWinnerB = status === "finished" && match.winnerTeamId !== null && match.winnerTeamId === match.teamB.id;
   const when = status === "finished" ? formatWhen(match.finishedAt) : formatWhen(match.scheduledAt);
   const round = [match.groupName, match.roundName ?? `Round ${match.roundNumber}`].filter(Boolean).join(" · ");
 
@@ -159,17 +180,7 @@ function MatchRow({
     <li className={classNames("org-match", isOpen && "is-open")}>
       <button aria-expanded={isOpen} className="org-match-summary" onClick={onToggle} type="button">
         <span className="org-match-round ui-muted">{round}</span>
-        <span className="org-match-teams">
-          <span className={classNames("org-match-team", isWinnerA && "is-winner", (match.teamA.isTbd || match.teamA.isBye) && "is-tbd")}>
-            {bye && !match.teamA.id ? "—" : match.teamA.name}
-          </span>
-          <span className="org-match-score ui-num">
-            {bye ? "BYE" : showScore ? `${match.scoreA} – ${match.scoreB}` : <span className="ui-muted">vs</span>}
-          </span>
-          <span className={classNames("org-match-team", isWinnerB && "is-winner", (match.teamB.isTbd || match.teamB.isBye) && "is-tbd")}>
-            {bye && !match.teamB.id ? "—" : match.teamB.name}
-          </span>
-        </span>
+        <SeriesSummary match={match} />
         <span className="org-match-meta ui-muted">
           {status === "live" ? <span className="ui-pill ui-pill-accent">Live</span> : null}
           {status === "cancelled" ? "Cancelled" : when ?? (isClosed(match) ? "" : "Not scheduled")}
@@ -205,9 +216,10 @@ function MatchActions({ canEdit, match, onChanged }: {
   const b = Number(scoreB);
   const winsNeeded = Math.floor(match.bestOf / 2) + 1;
   const side = seriesWinner(match.bestOf, scoreA, scoreB);
-  const winner = side === "A" ? match.teamA : side === "B" ? match.teamB : null;
+  const winner = side ? match[`team${side}`] : null;
   const resultChanged = a !== match.scoreA || b !== match.scoreB;
   const hasDraft = scoreA === "" || scoreB === "" || resultChanged || scheduledAt !== toLocalInput(match.scheduledAt);
+  const formatHint = hasDraft ? "Save or reset your edits first." : "Applies immediately to this match only.";
   const canStart = ready && status !== "live" && !closed;
   const canFinish = Boolean(match.winnerTeamId) && !closed;
 
@@ -289,7 +301,7 @@ function MatchActions({ canEdit, match, onChanged }: {
       {error ? <p className="ui-alert ui-alert-error" role="alert">{error}</p> : null}
 
       {!closed ? (
-        <div className="ui-row" role="group" aria-label="Series format">
+        <fieldset className="ui-row org-choice-row" aria-label="Series format">
           <span className="ui-label">Series</span>
           {[1, 3, 5].map((bestOf) => (
             <button
@@ -319,14 +331,14 @@ function MatchActions({ canEdit, match, onChanged }: {
             </button>
           ) : null}
           <span className="ui-field-hint">
-            {hasGames ? "Locked after game import." : hasDraft ? "Save or reset your edits first." : "Applies immediately to this match only."}
+            {hasGames ? "Locked after game import." : formatHint}
           </span>
-        </div>
+        </fieldset>
       ) : null}
 
       {ready ? (
         <form className="org-result" onSubmit={saveResult}>
-          <div className="ui-row" role="group" aria-label="Fill final score">
+          <fieldset className="ui-row org-choice-row" aria-label="Fill final score">
             <span className="ui-label">Result</span>
             {finalScores(match.bestOf).map(([left, right]) => (
               <button
@@ -344,7 +356,7 @@ function MatchActions({ canEdit, match, onChanged }: {
                 {left}–{right}
               </button>
             ))}
-          </div>
+          </fieldset>
           <div className="org-result-row">
             <label className="org-result-team">
               <span>{match.teamA.name}</span>

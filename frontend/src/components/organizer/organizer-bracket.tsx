@@ -53,6 +53,15 @@ export function OrganizerBracket({
   );
 }
 
+function bracketPreview(approvedCount: number, format: OrganizerTournament["format"]) {
+  if (approvedCount < 2) return "Approve at least two teams first.";
+  if (format === "groups_playoff") return "The top two teams from each completed group qualify for the playoffs.";
+  const byes = bracketByes(approvedCount);
+  if (!byes) return `${approvedCount} approved teams will be seeded into the bracket.`;
+  const advance = byes === 1 ? "The top seed advances" : `The top ${byes} seeds advance`;
+  return `${approvedCount} approved teams. ${advance} automatically to round 2.`;
+}
+
 function BracketSection({
   approved,
   onChanged,
@@ -64,7 +73,6 @@ function BracketSection({
 }) {
   const tournamentId = tournament.id;
   const approvedCount = approved.length;
-  const byes = bracketByes(approvedCount);
   const [confirmRebuild, setConfirmRebuild] = useState(false);
   const canGenerate = tournament.status !== "finished" && tournament.status !== "archived";
   const [state, setState] = useState<Load<TournamentBracket | null>>({ status: "loading" });
@@ -169,15 +177,7 @@ function BracketSection({
               {isGenerating ? "Generating…" : "Generate bracket"}
             </button> : undefined
           }
-          detail={
-            !canGenerate ? undefined : approvedCount < 2
-              ? "Approve at least two teams first."
-              : tournament.format === "groups_playoff"
-                ? "The top two teams from each completed group qualify for the playoffs."
-                : byes > 0
-                  ? `${approvedCount} approved teams. ${byes === 1 ? "The top seed advances" : `The top ${byes} seeds advance`} automatically to round 2.`
-                  : `${approvedCount} approved teams will be seeded into the bracket.`
-          }
+          detail={canGenerate ? bracketPreview(approvedCount, tournament.format) : undefined}
           title="No bracket yet."
         />
       ) : null}

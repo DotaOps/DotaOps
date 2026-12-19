@@ -144,12 +144,13 @@ export function OrganizerDetail({
   const approved = (registrations ?? []).filter((registration) => registration.status === "approved");
   const missingCheckIns = tournament.settings.checkInEnabled ? approved.filter((team) => !team.checkedInAt).length : 0;
   const belowMinimum = approved.length < tournament.settings.minTeams;
+  const beforeStart = Boolean(tournament.startsAt && Date.parse(tournament.startsAt) > referenceTime);
+  const startBlocked = beforeStart || belowMinimum || missingCheckIns > 0;
   const canManage = canManageOrganizerTournament(tournament);
   const canOfficiate = canManage || tournament.viewerRole === "referee";
   const canViewAnalytics = isAdmin || tournament.viewerRole === "analyst";
-  const defaultTab: DetailTab = canManage
-    ? (tournament.status === "live" ? "matches" : "registrations")
-    : canOfficiate ? "matches" : "analytics";
+  const matchTab: DetailTab = canOfficiate ? "matches" : "analytics";
+  const defaultTab: DetailTab = canManage && tournament.status !== "live" ? "registrations" : matchTab;
   const confirmedAction = confirm ? lifecycleActions[confirm] : null;
 
   async function run(action: () => Promise<unknown>, success: string, fallback: string) {
@@ -244,7 +245,12 @@ export function OrganizerDetail({
             </button>
           ) : null}
           {canManage && acceptsRegistrationChanges(tournament.status) ? (
-            <button className="ui-button ui-button-primary" disabled={isMutating} onClick={() => setConfirm("start")} type="button">
+            <button
+              className="ui-button ui-button-primary"
+              disabled={isMutating || !registrations || startBlocked}
+              onClick={() => setConfirm("start")}
+              type="button"
+            >
               Start tournament
             </button>
           ) : null}
@@ -259,8 +265,9 @@ export function OrganizerDetail({
       {tournament.status === "archived" ? (
         <p className="ui-alert">This tournament is archived. It can no longer be edited or published.</p>
       ) : null}
-      {canManage && registrations && acceptsRegistrationChanges(tournament.status) && (belowMinimum || missingCheckIns > 0 || pending > 0) ? (
+      {canManage && registrations && acceptsRegistrationChanges(tournament.status) && (startBlocked || pending > 0) ? (
         <div className="ui-row ui-muted" aria-label="Start requirements">
+          {beforeStart ? <span>Start unlocks at the scheduled time ({when}).</span> : null}
           {belowMinimum ? (
             <span>Approve at least {tournament.settings.minTeams} teams to start.</span>
           ) : null}

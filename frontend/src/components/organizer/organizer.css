@@ -444,6 +444,13 @@
   flex-wrap: wrap;
 }
 
+.org-choice-row {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
+
 .org-result [aria-pressed="true"] {
   border-color: var(--ops-secondary);
 }
@@ -788,6 +795,7 @@
   }
 
   .org-match-summary {
+    row-gap: 6px;
     grid-template-columns: minmax(0, 1fr) 16px;
   }
 
@@ -795,11 +803,6 @@
   .org-match-teams,
   .org-match-meta {
     grid-column: 1;
-  }
-
-  .org-match-summary {
-    row-gap: 6px;
-    padding-inline: 16px;
   }
 
   .org-match-meta {

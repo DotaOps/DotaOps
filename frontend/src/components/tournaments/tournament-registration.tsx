@@ -56,6 +56,7 @@ export function TournamentRegistration({
     }
   }
 
+  const submitLabel = reg.canReapply ? "Send final application" : "Send registration";
   const feedback = (
     <>
       {reg.error ? <p className="ui-alert ui-alert-error" role="alert">{reg.error}</p> : null}
@@ -172,7 +173,7 @@ export function TournamentRegistration({
 
       <div className="ui-row">
         <button className="ui-button ui-button-primary" disabled={!reg.canSubmit || reg.isMutating} type="submit">
-          {reg.isMutating ? "Sending…" : reg.canReapply ? "Send final application" : "Send registration"}
+          {reg.isMutating ? "Sending…" : submitLabel}
         </button>
         <button className="ui-button ui-button-quiet" onClick={onClose} type="button">
           Cancel
