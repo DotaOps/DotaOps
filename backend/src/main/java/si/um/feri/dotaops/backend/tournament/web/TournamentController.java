@@ -116,6 +116,12 @@ public class TournamentController {
         return ApiResponse.of(tournamentService.finishTournament(tournamentId));
     }
 
+    @DeleteMapping("/organizer/tournaments/{tournamentId}")
+    ResponseEntity<Void> deleteTournament(@PathVariable UUID tournamentId) {
+        tournamentService.deleteTournament(tournamentId);
+        return ResponseEntity.noContent().build();
+    }
+
     @PostMapping("/organizer/tournaments/{tournamentId}/archive")
     ApiResponse<TournamentResponse> archiveTournament(@PathVariable UUID tournamentId) {
         return ApiResponse.of(tournamentService.archiveTournament(tournamentId));

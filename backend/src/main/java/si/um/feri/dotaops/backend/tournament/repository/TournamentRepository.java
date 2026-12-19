@@ -33,6 +33,75 @@ public class TournamentRepository {
         this.settingsMapper = settingsMapper;
     }
 
+    public boolean hasCompetitionSetup(UUID tournamentId) {
+        return Boolean.TRUE.equals(jdbcTemplate.queryForObject("""
+                select exists (select 1 from public.matches where tournament_id = ?)
+                    or exists (select 1 from public.tournament_groups where tournament_id = ?)
+                """, Boolean.class, tournamentId, tournamentId));
+    }
+
+    public boolean rosterLocked(UUID tournamentId) {
+        return Boolean.TRUE.equals(jdbcTemplate.queryForObject("""
+                select exists (
+                  select 1 from public.matches m where m.tournament_id = ? and (
+                    m.group_id is not null or (
+                      exists (select 1 from public.match_slots slot where slot.match_id = m.id)
+                      and (
+                        m.status in ('live', 'cancelled')
+                        or (m.status = 'finished' and not exists (
+                          select 1 from public.match_slots s where s.match_id = m.id and s.source_type = 'bye'
+                        ))
+                        or m.dota_match_id is not null
+                        or exists (select 1 from public.match_games mg where mg.match_id = m.id)
+                        or exists (select 1 from public.match_imports mi where mi.match_id = m.id)
+                      )
+                    )
+                  )
+                )
+                """, Boolean.class, tournamentId));
+    }
+
+    public boolean hasMissingCheckIns(UUID tournamentId) {
+        return Boolean.TRUE.equals(jdbcTemplate.queryForObject("""
+                select exists (
+                  select 1 from public.tournament_registrations r join public.teams t on t.id = r.team_id
+                  where r.tournament_id = ? and r.status = 'approved'
+                    and t.disbanded_at is null and r.checked_in_at is null
+                )
+                """, Boolean.class, tournamentId));
+    }
+
+    public boolean bracketRosterChanged(UUID tournamentId) {
+        return Boolean.TRUE.equals(jdbcTemplate.queryForObject("""
+                with seeded as (
+                  select s.team_id from public.match_slots s join public.matches m on m.id = s.match_id
+                  where m.tournament_id = ? and m.group_id is null and m.round_number = 1
+                    and s.source_type = 'seed'
+                ), approved as (
+                  select r.team_id from public.tournament_registrations r join public.teams t on t.id = r.team_id
+                  where r.tournament_id = ? and r.status = 'approved' and t.disbanded_at is null
+                )
+                select exists (select 1 from seeded) and exists (
+                  select 1 from seeded full join approved using (team_id)
+                  where seeded.team_id is null or approved.team_id is null
+                )
+                """, Boolean.class, tournamentId, tournamentId));
+    }
+
+    public void deleteTournament(UUID tournamentId) {
+        // Remove dependent slot and registration references before their source rows cascade.
+        jdbcTemplate.update("delete from public.notification_outbox where payload->>'tournamentId' = ?", tournamentId.toString());
+        jdbcTemplate.update("""
+                delete from public.match_slots s using public.matches m
+                where s.match_id = m.id and m.tournament_id = ?
+                """, tournamentId);
+        jdbcTemplate.update("""
+                delete from public.tournament_group_teams t using public.tournament_groups g
+                where t.group_id = g.id and g.tournament_id = ?
+                """, tournamentId);
+        jdbcTemplate.update("delete from public.tournaments where id = ?", tournamentId);
+    }
+
     public List<Tournament> findPublicVisible(String search, int size, long offset) {
         String normalizedSearch = normalizeSearch(search);
 
@@ -501,7 +570,7 @@ public class TournamentRepository {
                     select count(*)
                     from public.tournament_registrations tr
                     where tr.tournament_id = t.id
-                      and tr.status in ('pending', 'approved', 'waitlisted')
+                      and tr.status = 'approved'
                   ) as registrations_count,
                   t.created_at,
                   t.updated_at,
@@ -544,7 +613,7 @@ public class TournamentRepository {
                     select count(*)
                     from public.tournament_registrations tr
                     where tr.tournament_id = public.tournaments.id
-                      and tr.status in ('pending', 'approved', 'waitlisted')
+                      and tr.status = 'approved'
                   ) as registrations_count,
                   created_at,
                   updated_at,

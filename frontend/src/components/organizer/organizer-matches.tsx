@@ -7,7 +7,9 @@ import type { FormEvent } from "react";
 import { OrganizerImport } from "@/components/organizer/organizer-import";
 import { OrganizerMatchGames } from "@/components/organizer/organizer-match-games";
 import { apiProblem, formatWhen, fromLocalInput, openDateTimePicker, toLocalInput } from "@/components/organizer/organizer-shared";
+import { useMatchFilters } from "@/components/tournaments/match-filters";
 import { EmptyState } from "@/components/ui/ui";
+import { useTournamentLiveRefresh } from "@/hooks/use-tournament-live-refresh";
 import { isStaleState } from "@/lib/api";
 import type { OrganizerTournament } from "@/lib/organizer-tournament-data";
 import {
@@ -15,12 +17,14 @@ import {
   changeOrganizerMatchFormat,
   finishOrganizerMatch,
   getOrganizerTournamentMatches,
+  restoreOrganizerMatch,
   scheduleOrganizerMatch,
   startOrganizerMatch,
   submitOrganizerMatchResult,
   type TournamentMatch
 } from "@/lib/tournament-match-data";
 import { finalScores, seriesWinner } from "@/lib/tournament-operations";
+import "@/components/tournaments/tournaments.css";
 import { classNames } from "@/lib/utils";
 
 type Group = { key: string; label: string; matches: TournamentMatch[] };
@@ -63,14 +67,17 @@ function groupMatches(matches: TournamentMatch[]): Group[] {
 }
 
 /** Every match as a row; expanding a row gives exactly the actions its state allows. */
-export function OrganizerMatches({ canImportStandalone, onChanged, tournament }: {
+export function OrganizerMatches({ canImportStandalone, onChanged, onSetup, onShowAll, selectedMatch, tournament }: {
+  selectedMatch: string | null;
+  onShowAll: () => void;
+  onSetup?: () => void;
   canImportStandalone: boolean;
   onChanged: () => void;
   tournament: OrganizerTournament;
 }) {
   const [matches, setMatches] = useState<TournamentMatch[] | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [openId, setOpenId] = useState<string | null>(null);
+  const [openId, setOpenId] = useState<string | null>(selectedMatch);
 
   const load = useCallback(async () => {
     try {
@@ -85,7 +92,24 @@ export function OrganizerMatches({ canImportStandalone, onChanged, tournament }:
     Promise.resolve().then(load).catch(() => undefined);
   }, [load]);
 
-  const groups = useMemo(() => groupMatches(matches ?? []), [matches]);
+  const editable = tournament.status !== "finished" && tournament.status !== "archived";
+  useTournamentLiveRefresh({
+    enabled: editable && openId === null,
+    hiddenIntervalMs: 0,
+    intervalMs: 30_000,
+    label: "organizer matches",
+    onRefresh: load
+  });
+
+  const { controls, filtered, limit, more } = useMatchFilters(matches, () => setOpenId(null));
+  const groups = useMemo(() => groupMatches(selectedMatch
+    ? filtered.filter((match) => match.id === selectedMatch)
+    : filtered), [filtered, selectedMatch]);
+
+  const played = matches?.filter((match) => statusOf(match) === "finished").length ?? 0;
+  const needsPlayoffs = tournament.format === "groups_playoff" && !matches?.some((match) => !match.groupId);
+  const setupLabel = tournament.format === "round_robin" ? "Schedule & standings"
+    : tournament.format === "groups_playoff" ? "Groups & bracket" : "Bracket";
 
   async function afterChange() {
     await load();
@@ -100,13 +124,42 @@ export function OrganizerMatches({ canImportStandalone, onChanged, tournament }:
 
       {matches !== null && matches.length === 0 ? (
         <EmptyState
-          detail={
-            tournament.format === "groups_playoff" || tournament.format === "round_robin"
-              ? "Matches show up here once they're created for this tournament."
-              : "Generate the bracket in the Bracket tab to create matches."
-          }
+          action={onSetup && editable ? (
+            <button type="button" className="ui-button ui-button-primary" onClick={onSetup}>{setupLabel}</button>
+          ) : undefined}
+          detail={onSetup && editable ? `Open ${setupLabel} to generate fixtures for approved teams.` : undefined}
           title="No matches yet."
         />
+      ) : null}
+
+      {matches?.length ? (
+        <section className="ui-section">
+          <div className="ui-section-head">
+            <h2 className="ui-section-title">{played} of {matches.length} matches finished</h2>
+            {onSetup ? (
+              <button type="button" className="ui-button ui-button-ghost ui-button-sm" onClick={onSetup}>
+                {needsPlayoffs && played === matches.length && editable ? "Review qualifiers & create playoffs" : setupLabel}
+              </button>
+            ) : null}
+          </div>
+          {tournament.status === "live" && played === matches.length && !needsPlayoffs && onSetup ? (
+            <p className="ui-muted">All matches are complete. Review the results before finishing the tournament.</p>
+          ) : null}
+          {selectedMatch ? (
+            <div className="ui-row">
+              <button type="button" className="ui-button ui-button-quiet ui-button-sm"
+                onClick={() => { setOpenId(null); onShowAll(); }}>
+                Show all matches
+              </button>
+              {!groups.length ? <span className="ui-muted">This match is no longer in the bracket.</span> : null}
+            </div>
+          ) : (
+            <>
+              {controls}
+              {!groups.length ? <span className="ui-muted">No matches found for these filters.</span> : null}
+            </>
+          )}
+        </section>
       ) : null}
 
       {groups.map((group) => (
@@ -115,7 +168,7 @@ export function OrganizerMatches({ canImportStandalone, onChanged, tournament }:
             {group.label} <span className="ui-muted org-count">{group.matches.length}</span>
           </h2>
           <ul className="ui-card ui-card-flush org-matches">
-            {group.matches.map((match) => (
+            {group.matches.slice(0, limit).map((match) => (
               <MatchRow
                 isOpen={openId === match.id}
                 key={match.id}
@@ -126,6 +179,7 @@ export function OrganizerMatches({ canImportStandalone, onChanged, tournament }:
               />
             ))}
           </ul>
+          {more(group.matches.length)}
         </section>
       ))}
 
@@ -286,6 +340,12 @@ function MatchActions({ canEdit, match, onChanged }: {
               : `${match.winnerTeamName ?? "The seeded team"} advanced by bye.`)
             : "This match is closed for editing."}
         </p>
+        {canEdit && status === "cancelled" ? (
+          <button type="button" className="ui-button ui-button-ghost ui-button-sm" disabled={isMutating}
+            onClick={() => void run(() => restoreOrganizerMatch(match.id, { expectedUpdatedAt: version }),
+              "The match couldn't be restored.")}>Restore match</button>
+        ) : null}
+        {error ? <p className="ui-alert ui-alert-error" role="alert">{error}</p> : null}
         {canEdit && status === "finished" && ready ? (
           <button className="ui-button ui-button-ghost ui-button-sm" onClick={() => setIsCorrecting(true)} type="button">
             Correct result

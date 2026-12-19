@@ -89,7 +89,11 @@ export interface PublicGroupsStandingsData {
 export interface OrganizerGroupsData {
   groups: TournamentGroup[];
   standings: GroupStanding[];
-  standingsError: string | null;
+  revision: string;
+  matches: number;
+  finished: number;
+  locked: boolean;
+  playoffs: boolean;
 }
 
 export interface CreateTournamentGroupInput {
@@ -286,43 +290,35 @@ export async function listOrganizerGroupTeams(groupId: string) {
   );
 }
 
-export async function listOrganizerTournamentGroupsWithTeams(tournamentId: string) {
-  const groups = await listOrganizerTournamentGroups(tournamentId);
-  const teamsByGroup = await Promise.all(
-    groups.map(async (group) => ({
-      groupId: group.id,
-      teams: await listOrganizerGroupTeams(group.id)
-    }))
-  );
-
-  const teamsByGroupId = new Map(teamsByGroup.map((item) => [item.groupId, item.teams]));
-
-  return groups.map((group) => ({
-    ...group,
-    teams: teamsByGroupId.get(group.id) ?? []
-  }));
+function mapStage(value: unknown): OrganizerGroupsData {
+  if (!isRecord(value) || typeof value.revision !== "string") {
+    throw new Error("The group stage could not be loaded.");
+  }
+  const teams = mapOrganizerGroupTeams(value.teams);
+  return {
+    revision: value.revision,
+    groups: mapOrganizerGroups(value.groups).map((group) => ({
+      ...group, teams: teams.filter((team) => team.groupId === group.id)
+    })),
+    standings: mapStandings(value.standings),
+    matches: numberValue(value.matches),
+    finished: numberValue(value.finished),
+    locked: value.locked === true,
+    playoffs: value.playoffs === true
+  };
 }
 
-export async function getOrganizerGroupsData(tournamentId: string): Promise<OrganizerGroupsData> {
-  const groups = await listOrganizerTournamentGroupsWithTeams(tournamentId);
-  let standings: GroupStanding[] = [];
-  let standingsError: string | null = null;
+export async function getOrganizerGroupsData(tournamentId: string) {
+  return mapStage(await getApiAuthenticated<unknown>(`/organizer/tournaments/${tournamentId}/group-stage`));
+}
 
-  try {
-    standings = mapStandings(
-      await getApiAuthenticated<unknown>(`/organizer/tournaments/${tournamentId}/standings`)
-    );
-  } catch (error) {
-    standingsError = error instanceof Error
-      ? error.message
-      : "Organizer standings endpoint is not available for private tournament data.";
-  }
-
-  return {
-    groups,
-    standings,
-    standingsError
-  };
+export async function saveGroupStage(tournamentId: string, input: {
+  expectedRevision: string;
+  groups: { name: string; teamIds: string[] }[];
+  generateMatches: boolean;
+  replaceFixtures: boolean;
+}) {
+  return mapStage(await postApiAuthenticated<unknown>(`/organizer/tournaments/${tournamentId}/group-stage`, input));
 }
 
 export async function createOrganizerTournamentGroup(

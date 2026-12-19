@@ -27,6 +27,7 @@ import si.um.feri.dotaops.backend.common.pagination.PageResponse;
 import si.um.feri.dotaops.backend.common.security.DatabaseActorContext;
 import si.um.feri.dotaops.backend.storage.service.StoredImage;
 import si.um.feri.dotaops.backend.storage.service.SupabaseImageStorageService;
+import si.um.feri.dotaops.backend.tournament.domain.RoundRobinSchedule;
 import si.um.feri.dotaops.backend.tournament.domain.Tournament;
 import si.um.feri.dotaops.backend.tournament.domain.MatchStatus;
 import si.um.feri.dotaops.backend.tournament.domain.TournamentMatch;
@@ -230,6 +231,17 @@ public class TournamentService {
 
         ResolvedTournamentUpdate resolved = resolveUpdate(existing, request);
         validateDates(resolved.dates(), resolved.settings());
+        if (resolved.format() != existing.format() && tournamentRepository.hasCompetitionSetup(tournamentId)) {
+            throw new ConflictException("The format is locked once groups or matches have been created.");
+        }
+        if (existing.status() == TournamentStatus.LIVE && !existing.settings().checkInEnabled()
+                && resolved.settings().checkInEnabled()) {
+            throw new ConflictException("Check-in cannot be enabled after the tournament starts.");
+        }
+        if (resolved.settings().maxTeams() < existing.registrationsCount()) {
+            throw new ConflictException("Max teams cannot be lower than the number of approved teams (%d)."
+                    .formatted(existing.registrationsCount()));
+        }
 
         try {
             return tournamentRepository.update(
@@ -308,7 +320,10 @@ public class TournamentService {
         }
 
         var teams = registrationRepository.countActiveApprovedTeams(tournamentId);
-        int minTeams = tournament.settings().minTeams();
+        int minTeams = Math.max(tournament.settings().minTeams(), tournament.format() == TournamentFormat.GROUPS_PLAYOFF ? 4 : 2);
+        if (tournament.format() != TournamentFormat.GROUPS_PLAYOFF && tournamentRepository.bracketRosterChanged(tournamentId)) {
+            throw new ConflictException("Rebuild the bracket to include the current approved teams before starting.");
+        }
         if (teams.approved() < minTeams) {
             throw new ConflictException("At least %d active approved teams are required to start.".formatted(minTeams));
         }
@@ -337,10 +352,14 @@ public class TournamentService {
 
         List<TournamentMatch> matches = matchRepository.findOrganizerByTournamentId(tournamentId);
         if (matches.stream().anyMatch(match -> match.status() != MatchStatus.FINISHED && match.status() != MatchStatus.CANCELLED)) {
-            throw new ConflictException("Finish or cancel the remaining matches before closing the tournament.");
+            throw new ConflictException("Finish the remaining matches before closing the tournament.");
         }
         if (tournament.format() == TournamentFormat.ROUND_ROBIN) {
-            if (matches.stream().noneMatch(match -> match.groupId() != null && match.status() == MatchStatus.FINISHED)) {
+            var teams = matches.stream().flatMap(match -> java.util.stream.Stream.of(match.teamAId(), match.teamBId()))
+                    .collect(Collectors.toSet());
+            if (matches.stream().anyMatch(match -> match.groupId() == null)
+                    || matches.stream().map(TournamentMatch::groupId).distinct().count() != 1
+                    || teams.size() != tournament.registrationsCount() || !RoundRobinSchedule.complete(matches, teams)) {
                 throw new ConflictException("Complete the round-robin fixtures before closing the tournament.");
             }
         } else if (!hasDecidedFinal(matches)) {
@@ -398,6 +417,16 @@ public class TournamentService {
         return tournamentRepository.updateImageUrl(tournamentId, null)
                 .map(TournamentResponse::from)
                 .orElseThrow(() -> new ResourceNotFoundException("Tournament", "id", tournamentId));
+    }
+
+    @Transactional
+    public void deleteTournament(UUID tournamentId) {
+        AuthenticatedActor actor = currentUserProvider.requireActor();
+        tournamentRepository.lockForUpdate(tournamentId);
+        findTournament(tournamentId);
+        ensureCanManage(actor, tournamentId);
+        databaseActorContext.apply(actor);
+        tournamentRepository.deleteTournament(tournamentId);
     }
 
     @Transactional
@@ -599,6 +628,9 @@ public class TournamentService {
             throw new BadRequestException("Tournament settings minTeams must be positive.");
         }
 
+        if (settings.format() == TournamentFormat.GROUPS_PLAYOFF && settings.maxTeams() < 4) {
+            throw new BadRequestException("Groups with playoffs require room for at least four teams.");
+        }
         if (settings.minTeams() > settings.maxTeams()) {
             throw new BadRequestException("Tournament settings minTeams cannot exceed maxTeams.");
         }

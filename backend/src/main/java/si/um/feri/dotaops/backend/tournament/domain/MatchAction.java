@@ -15,6 +15,7 @@ import java.util.Set;
  * change format      x        x     x  (before a score or import)
  * start              x        x
  * cancel             x        x     x
+ * restore                                            x
  * finish             x        x     x
  * submit result      x        x     x       x  (a correction)
  * </pre>
@@ -27,17 +28,18 @@ public enum MatchAction {
     CHANGE_FORMAT,
     START,
     CANCEL,
+    RESTORE,
     FINISH,
     SUBMIT_RESULT;
 
     private static final Map<MatchStatus, Set<MatchAction>> ALLOWED = new EnumMap<>(MatchStatus.class);
 
     static {
-        ALLOWED.put(MatchStatus.SCHEDULED, EnumSet.allOf(MatchAction.class));
-        ALLOWED.put(MatchStatus.READY, EnumSet.allOf(MatchAction.class));
+        ALLOWED.put(MatchStatus.SCHEDULED, EnumSet.complementOf(EnumSet.of(RESTORE)));
+        ALLOWED.put(MatchStatus.READY, EnumSet.complementOf(EnumSet.of(RESTORE)));
         ALLOWED.put(MatchStatus.LIVE, EnumSet.of(CHANGE_FORMAT, CANCEL, FINISH, SUBMIT_RESULT));
         ALLOWED.put(MatchStatus.FINISHED, EnumSet.of(SUBMIT_RESULT));
-        ALLOWED.put(MatchStatus.CANCELLED, EnumSet.noneOf(MatchAction.class));
+        ALLOWED.put(MatchStatus.CANCELLED, EnumSet.of(RESTORE));
     }
 
     public boolean isAllowedFrom(MatchStatus status) {
@@ -47,6 +49,7 @@ public enum MatchAction {
     /** Why this action is refused from the given status; only meaningful when {@link #isAllowedFrom} is false. */
     public String refusalFrom(MatchStatus status) {
         return switch (this) {
+            case RESTORE -> "Only cancelled matches can be restored.";
             case CHANGE_FORMAT -> "Finished or cancelled matches cannot change format.";
             case SCHEDULE -> switch (status) {
                 case FINISHED -> "Finished matches cannot be rescheduled.";

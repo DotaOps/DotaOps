@@ -101,12 +101,12 @@ export function OrganizerList({
                         .filter(Boolean).join(" · ")}
                     </span>
                   </span>
-                  <span className="org-list-teams ui-num ui-muted">
+                  <span className="org-list-teams ui-num ui-muted" title="Approved teams">
                     {tournament.registrationsCount}/{tournament.maxTeams}
                   </span>
                   <span className="org-list-status">
                     {pending > 0 ? <span className="ui-pill ui-pill-warn">{pending} to review</span> : null}
-                    <span className={tournamentStatusPill(tournament.status)}>{tournamentStatusText(tournament.status)}</span>
+                    <span className={tournamentStatusPill(tournament)}>{tournamentStatusText(tournament)}</span>
                   </span>
                 </a>
               </li>

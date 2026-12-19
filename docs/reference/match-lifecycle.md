@@ -10,6 +10,7 @@ This page describes which organizer actions a match allows in each status, and w
 | Schedule | `PATCH /api/organizer/matches/{id}/schedule` | yes | yes | – | – | – |
 | Start | `POST /api/organizer/matches/{id}/start` | yes | yes | – | – | – |
 | Cancel | `POST /api/organizer/matches/{id}/cancel` | yes | yes | yes | – | – |
+| Restore | `POST /api/organizer/matches/{id}/restore` | – | – | – | – | yes |
 | Finish | `POST /api/organizer/matches/{id}/finish` | yes | yes | yes | – | – |
 | Submit result | `PATCH /api/organizer/matches/{id}/result` | yes | yes | yes | yes (a correction) | – |
 

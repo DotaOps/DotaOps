@@ -3,7 +3,9 @@ package si.um.feri.dotaops.backend.tournament.repository;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.OffsetDateTime;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -12,6 +14,7 @@ import org.springframework.stereotype.Repository;
 
 import si.um.feri.dotaops.backend.tournament.domain.GroupMatchPairing;
 import si.um.feri.dotaops.backend.tournament.domain.GroupStanding;
+import si.um.feri.dotaops.backend.tournament.domain.GroupStageProgress;
 import si.um.feri.dotaops.backend.tournament.domain.PublicTournamentVisibility;
 import si.um.feri.dotaops.backend.tournament.domain.TournamentGroup;
 import si.um.feri.dotaops.backend.tournament.domain.TournamentGroupTeam;
@@ -127,6 +130,65 @@ public class TournamentGroupRepository {
                 command.tournamentId(),
                 command.name(),
                 command.sortOrder());
+    }
+
+    public List<TournamentGroupTeam> findAssignments(UUID tournamentId) {
+        return jdbcTemplate.query(selectGroupTeamSql() + """
+                where tg.tournament_id = ?
+                order by tg.sort_order, tgt.seed_number nulls last, tm.name, tgt.id
+                """, this::mapGroupTeam, tournamentId);
+    }
+
+    public Map<UUID, UUID> eligibleRegistrations(UUID tournamentId, boolean requireCheckIn) {
+        Map<UUID, UUID> registrations = new LinkedHashMap<>();
+        jdbcTemplate.query("""
+                select tr.team_id, tr.id
+                from public.tournament_registrations tr
+                join public.teams t on t.id = tr.team_id
+                where tr.tournament_id = ? and tr.status = 'approved' and t.disbanded_at is null
+                  and (not ? or tr.checked_in_at is not null)
+                """, rs -> {
+                    registrations.put(rs.getObject("team_id", UUID.class), rs.getObject("id", UUID.class));
+                }, tournamentId, requireCheckIn);
+        return registrations;
+    }
+
+    public GroupStageProgress progress(UUID tournamentId) {
+        // Include fixture edits (such as scheduling) in the version checked before a rebuild.
+        return jdbcTemplate.queryForObject("""
+                with groups as (
+                  select id, updated_at from public.tournament_groups where tournament_id = ?
+                ), assignments as (
+                  select t.id, t.updated_at from public.tournament_group_teams t join groups g on g.id = t.group_id
+                )
+                select concat_ws('/',
+                         (select min(id::text) from groups), (select count(*) from groups), (select max(updated_at) from groups),
+                         (select min(id::text) from assignments), (select count(*) from assignments), (select max(updated_at) from assignments),
+                         count(*), max(m.updated_at)) as revision,
+                       count(*) as total, count(*) filter (where m.status = 'finished') as finished,
+                       coalesce(bool_or(m.status not in ('ready','scheduled') or m.started_at is not null
+                         or m.dota_match_id is not null or m.score_a <> 0 or m.score_b <> 0 or m.winner_team_id is not null
+                         or exists (select 1 from public.match_games mg where mg.match_id = m.id)
+                         or exists (select 1 from public.match_imports mi where mi.match_id = m.id)), false) as locked
+                from public.matches m where m.tournament_id = ? and m.group_id is not null
+                """, (rs, row) -> new GroupStageProgress(rs.getString("revision"), rs.getInt("total"),
+                rs.getInt("finished"), rs.getBoolean("locked")), tournamentId, tournamentId);
+    }
+
+    public void removeUnscheduledGroups(UUID tournamentId) {
+        jdbcTemplate.update("""
+                delete from public.tournament_groups g where g.tournament_id = ?
+                  and not exists (select 1 from public.matches m where m.group_id = g.id)
+                """, tournamentId);
+    }
+
+    public void clearStage(UUID tournamentId) {
+        jdbcTemplate.update("""
+                delete from public.notification_outbox n using public.matches m
+                where m.tournament_id = ? and m.group_id is not null and n.payload->>'matchId' = m.id::text
+                """, tournamentId);
+        jdbcTemplate.update("delete from public.matches where tournament_id = ? and group_id is not null", tournamentId);
+        jdbcTemplate.update("delete from public.tournament_groups where tournament_id = ?", tournamentId);
     }
 
     public List<TournamentGroupTeam> findTeamsByGroupId(UUID groupId) {

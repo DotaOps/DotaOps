@@ -567,6 +567,15 @@
         },
         "type" : "object"
       },
+      "ApiResponseGroupStageResponse" : {
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/GroupStageResponse"
+          },
+          "meta" : { }
+        },
+        "type" : "object"
+      },
       "ApiResponseHeroAnalyticsResponse" : {
         "properties" : {
           "data" : {
@@ -2443,6 +2452,100 @@
             "maxLength" : 80,
             "minLength" : 0,
             "type" : "string"
+          },
+          "teamOrder" : {
+            "items" : {
+              "format" : "uuid",
+              "type" : "string"
+            },
+            "maxItems" : 128,
+            "minItems" : 2,
+            "type" : "array"
+          }
+        },
+        "type" : "object"
+      },
+      "Group" : {
+        "properties" : {
+          "name" : {
+            "maxLength" : 80,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "teamIds" : {
+            "items" : {
+              "format" : "uuid",
+              "type" : "string"
+            },
+            "maxItems" : 128,
+            "minItems" : 0,
+            "type" : "array"
+          }
+        },
+        "required" : [ "name", "teamIds" ],
+        "type" : "object"
+      },
+      "GroupStageRequest" : {
+        "properties" : {
+          "expectedRevision" : {
+            "maxLength" : 200,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "generateMatches" : {
+            "type" : "boolean"
+          },
+          "groups" : {
+            "items" : {
+              "$ref" : "#/components/schemas/Group"
+            },
+            "maxItems" : 64,
+            "minItems" : 1,
+            "type" : "array"
+          },
+          "replaceFixtures" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "expectedRevision", "groups" ],
+        "type" : "object"
+      },
+      "GroupStageResponse" : {
+        "properties" : {
+          "finished" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "groups" : {
+            "items" : {
+              "$ref" : "#/components/schemas/TournamentGroupResponse"
+            },
+            "type" : "array"
+          },
+          "locked" : {
+            "type" : "boolean"
+          },
+          "matches" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "playoffs" : {
+            "type" : "boolean"
+          },
+          "revision" : {
+            "type" : "string"
+          },
+          "standings" : {
+            "items" : {
+              "$ref" : "#/components/schemas/GroupStandingResponse"
+            },
+            "type" : "array"
+          },
+          "teams" : {
+            "items" : {
+              "$ref" : "#/components/schemas/TournamentGroupTeamResponse"
+            },
+            "type" : "array"
           }
         },
         "type" : "object"
@@ -14364,6 +14467,64 @@
         "x-dotaops-roles" : [ "organizer", "admin" ]
       }
     },
+    "/api/organizer/matches/{matchId}/restore" : {
+      "post" : {
+        "operationId" : "matchManagement_restoreMatch",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "matchId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/MatchActionRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseMatchResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "$ref" : "#/components/responses/BadRequest"
+          },
+          "401" : {
+            "$ref" : "#/components/responses/Unauthorized"
+          },
+          "403" : {
+            "$ref" : "#/components/responses/Forbidden"
+          },
+          "404" : {
+            "$ref" : "#/components/responses/NotFound"
+          },
+          "409" : {
+            "$ref" : "#/components/responses/Conflict"
+          }
+        },
+        "security" : [ {
+          "supabaseBearer" : [ ]
+        }, {
+          "steamSessionCookie" : [ ]
+        } ],
+        "tags" : [ "organizer" ],
+        "x-dotaops-roles" : [ "organizer", "admin" ]
+      }
+    },
     "/api/organizer/matches/{matchId}/result" : {
       "patch" : {
         "operationId" : "matchManagement_submitResult",
@@ -14842,6 +15003,45 @@
       }
     },
     "/api/organizer/tournaments/{tournamentId}" : {
+      "delete" : {
+        "operationId" : "tournament_deleteTournament",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "tournamentId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK"
+          },
+          "400" : {
+            "$ref" : "#/components/responses/BadRequest"
+          },
+          "401" : {
+            "$ref" : "#/components/responses/Unauthorized"
+          },
+          "403" : {
+            "$ref" : "#/components/responses/Forbidden"
+          },
+          "404" : {
+            "$ref" : "#/components/responses/NotFound"
+          },
+          "409" : {
+            "$ref" : "#/components/responses/Conflict"
+          }
+        },
+        "security" : [ {
+          "supabaseBearer" : [ ]
+        }, {
+          "steamSessionCookie" : [ ]
+        } ],
+        "tags" : [ "organizer" ],
+        "x-dotaops-roles" : [ "organizer", "admin" ]
+      },
       "get" : {
         "operationId" : "tournament_getOrganizerTournament",
         "parameters" : [ {
@@ -15253,6 +15453,107 @@
               "*/*" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/ApiResponseTournamentResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "$ref" : "#/components/responses/BadRequest"
+          },
+          "401" : {
+            "$ref" : "#/components/responses/Unauthorized"
+          },
+          "403" : {
+            "$ref" : "#/components/responses/Forbidden"
+          },
+          "404" : {
+            "$ref" : "#/components/responses/NotFound"
+          },
+          "409" : {
+            "$ref" : "#/components/responses/Conflict"
+          }
+        },
+        "security" : [ {
+          "supabaseBearer" : [ ]
+        }, {
+          "steamSessionCookie" : [ ]
+        } ],
+        "tags" : [ "organizer" ],
+        "x-dotaops-roles" : [ "organizer", "admin" ]
+      }
+    },
+    "/api/organizer/tournaments/{tournamentId}/group-stage" : {
+      "get" : {
+        "operationId" : "tournamentGroup_getGroupStage",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "tournamentId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseGroupStageResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "$ref" : "#/components/responses/BadRequest"
+          },
+          "401" : {
+            "$ref" : "#/components/responses/Unauthorized"
+          },
+          "403" : {
+            "$ref" : "#/components/responses/Forbidden"
+          },
+          "404" : {
+            "$ref" : "#/components/responses/NotFound"
+          }
+        },
+        "security" : [ {
+          "supabaseBearer" : [ ]
+        }, {
+          "steamSessionCookie" : [ ]
+        } ],
+        "tags" : [ "organizer" ],
+        "x-dotaops-roles" : [ "organizer", "admin" ]
+      },
+      "post" : {
+        "operationId" : "tournamentGroup_saveGroupStage",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "tournamentId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/GroupStageRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseGroupStageResponse"
                 }
               }
             },

@@ -42,12 +42,14 @@ Confirming attendance sets `checked_in_at` and keeps the registration approved.
 **To register:**
 
 - The tournament is public and its registration window is open.
+- Only approved teams occupy slots. A tournament with 17 applications and two approvals shows **2/16** when it has 16 slots.
+- Once the last slot is filled, new applications and resubmissions stop. Existing applications stay in their current queues. If a slot becomes available before registration closes, captains can apply again within their attempt limit.
 - The team has enough active roster members for the tournament's team size, and not too many.
 - Each team gets at most two submissions per tournament. Only a rejected first application can be resubmitted.
 
 **To review:**
 
-- The number of approved teams never passes `maxTeams`.
+- The organizer can approve up to `maxTeams` teams and cannot lower the capacity below the approved count.
 - A seed number is positive, unique in the tournament, and allowed only when approving.
 - A registration that has checked in can no longer be reviewed.
 - Reviews stop when the tournament is live.

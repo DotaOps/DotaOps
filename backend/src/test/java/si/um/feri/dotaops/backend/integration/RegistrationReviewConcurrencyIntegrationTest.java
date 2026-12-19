@@ -31,6 +31,7 @@ import si.um.feri.dotaops.backend.BackendApplication;
 import si.um.feri.dotaops.backend.auth.service.SupabaseJwtTestSupport;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -179,6 +180,55 @@ class RegistrationReviewConcurrencyIntegrationTest extends PostgresIntegrationTe
         mockMvc.perform(post(reviewPath(registration, "reject")).header("Authorization", bearer(organizerAuthUserId)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.status").value("rejected"));
+    }
+
+    @Test
+    void seventeenApplicationsForSixteenSlotsShowOnlyTheTwoApprovedTeams() throws Exception {
+        jdbcTemplate.update("update public.tournaments set max_teams = 16 where id = ?", tournamentId);
+        insertRegistration("approved"); // The fixture already includes one approved team.
+        insertRegistration("waitlisted");
+        for (int index = 0; index < 14; index++) {
+            insertRegistration("pending");
+        }
+        assertOccupiedSlots(2);
+    }
+
+    @Test
+    void onlyApprovalsFillSlotsAndWaitlistingReopensApplications() throws Exception {
+        UUID captain = UUID.randomUUID();
+        UUID team = createSoloTeam(captain);
+        UUID anotherCaptain = UUID.randomUUID();
+        UUID anotherTeam = createSoloTeam(anotherCaptain);
+        insertRegistration("pending");
+        insertRegistration("waitlisted");
+        insertRegistration("rejected");
+        UUID application = apply(team, captain, 1);
+        assertOccupiedSlots(1);
+
+        mockMvc.perform(review(application, "approve", "pending", organizerAuthUserId)).andExpect(status().isOk());
+        assertOccupiedSlots(MAX_TEAMS);
+        mockMvc.perform(application(anotherTeam, anotherCaptain)).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.message").value("This tournament is full. All team slots are taken."));
+
+        mockMvc.perform(review(application, "waitlist", "approved", organizerAuthUserId)).andExpect(status().isOk());
+        assertOccupiedSlots(1);
+        apply(anotherTeam, anotherCaptain, 1);
+        mockMvc.perform(review(application, "approve", "waitlisted", organizerAuthUserId)).andExpect(status().isOk());
+        assertOccupiedSlots(MAX_TEAMS);
+    }
+
+    private void assertOccupiedSlots(int expected) throws Exception {
+        String slug = jdbcTemplate.queryForObject("select slug from public.tournaments where id = ?", String.class, tournamentId);
+        mockMvc.perform(get("/api/public/tournaments").queryParam("search", slug))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.items[0].teamCount").value(expected))
+                .andExpect(jsonPath("$.data.items[0].registrationsCount").value(expected));
+        mockMvc.perform(get("/api/public/tournaments/" + tournamentId))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.registrationsCount").value(expected));
+        mockMvc.perform(get("/api/organizer/tournaments/" + tournamentId).header("Authorization", bearer(organizerAuthUserId)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.registrationsCount").value(expected));
     }
 
     @Test

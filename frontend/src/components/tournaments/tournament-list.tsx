@@ -1,11 +1,14 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 
 import { TournamentThumb } from "@/components/tournaments/tournament-image";
 import { EmptyState } from "@/components/ui/ui";
+import { useTournamentLiveRefresh } from "@/hooks/use-tournament-live-refresh";
 import {
+  acceptsRegistrationChanges,
   compareTournaments,
   formatShortDate,
   formatTournamentFormat,
@@ -34,6 +37,15 @@ const pillClass: Record<Exclude<TournamentFilter, "all">, string> = {
 
 export function TournamentList({ referenceTime, tournaments }: { referenceTime: number; tournaments: Tournament[] }) {
   const [filter, setFilter] = useState<TournamentFilter>("all");
+  const router = useRouter();
+
+  useTournamentLiveRefresh({
+    enabled: tournaments.some((tournament) => acceptsRegistrationChanges(tournament.status)),
+    hiddenIntervalMs: 0,
+    intervalMs: 30_000,
+    label: "public tournament list",
+    onRefresh: () => router.refresh()
+  });
 
   const sorted = useMemo(
     () => [...tournaments].sort(compareTournaments(referenceTime)),
@@ -105,7 +117,7 @@ export function TournamentList({ referenceTime, tournaments }: { referenceTime: 
                   </span>
                   <span className="tl-cell tl-teams">
                     <span className="tl-cell-label">Teams</span>
-                    <span className="tl-teams-count">
+                    <span className="tl-teams-count" title="Approved teams">
                       {tournament.registrationsCount}
                       {tournament.teamsCount > 0 ? <span className="ui-muted"> / {tournament.teamsCount}</span> : null}
                     </span>

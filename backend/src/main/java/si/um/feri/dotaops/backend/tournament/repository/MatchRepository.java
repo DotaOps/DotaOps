@@ -158,6 +158,17 @@ public class MatchRepository {
                 .findFirst();
     }
 
+    public Optional<TournamentMatch> restore(UUID matchId) {
+        return jdbcTemplate.query("""
+                update public.matches
+                set status = (case when started_at is not null then 'live'
+                                   when scheduled_at is not null then 'scheduled'
+                                   else 'ready' end)::public.dotaops_match_status,
+                    cancelled_at = null, cancellation_reason = null, updated_at = now()
+                where id = ? and status = 'cancelled'
+                """ + returningMatchSql(), this::mapMatch, matchId).stream().findFirst();
+    }
+
     public Optional<TournamentMatch> cancel(UUID matchId, String cancellationReason, OffsetDateTime cancelledAt) {
         return jdbcTemplate.query(
                         """

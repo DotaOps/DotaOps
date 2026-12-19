@@ -18,6 +18,8 @@ import org.springframework.web.bind.annotation.RestController;
 import si.um.feri.dotaops.backend.common.api.ApiResponse;
 import si.um.feri.dotaops.backend.tournament.dto.AddTeamToGroupRequest;
 import si.um.feri.dotaops.backend.tournament.dto.CreateTournamentGroupRequest;
+import si.um.feri.dotaops.backend.tournament.dto.GroupStageRequest;
+import si.um.feri.dotaops.backend.tournament.dto.GroupStageResponse;
 import si.um.feri.dotaops.backend.tournament.dto.GroupStandingResponse;
 import si.um.feri.dotaops.backend.tournament.dto.TournamentGroupResponse;
 import si.um.feri.dotaops.backend.tournament.dto.TournamentGroupTeamResponse;
@@ -41,6 +43,18 @@ public class TournamentGroupController {
     @GetMapping("/organizer/tournaments/{tournamentId}/groups")
     ApiResponse<List<TournamentGroupResponse>> listOrganizerGroups(@PathVariable UUID tournamentId) {
         return ApiResponse.of(groupService.listOrganizerGroups(tournamentId));
+    }
+
+    @GetMapping("/organizer/tournaments/{tournamentId}/group-stage")
+    ApiResponse<GroupStageResponse> getGroupStage(@PathVariable UUID tournamentId) {
+        return ApiResponse.of(groupService.getStage(tournamentId));
+    }
+
+    @PostMapping("/organizer/tournaments/{tournamentId}/group-stage")
+    ApiResponse<GroupStageResponse> saveGroupStage(
+            @PathVariable UUID tournamentId, @Valid @RequestBody GroupStageRequest request
+    ) {
+        return ApiResponse.of(groupService.saveStage(tournamentId, request));
     }
 
     @GetMapping("/organizer/tournaments/{tournamentId}/standings")

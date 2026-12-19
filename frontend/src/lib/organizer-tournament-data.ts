@@ -409,6 +409,10 @@ export async function finishOrganizerTournament(tournamentId: string) {
   );
 }
 
+export function deleteOrganizerTournament(tournamentId: string) {
+  return deleteApiAuthenticated<void>(`/organizer/tournaments/${tournamentId}`);
+}
+
 export async function archiveOrganizerTournament(tournamentId: string) {
   return asTournament(
     await postApiAuthenticated<unknown>(`/organizer/tournaments/${tournamentId}/archive`, {})

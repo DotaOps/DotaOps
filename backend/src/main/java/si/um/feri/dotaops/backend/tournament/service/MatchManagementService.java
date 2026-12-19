@@ -23,6 +23,7 @@ import si.um.feri.dotaops.backend.tournament.domain.MatchStatus;
 import si.um.feri.dotaops.backend.tournament.domain.Tournament;
 import si.um.feri.dotaops.backend.tournament.domain.TournamentMatch;
 import si.um.feri.dotaops.backend.tournament.domain.TournamentStaffRole;
+import si.um.feri.dotaops.backend.tournament.domain.TournamentFormat;
 import si.um.feri.dotaops.backend.tournament.domain.TournamentStatus;
 import si.um.feri.dotaops.backend.tournament.dto.CancelMatchRequest;
 import si.um.feri.dotaops.backend.tournament.dto.ChangeMatchFormatRequest;
@@ -142,6 +143,16 @@ public class MatchManagementService {
     }
 
     @Transactional
+    public MatchResponse restoreMatch(UUID matchId, MatchActionRequest request) {
+        AuthenticatedActor actor = currentUserProvider.requireActor();
+        TournamentMatch match = lockEditableMatch(actor, matchId, MatchAction.RESTORE, expectedUpdatedAt(request));
+        databaseActorContext.apply(actor);
+        return matchRepository.restore(match.id())
+                .map(MatchResponse::from)
+                .orElseThrow(() -> new ResourceNotFoundException("Match", "id", matchId));
+    }
+
+    @Transactional
     public MatchResponse cancelMatch(UUID matchId, CancelMatchRequest request) {
         AuthenticatedActor actor = currentUserProvider.requireActor();
         TournamentMatch match = lockEditableMatch(
@@ -238,6 +249,10 @@ public class MatchManagementService {
                 .orElseThrow(() -> new ResourceNotFoundException("Tournament", "id", tournamentId));
         if (tournament.status() == TournamentStatus.FINISHED || tournament.status() == TournamentStatus.ARCHIVED) {
             throw new ConflictException("Matches cannot be changed after the tournament closes.");
+        }
+        if (tournament.format() != TournamentFormat.GROUPS_PLAYOFF
+                && tournamentRepository.bracketRosterChanged(tournamentId)) {
+            throw new ConflictException("Rebuild the bracket to include the current approved teams first.");
         }
         return findMatch(matchId);
     }

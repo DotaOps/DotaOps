@@ -11,6 +11,13 @@ export function acceptsRegistrationChanges(status: string) {
   return status === "registration" || status === "published";
 }
 
+type TournamentCapacity = { registrationsCount: number } & ({ maxTeams: number } | { teamsCount: number });
+
+export function isTournamentFull(tournament: TournamentCapacity) {
+  const capacity = "maxTeams" in tournament ? tournament.maxTeams : tournament.teamsCount;
+  return capacity > 0 && tournament.registrationsCount >= capacity;
+}
+
 export function isTournamentWindowOpen(
   now: number,
   opensAt?: string | null,
@@ -35,11 +42,10 @@ export function organizerCheckInPhase(
 }
 
 /**
- * Phase comes from the backend status only. Dates never promote a tournament to
- * "live" or "finished"; a published tournament whose start has passed is still
- * "upcoming" (see isPastStart for the "Not started" label).
+ * A full tournament leaves the Open filter until an approved slot is released.
+ * Only the backend can advance a tournament to live or finished.
  */
-export function tournamentPhase(tournament: Tournament): TournamentPhase {
+export function tournamentPhase(tournament: Pick<Tournament, "status" | "teamsCount" | "registrationsCount">): TournamentPhase {
   switch (tournament.status) {
     case "live":
       return "live";
@@ -47,7 +53,7 @@ export function tournamentPhase(tournament: Tournament): TournamentPhase {
     case "archived":
       return "finished";
     case "registration":
-      return "registration";
+      return isTournamentFull(tournament) ? "upcoming" : "registration";
     case "draft":
     case "published":
       return "upcoming";
@@ -61,6 +67,8 @@ export function isPastStart(tournament: Tournament, now: number) {
 }
 
 export function tournamentPhaseLabel(tournament: Tournament, now: number) {
+  if (acceptsRegistrationChanges(tournament.status) && isTournamentFull(tournament)) return "Full";
+
   switch (tournamentPhase(tournament)) {
     case "registration":
       return "Open";

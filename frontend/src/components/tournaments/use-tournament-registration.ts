@@ -11,7 +11,7 @@ import {
   loadTournamentRegistrationContext,
   type TournamentRegistrationContext
 } from "@/lib/tournament-registration-context";
-import { acceptsRegistrationChanges, formatShortDate, isTournamentWindowOpen } from "@/lib/tournament-phase";
+import { acceptsRegistrationChanges, formatShortDate, isTournamentFull, isTournamentWindowOpen } from "@/lib/tournament-phase";
 import {
   submitTeamTournamentRegistration,
   type TournamentRegistration
@@ -114,7 +114,8 @@ export function useTournamentRegistration(
   const isCaptain = Boolean(data?.isCaptain && hasTeam);
   const isOrganizer = isOrganizerRole(data?.currentProfile.role);
   const acceptsRegistrations = acceptsRegistrationChanges(tournament.status);
-  const registrationOpen = acceptsRegistrations &&
+  const full = isTournamentFull(tournament);
+  const registrationOpen = acceptsRegistrations && !full &&
     isTournamentWindowOpen(referenceTime, tournament.registrationOpensAt, tournament.registrationClosesAt);
   const rosterReady = requiredTeamSize === null || rosterCount === requiredTeamSize;
   const canReapply = isCaptain && registrationOpen && registration?.status === "rejected" && registration.attempt === 1;
@@ -129,6 +130,8 @@ export function useTournamentRegistration(
 
     if (!acceptsRegistrations) {
       list.push({ text: "This tournament isn't taking registrations." });
+    } else if (full) {
+      list.push({ text: "All team slots are taken. You can apply if a slot opens before registration closes." });
     } else if (closesAt !== null && closesAt < now) {
       list.push({ text: `Registration closed on ${formatShortDate(tournament.registrationClosesAt)}.` });
     } else if (opensAt !== null && opensAt > now) {
@@ -142,12 +145,8 @@ export function useTournamentRegistration(
       });
     }
 
-    if (tournament.teamsCount > 0 && tournament.registrationsCount >= tournament.teamsCount) {
-      list.push({ text: `All ${tournament.teamsCount} slots are taken, so your team may be waitlisted.` });
-    }
-
     return list;
-  }, [acceptsRegistrations, referenceTime, requiredTeamSize, rosterCount, tournament]);
+  }, [acceptsRegistrations, full, referenceTime, requiredTeamSize, rosterCount, tournament]);
 
   async function submit(input: { contactEmail: string; message: string }) {
     if (!data?.team || !canSubmit || isMutating) {
@@ -168,6 +167,7 @@ export function useTournamentRegistration(
       return true;
     } catch (caught) {
       setError(requestErrorMessage(caught));
+      if (caught instanceof ApiRequestError && caught.status === 409) router.refresh();
       return false;
     } finally {
       setIsMutating(false);
@@ -181,6 +181,7 @@ export function useTournamentRegistration(
     canSubmit,
     data,
     error,
+    full,
     hasTeam,
     isCaptain,
     isMutating,

@@ -71,6 +71,11 @@ public class MatchManagementController {
         return ApiResponse.of(matchManagementService.startMatch(matchId, request));
     }
 
+    @PostMapping("/organizer/matches/{matchId}/restore")
+    ApiResponse<MatchResponse> restoreMatch(@PathVariable UUID matchId, @RequestBody MatchActionRequest request) {
+        return ApiResponse.of(matchManagementService.restoreMatch(matchId, request));
+    }
+
     @PostMapping("/organizer/matches/{matchId}/cancel")
     ApiResponse<MatchResponse> cancelMatch(
             @PathVariable UUID matchId,
