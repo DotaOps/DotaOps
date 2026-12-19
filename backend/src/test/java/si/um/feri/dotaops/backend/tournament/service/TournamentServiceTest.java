@@ -467,6 +467,17 @@ class TournamentServiceTest {
     }
 
     @Test
+    void resetRefusesEveryStatusOutsideLiveAndLeavesFixturesIntact() {
+        for (TournamentStatus status : TournamentStatus.values()) {
+            if (status == TournamentStatus.LIVE) continue;
+            mockStartActor(ORGANIZER_PROFILE_ID, status, settings(), STARTS_AT, true);
+            assertThatThrownBy(() -> tournamentService.resetTournament(TOURNAMENT_ID, STARTS_AT))
+                    .isInstanceOf(ConflictException.class).hasMessage("Only a live tournament can be reset.");
+        }
+        verify(tournamentRepository, never()).resetCompetition(TOURNAMENT_ID);
+    }
+
+    @Test
     void organizerCanFinishOnlyAfterTheKnockoutFinalIsDecided() {
         mockStartActor(ORGANIZER_PROFILE_ID, TournamentStatus.LIVE, settings(), STARTS_AT, true);
         TournamentMatch finalMatch = mock(TournamentMatch.class);

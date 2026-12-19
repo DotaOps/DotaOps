@@ -325,6 +325,102 @@ class TournamentBracketGenerationIntegrationTest extends PostgresIntegrationTest
     }
 
     @ParameterizedTest
+    @CsvSource({"single_elimination", "best_of_three_playoff", "round_robin", "groups_playoff"})
+    void resetKeepsApplicationsAndAttendanceAndAllowsASecondRun(String format) throws Exception {
+        String suffix = uniqueSuffix();
+        UUID id = insertTournament(suffix);
+        prepareStart(id, format);
+        String url = "/api/organizer/tournaments/" + id;
+        String stage = url + "/group-stage";
+        String reset = url + "/reset";
+        List<UUID> teams = new ArrayList<>();
+        for (int i = 1; i <= 6; i++) {
+            UUID team = insertTeam("Reset " + i + " " + suffix, "reset-" + i + "-" + suffix);
+            insertRegistration(id, team, i == 6 ? "waitlisted" : "approved", i);
+            if (i < 6) teams.add(team);
+        }
+        jdbcTemplate.update("""
+                update public.tournaments set settings = coalesce(settings, '{}'::jsonb) || '{"checkInEnabled":true}'::jsonb
+                where id = ?
+                """, id);
+        jdbcTemplate.update("""
+                update public.tournament_registrations set checked_in_at = now()
+                where tournament_id = ? and status = 'approved'
+                """, id);
+        String registrationQuery = "select * from public.tournament_registrations where tournament_id = ? order by id";
+        var registrations = jdbcTemplate.queryForList(registrationQuery, id);
+
+        List<Map<String, Object>> groups = switch (format) {
+            case "groups_playoff" -> List.of(Map.of("name", "A", "teamIds", teams.subList(0, 2)),
+                    Map.of("name", "B", "teamIds", teams.subList(2, 5)));
+            case "round_robin" -> List.of(Map.of("name", "League", "teamIds", teams));
+            default -> List.of();
+        };
+        action(id, "start");
+        if (!groups.isEmpty()) {
+            mockMvc.perform(post(stage).header("Authorization", bearerToken()).contentType(MediaType.APPLICATION_JSON)
+                            .content(plan(snapshot(stage), groups, true, false))).andExpect(status().isOk());
+            if (format.equals("groups_playoff")) {
+                for (UUID fixture : jdbcTemplate.queryForList(
+                        "select id from public.matches where tournament_id = ?", UUID.class, id)) {
+                    play(fixture);
+                }
+            }
+        }
+        if (!format.equals("round_robin")) action(id, "bracket/generate");
+        UUID match = jdbcTemplate.queryForObject("""
+                select id from public.matches where tournament_id = ? and status <> 'finished'
+                  and team_a_id is not null and team_b_id is not null order by round_number limit 1
+                """, UUID.class, id);
+        play(match);
+        UUID game = jdbcTemplate.queryForObject("""
+                insert into public.match_games (match_id, game_number, status) values (?, 1, 'scheduled') returning id
+                """, UUID.class, match);
+        UUID notification = jdbcTemplate.queryForObject("""
+                insert into public.notification_outbox (recipient_profile_id, channel, title, message, payload)
+                values (?, 'in_app', 'Match', 'Schedule', jsonb_build_object('tournamentId', ?::text, 'matchId', ?::text))
+                returning id
+                """, UUID.class, organizerProfileId, id, match);
+        JsonNode before = snapshot(url);
+        String body = json.writeValueAsString(Map.of("expectedUpdatedAt", before.get("updatedAt").asText()));
+        UUID other = UUID.randomUUID();
+        upsertProfile(other, "organizer");
+        mockMvc.perform(post(reset).header("Authorization", "Bearer " + SupabaseJwtTestSupport.token(other, Instant.now()))
+                        .contentType(MediaType.APPLICATION_JSON).content(body)).andExpect(status().isForbidden());
+        mockMvc.perform(post(reset).header("Authorization", bearerToken())
+                        .contentType(MediaType.APPLICATION_JSON).content("{}")).andExpect(status().isBadRequest());
+        assertThat(jdbcTemplate.queryForObject("select count(*) from public.matches where id = ?", Integer.class, match)).isOne();
+
+        mockMvc.perform(post(reset).header("Authorization", bearerToken())
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.status").value("published"))
+                .andExpect(jsonPath("$.data.registrationsCount").value(5));
+        assertThat(jdbcTemplate.queryForList(registrationQuery, id)).isEqualTo(registrations);
+        JsonNode after = snapshot(url);
+        for (String field : List.of("startsAt", "endsAt", "registrationClosesAt", "settings", "title", "format", "publicVisible")) {
+            assertThat(after.get(field)).isEqualTo(before.get(field));
+        }
+        assertThat(snapshot(stage).get("groups").size()).isZero();
+        assertThat(snapshot(stage).get("standings").size()).isZero();
+        assertThat(snapshot(url + "/matches").size()).isZero();
+        assertThat(jdbcTemplate.queryForObject("select count(*) from public.match_games where id = ?", Integer.class, game)).isZero();
+        assertThat(jdbcTemplate.queryForObject("select count(*) from public.notification_outbox where id = ?", Integer.class, notification)).isZero();
+        mockMvc.perform(post(reset).header("Authorization", bearerToken())
+                        .contentType(MediaType.APPLICATION_JSON).content(body)).andExpect(status().isConflict());
+
+        if (groups.isEmpty()) {
+            action(id, "bracket/generate");
+        } else {
+            mockMvc.perform(post(stage).header("Authorization", bearerToken()).contentType(MediaType.APPLICATION_JSON)
+                            .content(plan(snapshot(stage), groups, true, false))).andExpect(status().isOk());
+        }
+        action(id, "start");
+        mockMvc.perform(post(reset).header("Authorization", bearerToken()).contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("STALE_STATE"));
+        assertThat(snapshot(url + "/matches").size()).isPositive();
+    }
+
+    @ParameterizedTest
     @CsvSource({"draft", "published", "registration", "live", "finished", "archived"})
     void organizerCanDeleteAtAnyStage(String statusName) throws Exception {
         UUID id = insertTournament(uniqueSuffix());

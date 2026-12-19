@@ -7995,6 +7995,16 @@
         },
         "type" : "object"
       },
+      "ResetTournamentRequest" : {
+        "properties" : {
+          "expectedUpdatedAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          }
+        },
+        "required" : [ "expectedUpdatedAt" ],
+        "type" : "object"
+      },
       "ReviewTournamentRegistrationRequest" : {
         "properties" : {
           "expectedAttempt" : {
@@ -16105,6 +16115,64 @@
               "*/*" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/ApiResponseTournamentRegistrationResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "$ref" : "#/components/responses/BadRequest"
+          },
+          "401" : {
+            "$ref" : "#/components/responses/Unauthorized"
+          },
+          "403" : {
+            "$ref" : "#/components/responses/Forbidden"
+          },
+          "404" : {
+            "$ref" : "#/components/responses/NotFound"
+          },
+          "409" : {
+            "$ref" : "#/components/responses/Conflict"
+          }
+        },
+        "security" : [ {
+          "supabaseBearer" : [ ]
+        }, {
+          "steamSessionCookie" : [ ]
+        } ],
+        "tags" : [ "organizer" ],
+        "x-dotaops-roles" : [ "organizer", "admin" ]
+      }
+    },
+    "/api/organizer/tournaments/{tournamentId}/reset" : {
+      "post" : {
+        "operationId" : "tournament_resetTournament",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "tournamentId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ResetTournamentRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseTournamentResponse"
                 }
               }
             },
