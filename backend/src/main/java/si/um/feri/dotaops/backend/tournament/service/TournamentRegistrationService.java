@@ -102,19 +102,17 @@ public class TournamentRegistrationService {
         ensureCanRegisterTeam(actor, team);
         ensureRegistrationWindowOpen(tournament);
         int rosterSize = tournament.settings().teamSize();
-        ensureTeamNotAlreadyRegistered(tournament.id(), team.id());
+        boolean retry = checkPreviousApplication(tournament.id(), team.id());
         ensureRosterReady(team.id(), rosterSize);
         databaseActorContext.apply(actor);
 
         try {
-            TournamentRegistration registration = registrationRepository.create(
-                    new CreateTournamentRegistrationCommand(
-                            tournament.id(),
-                            team.id(),
-                            profileId,
-                            normalizeOptional(request.message()),
-                            normalizeEmail(request.contactEmail())),
-                    rosterSize);
+            var command = new CreateTournamentRegistrationCommand(
+                    tournament.id(), team.id(), profileId,
+                    normalizeOptional(request.message()), normalizeEmail(request.contactEmail()));
+            TournamentRegistration registration = retry
+                    ? registrationRepository.reapply(command, rosterSize)
+                    : registrationRepository.create(command, rosterSize);
 
             notificationOutboxService.createTeamApplicationSubmittedNotification(tournament, registration);
             return toResponse(registration);
@@ -181,6 +179,9 @@ public class TournamentRegistrationService {
         Tournament tournament = ensureTournamentExists(tournamentId);
         TournamentRegistration existing = findRegistration(tournamentId, registrationId);
         ensureCanManage(actor, tournamentId);
+        if (request != null && request.expectedAttempt() != null && request.expectedAttempt() != existing.attempt()) {
+            throw new StaleStateException("This team has reapplied. Reload the new application before reviewing it.");
+        }
         if (existing.status() == status && (seedNumber == null || Objects.equals(existing.seedNumber(), seedNumber))) {
             // The same decision twice, or two organizers making it at once: the second one changes nothing.
             return toResponse(existing);
@@ -206,6 +207,7 @@ public class TournamentRegistrationService {
                     .orElseThrow(() -> new ResourceNotFoundException("Tournament registration", "id", registrationId));
 
             if (existing.status() != status) {
+                notificationOutboxService.resolveTeamApplication(tournament, updated);
                 notifyReviewResult(status, updated);
             }
             return toResponse(updated);
@@ -254,10 +256,18 @@ public class TournamentRegistrationService {
         throw new AccessDeniedException("Only active team members can view this team's tournament registrations.");
     }
 
-    private void ensureTeamNotAlreadyRegistered(UUID tournamentId, UUID teamId) {
-        if (registrationRepository.existsByTournamentIdAndTeamId(tournamentId, teamId)) {
+    private boolean checkPreviousApplication(UUID tournamentId, UUID teamId) {
+        var existing = registrationRepository.findByTournamentIdAndTeamId(tournamentId, teamId);
+        if (existing.isEmpty()) {
+            return false;
+        }
+        if (existing.get().status() != TournamentRegistrationStatus.REJECTED) {
             throw new ConflictException("Team is already registered for this tournament.");
         }
+        if (existing.get().attempt() >= 2) {
+            throw new ConflictException("This team has used both registration attempts for this tournament.");
+        }
+        return true;
     }
 
     private void ensureCanManage(AuthenticatedActor actor, UUID tournamentId) {

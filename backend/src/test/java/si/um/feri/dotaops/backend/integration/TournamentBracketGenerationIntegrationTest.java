@@ -8,6 +8,8 @@ import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -19,6 +21,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import si.um.feri.dotaops.backend.auth.service.SupabaseJwtTestSupport;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -111,6 +114,63 @@ class TournamentBracketGenerationIntegrationTest extends PostgresIntegrationTest
                 .filter(teamId -> teamId != null)
                 .toList();
         assertThat(assignedTeams).doesNotContain(pendingTeamId);
+    }
+
+    @ParameterizedTest
+    @CsvSource({"3,4", "5,8", "7,8"})
+    void oddTeamBracketsAdvanceByesAndPlayThroughTheFinal(int teams, int slots) throws Exception {
+        String suffix = uniqueSuffix();
+        UUID tournament = insertTournament(suffix);
+        for (int seed = 1; seed <= teams; seed++) {
+            UUID team = insertTeam("Seed " + seed + " " + suffix, "seed-" + seed + "-" + suffix);
+            insertRegistration(tournament, team, "approved", seed);
+        }
+        String generate = "/api/organizer/tournaments/" + tournament + "/bracket/generate";
+        for (boolean rebuild : new boolean[] {false, true}) {
+            mockMvc.perform(post(generate).header("Authorization", bearerToken())
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("""
+                                    {"forceRegenerate": %s}
+                                    """.formatted(rebuild)))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.data.bracketSize").value(slots))
+                    .andExpect(jsonPath("$.data.matches.length()").value(slots - 1));
+            assertThat(jdbcTemplate.queryForObject("""
+                    select count(*) from public.matches
+                    where tournament_id = ? and round_number = 1 and status = 'finished' and winner_team_id is not null
+                    """, Integer.class, tournament)).isEqualTo(slots - teams);
+        }
+
+        List<UUID> playable = jdbcTemplate.queryForList("""
+                select id from public.matches where tournament_id = ? and status <> 'finished'
+                order by round_number, bracket_position
+                """, UUID.class, tournament);
+        assertThat(playable).hasSize(teams - 1);
+        for (UUID id : playable) {
+            var match = jdbcTemplate.queryForMap("select team_a_id, team_b_id from public.matches where id = ?", id);
+            assertThat(match.get("team_a_id")).isNotNull().isNotEqualTo(match.get("team_b_id"));
+            assertThat(match.get("team_b_id")).isNotNull();
+            String path = "/api/organizer/matches/" + id;
+            boolean isFinal = id.equals(playable.getLast());
+            int bestOf = isFinal ? 3 : 1;
+            mockMvc.perform(patch(path + "/format").header("Authorization", bearerToken())
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("""
+                                    {"bestOf":%d}
+                                    """.formatted(bestOf)))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.data.bestOf").value(bestOf));
+            mockMvc.perform(patch(path + "/result").header("Authorization", bearerToken())
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("""
+                                    {"scoreA":%d,"scoreB":0,"winnerTeamId":"%s"}
+                                    """.formatted(isFinal ? 2 : 1, match.get("team_a_id"))))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.data.status").value("finished"));
+        }
+        mockMvc.perform(post(generate).header("Authorization", bearerToken()).contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"forceRegenerate":true}
+                                """))
+                .andExpect(status().isConflict());
     }
 
     private void assertSlot(

@@ -72,7 +72,18 @@ public class NotificationOutboxService {
                         "teamName", registration.teamName(),
                         "registrationId", registration.id().toString()),
                 now(),
-                "team_application_submitted:registration:" + registration.id()));
+                submissionKey(registration)));
+    }
+
+    public void resolveTeamApplication(Tournament tournament, TournamentRegistration registration) {
+        if (tournament.organizerProfileId() != null) {
+            notificationOutboxWriter.markApplicationRead(tournament.organizerProfileId(), submissionKey(registration));
+        }
+    }
+
+    private static String submissionKey(TournamentRegistration registration) {
+        String key = "team_application_submitted:registration:" + registration.id();
+        return registration.attempt() == 1 ? key : key + ":attempt:" + registration.attempt();
     }
 
     public void createTeamApplicationApprovedNotification(TournamentRegistration registration) {

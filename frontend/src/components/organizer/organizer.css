@@ -173,7 +173,20 @@
   white-space: nowrap;
 }
 
+.org-roster {
+  margin-top: 4px;
+  color: var(--ops-muted-strong);
+  font-size: 0.8125rem;
+  overflow-wrap: anywhere;
+}
+
+.org-roster summary {
+  width: fit-content;
+  cursor: pointer;
+}
+
 .org-reg-message {
+  overflow-wrap: anywhere;
   display: block;
   max-width: 70ch;
   margin-top: 6px;
@@ -184,6 +197,8 @@
 
 .org-row-actions {
   display: flex;
+  flex-wrap: wrap;
+  max-width: 100%;
   flex: none;
   align-items: center;
   gap: 8px;
@@ -417,6 +432,27 @@
   gap: 12px;
   padding-top: 16px;
   border-top: 1px solid var(--ops-line-soft);
+}
+
+.org .ui-input[type="datetime-local"],
+.org select.ui-input {
+  cursor: pointer;
+}
+
+.org-match-panel .ui-row,
+.org-schedule {
+  flex-wrap: wrap;
+}
+
+.org-choice-row {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
+
+.org-result [aria-pressed="true"] {
+  border-color: var(--ops-secondary);
 }
 
 .org-schedule {
@@ -759,12 +795,28 @@
   }
 
   .org-match-summary {
+    row-gap: 6px;
     grid-template-columns: minmax(0, 1fr) 16px;
   }
 
   .org-match-round,
+  .org-match-teams,
   .org-match-meta {
-    display: none;
+    grid-column: 1;
+  }
+
+  .org-match-meta {
+    flex-wrap: wrap;
+    justify-content: flex-start;
+  }
+
+  .org-match-chevron {
+    grid-column: 2;
+    grid-row: 1 / 4;
+  }
+
+  .org-reg-team {
+    flex-basis: 65%;
   }
 
   .org-match-panel {

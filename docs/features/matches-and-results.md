@@ -2,7 +2,7 @@
 
 How a series is scheduled, played and closed.
 
-> **Status:** current · **Verified:** 9 December 2026 against the code at `f24a113`
+> Updated 19 December 2026.
 
 ## In short
 
@@ -25,6 +25,7 @@ The status `ready` also exists. It allows the same actions as `scheduled`; the b
 
 | Action | Allowed from | Also needs |
 | --- | --- | --- |
+| Change series length | `scheduled`, `ready`, `live` | BO1, BO3 or BO5 before scoring or linking games |
 | Schedule | `scheduled`, `ready` | A time |
 | Start | `scheduled`, `ready` | Both teams; the scheduled time has passed |
 | Submit result | Any status except `cancelled` | A valid score |

@@ -6,6 +6,7 @@ This page describes which organizer actions a match allows in each status, and w
 
 | Action | Endpoint | scheduled | ready | live | finished | cancelled |
 | --- | --- | --- | --- | --- | --- | --- |
+| Change format | `PATCH /api/organizer/matches/{id}/format` | yes | yes | yes | – | – |
 | Schedule | `PATCH /api/organizer/matches/{id}/schedule` | yes | yes | – | – | – |
 | Start | `POST /api/organizer/matches/{id}/start` | yes | yes | – | – | – |
 | Cancel | `POST /api/organizer/matches/{id}/cancel` | yes | yes | yes | – | – |
@@ -14,6 +15,7 @@ This page describes which organizer actions a match allows in each status, and w
 
 Other conditions:
 
+- The format request accepts `bestOf` of 1, 3 or 5 before the series has a score or linked game. It changes only that match.
 - Start needs both teams and a scheduled time that has passed (or none).
 - Finish needs a valid result already stored.
 - No action is allowed once the tournament is `finished` or `archived`.
@@ -21,7 +23,7 @@ Other conditions:
 
 ## Registration reviews
 
-Approve, reject and waitlist (`POST /api/organizer/tournaments/{tournamentId}/registrations/{id}/{action}`) may move a registration from any status to `approved`, `rejected` or `waitlisted`. Nothing moves back to `pending`. Reviews are refused once a registration has checked in, or when the tournament no longer accepts registration changes.
+The organizer may approve, waitlist or reject a pending team and change an approval or waitlist decision. Rejection closes that application. The captain can submit one more application while registration is open. Reviews are refused once a registration has checked in, or when the tournament no longer accepts registration changes.
 
 ## Conflicting changes
 
@@ -30,10 +32,10 @@ Every action on one tournament's matches or registrations first takes that tourn
 | Request | Field | Compared with |
 | --- | --- | --- |
 | Match actions | `expectedUpdatedAt` | the match's `updatedAt` |
-| Registration reviews | `expectedStatus` | the registration's `status` |
+| Registration reviews | `expectedStatus`, `expectedAttempt` | the registration's `status` and submission number |
 
 When the field is given and no longer matches, the request answers 409 with code `STALE_STATE` and changes nothing. The organizer pages send these fields with every action and reload the record when they get `STALE_STATE`. The fields are optional, so older clients and scripts keep working without the check.
 
-Sending the same decision again is not a conflict. The same result for a finished match, or the same review status, returns the record unchanged, even from an outdated version, and sends no second notification.
+Sending the same decision again is not a conflict. The same result for a finished match, or the same review status, returns the record unchanged, within the same attempt, and sends no second notification.
 
 `MatchActionConcurrencyIntegrationTest` and `RegistrationReviewConcurrencyIntegrationTest` run the conflicting requests at the same moment against Postgres.

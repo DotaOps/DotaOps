@@ -29,6 +29,7 @@ import si.um.feri.dotaops.backend.tournament.domain.TournamentMatch;
 import si.um.feri.dotaops.backend.tournament.domain.TournamentStaffRole;
 import si.um.feri.dotaops.backend.tournament.domain.TournamentStatus;
 import si.um.feri.dotaops.backend.tournament.dto.CancelMatchRequest;
+import si.um.feri.dotaops.backend.tournament.dto.ChangeMatchFormatRequest;
 import si.um.feri.dotaops.backend.tournament.dto.ScheduleMatchRequest;
 import si.um.feri.dotaops.backend.tournament.dto.SubmitMatchResultRequest;
 import si.um.feri.dotaops.backend.tournament.repository.MatchRepository;
@@ -82,6 +83,30 @@ class MatchManagementServiceTest {
         when(tournament.status()).thenReturn(TournamentStatus.LIVE);
         when(tournamentRepository.findById(TOURNAMENT_ID)).thenReturn(Optional.of(tournament));
         when(matchRepository.countImportedGameWins(MATCH_ID)).thenReturn(new RecordedGameWins(0, 0));
+    }
+
+    @Test
+    void canChangeOneLiveSeriesBeforeAnyGameIsRecorded() {
+        when(matchRepository.findById(MATCH_ID)).thenReturn(Optional.of(match(MatchStatus.LIVE, 3, 0, 0, null)));
+        when(matchRepository.changeFormat(MATCH_ID, 1)).thenReturn(Optional.of(match(MatchStatus.LIVE, 1, 0, 0, null)));
+
+        var response = service.changeFormat(MATCH_ID, new ChangeMatchFormatRequest(1, null));
+        assertThat(response.bestOf()).isEqualTo(1);
+        assertThat(response.status()).isEqualTo("live");
+    }
+
+    @Test
+    void refusesInvalidFormatsAndPreservesLinkedGamesAndFinishedResults() {
+        when(matchRepository.findById(MATCH_ID)).thenReturn(Optional.of(match(MatchStatus.READY, 3, 0, 0, null)));
+        assertThatThrownBy(() -> service.changeFormat(MATCH_ID, new ChangeMatchFormatRequest(2, null)))
+                .isInstanceOf(BadRequestException.class);
+        when(matchRepository.hasRecordedGames(MATCH_ID)).thenReturn(true);
+        assertThatThrownBy(() -> service.changeFormat(MATCH_ID, new ChangeMatchFormatRequest(1, null)))
+                .isInstanceOf(ConflictException.class);
+        when(matchRepository.findById(MATCH_ID)).thenReturn(Optional.of(match(MatchStatus.FINISHED, 3, 2, 1, TEAM_A_ID)));
+        assertThatThrownBy(() -> service.changeFormat(MATCH_ID, new ChangeMatchFormatRequest(1, null)))
+                .isInstanceOf(ConflictException.class);
+        verify(matchRepository, never()).changeFormat(MATCH_ID, 1);
     }
 
     @Test
@@ -213,7 +238,7 @@ class MatchManagementServiceTest {
             }
         }
         assertThat(List.of(MatchAction.values())).filteredOn(action -> action.isAllowedFrom(MatchStatus.LIVE))
-                .containsExactlyInAnyOrder(MatchAction.CANCEL, MatchAction.FINISH, MatchAction.SUBMIT_RESULT);
+                .containsExactlyInAnyOrder(MatchAction.CHANGE_FORMAT, MatchAction.CANCEL, MatchAction.FINISH, MatchAction.SUBMIT_RESULT);
         assertThat(List.of(MatchAction.values())).filteredOn(action -> action.isAllowedFrom(MatchStatus.FINISHED))
                 .containsExactly(MatchAction.SUBMIT_RESULT);
         assertThat(List.of(MatchAction.values())).filteredOn(action -> action.isAllowedFrom(MatchStatus.CANCELLED))

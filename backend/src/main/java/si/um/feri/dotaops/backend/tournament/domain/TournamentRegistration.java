@@ -5,6 +5,7 @@ import java.util.UUID;
 
 public record TournamentRegistration(
         UUID id,
+        int attempt,
         UUID tournamentId,
         String tournamentSlug,
         String tournamentTitle,

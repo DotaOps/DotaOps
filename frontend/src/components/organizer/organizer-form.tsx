@@ -2,9 +2,10 @@
 
 import type { FormEvent, ReactNode } from "react";
 
-import { fieldError, formatOptions, type TournamentFormState } from "@/components/organizer/organizer-shared";
+import { fieldError, formatOptions, openDateTimePicker, type TournamentFormState } from "@/components/organizer/organizer-shared";
 import type { ApiFieldError } from "@/lib/api";
 import type { OrganizerTournamentFormat } from "@/lib/organizer-tournament-data";
+import { scheduleIssue } from "@/lib/tournament-operations";
 import { classNames } from "@/lib/utils";
 
 type Change = <K extends keyof TournamentFormState>(key: K, value: TournamentFormState[K]) => void;
@@ -25,9 +26,11 @@ export function OrganizerForm({
   onChange: Change;
   onSubmit: () => void;
 }) {
+  const scheduleProblem = scheduleIssue(form);
+
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    onSubmit();
+    if (!scheduleProblem) onSubmit();
   }
 
   const unmatched = errors.filter(
@@ -62,7 +65,7 @@ export function OrganizerForm({
               ))}
             </select>
           </Field>
-          <Field error={fieldError(errors, "bestOf")} label="Series">
+          <Field error={fieldError(errors, "bestOf")} hint="You can change individual series in Matches." label="Default series">
             <select className="ui-input" onChange={(event) => onChange("bestOf", event.target.value)} value={form.bestOf}>
               <option value="1">Best of 1</option>
               <option value="3">Best of 3</option>
@@ -75,30 +78,32 @@ export function OrganizerForm({
               max={128}
               min={2}
               onChange={(event) => onChange("maxTeams", event.target.value)}
+              onFocus={(event) => event.currentTarget.select()}
               type="number"
               value={form.maxTeams}
             />
           </Field>
           <Field error={fieldError(errors, "teamSize")} label="Players per team">
-            <input
-              className="ui-input"
-              min={1}
-              onChange={(event) => onChange("teamSize", event.target.value)}
-              type="number"
-              value={form.teamSize}
-            />
+            <select className="ui-input" onChange={(event) => onChange("teamSize", event.target.value)} value={form.teamSize}>
+              <option value="1">1 player</option>
+              <option value="3">3 players</option>
+              <option value="5">5 players</option>
+            </select>
           </Field>
         </div>
       </fieldset>
 
       <fieldset className="org-fieldset" disabled={disabled}>
         <legend className="ui-section-title">Schedule</legend>
+        <span className="ui-field-hint">Enter dates and times in your device’s local time.</span>
+        {scheduleProblem ? <p className="ui-alert ui-alert-error" role="alert">{scheduleProblem}</p> : null}
         <div className="ui-form-grid">
           <Field error={fieldError(errors, "startsAt")} label="Starts">
             <input
               className="ui-input"
               onChange={(event) => onChange("startsAt", event.target.value)}
               required
+              onClick={openDateTimePicker}
               type="datetime-local"
               value={form.startsAt}
             />
@@ -107,7 +112,9 @@ export function OrganizerForm({
             <input
               className="ui-input"
               onChange={(event) => onChange("endsAt", event.target.value)}
+              onClick={openDateTimePicker}
               type="datetime-local"
+              min={form.startsAt || undefined}
               value={form.endsAt}
             />
           </Field>
@@ -115,6 +122,7 @@ export function OrganizerForm({
             <input
               className="ui-input"
               onChange={(event) => onChange("registrationOpensAt", event.target.value)}
+              onClick={openDateTimePicker}
               type="datetime-local"
               value={form.registrationOpensAt}
             />
@@ -123,7 +131,10 @@ export function OrganizerForm({
             <input
               className="ui-input"
               onChange={(event) => onChange("registrationClosesAt", event.target.value)}
+              onClick={openDateTimePicker}
               type="datetime-local"
+              min={form.registrationOpensAt || undefined}
+              max={form.startsAt || undefined}
               value={form.registrationClosesAt}
             />
           </Field>
@@ -141,7 +152,10 @@ export function OrganizerForm({
                 <input
                   className="ui-input"
                   onChange={(event) => onChange("checkInOpensAt", event.target.value)}
+                  onClick={openDateTimePicker}
                   type="datetime-local"
+                  min={form.registrationClosesAt || undefined}
+                  required
                   value={form.checkInOpensAt}
                 />
               </Field>
@@ -149,7 +163,11 @@ export function OrganizerForm({
                 <input
                   className="ui-input"
                   onChange={(event) => onChange("checkInClosesAt", event.target.value)}
+                  onClick={openDateTimePicker}
                   type="datetime-local"
+                  min={form.checkInOpensAt || undefined}
+                  max={form.startsAt || undefined}
+                  required
                   value={form.checkInClosesAt}
                 />
               </Field>
@@ -210,7 +228,9 @@ export function OrganizerForm({
               <input
                 className="ui-input"
                 min={1}
+                max={form.maxTeams || 128}
                 onChange={(event) => onChange("minTeams", event.target.value)}
+                onFocus={(event) => event.currentTarget.select()}
                 type="number"
                 value={form.minTeams}
               />

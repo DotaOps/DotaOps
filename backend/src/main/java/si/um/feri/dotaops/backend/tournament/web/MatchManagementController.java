@@ -15,6 +15,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import si.um.feri.dotaops.backend.common.api.ApiResponse;
 import si.um.feri.dotaops.backend.tournament.dto.CancelMatchRequest;
+import si.um.feri.dotaops.backend.tournament.dto.ChangeMatchFormatRequest;
 import si.um.feri.dotaops.backend.tournament.dto.MatchActionRequest;
 import si.um.feri.dotaops.backend.tournament.dto.MatchResponse;
 import si.um.feri.dotaops.backend.tournament.dto.ScheduleMatchRequest;
@@ -44,6 +45,14 @@ public class MatchManagementController {
     @GetMapping("/organizer/tournaments/{tournamentId}/matches")
     ApiResponse<List<MatchResponse>> listOrganizerTournamentMatches(@PathVariable UUID tournamentId) {
         return ApiResponse.of(matchManagementService.listOrganizerTournamentMatches(tournamentId));
+    }
+
+    @PatchMapping("/organizer/matches/{matchId}/format")
+    ApiResponse<MatchResponse> changeFormat(
+            @PathVariable UUID matchId,
+            @Valid @RequestBody ChangeMatchFormatRequest request
+    ) {
+        return ApiResponse.of(matchManagementService.changeFormat(matchId, request));
     }
 
     @PatchMapping("/organizer/matches/{matchId}/schedule")

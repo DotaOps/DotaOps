@@ -21,6 +21,7 @@ class TournamentRegistrationRepositoryTest {
 
     private final TournamentRegistration registration = new TournamentRegistration(
             REGISTRATION_ID,
+            1,
             TOURNAMENT_ID,
             null,
             null,

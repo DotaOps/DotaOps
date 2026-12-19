@@ -118,7 +118,8 @@ export function useTournamentRegistration(
   const registrationOpen = acceptsRegistrations &&
     isTournamentWindowOpen(referenceTime, tournament.registrationOpensAt, tournament.registrationClosesAt);
   const rosterReady = requiredTeamSize === null || rosterCount === requiredTeamSize;
-  const canSubmit = isCaptain && !registration && hasRealTournamentId && registrationOpen && rosterReady;
+  const canReapply = isCaptain && registrationOpen && registration?.status === "rejected" && registration.attempt === 1;
+  const canSubmit = isCaptain && (!registration || canReapply) && hasRealTournamentId && registrationOpen && rosterReady;
   const canCheckIn = Boolean(
     isCaptain && acceptsRegistrations && tournament.checkInEnabled &&
     registration?.status === "approved" && !registration.checkedInAt &&
@@ -205,6 +206,7 @@ export function useTournamentRegistration(
     acceptsRegistrations,
     activeMembers,
     canCheckIn,
+    canReapply,
     canSubmit,
     checkIn,
     data,

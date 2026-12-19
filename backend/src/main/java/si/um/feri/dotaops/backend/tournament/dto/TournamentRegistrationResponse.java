@@ -9,6 +9,7 @@ import si.um.feri.dotaops.backend.tournament.domain.TournamentRegistrationMember
 
 public record TournamentRegistrationResponse(
         UUID id,
+        int attempt,
         UUID tournamentId,
         String tournamentSlug,
         String tournamentTitle,
@@ -37,6 +38,7 @@ public record TournamentRegistrationResponse(
     ) {
         return new TournamentRegistrationResponse(
                 registration.id(),
+                registration.attempt(),
                 registration.tournamentId(),
                 registration.tournamentSlug(),
                 registration.tournamentTitle(),

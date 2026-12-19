@@ -1685,6 +1685,20 @@
         },
         "type" : "object"
       },
+      "ChangeMatchFormatRequest" : {
+        "properties" : {
+          "bestOf" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "expectedUpdatedAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          }
+        },
+        "required" : [ "bestOf" ],
+        "type" : "object"
+      },
       "ClientErrorReport" : {
         "properties" : {
           "kind" : {
@@ -7880,6 +7894,11 @@
       },
       "ReviewTournamentRegistrationRequest" : {
         "properties" : {
+          "expectedAttempt" : {
+            "format" : "int32",
+            "minimum" : 1,
+            "type" : "integer"
+          },
           "expectedStatus" : {
             "enum" : [ "pending", "approved", "rejected", "waitlisted" ],
             "type" : "string"
@@ -9782,6 +9801,10 @@
       },
       "TournamentRegistrationResponse" : {
         "properties" : {
+          "attempt" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
           "captainNickname" : {
             "type" : "string"
           },
@@ -13972,6 +13995,64 @@
               }
             }
           }
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseMatchResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "$ref" : "#/components/responses/BadRequest"
+          },
+          "401" : {
+            "$ref" : "#/components/responses/Unauthorized"
+          },
+          "403" : {
+            "$ref" : "#/components/responses/Forbidden"
+          },
+          "404" : {
+            "$ref" : "#/components/responses/NotFound"
+          },
+          "409" : {
+            "$ref" : "#/components/responses/Conflict"
+          }
+        },
+        "security" : [ {
+          "supabaseBearer" : [ ]
+        }, {
+          "steamSessionCookie" : [ ]
+        } ],
+        "tags" : [ "organizer" ],
+        "x-dotaops-roles" : [ "organizer", "admin" ]
+      }
+    },
+    "/api/organizer/matches/{matchId}/format" : {
+      "patch" : {
+        "operationId" : "matchManagement_changeFormat",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "matchId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ChangeMatchFormatRequest"
+              }
+            }
+          },
+          "required" : true
         },
         "responses" : {
           "200" : {

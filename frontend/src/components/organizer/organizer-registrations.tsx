@@ -10,6 +10,7 @@ export type ReviewAction = "approve" | "check-in" | "reject" | "waitlist";
 
 function teamLine(registration: TournamentRegistration) {
   return [
+    registration.attempt === 2 ? "Final application" : null,
     registration.captainNickname ? `Captain ${registration.captainNickname}` : null,
     registration.members.length > 0 ? `${registration.members.length} players` : null,
     formatWhen(registration.createdAt)
@@ -26,6 +27,12 @@ function TeamCell({ registration }: { registration: TournamentRegistration }) {
         {registration.teamTag ? <span className="ui-muted"> {registration.teamTag}</span> : null}
       </span>
       <span className="ui-muted org-sub">{teamLine(registration)}</span>
+      {registration.members.length > 0 ? (
+        <details className="org-roster">
+          <summary>Roster</summary>
+          {registration.members.map((member) => member.displayName || member.nickname).join(" · ")}
+        </details>
+      ) : null}
       {registration.message ? <span className="org-reg-message">&ldquo;{registration.message}&rdquo;</span> : null}
     </div>
   );
@@ -49,7 +56,9 @@ export function OrganizerRegistrations({
   const accepted = registrations
     .filter((registration) => registration.status === "approved")
     .sort((left, right) => (left.seedNumber ?? 999) - (right.seedNumber ?? 999));
-  const other = registrations.filter((registration) => registration.status === "rejected" || registration.status === "waitlisted");
+  const waitlisted = registrations.filter((registration) => registration.status === "waitlisted");
+  const rejected = registrations.filter((registration) => registration.status === "rejected");
+  const full = accepted.length >= tournament.maxTeams;
   const checkedIn = accepted.filter((registration) => registration.displayStatus === "checked-in").length;
   const canReview = acceptsRegistrationChanges(tournament.status);
   const canCheckIn = canReview && tournament.settings.checkInEnabled &&
@@ -72,6 +81,9 @@ export function OrganizerRegistrations({
 
   return (
     <div className="ui-stack org-stack-lg">
+      {full && canReview && pending.length + waitlisted.length > 0 ? (
+        <p className="ui-alert">All slots are taken. You can still review applications or add teams to the waitlist.</p>
+      ) : null}
       {pending.length > 0 ? (
         <section className="ui-section">
           <h2 className="ui-section-title">Waiting for review</h2>
@@ -98,7 +110,7 @@ export function OrganizerRegistrations({
                   </button>
                   <button
                     className="ui-button ui-button-primary ui-button-sm"
-                    disabled={isMutating || !canReview}
+                    disabled={isMutating || !canReview || full}
                     onClick={() => onReview(registration, "approve")}
                     type="button"
                   >
@@ -144,6 +156,16 @@ export function OrganizerRegistrations({
                         Check in
                       </button>
                     ) : null}
+                    {!isCheckedIn && canReview && !canRejectNoShow ? (
+                      <button
+                        className="ui-button ui-button-quiet ui-button-sm"
+                        disabled={isMutating}
+                        onClick={() => onReview(registration, "waitlist")}
+                        type="button"
+                      >
+                        Move to waitlist
+                      </button>
+                    ) : null}
                     {!isCheckedIn && canRejectNoShow ? (
                       <button
                         className="ui-button ui-button-quiet ui-button-sm"
@@ -162,26 +184,35 @@ export function OrganizerRegistrations({
         )}
       </section>
 
-      {other.length > 0 ? (
-        <details className="org-fold">
-          <summary>Waitlisted and rejected ({other.length})</summary>
+      {waitlisted.length > 0 ? (
+        <section className="ui-section">
+          <h2 className="ui-section-title">Waitlist ({waitlisted.length})</h2>
           <ul className="ui-card ui-card-flush org-rows">
-            {other.map((registration) => (
+            {waitlisted.map((registration) => (
               <li className="org-row" key={registration.id}>
                 <TeamCell registration={registration} />
-                <div className="org-row-actions">
-                  <span className={registration.status === "waitlisted" ? "ui-pill ui-pill-warn" : "ui-pill"}>
-                    {registration.status === "waitlisted" ? "Waitlisted" : "Rejected"}
-                  </span>
-                  <button
-                    className="ui-button ui-button-ghost ui-button-sm"
-                    disabled={isMutating || !canReview}
-                    onClick={() => onReview(registration, "approve")}
-                    type="button"
-                  >
-                    Approve
-                  </button>
-                </div>
+                {canReview ? (
+                  <div className="org-row-actions">
+                    <button className="ui-button ui-button-quiet ui-button-sm" disabled={isMutating}
+                      onClick={() => onReview(registration, "reject")} type="button">Reject</button>
+                    <button className="ui-button ui-button-ghost ui-button-sm" disabled={isMutating || full}
+                      onClick={() => onReview(registration, "approve")} type="button">Approve</button>
+                  </div>
+                ) : null}
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
+
+      {rejected.length > 0 ? (
+        <details className="org-fold">
+          <summary>Rejected ({rejected.length})</summary>
+          <ul className="ui-card ui-card-flush org-rows">
+            {rejected.map((registration) => (
+              <li className="org-row" key={registration.id}>
+                <TeamCell registration={registration} />
+                <span className="ui-muted">{registration.attempt === 1 ? "Rejected · 1 of 2" : "No attempts left"}</span>
               </li>
             ))}
           </ul>

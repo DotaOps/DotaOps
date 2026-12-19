@@ -475,6 +475,7 @@ class NotificationDeliveryIntegrationTest extends NotificationChannelsIntegratio
         OffsetDateTime now = OffsetDateTime.now(ZoneOffset.UTC);
         return new TournamentRegistration(
                 UUID.randomUUID(),
+                1,
                 UUID.randomUUID(),
                 "zabji-pokal",
                 "Žabji pokal",

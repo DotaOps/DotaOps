@@ -110,6 +110,11 @@ public class TournamentBracketRepository {
     }
 
     public void deleteBracket(UUID tournamentId, String stageName) {
+        // Remove winner links before their sources. A winner slot cannot have a null source_match_id.
+        jdbcTemplate.update("""
+                delete from public.match_slots s using public.matches m
+                where s.match_id = m.id and m.tournament_id = ? and m.stage_name = ? and m.group_id is null
+                """, tournamentId, stageName);
         jdbcTemplate.update(
                 """
                 delete from public.matches

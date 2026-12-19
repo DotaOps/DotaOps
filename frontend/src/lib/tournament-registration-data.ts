@@ -36,6 +36,7 @@ export interface TournamentRegistrationMember {
 }
 
 export interface TournamentRegistration {
+  attempt: number;
   captainNickname: string | null;
   captainProfileId: string | null;
   checkedInAt: string | null;
@@ -61,6 +62,7 @@ export interface TournamentRegistration {
 }
 
 interface TournamentRegistrationDto {
+  attempt?: number;
   captainNickname?: string | null;
   captainProfileId?: string | null;
   checkedInAt?: string | null;
@@ -151,6 +153,7 @@ export function mapTournamentRegistration(value: unknown): TournamentRegistratio
   const checkedIn = Boolean(dto.checkedInAt);
 
   return {
+    attempt: dto.attempt ?? 1,
     captainNickname: dto.captainNickname ?? null,
     captainProfileId: dto.captainProfileId ?? null,
     checkedInAt: dto.checkedInAt ?? null,
@@ -227,15 +230,17 @@ export async function reviewTournamentRegistration(
   action: ReviewRegistrationAction,
   options: {
     /** The status the organizer saw; the backend answers 409 STALE_STATE if it has changed since (#150). */
+    expectedAttempt?: number;
     expectedStatus?: Exclude<RegistrationStatus, "checked-in">;
     seedNumber?: number | null;
   } = {}
 ) {
-  const { expectedStatus, seedNumber } = options;
+  const { expectedAttempt, expectedStatus, seedNumber } = options;
   return mapTournamentRegistration(
     await postApiAuthenticated<unknown>(
       `/organizer/tournaments/${tournamentId}/registrations/${registrationId}/${action}`,
       {
+        ...(expectedAttempt ? { expectedAttempt } : {}),
         ...(expectedStatus ? { expectedStatus } : {}),
         ...(action === "approve" && seedNumber ? { seedNumber } : {})
       }

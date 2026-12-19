@@ -9,6 +9,16 @@ import type {
 } from "@/lib/organizer-tournament-data";
 import { formatTournamentFormat } from "@/lib/tournament-phase";
 
+/** Keep the native keyboard editor when the browser cannot open the date picker programmatically. */
+export function openDateTimePicker(event: { currentTarget: HTMLInputElement }) {
+  const input = event.currentTarget;
+  try {
+    input.showPicker?.();
+  } catch {
+    input.focus();
+  }
+}
+
 export type DetailTab = "registrations" | "bracket" | "matches" | "analytics" | "settings";
 
 export interface TournamentFormState {

@@ -107,6 +107,23 @@ public class MatchRepository {
                 matchId);
     }
 
+    public boolean hasRecordedGames(UUID matchId) {
+        return Boolean.TRUE.equals(jdbcTemplate.queryForObject("""
+                select exists (
+                    select 1 from public.matches m where m.id = ?
+                      and (m.dota_match_id is not null
+                        or exists (select 1 from public.match_games mg where mg.match_id = m.id)
+                        or exists (select 1 from public.match_imports mi where mi.match_id = m.id))
+                )
+                """, Boolean.class, matchId));
+    }
+
+    public Optional<TournamentMatch> changeFormat(UUID matchId, int bestOf) {
+        return jdbcTemplate.query("""
+                update public.matches set best_of = ?, updated_at = now() where id = ?
+                """ + returningMatchSql(), this::mapMatch, bestOf, matchId).stream().findFirst();
+    }
+
     public Optional<TournamentMatch> schedule(UUID matchId, OffsetDateTime scheduledAt) {
         return jdbcTemplate.query(
                         """

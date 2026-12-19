@@ -12,6 +12,7 @@ import java.util.Set;
  * <pre>
  *                scheduled  ready  live  finished  cancelled
  * schedule           x        x
+ * change format      x        x     x  (before a score or import)
  * start              x        x
  * cancel             x        x     x
  * finish             x        x     x
@@ -23,6 +24,7 @@ import java.util.Set;
  */
 public enum MatchAction {
     SCHEDULE,
+    CHANGE_FORMAT,
     START,
     CANCEL,
     FINISH,
@@ -33,7 +35,7 @@ public enum MatchAction {
     static {
         ALLOWED.put(MatchStatus.SCHEDULED, EnumSet.allOf(MatchAction.class));
         ALLOWED.put(MatchStatus.READY, EnumSet.allOf(MatchAction.class));
-        ALLOWED.put(MatchStatus.LIVE, EnumSet.of(CANCEL, FINISH, SUBMIT_RESULT));
+        ALLOWED.put(MatchStatus.LIVE, EnumSet.of(CHANGE_FORMAT, CANCEL, FINISH, SUBMIT_RESULT));
         ALLOWED.put(MatchStatus.FINISHED, EnumSet.of(SUBMIT_RESULT));
         ALLOWED.put(MatchStatus.CANCELLED, EnumSet.noneOf(MatchAction.class));
     }
@@ -45,6 +47,7 @@ public enum MatchAction {
     /** Why this action is refused from the given status; only meaningful when {@link #isAllowedFrom} is false. */
     public String refusalFrom(MatchStatus status) {
         return switch (this) {
+            case CHANGE_FORMAT -> "Finished or cancelled matches cannot change format.";
             case SCHEDULE -> switch (status) {
                 case FINISHED -> "Finished matches cannot be rescheduled.";
                 case CANCELLED -> "Cancelled matches cannot be rescheduled.";

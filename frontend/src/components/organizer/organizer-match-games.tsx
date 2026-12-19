@@ -53,7 +53,10 @@ function teamName(match: TournamentMatch, teamId: string | null) {
  * OpenDota games of one series: link them one at a time or all at once, follow each import, settle the sides
  * when DotaOps can't, retry and unlink. Imports run in the backend worker, so the list polls while one is active.
  */
-export function OrganizerMatchGames({ match }: { match: TournamentMatch }) {
+export function OrganizerMatchGames({ match, onRecordedChange }: {
+  match: TournamentMatch;
+  onRecordedChange?: (recorded: boolean) => void;
+}) {
   const [games, setGames] = useState<LinkedMatchGame[] | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
@@ -66,13 +69,14 @@ export function OrganizerMatchGames({ match }: { match: TournamentMatch }) {
       const current = await listLinkedMatchGames(match.id);
       if (version !== loadVersion.current) return;
       setGames(current);
+      onRecordedChange?.(current.length > 0);
       setLoadError(null);
     } catch (caught) {
       if (version !== loadVersion.current) return;
       setLoadError(linkedGameActionError(caught, "The games of this series couldn't be loaded."));
       throw caught;
     }
-  }, [match.id]);
+  }, [match.id, onRecordedChange]);
 
   useEffect(() => {
     Promise.resolve().then(load).catch(() => undefined);
