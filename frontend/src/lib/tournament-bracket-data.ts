@@ -338,13 +338,13 @@ export async function getOrganizerTournamentBracket(
 
 export async function generateOrganizerTournamentBracket(
   tournamentId: string,
-  options: { stageName?: string; forceRegenerate?: boolean } = {}
+  options: { stageName?: string; forceRegenerate?: boolean; teamOrder?: string[] } = {}
 ) {
   return mapOrganizerBracket(
     await postApiAuthenticated<unknown>(`/organizer/tournaments/${tournamentId}/bracket/generate`, {
       forceRegenerate: options.forceRegenerate ?? false,
+      teamOrder: options.teamOrder,
       stageName: options.stageName ?? "Playoffs"
     })
   );
 }
-

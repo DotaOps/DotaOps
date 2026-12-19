@@ -272,11 +272,14 @@ class TournamentBracketServiceTest {
         when(groupRepository.findByTournamentId(TOURNAMENT_ID)).thenReturn(List.of(
                 new TournamentGroup(groupA, TOURNAMENT_ID, "A", 1, true, NOW, NOW),
                 new TournamentGroup(groupB, TOURNAMENT_ID, "B", 2, true, NOW, NOW)));
-        TournamentMatch firstGroupMatch = groupMatch(groupA, MatchStatus.FINISHED);
-        TournamentMatch secondGroupMatch = groupMatch(groupB, MatchStatus.FINISHED);
-        TournamentMatch unfinishedGroupMatch = groupMatch(groupB, MatchStatus.LIVE);
+        TournamentMatch firstGroupMatch = groupMatch(groupA, MatchStatus.FINISHED, 1, 2);
+        TournamentMatch secondGroupMatch = groupMatch(groupB, MatchStatus.FINISHED, 4, 5);
+        TournamentMatch unfinishedGroupMatch = groupMatch(groupB, MatchStatus.LIVE, 4, 6);
+        var finishedMatches = List.of(firstGroupMatch, secondGroupMatch,
+                        groupMatch(groupA, MatchStatus.FINISHED, 1, 3), groupMatch(groupA, MatchStatus.FINISHED, 2, 3),
+                        groupMatch(groupB, MatchStatus.FINISHED, 4, 6), groupMatch(groupB, MatchStatus.FINISHED, 5, 6));
         when(matchRepository.findOrganizerByTournamentId(TOURNAMENT_ID))
-                .thenReturn(List.of(firstGroupMatch, unfinishedGroupMatch), List.of(firstGroupMatch, secondGroupMatch));
+                .thenReturn(List.of(firstGroupMatch, unfinishedGroupMatch), finishedMatches);
         when(groupRepository.findOrganizerStandingsByTournamentId(TOURNAMENT_ID)).thenReturn(List.of(
                 standing(groupA, 3, 1), standing(groupA, 1, 2), standing(groupA, 2, 3),
                 standing(groupB, 6, 1), standing(groupB, 4, 2), standing(groupB, 5, 3)));
@@ -292,9 +295,11 @@ class TournamentBracketServiceTest {
         assertThat(createdMatches.get(1).teamBId()).isEqualTo(teamId(1));
     }
 
-    private static TournamentMatch groupMatch(UUID groupId, MatchStatus status) {
+    private static TournamentMatch groupMatch(UUID groupId, MatchStatus status, int a, int b) {
         TournamentMatch match = mock(TournamentMatch.class);
         when(match.groupId()).thenReturn(groupId);
+        when(match.teamAId()).thenReturn(teamId(a));
+        when(match.teamBId()).thenReturn(teamId(b));
         when(match.status()).thenReturn(status);
         return match;
     }

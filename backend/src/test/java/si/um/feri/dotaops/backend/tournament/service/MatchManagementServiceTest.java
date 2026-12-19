@@ -234,7 +234,7 @@ class MatchManagementServiceTest {
     void theActionTableMatchesTheDocumentedLifecycle() {
         for (MatchStatus status : List.of(MatchStatus.SCHEDULED, MatchStatus.READY)) {
             for (MatchAction action : MatchAction.values()) {
-                assertThat(action.isAllowedFrom(status)).as("%s from %s", action, status).isTrue();
+                assertThat(action.isAllowedFrom(status)).as("%s from %s", action, status).isEqualTo(action != MatchAction.RESTORE);
             }
         }
         assertThat(List.of(MatchAction.values())).filteredOn(action -> action.isAllowedFrom(MatchStatus.LIVE))
@@ -242,7 +242,7 @@ class MatchManagementServiceTest {
         assertThat(List.of(MatchAction.values())).filteredOn(action -> action.isAllowedFrom(MatchStatus.FINISHED))
                 .containsExactly(MatchAction.SUBMIT_RESULT);
         assertThat(List.of(MatchAction.values())).filteredOn(action -> action.isAllowedFrom(MatchStatus.CANCELLED))
-                .isEmpty();
+                .containsExactly(MatchAction.RESTORE);
     }
 
     @Test

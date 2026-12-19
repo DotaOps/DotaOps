@@ -62,16 +62,17 @@ describe("featuredTeamsLabel", () => {
   it("counts the teams that played once live or finished", () => {
     assert.equal(featuredTeamsLabel(tournament({ registrationsCount: 17, teamsCount: 17 })), "17 teams");
     assert.equal(featuredTeamsLabel(tournament({ registrationsCount: 14, status: "live", teamsCount: 16 })), "14 teams");
-    assert.equal(featuredTeamsLabel(tournament({ registrationsCount: 0, teamsCount: 8 })), "8 teams");
+    assert.equal(featuredTeamsLabel(tournament({ registrationsCount: 0, teamsCount: 8 })), "No teams yet");
   });
 
   it("shows filled places while open or upcoming", () => {
     assert.equal(featuredTeamsLabel(tournament({ registrationsCount: 10, status: "registration" })), "10/16 teams");
-    assert.equal(featuredTeamsLabel(tournament({ registrationsCount: 16, status: "published" })), "16 teams");
+    assert.equal(featuredTeamsLabel(tournament({ registrationsCount: 0, status: "published" })), "0/16 teams");
+    assert.equal(featuredTeamsLabel(tournament({ registrationsCount: 16, status: "published" })), "16/16 teams");
   });
 
   it("handles a tournament without places", () => {
-    assert.equal(featuredTeamsLabel(tournament({ registrationsCount: 3, teamsCount: 0 })), "3 registered");
+    assert.equal(featuredTeamsLabel(tournament({ registrationsCount: 3, teamsCount: 0 })), "3 teams");
     assert.equal(featuredTeamsLabel(tournament({ registrationsCount: 0, teamsCount: 0 })), "No teams yet");
     assert.equal(featuredTeamsLabel(tournament({ registrationsCount: 1, status: "live", teamsCount: 1 })), "1 team");
   });
@@ -79,11 +80,13 @@ describe("featuredTeamsLabel", () => {
 
 describe("featuredStatusLabel", () => {
   it("spells out an open registration and keeps the list's other labels", () => {
-    assert.equal(featuredStatusLabel(tournament({ status: "registration" }), NOW), "Registration open");
+    assert.equal(featuredStatusLabel(tournament({ status: "registration", registrationsCount: 15 }), NOW), "Registration open");
+    assert.equal(featuredStatusLabel(tournament({ status: "registration" }), NOW), "Full");
+    assert.equal(featuredStatusLabel(tournament({ status: "published" }), NOW), "Full");
     assert.equal(featuredStatusLabel(tournament({ status: "finished" }), NOW), "Finished");
     assert.equal(featuredStatusLabel(tournament({ status: "live" }), NOW), "Live");
     assert.equal(
-      featuredStatusLabel(tournament({ startsAt: "2027-02-01T10:00:00Z", status: "published" }), NOW),
+      featuredStatusLabel(tournament({ startsAt: "2027-02-01T10:00:00Z", status: "published", registrationsCount: 2 }), NOW),
       "Upcoming"
     );
   });

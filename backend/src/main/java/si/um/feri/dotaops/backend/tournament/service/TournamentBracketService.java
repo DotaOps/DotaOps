@@ -30,6 +30,7 @@ import si.um.feri.dotaops.backend.tournament.domain.GroupStanding;
 import si.um.feri.dotaops.backend.tournament.domain.MatchSlotName;
 import si.um.feri.dotaops.backend.tournament.domain.MatchSlotSourceType;
 import si.um.feri.dotaops.backend.tournament.domain.MatchStatus;
+import si.um.feri.dotaops.backend.tournament.domain.RoundRobinSchedule;
 import si.um.feri.dotaops.backend.tournament.domain.Tournament;
 import si.um.feri.dotaops.backend.tournament.domain.TournamentFormat;
 import si.um.feri.dotaops.backend.tournament.domain.TournamentStatus;
@@ -95,6 +96,9 @@ public class TournamentBracketService {
             throw new BadRequestException("Group-stage qualifiers must play in the Playoffs stage.");
         }
 
+        if (tournament.settings().checkInEnabled() && tournamentRepository.hasMissingCheckIns(tournamentId)) {
+            throw new ConflictException("Confirm attendance for all approved teams before generating the bracket.");
+        }
         boolean alreadyGenerated = bracketRepository.bracketExists(tournament.id(), stageName);
         if (alreadyGenerated) {
             if (!forceRegenerate) {
@@ -106,10 +110,28 @@ public class TournamentBracketService {
             }
         }
 
-        List<SeededParticipant> participants = seededParticipants(tournament.format() == TournamentFormat.GROUPS_PLAYOFF
-                ? playoffParticipants(tournament.id()) : bracketRepository.findApprovedParticipants(tournament.id()));
+        List<BracketParticipant> eligible = tournament.format() == TournamentFormat.GROUPS_PLAYOFF
+                ? playoffParticipants(tournament.id()) : bracketRepository.findApprovedParticipants(tournament.id());
+        if (request != null && request.teamOrder() != null) {
+            if (tournament.format() == TournamentFormat.GROUPS_PLAYOFF) {
+                throw new BadRequestException("Playoff seeds are decided by group standings.");
+            }
+            var byTeam = eligible.stream().collect(Collectors.toMap(BracketParticipant::teamId, Function.identity()));
+            var order = request.teamOrder();
+            if (order.size() != eligible.size() || !new HashSet<>(order).equals(byTeam.keySet())) {
+                throw new ConflictException("The seed list must include every active approved team exactly once.");
+            }
+            eligible = order.stream().map(byTeam::get)
+                    .map(team -> new BracketParticipant(team.registrationId(), team.teamId(), team.teamName(), null, team.registeredAt()))
+                    .toList();
+        }
+        List<SeededParticipant> participants = seededParticipants(eligible);
         if (participants.size() < 2) {
             throw new BadRequestException("Tournament must have at least 2 approved teams before generating a bracket.");
+        }
+
+        if (tournament.format() != TournamentFormat.GROUPS_PLAYOFF && participants.size() < tournament.settings().minTeams()) {
+            throw new ConflictException("Approve the minimum number of teams before generating a bracket.");
         }
 
         databaseActorContext.apply(actor);
@@ -156,15 +178,11 @@ public class TournamentBracketService {
 
     private List<BracketParticipant> playoffParticipants(UUID tournamentId) {
         var groups = groupRepository.findByTournamentId(tournamentId);
-        Map<UUID, Integer> groupOrder = groups.stream()
-                .collect(Collectors.toMap(group -> group.id(), group -> group.sortOrder()));
+        var groupIds = groups.stream().map(group -> group.id()).collect(Collectors.toSet());
         var groupMatches = matchRepository.findOrganizerByTournamentId(tournamentId).stream()
-                .filter(match -> groupOrder.containsKey(match.groupId()))
+                .filter(match -> match.groupId() != null && groupIds.contains(match.groupId()))
                 .toList();
-        if (groups.isEmpty()
-                || groupMatches.stream().anyMatch(match -> match.status() != MatchStatus.FINISHED && match.status() != MatchStatus.CANCELLED)
-                || groups.stream().anyMatch(group -> groupMatches.stream().noneMatch(
-                        match -> group.id().equals(match.groupId()) && match.status() == MatchStatus.FINISHED))) {
+        if (groups.size() < 2 || groupMatches.stream().anyMatch(match -> match.status() != MatchStatus.FINISHED)) {
             throw new ConflictException("Complete the group stage before generating the playoffs.");
         }
 
@@ -180,12 +198,32 @@ public class TournamentBracketService {
             throw new ConflictException("Each group must have at least two active approved teams to qualify.");
         }
 
-        return groups.stream()
-                .flatMap(group -> groupStandings.get(group.id()).stream()
-                        .sorted(Comparator.comparingInt(GroupStanding::rank))
-                        .limit(QUALIFIERS_PER_GROUP))
-                .sorted(Comparator.comparingInt(GroupStanding::rank).thenComparingInt(standing -> groupOrder.get(standing.groupId())))
-                .map(standing -> approved.get(standing.teamId()))
+        var byGroup = groupMatches.stream().collect(Collectors.groupingBy(TournamentMatch::groupId));
+        List<BracketParticipant> winners = new ArrayList<>();
+        List<BracketParticipant> runners = new ArrayList<>();
+        for (var group : groups) {
+            var ranked = groupStandings.get(group.id()).stream().sorted(Comparator.comparingInt(GroupStanding::rank)).toList();
+            var teams = ranked.stream().map(GroupStanding::teamId).collect(Collectors.toSet());
+            if (!RoundRobinSchedule.complete(byGroup.getOrDefault(group.id(), List.of()), teams)) {
+                throw new ConflictException("Complete the group stage before generating the playoffs.");
+            }
+            winners.add(approved.get(ranked.getFirst().teamId()));
+            runners.add(approved.get(ranked.get(1).teamId()));
+        }
+
+        // Put both qualifiers from each group in opposite halves, even with byes.
+        int size = nextPowerOfTwo(groups.size() * 2);
+        var upper = new HashSet<>(seedPlacement(size).subList(0, size / 2));
+        List<BracketParticipant> seeds = new ArrayList<>(winners);
+        List<BracketParticipant> upperRunners = new ArrayList<>();
+        List<BracketParticipant> lowerRunners = new ArrayList<>();
+        for (int i = 0; i < runners.size(); i++) {
+            (upper.contains(i + 1) ? lowerRunners : upperRunners).add(runners.get(i));
+        }
+        for (int seed = groups.size() + 1; seed <= groups.size() * 2; seed++) {
+            seeds.add((upper.contains(seed) ? upperRunners : lowerRunners).removeFirst());
+        }
+        return seeds.stream()
                 .map(team -> new BracketParticipant(team.registrationId(), team.teamId(), team.teamName(), null, team.registeredAt()))
                 .toList();
     }

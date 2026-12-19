@@ -2,8 +2,6 @@
 
 How the approved teams become a schedule of matches.
 
-> **Status:** current · **Verified:** 9 December 2026 against the code at `f24a113`
-
 ## In short
 
 - A **group** is a set of teams that all play each other.
@@ -12,18 +10,19 @@ How the approved teams become a schedule of matches.
 
 ## Groups
 
-1. The organizer creates the groups and assigns approved teams to them. A team is in one group.
-2. The organizer generates the fixtures: every team in a group plays every other team once.
-3. The standings are computed from the finished matches.
-
-In a `round_robin` tournament there is one group, and its standings are the final result.
+1. Approve the teams. If attendance is required, the organizer confirms each team before generating fixtures.
+2. In **Round robin**, open **Schedule & standings**. One group includes all approved teams. Generate the schedule and enter results under **Matches**. Each pair plays once. An odd field gives every team one rest round. The final standings decide the winner.
+3. In **Groups + playoff**, open **Groups & bracket**. Create at least two groups of at least two teams each. Automatic distribution alternates direction on each pass through the seeds. Move teams using the menu next to their names. Save incomplete groups as a draft or generate the full schedule in one operation.
+4. To change the field before play, choose **Edit teams and schedule** and confirm clearing fixtures. This preserves the assignments and removes match times and individual series settings. A started or cancelled match, recorded game or linked import protects the schedule. Older events with only some pools scheduled can still generate the missing pools without replacing the existing fixtures.
+5. The table uses 3 points for a win, 1 for a draw and 0 for a loss. Ties use match wins, game difference, game wins and then team name. All pairs must have a finished result. Restore cancelled matches from **Matches**.
+6. In **Groups + playoff**, review the two qualifiers per group, then generate the playoffs. Each winner and runner-up from the same pool enter opposite halves. A later correction cannot change playoff seeds.
 
 ## Brackets
 
 1. The organizer asks for the bracket of a stage (by default `Playoffs`).
 2. The backend takes the participants in seed order.
    - `groups_playoff`: the best two teams of each group, once the group stage is complete.
-   - Other formats: all approved teams.
+   - `single_elimination` and `best_of_three_playoff` use all active approved teams. The organizer can swap seeds before generating the bracket or rebuilding an unplayed bracket. Playoff defaults to BO3 in the organizer form. The default series length and individual match lengths remain editable.
 3. The bracket size is the next power of two. Missing opponents become **byes**.
 4. A team with a bye moves to the next round at once.
 
@@ -57,7 +56,7 @@ When a match finishes, its winner is written into the slot that points to it.
 
 - A stage has one bracket. A second request is refused unless it asks to regenerate.
 - A bracket cannot be regenerated once a result or a linked game exists.
-- Two registrations with the same seed stop the generation.
+- A manual seed order must include each eligible team exactly once. Automatic seeding rejects duplicate registration seeds.
 - The database allows one match per stage, round and bracket position.
 - Groups cannot be changed after the playoffs are generated.
 
@@ -66,7 +65,7 @@ When a match finishes, its winner is written into the slot that points to it.
 | What | Where |
 | --- | --- |
 | Code | `tournament/service/TournamentGroupService.java`, `TournamentBracketService.java`, `MatchAdvancementService.java` |
-| Endpoints | `/api/organizer/tournaments/{id}/groups`, `/api/organizer/tournament-groups/{id}/...`, `/api/organizer/tournaments/{id}/bracket/generate`, `/api/public/tournaments/{id}/bracket` |
+| Endpoints | `/api/organizer/tournaments/{id}/group-stage`, `/api/organizer/tournaments/{id}/groups`, `/api/organizer/tournament-groups/{id}/...`, `/api/organizer/tournaments/{id}/bracket/generate`, `/api/public/tournaments/{id}/bracket` |
 | Data | `tournament_groups`, `tournament_group_teams`, `match_slots`, `match_advancement_audit_logs` |
 | Tests | `TournamentBracketServiceTest`, `TournamentBracketGenerationIntegrationTest`, `BracketConcurrencyIntegrationTest`, `TournamentGroupStandingsIntegrationTest`, `MatchAdvancementServiceTest` |
 

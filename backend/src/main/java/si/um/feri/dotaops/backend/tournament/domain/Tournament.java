@@ -26,6 +26,7 @@ public record Tournament(
         OffsetDateTime checkInClosesAt,
         OffsetDateTime publishedAt,
         TournamentSettings settings,
+        // Only approved registrations occupy a slot, including teams already checked in.
         long registrationsCount,
         OffsetDateTime createdAt,
         OffsetDateTime updatedAt,

@@ -13,6 +13,7 @@ type Change = <K extends keyof TournamentFormState>(key: K, value: TournamentFor
 /** Create/edit form: Basics, Schedule, Details, with rarely-changed options folded away. */
 export function OrganizerForm({
   actions,
+  approvedTeams = 0,
   disabled = false,
   errors,
   form,
@@ -20,6 +21,7 @@ export function OrganizerForm({
   onSubmit
 }: {
   actions: ReactNode;
+  approvedTeams?: number;
   disabled?: boolean;
   errors: ApiFieldError[];
   form: TournamentFormState;
@@ -27,6 +29,13 @@ export function OrganizerForm({
   onSubmit: () => void;
 }) {
   const scheduleProblem = scheduleIssue(form);
+  const minimumCapacity = Math.max(form.format === "groups_playoff" ? 4 : 2, approvedTeams);
+  const formatHint = {
+    round_robin: "Every team plays every opponent once. The standings decide the winner.",
+    groups_playoff: "Create at least two groups. The top two in each advance to single elimination.",
+    best_of_three_playoff: "Start directly in the knockout stage. Best of 3 is selected by default.",
+    single_elimination: "One loss eliminates a team. Top seeds advance automatically when needed."
+  }[form.format];
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -52,10 +61,16 @@ export function OrganizerForm({
               value={form.title}
             />
           </Field>
-          <Field error={fieldError(errors, "format")} label="Format">
+          <Field error={fieldError(errors, "format")} hint={formatHint} label="Format">
             <select
               className="ui-input"
-              onChange={(event) => onChange("format", event.target.value as OrganizerTournamentFormat)}
+              onChange={(event) => {
+                const format = event.target.value as OrganizerTournamentFormat;
+                onChange("format", format);
+                if (format === "best_of_three_playoff") onChange("bestOf", "3");
+                if (format === "groups_playoff" && Number(form.maxTeams) < 4) onChange("maxTeams", "4");
+                if (format === "groups_playoff" && Number(form.minTeams) < 4) onChange("minTeams", "4");
+              }}
               value={form.format}
             >
               {formatOptions.map((option) => (
@@ -72,13 +87,18 @@ export function OrganizerForm({
               <option value="5">Best of 5</option>
             </select>
           </Field>
-          <Field error={fieldError(errors, "maxTeams")} hint="2 to 128" label="Max teams">
+          <Field
+            error={fieldError(errors, "maxTeams")}
+            hint={approvedTeams > 0 ? `${approvedTeams} approved · ${minimumCapacity} to 128` : `${minimumCapacity} to 128`}
+            label="Max teams"
+          >
             <input
               className="ui-input"
               max={128}
-              min={2}
+              min={minimumCapacity}
               onChange={(event) => onChange("maxTeams", event.target.value)}
               onFocus={(event) => event.currentTarget.select()}
+              required
               type="number"
               value={form.maxTeams}
             />
@@ -230,7 +250,7 @@ export function OrganizerForm({
             <Field error={fieldError(errors, "minTeams")} label="Minimum teams">
               <input
                 className="ui-input"
-                min={1}
+                min={form.format === "groups_playoff" ? 4 : 2}
                 max={form.maxTeams || 128}
                 onChange={(event) => onChange("minTeams", event.target.value)}
                 onFocus={(event) => event.currentTarget.select()}

@@ -163,6 +163,21 @@ class TournamentServiceTest {
     }
 
     @Test
+    void cannotReduceCapacityBelowApprovedTeams() {
+        when(currentUserProvider.requireActor()).thenReturn(actor(ORGANIZER_PROFILE_ID, ProfileRole.ORGANIZER));
+        when(tournamentRepository.canManage(TOURNAMENT_ID, ORGANIZER_PROFILE_ID, false)).thenReturn(true);
+        when(tournamentRepository.findById(TOURNAMENT_ID)).thenReturn(Optional.of(tournament(
+                TournamentStatus.PUBLISHED, settings(), STARTS_AT, null, null, null, null, 5)));
+        UpdateTournamentRequest update = new UpdateTournamentRequest();
+        update.setMaxTeams(4);
+
+        assertThatThrownBy(() -> tournamentService.updateTournament(TOURNAMENT_ID, update))
+                .isInstanceOf(ConflictException.class)
+                .hasMessageContaining("approved teams (5)");
+        verify(tournamentRepository, never()).update(any(), any());
+    }
+
+    @Test
     void ownerCanUpdateTournament() {
         AuthenticatedActor actor = actor(ORGANIZER_PROFILE_ID, ProfileRole.ORGANIZER);
         when(currentUserProvider.requireActor()).thenReturn(actor);
@@ -461,7 +476,7 @@ class TournamentServiceTest {
         when(matchRepository.findOrganizerByTournamentId(TOURNAMENT_ID)).thenReturn(List.of(finalMatch));
 
         assertThatThrownBy(() -> tournamentService.finishTournament(TOURNAMENT_ID))
-                .isInstanceOf(ConflictException.class).hasMessage("Finish or cancel the remaining matches before closing the tournament.");
+                .isInstanceOf(ConflictException.class).hasMessage("Finish the remaining matches before closing the tournament.");
 
         when(finalMatch.status()).thenReturn(MatchStatus.FINISHED);
         UUID winningTeam = UUID.randomUUID();
@@ -636,6 +651,20 @@ class TournamentServiceTest {
             OffsetDateTime checkInOpensAt,
             OffsetDateTime checkInClosesAt
     ) {
+        return tournament(status, settings, startsAt, registrationOpensAt, registrationClosesAt,
+                checkInOpensAt, checkInClosesAt, 0);
+    }
+
+    private static Tournament tournament(
+            TournamentStatus status,
+            TournamentSettings settings,
+            OffsetDateTime startsAt,
+            OffsetDateTime registrationOpensAt,
+            OffsetDateTime registrationClosesAt,
+            OffsetDateTime checkInOpensAt,
+            OffsetDateTime checkInClosesAt,
+            long approvedCount
+    ) {
         return new Tournament(
                 TOURNAMENT_ID,
                 "mid-wars-open",
@@ -659,7 +688,7 @@ class TournamentServiceTest {
                 checkInClosesAt,
                 status == TournamentStatus.PUBLISHED ? OffsetDateTime.parse("2026-05-12T00:00:00Z") : null,
                 settings,
-                0,
+                approvedCount,
                 OffsetDateTime.parse("2026-05-01T00:00:00Z"),
                 OffsetDateTime.parse("2026-05-01T00:00:00Z"),
                 null);

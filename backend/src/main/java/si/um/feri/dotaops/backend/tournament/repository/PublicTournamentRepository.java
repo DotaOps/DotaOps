@@ -71,12 +71,6 @@ public class PublicTournamentRepository {
                   t.created_at,
                   t.check_in_opens_at,
                   t.check_in_closes_at,
-                  (
-                    select count(*)
-                    from public.tournament_registrations tr
-                    where tr.tournament_id = t.id
-                      and tr.status in ('pending', 'approved', 'waitlisted')
-                  ) as registrations_count,
                   t.settings::text as settings,
                   t.image_url,
                   t.updated_at
@@ -525,6 +519,7 @@ public class PublicTournamentRepository {
     private PublicTournamentListItem mapListItem(ResultSet resultSet, int rowNumber) throws SQLException {
         TournamentFormat format = TournamentFormat.fromDatabaseValue(resultSet.getString("format"));
         int maxTeams = resultSet.getInt("max_teams");
+        int approvedTeams = resultSet.getInt("team_count");
 
         return new PublicTournamentListItem(
                 resultSet.getObject("id", UUID.class),
@@ -541,7 +536,7 @@ public class PublicTournamentRepository {
                 resultSet.getString("timezone"),
                 maxTeams,
                 resultSet.getInt("team_size"),
-                resultSet.getInt("team_count"),
+                approvedTeams,
                 resultSet.getInt("group_count"),
                 resultSet.getInt("match_count"),
                 resultSet.getInt("finished_match_count"),
@@ -550,7 +545,7 @@ public class PublicTournamentRepository {
                 resultSet.getObject("created_at", OffsetDateTime.class),
                 resultSet.getObject("check_in_opens_at", OffsetDateTime.class),
                 resultSet.getObject("check_in_closes_at", OffsetDateTime.class),
-                resultSet.getLong("registrations_count"),
+                approvedTeams,
                 settingsMapper.fromJson(resultSet.getString("settings"), format, maxTeams),
                 resultSet.getString("image_url"),
                 resultSet.getObject("updated_at", OffsetDateTime.class));

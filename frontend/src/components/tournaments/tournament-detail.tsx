@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { useCurrentUserProfile } from "@/components/current-user-profile-context";
+import { useMatchFilters } from "@/components/tournaments/match-filters";
 import { usePublicSeriesGames } from "@/components/tournaments/series-game-links";
 import { TournamentAnalyticsView } from "@/components/tournaments/tournament-analytics";
 import { TournamentBanner } from "@/components/tournaments/tournament-image";
@@ -84,6 +85,7 @@ export function TournamentDetail({
   const [groups, setGroups] = useState(initialGroups);
   const [bracket, setBracket] = useState(initialBracket);
   const [matches, setMatches] = useState(initialMatches);
+  const { controls, filtered, limit, more } = useMatchFilters(matches);
   const [teams, setTeams] = useState(initialTeams);
   const teamSlugs = useMemo(() => teamSlugsById(teams), [teams]);
   const stages = useMemo(() => bracketTabStages(tournamentStages(matches, groups.groups)), [groups.groups, matches]);
@@ -149,7 +151,10 @@ export function TournamentDetail({
     { count: teams.length, id: "teams" as const, label: "Teams" },
     { count: matches.length, id: "analytics" as const, label: "Analytics" }
   ].filter((tab) => tab.count > 0);
-  const defaultTab = tabs.find((tab) => tab.id === (phase === "live" ? "bracket" : "matches"))?.id ?? tabs[0]?.id ?? null;
+  const robin = tournament.format === "round_robin";
+  const preferred = isClosed && robin ? "standings" : (isClosed || phase === "live") && stages.length ? "bracket" : "matches";
+  const defaultTab = tabs.find((tab) => tab.id === preferred)?.id ?? tabs[0]?.id ?? null;
+  const qualifiers = isClosed && robin ? 1 : tournament.format === "groups_playoff" && stages.some((stage) => stage.kind === "bracket") ? 2 : 0;
   const activeTab = chosenTab && tabs.some((tab) => tab.id === chosenTab) ? chosenTab : defaultTab;
 
   const facts = [
@@ -218,8 +223,16 @@ export function TournamentDetail({
             {!isClosed ? <LiveStatus live={live} /> : null}
           </div>
           <div role="tabpanel">
-            {activeTab === "matches" ? <MatchesView gamesBySeries={gamesBySeries} matches={matches} /> : null}
-            {activeTab === "standings" ? <StandingsView groups={groups.groups} standings={groups.standings} teamSlugs={teamSlugs} /> : null}
+            {activeTab === "matches" ? (
+              <div className="ui-stack">
+                {matches.length > 8 || filtered.length < matches.length ? controls : null}
+                {filtered.length ? (
+                  <MatchesView gamesBySeries={gamesBySeries} matches={filtered} limit={limit} />
+                ) : <p className="ui-muted">No matches found for these filters.</p>}
+                {more(filtered.length)}
+              </div>
+            ) : null}
+            {activeTab === "standings" ? <StandingsView advanceCount={qualifiers} groups={groups.groups} standings={groups.standings} teamSlugs={teamSlugs} /> : null}
             {activeTab === "bracket" ? (
               <StagesView
                 bracket={bracket}
@@ -275,7 +288,9 @@ function HeaderAction({
 
     return (
       <div className="td-cta">
-        <span className={registrationStatusPill(status)}>{status === "rejected" ? "Application" : "Registered"} · {registrationStatusLabel(status)}</span>
+        <span className={registrationStatusPill(status)}>
+          {reg.registration.status === "approved" ? "Registered" : "Application"} · {registrationStatusLabel(status)}
+        </span>
         {!panelOpen ? (
           <button className={reg.canReapply ? "ui-button ui-button-primary" : "ui-button ui-button-ghost"} onClick={onOpen} type="button">
             {applicationAction}
@@ -285,7 +300,7 @@ function HeaderAction({
     );
   }
 
-  if (!reg.acceptsRegistrations) {
+  if (!reg.acceptsRegistrations || reg.full) {
     return null;
   }
 

@@ -1,7 +1,20 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { organizerCheckInPhase } from "./tournament-phase.ts";
+import { isTournamentFull, organizerCheckInPhase, tournamentPhase } from "./tournament-phase.ts";
+
+test("the last approved team fills the tournament and releasing a slot puts it back in Open", () => {
+  const active = { status: "registration", teamsCount: 16 } as const;
+  for (const registrationsCount of [0, 2, 15, 16, 15]) {
+    const event = { ...active, registrationsCount };
+    const full = registrationsCount === 16;
+    assert.equal(isTournamentFull(event), full);
+    assert.equal(isTournamentFull({ maxTeams: 16, registrationsCount }), full);
+    assert.equal(tournamentPhase(event), full ? "upcoming" : "registration");
+  }
+  assert.equal(isTournamentFull({ registrationsCount: 0, teamsCount: 0 }), false);
+  assert.equal(isTournamentFull({ registrationsCount: 17, maxTeams: 16 }), true);
+});
 
 const tournament = {
   status: "published",

@@ -26,7 +26,7 @@ export function TournamentStatusPanel({
       <div className="tournament-status-list">
         <article>
           <UsersRound size={18} />
-          <span className="ops-label">Registrations</span>
+          <span className="ops-label">Approved teams</span>
           <strong className="ops-data">
             {tournament.registrationsCount}/{tournament.teamsCount}
           </strong>

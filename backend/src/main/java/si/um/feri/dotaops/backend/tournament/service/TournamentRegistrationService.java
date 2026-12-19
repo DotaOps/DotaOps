@@ -195,6 +195,10 @@ public class TournamentRegistrationService {
                     .formatted(existing.status().databaseValue(), status.databaseValue()));
         }
         validateReview(status, seedNumber, tournament, existing);
+        if ((status == TournamentRegistrationStatus.APPROVED || existing.status() == TournamentRegistrationStatus.APPROVED)
+                && tournamentRepository.rosterLocked(tournamentId)) {
+            throw new ConflictException("The schedule locks approved teams. Clear unplayed group fixtures before changing teams.");
+        }
         databaseActorContext.apply(actor);
 
         try {
@@ -299,6 +303,9 @@ public class TournamentRegistrationService {
 
         if (tournament.registrationClosesAt() != null && now.isAfter(tournament.registrationClosesAt())) {
             throw new BadRequestException("Tournament registration is closed.");
+        }
+        if (tournament.registrationsCount() >= tournament.maxTeams()) {
+            throw new ConflictException("This tournament is full. All team slots are taken.");
         }
     }
 

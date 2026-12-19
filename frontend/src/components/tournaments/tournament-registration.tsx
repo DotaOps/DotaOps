@@ -86,11 +86,14 @@ export function TournamentRegistration({
           </div>
           <span className={statusPill[registration.displayStatus]}>{statusText[registration.displayStatus]}</span>
         </div>
+        {registration.status === "pending" || registration.status === "waitlisted" ? (
+          <p className="ui-section-desc">Your team gets a slot when the organizer approves your application.</p>
+        ) : null}
         {registration.status === "rejected" ? (
           <p className="ui-section-desc">
             {registration.attempt >= 2
               ? "Both applications were rejected. Your team has no attempts left for this tournament."
-              : "Only the captain can reapply, once, while registration is open."}
+              : "The captain can reapply once while registration is open and a slot is available."}
           </p>
         ) : null}
         <dl className="td-facts">

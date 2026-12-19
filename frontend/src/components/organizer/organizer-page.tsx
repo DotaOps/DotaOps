@@ -138,6 +138,12 @@ export function OrganizerPage({ initialTournaments }: { initialTournaments?: Org
         key={tournament.id}
         isAdmin={profile?.role === "admin"}
         onBack={back}
+        onDeleted={() => {
+          setTournaments((current) => current.filter((item) => item.id !== tournament.id));
+          window.history.replaceState(null, "", "/organizator");
+          window.scrollTo({ top: 0 });
+          router.refresh();
+        }}
         onListChanged={() => void loadList()}
         onTabChange={(next: DetailTab) => window.history.replaceState(null, "", organizerHref(tournament, next))}
         tab={tab}

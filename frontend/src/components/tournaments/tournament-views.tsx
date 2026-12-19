@@ -75,26 +75,29 @@ function hasSeriesPage(match: { status: string }, teamIds: Array<string | null>)
 
 export function MatchesView({
   gamesBySeries,
+  limit,
   matches
 }: {
   /** Links to the public games of each series; `null` while they load or when they couldn't be loaded. */
   gamesBySeries?: SeriesGamesById | null;
+  limit?: number;
   matches: TournamentMatch[];
 }) {
   const ordered = [...matches].sort((left, right) => Number(right.status === "live") - Number(left.status === "live"));
 
   return (
     <ul className="ui-card ui-card-flush td-matches">
-      {ordered.map((match) => {
+      {ordered.slice(0, limit).map((match) => {
         const isDecided = match.status === "finished" && Boolean(match.winnerTeamId);
         const winnerA = isDecided && match.winnerTeamId === match.teamA.id;
         const winnerB = isDecided && match.winnerTeamId === match.teamB.id;
+        const bye = isDecided && (!match.teamA.id || !match.teamB.id);
         const hasScore = match.status === "finished" || match.status === "live";
 
         return (
           <li {...rowNavigation} className="td-match" key={match.id}>
             <span className="td-match-when ui-muted">
-              {match.scheduledAt ? formatDateTime(match.scheduledAt) : "Not scheduled"}
+              {bye ? "Automatic advance" : match.scheduledAt ? formatDateTime(match.scheduledAt) : "Not scheduled"}
               {hasSeriesPage(match, [match.teamA.id, match.teamB.id]) ? (
                 <Link
                   className="td-series-link"
@@ -114,7 +117,7 @@ export function MatchesView({
             </span>
             <span className="td-match-teams">
               <MatchTeamName isWinner={winnerA} side="a" team={match.teamA} />
-              <span className="td-score">{hasScore ? `${match.scoreA} : ${match.scoreB}` : "vs"}</span>
+              <span className="td-score">{bye ? "BYE" : hasScore ? `${match.scoreA} : ${match.scoreB}` : "vs"}</span>
               <MatchTeamName isWinner={winnerB} side="b" team={match.teamB} />
             </span>
             <span className={matchPill(match.status)}>{titleCase(match.status)}</span>
@@ -139,10 +142,12 @@ function TeamNameLink({ name, slug }: { name: string; slug: string | null | unde
 }
 
 export function StandingsView({
+  advanceCount = 0,
   groups,
   standings,
   teamSlugs
 }: Readonly<{
+  advanceCount?: number;
   groups: PublicTournamentGroup[];
   standings: GroupStanding[];
   /** Team id (lower case) to its page's slug; names stay text without it. */
@@ -178,7 +183,10 @@ export function StandingsView({
                       {rows.map((row) => (
                         <tr {...rowNavigation} key={row.teamId}>
                           <td className="ui-num ui-muted">{row.rank}</td>
-                          <td><strong><TeamNameLink name={row.teamName} slug={teamSlugs?.get(row.teamId.toLowerCase())} /></strong></td>
+                          <td>
+                            <strong><TeamNameLink name={row.teamName} slug={teamSlugs?.get(row.teamId.toLowerCase())} /></strong>
+                            {row.rank <= advanceCount ? <span className="ui-label"> · {advanceCount === 1 ? "Winner" : "Qualified"}</span> : null}
+                          </td>
                           <td className="ui-num">{row.matchWins}-{row.matchLosses}-{row.matchDraws}</td>
                           <td className="ui-num">
                             {row.gameWins}-{row.gameLosses}
@@ -210,7 +218,7 @@ export function StandingsView({
       </div>
       {ordered.some((group) => group.format !== "swiss") ? (
         <p className="ui-muted">
-          Win 3 points, draw 1, loss 0. Ties are broken by points, match wins, game difference, then game wins.
+          Win 3 points, draw 1, loss 0. Ties are broken by match wins, game difference, game wins, then team name.
         </p>
       ) : null}
       {ordered.some((group) => group.format === "swiss") ? (
@@ -364,7 +372,11 @@ function rowTop(row: number) {
 }
 
 /** A match's two teams, scores and best-of, as one bracket card shows them; Swiss rounds reuse it. */
-export function BracketMatchCard({ match }: Readonly<{ match: BracketMatch }>) {
+export function BracketMatchCard({ match, onMatch }: Readonly<{
+  match: BracketMatch;
+  onMatch?: (id: string) => void;
+}>) {
+  const bye = match.slots.some((slot) => slot.isBye);
   return (
     <>
       {match.slots.slice(0, 2).map((slot, index) => {
@@ -377,14 +389,19 @@ export function BracketMatchCard({ match }: Readonly<{ match: BracketMatch }>) {
               {slot.seedNumber ? <span className="ui-muted td-seed">{slot.seedNumber}</span> : null}
               <BracketTeam slot={slot} />
             </span>
-            <span className="td-bscore">{match.status === "finished" || match.status === "live" ? score : ""}</span>
+            <span className="td-bscore">{!bye && (match.status === "finished" || match.status === "live") ? score : ""}</span>
           </div>
         );
       })}
       <span className="td-bmeta ui-muted">
-        BO{match.bestOf}
+        {bye ? "Automatic advance" : `BO${match.bestOf}`}
         {match.status === "live" ? <span className="ui-pill ui-pill-accent">Live</span> : null}
-        {hasSeriesPage(match, match.slots.slice(0, 2).map((slot) => slot.teamId)) && match.slots.length >= 2 ? (
+        {onMatch && !bye ? (
+          <button type="button" data-row-link className="td-bseries" aria-label={`Manage ${bracketMatchLabel(match)}`}
+            onClick={() => onMatch(match.matchId)}>
+            Manage
+          </button>
+        ) : hasSeriesPage(match, match.slots.slice(0, 2).map((slot) => slot.teamId)) && match.slots.length >= 2 ? (
           <Link data-row-link className="td-bseries" href={publicSeriesPath(match.matchId)} prefetch={false}>
             Series
           </Link>
@@ -404,7 +421,11 @@ function bracketMatchLabel(match: BracketMatch) {
  * The bracket as bracket pages draw it: the upper (or only) bracket on top, the lower bracket under it and the grand
  * final to their right, with lines from each match to the one its winner plays next (layout in bracket-layout.ts).
  */
-export function BracketView({ bracket, label = "Bracket" }: Readonly<{ bracket: Pick<TournamentBracket, "matches">; label?: string }>) {
+export function BracketView({ bracket, label = "Bracket", onMatch }: Readonly<{
+  bracket: Pick<TournamentBracket, "matches">;
+  label?: string;
+  onMatch?: (id: string) => void;
+}>) {
   const layout = layoutBracket(bracket.matches);
   const nodes = new Map(layout.nodes.map((node) => [node.match.matchId, node]));
   const width = Math.max(COLUMN_WIDTH, columnLeft(layout.columns - 1) + COLUMN_WIDTH);
@@ -450,7 +471,7 @@ export function BracketView({ bracket, label = "Bracket" }: Readonly<{ bracket: 
             key={node.match.matchId}
             style={{ left: columnLeft(node.column), top: rowTop(node.row), width: COLUMN_WIDTH }}
           >
-            <BracketMatchCard match={node.match} />
+            <BracketMatchCard match={node.match} onMatch={onMatch} />
           </article>
         ))}
       </section>

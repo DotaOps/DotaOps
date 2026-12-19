@@ -19,6 +19,9 @@ stateDiagram-v2
   live --> finished: finish
   scheduled --> cancelled: cancel
   live --> cancelled: cancel
+  cancelled --> scheduled: restore scheduled series
+  cancelled --> ready: restore unscheduled series
+  cancelled --> live: restore started series
 ```
 
 The status `ready` also exists. It allows the same actions as `scheduled`; the backend never sets it itself.
@@ -30,7 +33,8 @@ The status `ready` also exists. It allows the same actions as `scheduled`; the b
 | Start | `scheduled`, `ready` | Both teams; the scheduled time has passed |
 | Submit result | Any status except `cancelled` | A valid score |
 | Finish | `scheduled`, `ready`, `live` | A valid stored result |
-| Cancel | `scheduled`, `ready`, `live` | Nothing; a reason can be given |
+| Cancel | `scheduled`, `ready`, `live` | Optional reason |
+| Restore | `cancelled` | Returns to live if already started, otherwise scheduled or ready |
 
 No action is allowed once the tournament is finished or archived.
 
@@ -71,7 +75,7 @@ Every action can carry `expectedUpdatedAt`. If the match changed in the meantime
 | What | Where |
 | --- | --- |
 | Code | `tournament/service/MatchManagementService.java`, `tournament/domain/MatchAction.java` |
-| Endpoints | `/api/organizer/matches/{id}/schedule`, `/start`, `/result`, `/finish`, `/cancel`; `/api/public/matches/{id}` |
+| Endpoints | `/api/organizer/matches/{id}/schedule`, `/start`, `/result`, `/finish`, `/cancel`, `/restore`, `/api/public/matches/{id}` |
 | The full table of actions and conflicts | [match-lifecycle.md](../reference/match-lifecycle.md) |
 | Tests | `MatchManagementServiceTest`, `MatchManagementIntegrationTest`, `MatchActionConcurrencyIntegrationTest` |
 

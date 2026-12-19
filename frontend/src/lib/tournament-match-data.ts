@@ -337,6 +337,10 @@ export async function startOrganizerMatch(matchId: string, payload: MatchActionP
   );
 }
 
+export async function restoreOrganizerMatch(matchId: string, payload: MatchActionPayload) {
+  return mapTournamentMatch(await postApiAuthenticated<unknown>(`/organizer/matches/${matchId}/restore`, payload));
+}
+
 export async function cancelOrganizerMatch(
   matchId: string,
   payload: MatchCancelPayload = {}

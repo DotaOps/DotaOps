@@ -730,6 +730,15 @@ a.td-team-card-name:hover {
   font-variant-numeric: tabular-nums;
 }
 
+button.td-bseries {
+  padding: 2px 0 2px 8px;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  font: inherit;
+  color: var(--ops-primary);
+}
+
 .td-bmeta {
   display: flex;
   align-items: center;
@@ -1053,4 +1062,16 @@ a.td-bteam:focus-visible {
   .td-an-tiles {
     grid-template-columns: minmax(0, 1fr);
   }
+}
+
+.td-schedule-tools {
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.td-schedule-tools .ui-input {
+  width: auto;
+  max-width: 100%;
+  min-height: 36px;
+  padding: 6px 12px;
 }

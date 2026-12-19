@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 
 /** Modal confirmation for consequential actions. Escape or the backdrop cancels. */
 export function ConfirmDialog({
+  cancelLabel = "Cancel",
   children,
   confirmLabel,
   danger = false,
@@ -13,6 +14,7 @@ export function ConfirmDialog({
   onConfirm,
   title
 }: {
+  cancelLabel?: string;
   children?: ReactNode;
   confirmLabel: string;
   danger?: boolean;
@@ -40,11 +42,11 @@ export function ConfirmDialog({
         <h2 className="ui-section-title" id="ui-dialog-title">{title}</h2>
         {children}
         <div className="ui-row ui-dialog-actions">
-          <button className="ui-button ui-button-quiet" disabled={isWorking} onClick={onCancel} type="button">
-            Cancel
+          <button autoFocus={danger} className="ui-button ui-button-quiet" disabled={isWorking} onClick={onCancel} type="button">
+            {cancelLabel}
           </button>
           <button
-            autoFocus
+            autoFocus={!danger}
             className={danger ? "ui-button ui-button-danger" : "ui-button ui-button-primary"}
             disabled={isWorking}
             onClick={onConfirm}

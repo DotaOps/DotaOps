@@ -137,6 +137,21 @@ class TournamentRegistrationServiceTest {
     }
 
     @Test
+    void noNewApplicationsWhenAllTeamsAreApproved() {
+        when(currentUserProvider.requireActor()).thenReturn(actor(CAPTAIN_PROFILE_ID, ProfileRole.PLAYER));
+        when(tournamentRepository.findById(TOURNAMENT_ID)).thenReturn(Optional.of(tournament(
+                TournamentStatus.PUBLISHED, settings(false), null, null, 8)));
+
+        assertThatThrownBy(() -> service.registerTeam(TOURNAMENT_ID,
+                new CreateTournamentRegistrationRequest(TEAM_ID, null, null)))
+                .isInstanceOf(ConflictException.class)
+                .hasMessageContaining("tournament is full");
+        verify(tournamentRepository).lockForUpdate(TOURNAMENT_ID);
+        verify(registrationRepository, never()).create(any(), anyInt());
+        verify(databaseActorContext, never()).apply(any());
+    }
+
+    @Test
     void duplicateTeamRegistrationIsRejected() {
         when(currentUserProvider.requireActor()).thenReturn(actor(CAPTAIN_PROFILE_ID, ProfileRole.PLAYER));
         when(tournamentRepository.findById(TOURNAMENT_ID)).thenReturn(Optional.of(openTournament()));
@@ -708,6 +723,16 @@ class TournamentRegistrationServiceTest {
             OffsetDateTime checkInOpensAt,
             OffsetDateTime checkInClosesAt
     ) {
+        return tournament(status, settings, checkInOpensAt, checkInClosesAt, 0);
+    }
+
+    private static Tournament tournament(
+            TournamentStatus status,
+            TournamentSettings settings,
+            OffsetDateTime checkInOpensAt,
+            OffsetDateTime checkInClosesAt,
+            long approvedCount
+    ) {
         return new Tournament(
                 TOURNAMENT_ID,
                 "mid-wars-open",
@@ -731,7 +756,7 @@ class TournamentRegistrationServiceTest {
                 checkInClosesAt,
                 NOW.minusDays(5),
                 settings,
-                0,
+                approvedCount,
                 NOW.minusDays(10),
                 NOW.minusDays(1),
                 null);

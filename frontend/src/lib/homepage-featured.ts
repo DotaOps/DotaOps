@@ -88,19 +88,15 @@ function teams(count: number) {
  * is still open or upcoming ("10/16 teams").
  */
 export function featuredTeamsLabel(tournament: Pick<Tournament, "registrationsCount" | "status" | "teamsCount">) {
-  const registered = Math.max(0, tournament.registrationsCount);
+  const approved = Math.max(0, tournament.registrationsCount);
   const places = Math.max(0, tournament.teamsCount);
-  const phase = tournamentPhase(tournament as Tournament);
+  const phase = tournamentPhase(tournament);
 
-  if (places === 0) {
-    return registered > 0 ? `${registered} registered` : "No teams yet";
+  if (places === 0 || phase === "live" || phase === "finished") {
+    return approved > 0 ? teams(approved) : "No teams yet";
   }
 
-  if (phase === "live" || phase === "finished") {
-    return teams(registered > 0 ? registered : places);
-  }
-
-  return registered >= places ? teams(places) : `${registered}/${places} teams`;
+  return `${approved}/${places} teams`;
 }
 
 /** The status chip: the tournament list's label, with "Registration open" spelled out for visitors. */
@@ -108,18 +104,16 @@ export function featuredStatusLabel(tournament: Tournament, now: number) {
   return tournamentPhase(tournament) === "registration" ? "Registration open" : tournamentPhaseLabel(tournament, now);
 }
 
-function statusPriority(status: Tournament["status"]) {
-  switch (status) {
+function statusPriority(tournament: Tournament) {
+  switch (tournamentPhase(tournament)) {
     case "live":
       return 0;
     case "registration":
       return 1;
-    case "published":
+    case "upcoming":
       return 2;
     case "finished":
       return 3;
-    default:
-      return 4;
   }
 }
 
@@ -135,7 +129,7 @@ function startTime(value: string | null | undefined) {
  */
 export function sortTournamentsForLanding(tournaments: Tournament[]) {
   return [...tournaments].sort((left, right) => {
-    const priorityDiff = statusPriority(left.status) - statusPriority(right.status);
+    const priorityDiff = statusPriority(left) - statusPriority(right);
 
     if (priorityDiff !== 0) {
       return priorityDiff;

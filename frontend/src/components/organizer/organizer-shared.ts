@@ -7,7 +7,7 @@ import type {
   OrganizerTournamentPayload,
   OrganizerTournamentStatus
 } from "@/lib/organizer-tournament-data";
-import { formatTournamentFormat } from "@/lib/tournament-phase";
+import { acceptsRegistrationChanges, formatTournamentFormat, isTournamentFull } from "@/lib/tournament-phase";
 
 /** Keep the native keyboard editor when the browser cannot open the date picker programmatically. */
 export function openDateTimePicker(event: { currentTarget: HTMLInputElement }) {
@@ -68,12 +68,14 @@ const statusPillClass: Record<OrganizerTournamentStatus, string> = {
   registration: "ui-pill ui-pill-ok"
 };
 
-export function tournamentStatusPill(status: OrganizerTournamentStatus) {
-  return statusPillClass[status] ?? "ui-pill";
+export function tournamentStatusPill(tournament: OrganizerTournament) {
+  if (acceptsRegistrationChanges(tournament.status) && isTournamentFull(tournament)) return "ui-pill";
+  return statusPillClass[tournament.status] ?? "ui-pill";
 }
 
-export function tournamentStatusText(status: OrganizerTournamentStatus) {
-  return status === "registration" || status === "published" ? "Open" : statusLabel(status);
+export function tournamentStatusText(tournament: OrganizerTournament) {
+  if (!acceptsRegistrationChanges(tournament.status)) return statusLabel(tournament.status);
+  return isTournamentFull(tournament) ? "Full" : "Open";
 }
 
 /** Drafts, and open tournaments that aren't public yet, can be published. */
@@ -203,7 +205,7 @@ export function formFromTournament(tournament: OrganizerTournament): TournamentF
     endsAt: toLocalInput(tournament.endsAt),
     format: tournament.format,
     maxTeams: String(tournament.maxTeams),
-    minTeams: String(tournament.settings.minTeams),
+    minTeams: String(Math.max(tournament.format === "groups_playoff" ? 4 : 2, tournament.settings.minTeams)),
     prizePool: tournament.prizePool ?? "",
     registrationClosesAt: toLocalInput(tournament.registrationClosesAt),
     registrationOpensAt: toLocalInput(tournament.registrationOpensAt),

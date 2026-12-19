@@ -53,7 +53,9 @@ export interface Tournament {
   checkInEnabled?: boolean;
   checkInOpensAt?: string | null;
   checkInClosesAt?: string | null;
+  /** Total slots (maxTeams). */
   teamsCount: number;
+  /** Approved teams occupying slots, including checked-in teams. */
   registrationsCount: number;
   organizer: string;
   prizePool: string;

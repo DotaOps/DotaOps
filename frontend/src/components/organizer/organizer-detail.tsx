@@ -34,6 +34,7 @@ import { isStaleState } from "@/lib/api";
 import {
   archiveOrganizerTournament,
   canManageOrganizerTournament,
+  deleteOrganizerTournament,
   finishOrganizerTournament,
   getOrganizerTournament,
   publishOrganizerTournament,
@@ -91,6 +92,7 @@ const lifecycleActions = {
 export function OrganizerDetail({
   isAdmin,
   onBack,
+  onDeleted,
   onListChanged,
   onTabChange,
   tab,
@@ -98,6 +100,7 @@ export function OrganizerDetail({
 }: {
   isAdmin: boolean;
   onBack: (event: MouseEvent<HTMLAnchorElement>) => void;
+  onDeleted: () => void;
   onListChanged: () => void;
   onTabChange: (tab: DetailTab) => void;
   tab: DetailTab | null;
@@ -111,6 +114,9 @@ export function OrganizerDetail({
   const [notice, setNotice] = useState<string | null>(null);
   const [isMutating, setIsMutating] = useState(false);
   const [confirm, setConfirm] = useState<keyof typeof lifecycleActions | null>(null);
+  const [selectedMatch, setSelectedMatch] = useState<string | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
   const [rejecting, setRejecting] = useState<TournamentRegistration | null>(null);
   const [referenceTime, setReferenceTime] = useState(0);
   const loadVersion = useRef(0);
@@ -121,7 +127,10 @@ export function OrganizerDetail({
     const nextRegistrations = canManageOrganizerTournament(nextTournament)
       ? await listOrganizerTournamentRegistrations(initialTournament.id) : [];
     if (version !== loadVersion.current) return;
-    setTournament(nextTournament);
+    setTournament(canManageOrganizerTournament(nextTournament) ? {
+      ...nextTournament,
+      registrationsCount: nextRegistrations.filter((team) => team.status === "approved").length
+    } : nextTournament);
     setRegistrations(nextRegistrations);
     setReferenceTime(Date.now());
   }, [initialTournament.id]);
@@ -145,15 +154,32 @@ export function OrganizerDetail({
   const checkInPhase = organizerCheckInPhase(referenceTime, tournament);
   const missingCheckIns = tournament.settings.checkInEnabled ? approved.filter((team) => !team.checkedInAt).length : 0;
   const remainingTeams = `${missingCheckIns} ${missingCheckIns === 1 ? "team" : "teams"}`;
-  const belowMinimum = approved.length < tournament.settings.minTeams;
+  const minimum = Math.max(tournament.settings.minTeams, tournament.format === "groups_playoff" ? 4 : 2);
+  const belowMinimum = approved.length < minimum;
   const beforeStart = Boolean(tournament.startsAt && Date.parse(tournament.startsAt) > referenceTime);
   const startBlocked = beforeStart || belowMinimum || missingCheckIns > 0;
   const canManage = canManageOrganizerTournament(tournament);
   const canOfficiate = canManage || tournament.viewerRole === "referee";
   const canViewAnalytics = isAdmin || tournament.viewerRole === "analyst";
   const matchTab: DetailTab = canOfficiate ? "matches" : "analytics";
-  const defaultTab: DetailTab = canManage && tournament.status !== "live" ? "registrations" : matchTab;
+  const defaultTab: DetailTab = canManage && tournament.status === "finished" ? "bracket"
+    : canManage && tournament.status !== "live" ? "registrations" : matchTab;
   const confirmedAction = confirm ? lifecycleActions[confirm] : null;
+
+  async function permanentlyDelete() {
+    if (isMutating) return;
+    setIsMutating(true);
+    setDeleteError(null);
+    try {
+      await deleteOrganizerTournament(tournament.id);
+      loadVersion.current++;
+      onDeleted();
+      void refreshUnreadCount(true);
+    } catch (caught) {
+      setDeleteError(apiProblem(caught, "The tournament couldn't be deleted.").message);
+      setIsMutating(false);
+    }
+  }
 
   async function run(action: () => Promise<unknown>, success: string, fallback: string) {
     if (isMutating) return false;
@@ -208,12 +234,12 @@ export function OrganizerDetail({
     formatLabel(tournament.format),
     `Best of ${tournament.settings.bestOf}`,
     when ? `Starts ${when}` : "No start date",
-    canManage && registrations ? `${approved.length}/${tournament.maxTeams} approved` : `${tournament.registrationsCount} applications`,
+    `${tournament.registrationsCount}/${tournament.maxTeams} approved`,
     isPublic ? "Public" : "Not public"
   ];
   const allTabs: Array<{ badge?: number; id: DetailTab; label: string }> = [
     { badge: pending, id: "registrations", label: "Registrations" },
-    { id: "bracket", label: tournament.format === "round_robin" ? "Groups" : tournament.format === "groups_playoff" ? "Groups & bracket" : "Bracket" },
+    { id: "bracket", label: tournament.format === "round_robin" ? "Schedule & standings" : tournament.format === "groups_playoff" ? "Groups & bracket" : "Bracket" },
     { id: "matches", label: "Matches" },
     { id: "analytics", label: "Analytics" },
     { id: "settings", label: "Settings" }
@@ -231,7 +257,7 @@ export function OrganizerDetail({
         <div>
           <div className="ui-row org-title-row">
             <h1 className="ui-page-title">{tournament.title}</h1>
-            <span className={tournamentStatusPill(tournament.status)}>{tournamentStatusText(tournament.status)}</span>
+            <span className={tournamentStatusPill(tournament)}>{tournamentStatusText(tournament)}</span>
           </div>
           <p className="ui-page-subtitle">{facts.join(" · ")}</p>
         </div>
@@ -271,7 +297,7 @@ export function OrganizerDetail({
         <div className="ui-row ui-muted" aria-label="Start requirements">
           {beforeStart ? <span>Start unlocks at the scheduled time ({when}).</span> : null}
           {belowMinimum ? (
-            <span>Approve at least {tournament.settings.minTeams} teams to start.</span>
+            <span>Approve at least {minimum} teams to start.</span>
           ) : null}
           {missingCheckIns > 0 && checkInPhase === "upcoming" ? (
             <span>Check-in for {remainingTeams} opens {formatWhen(tournament.checkInOpensAt, timeZone)}.</span>
@@ -297,7 +323,7 @@ export function OrganizerDetail({
             aria-selected={activeTab === item.id}
             className={classNames("ui-segment", activeTab === item.id && "is-active")}
             key={item.id}
-            onClick={() => onTabChange(item.id)}
+            onClick={() => { setSelectedMatch(null); onTabChange(item.id); }}
             role="tab"
             type="button"
           >
@@ -308,6 +334,19 @@ export function OrganizerDetail({
       </div>
 
       <div role="tabpanel">
+        {canManage && activeTab === "registrations" && acceptsRegistrationChanges(tournament.status)
+          && !belowMinimum && !missingCheckIns ? (
+          <div className="ui-section-head">
+            <p className="ui-muted">
+              {tournament.format === "round_robin" ? "Ready to schedule every pair of teams."
+                : tournament.format === "groups_playoff" ? "Ready to assign the approved teams to groups."
+                : "Ready to review seeds and generate the bracket."}
+            </p>
+            <button type="button" className="ui-button ui-button-ghost ui-button-sm" onClick={() => onTabChange("bracket")}>
+              {tournament.format === "round_robin" ? "Review schedule" : tournament.format === "groups_playoff" ? "Review groups" : "Review bracket"}
+            </button>
+          </div>
+        ) : null}
         {canManage && activeTab === "registrations" ? (
           registrations === null ? (
             <span aria-hidden="true" className="ui-bone org-block-bone" />
@@ -322,10 +361,25 @@ export function OrganizerDetail({
           )
         ) : null}
         {canManage && activeTab === "bracket" ? (
-          <OrganizerBracket onChanged={() => void reload().then(() => router.refresh())} registrations={registrations ?? []} tournament={tournament} />
+          registrations ? (
+            <OrganizerBracket
+              key={tournament.format}
+              onChanged={() => void reload().then(() => router.refresh())}
+              onMatches={(id) => { setSelectedMatch(id ?? null); onTabChange("matches"); }}
+              registrations={registrations}
+              tournament={tournament}
+            />
+          ) : <span aria-hidden="true" className="ui-bone org-block-bone" />
         ) : null}
         {canOfficiate && activeTab === "matches" ? (
-          <OrganizerMatches canImportStandalone={isAdmin} onChanged={() => void reload().then(() => router.refresh())} tournament={tournament} />
+          <OrganizerMatches
+            selectedMatch={selectedMatch}
+            onShowAll={() => setSelectedMatch(null)}
+            onSetup={canManage ? () => onTabChange("bracket") : undefined}
+            canImportStandalone={isAdmin}
+            onChanged={() => void reload().then(() => router.refresh())}
+            tournament={tournament}
+          />
         ) : null}
         {canViewAnalytics && activeTab === "analytics" ? <AssignedTournamentAnalytics tournamentId={tournament.id} /> : null}
         {canManage && activeTab === "settings" ? (
@@ -333,6 +387,7 @@ export function OrganizerDetail({
             isMutating={isMutating}
             key={tournament.updatedAt ?? tournament.id}
             onArchive={() => setConfirm("archive")}
+            onDelete={() => { setDeleteError(null); setDeleting(true); }}
             onRemoveImage={() =>
               run(() => removeOrganizerTournamentImage(tournament.id), "Photo removed.", "The photo couldn't be removed.")
             }
@@ -347,6 +402,24 @@ export function OrganizerDetail({
           />
         ) : null}
       </div>
+
+      {canManage && deleting ? (
+        <ConfirmDialog
+          cancelLabel="No"
+          confirmLabel="Yes"
+          danger
+          isWorking={isMutating}
+          onCancel={() => setDeleting(false)}
+          onConfirm={() => void permanentlyDelete()}
+          title="Are you sure you want to permanently delete this tournament?"
+        >
+          <p className="ui-muted">
+            <strong>{tournament.title}</strong> and all its registrations, groups, matches and results will be removed.
+            This cannot be undone. Teams and player accounts will be kept.
+          </p>
+          {deleteError ? <p className="ui-alert ui-alert-error" role="alert">{deleteError}</p> : null}
+        </ConfirmDialog>
+      ) : null}
 
       {canManage && rejecting ? (
         <ConfirmDialog
@@ -393,6 +466,7 @@ export function OrganizerDetail({
 function SettingsTab({
   isMutating,
   onArchive,
+  onDelete,
   onRemoveImage,
   onSave,
   onUploadImage,
@@ -401,6 +475,7 @@ function SettingsTab({
 }: {
   isMutating: boolean;
   onArchive: () => void;
+  onDelete: () => void;
   onRemoveImage: () => Promise<boolean>;
   onSave: (form: TournamentFormState) => Promise<boolean>;
   onUploadImage: (file: File) => Promise<boolean>;
@@ -426,6 +501,7 @@ function SettingsTab({
       <OrganizerStaff archived={isArchived} tournamentId={tournament.id} />
 
       <OrganizerForm
+        approvedTeams={tournament.registrationsCount}
         actions={
           <>
             <button className="ui-button ui-button-primary" disabled={isMutating || !isDirty || isArchived} type="submit">
@@ -456,6 +532,13 @@ function SettingsTab({
           </button>
         </section>
       ) : null}
+
+      <section className="org-danger">
+        <p className="ui-section-desc">Permanently remove this tournament and all its results.</p>
+        <button className="ui-button ui-button-danger" disabled={isMutating} onClick={onDelete} type="button">
+          Delete tournament
+        </button>
+      </section>
     </div>
   );
 }

@@ -26,7 +26,7 @@ All paths start with `/api`.
 - Match and game: `scheduled`, `ready`, `live`, `finished`, `cancelled`.
 - Registration: `pending`, `approved`, `rejected`, `waitlisted`.
 
-Organizers move a tournament through its lifecycle with `publish`, `start`, `finish` and `archive`. A match moves through `start`, `finish`, `cancel` and `result`.
+Organizers move a tournament through its lifecycle with `publish`, `start`, `finish` and `archive`. A match moves through `start`, `finish`, `cancel`, `restore` and `result`.
 
 ## Public: no login needed
 
@@ -59,27 +59,39 @@ The public path of a match is `/public/matches/{matchId}`, with the match id as 
 
 A registration includes `attempt` (1 or 2). The same endpoint accepts the second submission only after rejection. Include `expectedAttempt` and `expectedStatus` on reviews to detect an outdated decision.
 
+`registrationsCount` on a tournament is the number of approved teams. On the public list it equals `teamCount`. Pending, waitlisted and rejected applications do not occupy any of the `maxTeams` slots. A full tournament returns HTTP 409 for new applications and resubmissions. Existing applications remain available for review.
+
 The service checks the captain's authority, the registration window and team eligibility. Team members can read the attendance status. A player who tries to confirm attendance receives HTTP 403.
 
 ## Organizer and admin
 
 Organizers must manage the tournament to confirm attendance. Admins retain access. The check-in route keeps its existing URL and returns `TournamentRegistrationResponse` with `checkedInAt` set.
 
+Reducing `maxTeams` below the number of approved teams returns HTTP 409. Moving an approved team to the waitlist or rejecting it releases its slot.
+
 | Area | Routes | Consumer |
 | --- | --- | --- |
-| Tournaments | `GET /organizer/tournaments`, `GET /organizer/tournaments/{id}`, `POST /organizer/tournaments` (201), `PATCH /organizer/tournaments/{id}`, `POST\|DELETE /organizer/tournaments/{id}/image`, `POST /organizer/tournaments/{id}/{publish\|start\|finish\|archive}` | `organizer-tournament-data` |
+| Tournaments | `DELETE /organizer/tournaments/{id}` (204, permanent in any status), `GET /organizer/tournaments`, `GET /organizer/tournaments/{id}`, `POST /organizer/tournaments` (201), `PATCH /organizer/tournaments/{id}`, `POST\|DELETE /organizer/tournaments/{id}/image`, `POST /organizer/tournaments/{id}/{publish\|start\|finish\|archive}` | `organizer-tournament-data` |
 | Staff | `GET\|POST /organizer/tournaments/{id}/staff`, `DELETE /organizer/tournaments/{id}/staff/{profileId}` | `organizer-tournament-data` |
 | Registrations | `GET /organizer/tournaments/{id}/registrations`, `POST /organizer/tournaments/{id}/registrations/{registrationId}/{approve\|reject\|waitlist}` | `organizer-tournament-data`, `tournament-registration-data` |
 | Confirm team attendance | `POST /tournaments/{id}/registrations/{registrationId}/check-in` | `tournament-registration-data` |
-| Groups | `GET\|POST /organizer/tournaments/{id}/groups`, `GET /organizer/tournaments/{id}/standings`, `GET\|POST /organizer/tournament-groups/{groupId}/teams`, `DELETE /organizer/tournament-groups/{groupId}/teams/{teamId}` (204), `POST /organizer/tournament-groups/{groupId}/matches` | `tournament-group-data` |
+| Groups | `GET\|POST /organizer/tournaments/{id}/group-stage`, `GET\|POST /organizer/tournaments/{id}/groups`, `GET /organizer/tournaments/{id}/standings`, `GET\|POST /organizer/tournament-groups/{groupId}/teams`, `DELETE /organizer/tournament-groups/{groupId}/teams/{teamId}` (204), `POST /organizer/tournament-groups/{groupId}/matches` | `tournament-group-data` |
 | Bracket | `GET /organizer/tournaments/{id}/bracket?stageName`, `POST /organizer/tournaments/{id}/bracket/generate` | `tournament-bracket-data` |
-| Matches | `GET /organizer/tournaments/{id}/matches`, `PATCH /organizer/matches/{matchId}/{schedule\|format\|result}`, `POST /organizer/matches/{matchId}/{start\|finish\|cancel}` | `tournament-match-data` |
+| Matches | `GET /organizer/tournaments/{id}/matches`, `PATCH /organizer/matches/{matchId}/{schedule\|format\|result}`, `POST /organizer/matches/{matchId}/{start\|finish\|cancel\|restore}` | `tournament-match-data` |
 | Linked games | `GET\|POST /organizer/matches/{matchId}/games`, `POST /organizer/matches/{matchId}/games/series`, `PUT /organizer/matches/{matchId}/games/{gameNumber}/sides`, `DELETE /organizer/matches/{matchId}/games/{gameNumber}` | `linked-match-game-data` |
 | Analytics | `GET /organizer/tournaments/{id}/analytics` | `analytics-data` |
 
 The match format endpoint accepts `bestOf` (1, 3 or 5) and optional `expectedUpdatedAt`. See [match lifecycle](../reference/match-lifecycle.md) for restrictions.
 
 Organizer routes return the full rows, including drafts and private fields. Public routes return projections of the same data, filtered by the visibility rule above. The organizer routes were not merged in #154.
+
+### Managing a tournament
+
+- `GET /organizer/tournaments/{id}/group-stage` returns the ordered groups, assignments, standings, match counts and a revision. Send this revision as `expectedRevision` when posting the ordered `groups` array. Each group has a `name` and a list of `teamIds`. Set `generateMatches` to schedule the round robin. An incomplete draft can be saved without fixtures.
+- Replacing unplayed group fixtures requires `replaceFixtures: true`. A stale revision or a locked schedule returns 409. A partially scheduled legacy event may generate the remaining fixtures while retaining every scheduled group and its matches.
+- Bracket generation accepts an optional `teamOrder` containing every active approved team ID in seed order for direct elimination. For group playoffs the server determines the seeds from the completed standings.
+- `POST /organizer/matches/{matchId}/restore` accepts the same `expectedUpdatedAt` as a match start. It restores a cancelled series to live, scheduled or ready.
+- Tournament managers and admins can permanently delete a tournament at any stage. This removes its registrations, fixtures, results, groups, staff assignments and related notifications. Teams, profiles and separately stored image files remain.
 
 ## Deprecated, removed on 1 February 2027
 

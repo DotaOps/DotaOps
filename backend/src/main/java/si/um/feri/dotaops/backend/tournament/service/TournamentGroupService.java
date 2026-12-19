@@ -1,11 +1,17 @@
 package si.um.feri.dotaops.backend.tournament.service;
 
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 import si.um.feri.dotaops.backend.auth.domain.AuthenticatedActor;
@@ -26,6 +32,8 @@ import si.um.feri.dotaops.backend.tournament.domain.TournamentGroupTeam;
 import si.um.feri.dotaops.backend.tournament.domain.TournamentStatus;
 import si.um.feri.dotaops.backend.tournament.dto.AddTeamToGroupRequest;
 import si.um.feri.dotaops.backend.tournament.dto.CreateTournamentGroupRequest;
+import si.um.feri.dotaops.backend.tournament.dto.GroupStageRequest;
+import si.um.feri.dotaops.backend.tournament.dto.GroupStageResponse;
 import si.um.feri.dotaops.backend.tournament.dto.GroupStandingResponse;
 import si.um.feri.dotaops.backend.tournament.dto.TournamentGroupResponse;
 import si.um.feri.dotaops.backend.tournament.dto.TournamentGroupTeamResponse;
@@ -89,6 +97,135 @@ public class TournamentGroupService {
                 .stream()
                 .map(GroupStandingResponse::from)
                 .toList();
+    }
+
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+    public GroupStageResponse getStage(UUID tournamentId) {
+        AuthenticatedActor actor = currentUserProvider.requireActor();
+        ensureTournamentExists(tournamentId);
+        ensureCanManage(actor, tournamentId);
+        return stage(tournamentId);
+    }
+
+    private GroupStageResponse stage(UUID tournamentId) {
+        var progress = groupRepository.progress(tournamentId);
+        return new GroupStageResponse(progress.revision(),
+                groupRepository.findByTournamentId(tournamentId).stream().map(TournamentGroupResponse::from).toList(),
+                groupRepository.findAssignments(tournamentId).stream().map(TournamentGroupTeamResponse::from).toList(),
+                groupRepository.findOrganizerStandingsByTournamentId(tournamentId).stream().map(GroupStandingResponse::from).toList(),
+                progress.matches(), progress.finished(), progress.locked(), groupRepository.hasPlayoffMatches(tournamentId));
+    }
+
+    @Transactional
+    public GroupStageResponse saveStage(UUID tournamentId, GroupStageRequest request) {
+        AuthenticatedActor actor = currentUserProvider.requireActor();
+        Tournament tournament = lockManagedTournament(actor, tournamentId);
+        var progress = groupRepository.progress(tournamentId);
+        if (!progress.revision().equals(request.expectedRevision())) {
+            throw new ConflictException("The groups or matches have changed. Reload the stage before saving.");
+        }
+        boolean completing = progress.locked() && !request.replaceFixtures() && request.generateMatches();
+        if (progress.locked() && !completing) {
+            throw new ConflictException("A started, cancelled or imported group match prevents replacing the schedule.");
+        }
+        if (progress.matches() > 0 && !request.replaceFixtures() && !completing) {
+            throw new ConflictException("Confirm replacement of the existing group schedule first.");
+        }
+        Map<UUID, UUID> registrations = groupRepository.eligibleRegistrations(tournamentId, false);
+        validateStage(tournament, request, registrations.keySet());
+        databaseActorContext.apply(actor);
+        try {
+            Map<Integer, TournamentGroup> retained = new HashMap<>();
+            if (completing) {
+                retainScheduledGroups(tournamentId, request, retained);
+            } else {
+                groupRepository.clearStage(tournamentId);
+            }
+            Set<Integer> used = new HashSet<>();
+            retained.values().forEach(group -> used.add(group.sortOrder()));
+            int position = 0;
+            for (var plan : request.groups()) {
+                position++;
+                if (retained.containsKey(position)) continue;
+                int sort = position;
+                while (used.contains(sort)) sort++;
+                used.add(sort);
+                var group = groupRepository.create(new CreateTournamentGroupCommand(
+                        tournamentId, normalizeGroupName(plan.name()), sort));
+                int seed = 1;
+                for (UUID teamId : plan.teamIds()) {
+                    groupRepository.addTeam(new AddTournamentGroupTeamCommand(
+                            group.id(), teamId, registrations.get(teamId), seed++));
+                }
+                if (request.generateMatches()) {
+                    groupRepository.createRoundRobinMatches(group, tournament.settings().bestOf(),
+                            GroupMatchPairing.roundRobin(plan.teamIds()));
+                }
+            }
+        } catch (DataIntegrityViolationException exception) {
+            throw groupConstraintException(exception);
+        }
+        return stage(tournamentId);
+    }
+
+    /** Older tournaments could generate one pool at a time. Never replace one of their scheduled pools. */
+    private void retainScheduledGroups(UUID tournamentId, GroupStageRequest request, Map<Integer, TournamentGroup> retained) {
+        var existing = groupRepository.findByTournamentId(tournamentId);
+        if (existing.stream().allMatch(TournamentGroup::hasMatches) || request.groups().size() < existing.size()) {
+            throw new ConflictException("The schedule is locked. Manage results in Matches.");
+        }
+        int index = 0;
+        for (var group : existing) {
+            var plan = request.groups().get(index++);
+            if (group.hasMatches()) {
+                var teamIds = groupRepository.findTeamsByGroupId(group.id()).stream().map(TournamentGroupTeam::teamId).toList();
+                if (!plan.name().equals(group.name()) || !new HashSet<>(plan.teamIds()).equals(new HashSet<>(teamIds))) {
+                    throw new ConflictException("Scheduled groups cannot be edited.");
+                }
+                retained.put(index, group);
+            }
+        }
+        groupRepository.removeUnscheduledGroups(tournamentId);
+    }
+
+    private void validateStage(Tournament tournament, GroupStageRequest request, Set<UUID> approved) {
+        boolean robin = tournament.format() == TournamentFormat.ROUND_ROBIN;
+        if (!robin && tournament.format() != TournamentFormat.GROUPS_PLAYOFF) {
+            throw new ConflictException("This format uses a knockout bracket.");
+        }
+        if (robin && request.groups().size() != 1) {
+            throw new BadRequestException("Round robin uses one group.");
+        }
+        if (!robin && request.groups().size() < 2) {
+            throw new BadRequestException("Create at least two groups for the playoffs.");
+        }
+        Set<String> names = new HashSet<>();
+        Set<UUID> assigned = new HashSet<>();
+        for (var group : request.groups()) {
+            if (!names.add(normalizeGroupName(group.name()).toLowerCase(Locale.ROOT))) {
+                throw new BadRequestException("Use a different name for each group.");
+            }
+            if (request.generateMatches() && group.teamIds().size() < 2) {
+                throw new BadRequestException("Each group needs at least two teams.");
+            }
+            for (UUID teamId : group.teamIds()) {
+                if (!assigned.add(teamId)) {
+                    throw new BadRequestException("Each team can only appear once.");
+                }
+            }
+        }
+        if (!approved.containsAll(assigned)) {
+            throw new ConflictException("Only active approved teams can be assigned. Refresh registrations.");
+        }
+        if (request.generateMatches()) {
+            if (!assigned.equals(approved) || approved.size() < tournament.settings().minTeams()) {
+                throw new ConflictException("Meet the tournament minimum and assign all approved teams first.");
+            }
+            if (tournament.settings().checkInEnabled()
+                    && !groupRepository.eligibleRegistrations(tournament.id(), true).keySet().equals(approved)) {
+                throw new ConflictException("Confirm attendance for all approved teams before generating matches.");
+            }
+        }
     }
 
     @Transactional

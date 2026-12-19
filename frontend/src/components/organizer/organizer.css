@@ -222,13 +222,13 @@
 /* Groups */
 .org-groups {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
   gap: 16px;
 }
 
 .org-group-head {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
   gap: 12px;
   padding: 14px 20px;
@@ -254,6 +254,7 @@
   align-items: center;
   gap: 12px;
   min-height: 40px;
+  padding-block: 4px;
 }
 
 .org-group-teams > li + li {
@@ -268,28 +269,46 @@
   white-space: nowrap;
 }
 
-.org-points {
-  color: var(--ops-text);
+.org-seeding summary {
+  cursor: pointer;
+  font-weight: 600;
 }
 
-.org-group-add {
-  display: flex;
-  gap: 8px;
-  padding: 12px 20px 16px;
-  border-top: 1px solid var(--ops-line-soft);
+.org-seeding .ui-input {
+  flex: 1;
+  min-width: 0;
 }
 
-.org-group-add .ui-input,
+.org-seeding .org-groups {
+  gap: 8px 20px;
+  margin-top: 12px;
+}
+
+.org-stage-tools {
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.org-stage-tools .ui-input {
+  width: auto;
+  max-width: 100%;
+}
+
+.org-group-head .ui-input {
+  min-width: 0;
+}
+
+.org-group-teams .ui-input {
+  width: 46%;
+  min-width: 0;
+}
+
+.org-stage-tools .ui-input,
+.org-groups .ui-input,
 .org-schedule .ui-input {
   min-height: 34px;
   padding: 5px 10px;
   font-size: 0.875rem;
-}
-
-.org-group-new {
-  display: flex;
-  gap: 8px;
-  max-width: 420px;
 }
 
 /* Matches */
