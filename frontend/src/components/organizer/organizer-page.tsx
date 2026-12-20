@@ -3,8 +3,7 @@
 import { ArrowLeft } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useCallback, useEffect, useState } from "react";
-import type { MouseEvent } from "react";
+import { useEffect, useState } from "react";
 
 import { useCurrentUserProfile } from "@/components/current-user-profile-context";
 import { OrganizerDetail } from "@/components/organizer/organizer-detail";
@@ -14,161 +13,153 @@ import {
   apiProblem,
   emptyForm,
   isActiveStatus,
-  organizerHref,
   payloadFromForm,
-  tabFromParam,
-  type ApiProblem,
-  type DetailTab
+  type ApiProblem
 } from "@/components/organizer/organizer-shared";
 import { EmptyState, PageHeader } from "@/components/ui/ui";
 import { ApiRequestError } from "@/lib/api";
+import { organizerHref, resolveOrganizerTournament, tabFromParam, type DetailTab } from "@/lib/organizer-links";
 import {
   createOrganizerTournament,
   canManageOrganizerTournament,
+  getOrganizerTournament,
   listOrganizerTournaments,
   type OrganizerTournament
 } from "@/lib/organizer-tournament-data";
-import { isOrganizerRole } from "@/lib/route-access";
+import { isOrganizerRole, loginHref } from "@/lib/route-access";
 import { listOrganizerTournamentRegistrations } from "@/lib/tournament-registration-data";
 
 import "./organizer.css";
 
-type LoadState = "loading" | "ready" | "login" | "permission" | "error";
+type LoadError = "login" | "permission" | "error" | "missing";
 
-/** Client-side navigation inside the organizer page; useSearchParams follows pushState. */
-function go(href: string) {
-  window.history.pushState(null, "", href);
-  window.scrollTo({ top: 0 });
+function loadError(error: unknown): LoadError {
+  if (error instanceof ApiRequestError) {
+    if (error.status === 401) return "login";
+    if (error.status === 403) return "permission";
+    if (error.status === 404) return "missing";
+  }
+  return "error";
 }
 
-/** `initialTournaments` comes from the server render; undefined means the client loads the list itself. */
-export function OrganizerPage({ initialTournaments }: { initialTournaments?: OrganizerTournament[] }) {
+type ListProps = { initialTournaments?: OrganizerTournament[] };
+
+export function OrganizerPage({ initialTournaments }: Readonly<ListProps>) {
   const params = useSearchParams();
   const router = useRouter();
   const profile = useCurrentUserProfile();
-  const [loadState, setLoadState] = useState<LoadState>(initialTournaments ? "ready" : "loading");
-  const [tournaments, setTournaments] = useState<OrganizerTournament[]>(initialTournaments ?? []);
-  const [pendingById, setPendingById] = useState<Record<string, number>>({});
-
-  const tournamentId = params.get("tournamentId");
+  const id = params.get("tournamentId");
   const slug = params.get("slug");
-  const isCreating = params.get("new") === "1";
-  const tab = tabFromParam(params.get("view"));
 
-  // Pending counts aren't on the list endpoint; fetch them per active tournament in the background.
-  const loadPendingCounts = useCallback(async (list: OrganizerTournament[]) => {
-    const active = list.filter((tournament) => canManageOrganizerTournament(tournament) && isActiveStatus(tournament.status));
-    const results = await Promise.allSettled(active.map((tournament) => listOrganizerTournamentRegistrations(tournament.id)));
-    const counts: Record<string, number> = {};
-    results.forEach((result, index) => {
-      if (result.status === "fulfilled") {
-        counts[active[index].id] = result.value.filter((registration) => registration.status === "pending").length;
-      }
-    });
-    setPendingById(counts);
-  }, []);
+  if (profile && !isOrganizerRole(profile.role)) return <AccessState state="permission" />;
+  if (id || slug) {
+    return (
+      <TournamentRoute
+        key={id ? `id:${id}` : `slug:${slug}`}
+        id={id}
+        isAdmin={profile?.role === "admin"}
+        slug={id ? null : slug}
+        matchId={params.get("matchId")}
+        tab={tabFromParam(params.get("view"))}
+      />
+    );
+  }
+  if (params.get("new") === "1") {
+    return <CreateTournament onCreated={(created) => router.replace(organizerHref(created, "settings"))} />;
+  }
+  return <TournamentIndex initialTournaments={initialTournaments} />;
+}
 
-  const loadList = useCallback(async () => {
-    try {
-      const next = await listOrganizerTournaments();
-      setTournaments(next);
-      setLoadState("ready");
-      await loadPendingCounts(next);
-    } catch (caught) {
-      if (caught instanceof ApiRequestError && caught.status === 401) setLoadState("login");
-      else if (caught instanceof ApiRequestError && caught.status === 403) setLoadState("permission");
-      else setLoadState("error");
-    }
-  }, [loadPendingCounts]);
-
-  const [serverList] = useState(initialTournaments);
+function TournamentRoute({ id, isAdmin, matchId, slug, tab }: Readonly<{
+  id: string | null;
+  isAdmin: boolean;
+  matchId: string | null;
+  slug: string | null;
+  tab: DetailTab | null;
+}>) {
+  const router = useRouter();
+  const [tournament, setTournament] = useState<OrganizerTournament | null>(null);
+  const [problem, setProblem] = useState<LoadError | null>(null);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
-    void Promise.resolve().then(() => (serverList ? loadPendingCounts(serverList) : loadList()));
-  }, [loadList, loadPendingCounts, serverList]);
+    let current = true;
+    void resolveOrganizerTournament(id, slug, getOrganizerTournament, listOrganizerTournaments)
+      .then((result) => {
+        if (!current) return;
+        if (result) setTournament(result);
+        else setProblem("missing");
+      })
+      .catch((error: unknown) => {
+        if (current) setProblem(loadError(error));
+      });
+    return () => { current = false; };
+  }, [attempt, id, slug]);
 
-  const back = (event: MouseEvent<HTMLAnchorElement>) => {
-    event.preventDefault();
-    go("/organizator");
-  };
-
-  if (profile && !isOrganizerRole(profile.role)) {
-    return <AccessState state="permission" />;
+  if (problem) {
+    return <AccessState onRetry={() => { setProblem(null); setAttempt((value) => value + 1); }} state={problem} />;
   }
-
-  if (loadState !== "ready") {
-    return loadState === "loading" ? <OrganizerLoading /> : <AccessState onRetry={() => void loadList()} state={loadState} />;
-  }
-
-  if (isCreating) {
-    return (
-      <CreateTournament
-        onBack={back}
-        onCreated={(created) => {
-          setTournaments((current) => [created, ...current.filter((item) => item.id !== created.id)]);
-          void loadList();
-          router.refresh();
-          go(organizerHref(created, "settings"));
-        }}
-      />
-    );
-  }
-
-  if (tournamentId || slug) {
-    const tournament = tournaments.find((item) => item.id === tournamentId || (slug && item.slug === slug));
-
-    if (!tournament) {
-      return (
-        <div className="ui-page ui-page-full org">
-          <EmptyState
-            action={
-              <a className="ui-button ui-button-ghost" href="/organizator" onClick={back}>
-                All tournaments
-              </a>
-            }
-            detail="It may have been removed, or it belongs to another organizer."
-            title="Tournament not found."
-          />
-        </div>
-      );
-    }
-
-    return (
-      <OrganizerDetail
-        key={tournament.id}
-        isAdmin={profile?.role === "admin"}
-        onBack={back}
-        onDeleted={() => {
-          setTournaments((current) => current.filter((item) => item.id !== tournament.id));
-          window.history.replaceState(null, "", "/organizator");
-          window.scrollTo({ top: 0 });
-          router.refresh();
-        }}
-        onListChanged={() => void loadList()}
-        onTabChange={(next: DetailTab) => window.history.replaceState(null, "", organizerHref(tournament, next))}
-        tab={tab}
-        tournament={tournament}
-      />
-    );
-  }
+  if (!tournament) return <OrganizerLoading />;
 
   return (
-    <OrganizerList
-      onCreate={() => go("/organizator?new=1")}
-      onOpen={(href) => go(href)}
-      pendingById={pendingById}
-      tournaments={tournaments}
+    <OrganizerDetail
+      isAdmin={isAdmin}
+      onDeleted={() => router.replace("/organizator")}
+      selectedMatch={tab === "matches" ? matchId : null}
+      onTabChange={(next, selected) => {
+        const href = organizerHref(tournament, next, selected);
+        if (selected) window.history.pushState(null, "", href);
+        else window.history.replaceState(null, "", href);
+        if (selected) document.getElementById("org-sections")?.scrollIntoView({ block: "start" });
+      }}
+      tab={tab}
+      tournament={tournament}
     />
   );
 }
 
-function CreateTournament({
-  onBack,
-  onCreated
-}: {
-  onBack: (event: MouseEvent<HTMLAnchorElement>) => void;
-  onCreated: (tournament: OrganizerTournament) => void;
-}) {
+async function pendingCounts(list: OrganizerTournament[]) {
+  const active = list.filter((item) => canManageOrganizerTournament(item) && isActiveStatus(item.status));
+  const results = await Promise.allSettled(active.map((item) => listOrganizerTournamentRegistrations(item.id)));
+  const counts: Record<string, number> = {};
+  results.forEach((result, index) => {
+    if (result.status === "fulfilled") {
+      counts[active[index].id] = result.value.filter((registration) => registration.status === "pending").length;
+    }
+  });
+  return counts;
+}
+
+function TournamentIndex({ initialTournaments }: Readonly<ListProps>) {
+  const [tournaments, setTournaments] = useState(initialTournaments);
+  const [pendingById, setPendingById] = useState<Record<string, number>>({});
+  const [problem, setProblem] = useState<LoadError | null>(null);
+  const [attempt, setAttempt] = useState(0);
+
+  // The router may restore an old server snapshot after a create, delete or Back navigation.
+  useEffect(() => {
+    let current = true;
+    void listOrganizerTournaments()
+      .then(async (list) => {
+        if (!current) return;
+        setTournaments(list);
+        const counts = await pendingCounts(list);
+        if (current) setPendingById(counts);
+      })
+      .catch((error: unknown) => {
+        if (current) setProblem(loadError(error));
+      });
+    return () => { current = false; };
+  }, [attempt]);
+
+  if (problem) {
+    return <AccessState onRetry={() => { setProblem(null); setAttempt((value) => value + 1); }} state={problem} />;
+  }
+  if (!tournaments) return <OrganizerLoading />;
+  return <OrganizerList pendingById={pendingById} tournaments={tournaments} />;
+}
+
+function CreateTournament({ onCreated }: Readonly<{ onCreated: (tournament: OrganizerTournament) => void }>) {
   const [form, setForm] = useState(() => emptyForm());
   const [problem, setProblem] = useState<ApiProblem | null>(null);
   const [isSaving, setIsSaving] = useState(false);
@@ -180,17 +171,17 @@ function CreateTournament({
 
     try {
       onCreated(await createOrganizerTournament(payloadFromForm(form)));
-    } catch (caught) {
-      setProblem(apiProblem(caught, "The tournament couldn't be created."));
+    } catch (error_) {
+      setProblem(apiProblem(error_, "The tournament couldn't be created."));
       setIsSaving(false);
     }
   }
 
   return (
     <div className="ui-page ui-page-full org">
-      <a className="ui-link org-back" href="/organizator" onClick={onBack}>
+      <Link className="ui-link org-back" href="/organizator">
         <ArrowLeft aria-hidden="true" size={14} /> All tournaments
-      </a>
+      </Link>
       <PageHeader subtitle="It's saved as a draft. Publish it when you're ready to open registration." title="New tournament" />
       {problem ? <p className="ui-alert ui-alert-error" role="alert">{problem.message}</p> : null}
       <OrganizerForm
@@ -199,9 +190,9 @@ function CreateTournament({
             <button className="ui-button ui-button-primary" disabled={isSaving} type="submit">
               {isSaving ? "Creating…" : "Create draft"}
             </button>
-            <a className="ui-button ui-button-quiet" href="/organizator" onClick={onBack}>
+            <Link className="ui-button ui-button-quiet" href="/organizator">
               Cancel
-            </a>
+            </Link>
           </>
         }
         disabled={isSaving}
@@ -214,27 +205,28 @@ function CreateTournament({
   );
 }
 
-function AccessState({ onRetry, state }: { onRetry?: () => void; state: Exclude<LoadState, "loading" | "ready"> }) {
+function AccessState({ onRetry, state }: Readonly<{ onRetry?: () => void; state: LoadError }>) {
+  const params = useSearchParams();
   const copy = {
-    error: { detail: "The organizer service didn't respond. Try again in a moment.", title: "Couldn't load your tournaments." },
+    error: { detail: "The organizer service didn't respond. Try again in a moment.", title: "Couldn't load tournament data." },
     login: { detail: "Your session has expired.", title: "Sign in to manage tournaments." },
-    permission: { detail: "This page is for tournament organizers and admins.", title: "You don't have organizer access." }
+    missing: { detail: "It may have been removed, or it belongs to another organizer.", title: "Tournament not found." },
+    permission: { detail: "This account cannot manage this tournament.", title: "You don't have organizer access." }
   }[state];
+  let action = <Link className="ui-button ui-button-ghost" href="/organizator">All tournaments</Link>;
+  if (state === "login") {
+    const next = params.size ? `/organizator?${params}` : "/organizator";
+    action = <Link className="ui-button ui-button-primary" href={loginHref(next)}>Sign in</Link>;
+  } else if (state === "error" && onRetry) {
+    action = <button className="ui-button ui-button-ghost" onClick={onRetry} type="button">Try again</button>;
+  } else if (state === "permission" && !params.size) {
+    action = <Link className="ui-button ui-button-ghost" href="/dashboard">Dashboard</Link>;
+  }
 
   return (
     <div className="ui-page ui-page-full org">
       <EmptyState
-        action={
-          state === "login" ? (
-            <Link className="ui-button ui-button-primary" href="/login?next=%2Forganizator">
-              Sign in
-            </Link>
-          ) : state === "error" && onRetry ? (
-            <button className="ui-button ui-button-ghost" onClick={onRetry} type="button">
-              Try again
-            </button>
-          ) : null
-        }
+        action={action}
         detail={copy.detail}
         title={copy.title}
       />
@@ -244,13 +236,13 @@ function AccessState({ onRetry, state }: { onRetry?: () => void; state: Exclude<
 
 export function OrganizerLoading() {
   return (
-    <div aria-busy="true" aria-label="Loading tournaments" className="ui-page ui-page-full org" role="status">
+    <output aria-busy="true" aria-label="Loading tournaments" className="ui-page ui-page-full org">
       <span aria-hidden="true" className="ui-bone org-title-bone" />
-      <div className="ui-card ui-card-flush org-list">
+      <span className="ui-card ui-card-flush org-list">
         {[0, 1, 2, 3].map((index) => (
           <span aria-hidden="true" className="ui-bone org-row-bone" key={index} />
         ))}
-      </div>
-    </div>
+      </span>
+    </output>
   );
 }

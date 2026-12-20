@@ -1,6 +1,6 @@
 "use client";
 
-import type { FormEvent, ReactNode } from "react";
+import type { SubmitEvent, ReactNode } from "react";
 
 import { fieldError, formatOptions, openDateTimePicker, type TournamentFormState } from "@/components/organizer/organizer-shared";
 import type { ApiFieldError } from "@/lib/api";
@@ -19,7 +19,7 @@ export function OrganizerForm({
   form,
   onChange,
   onSubmit
-}: {
+}: Readonly<{
   actions: ReactNode;
   approvedTeams?: number;
   disabled?: boolean;
@@ -27,7 +27,7 @@ export function OrganizerForm({
   form: TournamentFormState;
   onChange: Change;
   onSubmit: () => void;
-}) {
+}>) {
   const scheduleProblem = scheduleIssue(form);
   const minimumCapacity = Math.max(form.format === "groups_playoff" ? 4 : 2, approvedTeams);
   const formatHint = {
@@ -36,7 +36,7 @@ export function OrganizerForm({
     single_elimination: "One loss eliminates a team. Top seeds advance automatically when needed."
   }[form.format];
 
-  function submit(event: FormEvent<HTMLFormElement>) {
+  function submit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!scheduleProblem) onSubmit();
   }
@@ -287,18 +287,19 @@ function Field({
   error,
   hint,
   label
-}: {
+}: Readonly<{
   children: ReactNode;
   className?: string;
   error: string | null;
   hint?: string;
   label: string;
-}) {
+}>) {
   return (
     <label className={classNames("ui-field", className)}>
       <span>{label}</span>
       {children}
-      {error ? <span className="org-field-error">{error}</span> : hint ? <span className="ui-field-hint">{hint}</span> : null}
+      {error ? <span className="org-field-error">{error}</span> : null}
+      {!error && hint ? <span className="ui-field-hint">{hint}</span> : null}
     </label>
   );
 }

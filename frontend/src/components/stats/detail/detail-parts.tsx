@@ -211,7 +211,7 @@ function cellClass<Row>(column: DetailColumn<Row>) {
  * changes when labels wrap.
  */
 function useHeadHeight(enabled: boolean) {
-  const ref = useRef<HTMLDivElement | null>(null);
+  const ref = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
     const wrap = ref.current;
@@ -253,11 +253,10 @@ export function DetailTable<Row>({
   const wrapRef = useHeadHeight(scroll);
 
   return (
-    <div
+    <section
       aria-label={scroll ? caption : undefined}
       className={classNames("dt-table-wrap", scroll && "is-scroll")}
       ref={wrapRef}
-      role={scroll ? "region" : undefined}
       // A scroll area must be reachable with the keyboard.
       tabIndex={scroll ? 0 : undefined}
     >
@@ -297,7 +296,7 @@ export function DetailTable<Row>({
           </tbody>
         ))}
       </table>
-    </div>
+    </section>
   );
 }
 
@@ -320,7 +319,8 @@ export function DetailError({ message, onRetry }: Readonly<{ message: string; on
 /** Mirrors a detail page (header, scope, numbers, a table) so it doesn't jump when the data arrives. */
 export function DetailLoadingSkeleton() {
   return (
-    <div aria-busy="true" aria-label="Loading the page" className="ui-page dt-page" role="status">
+    <div aria-busy="true" aria-label="Loading the page" className="ui-page dt-page">
+      <output className="ui-sr-only">Loading the page</output>
       <div aria-hidden="true" className="dt-skeleton">
         <span className="ui-bone dt-bone-crumbs" />
         <span className="ui-bone dt-bone-title" />

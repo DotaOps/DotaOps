@@ -92,11 +92,39 @@ class Stats:
         return avg(self.kills + self.assists, self.deaths)
 
 
+def add_players(match_id, payload, teams, players, tournament, heroes):
+    radiant, dire = payload.get("radiant_team_id"), payload.get("dire_team_id")
+    radiant_win = bool(payload.get("radiant_win"))
+    for player in payload.get("players", []):
+        is_radiant = player.get("player_slot", 0) < 128
+        team = radiant if is_radiant else dire
+        won = is_radiant == radiant_win
+        teams[team].add(match_id, won, player)
+        tournament.add(match_id, won, player)
+        if player.get("account_id") is not None:
+            players[(player["account_id"], team)].add(match_id, won, player)
+        if player.get("hero_id"):
+            heroes.add(player["hero_id"])
+
+
+def append_series(series_rows, series, wins):
+    majority = (series["best_of"] + 1) // 2
+    leader = max(series["team_ids"], key=wins.__getitem__) if series["team_ids"] else None
+    winner = leader if leader is not None and wins[leader] >= majority else None
+    series_rows.append({
+        "key": series["key"],
+        "team_ids": series["team_ids"],
+        "best_of": series["best_of"],
+        "score": {team: wins[team] for team in series["team_ids"]},
+        "winner": winner,
+    })
+
+
 def expected_event(event: dict, cache: RawCache, index: dict) -> dict:
     teams: dict[int, Stats] = defaultdict(Stats)
     players: dict[tuple[int, int], Stats] = defaultdict(Stats)
     tournament = Stats()
-    durations, heroes, team_ids, accounts = [], set(), set(), set()
+    durations, heroes = [], set()
     series_rows, missing = [], []
 
     for series in event["series"]:
@@ -112,29 +140,9 @@ def expected_event(event: dict, cache: RawCache, index: dict) -> dict:
             wins[radiant if radiant_win else dire] += 1
             if payload.get("duration"):
                 durations.append(payload["duration"])
-            for player in payload.get("players", []):
-                is_radiant = player.get("player_slot", 0) < 128
-                team = radiant if is_radiant else dire
-                won = is_radiant == radiant_win
-                teams[team].add(match_id, won, player)
-                tournament.add(match_id, won, player)
-                team_ids.add(team)
-                if player.get("account_id") is not None:
-                    players[(player["account_id"], team)].add(match_id, won, player)
-                    accounts.add(player["account_id"])
-                if player.get("hero_id"):
-                    heroes.add(player["hero_id"])
+            add_players(match_id, payload, teams, players, tournament, heroes)
 
-        majority = (series["best_of"] + 1) // 2
-        leader = max(series["team_ids"], key=lambda team: wins[team]) if series["team_ids"] else None
-        winner = leader if leader is not None and wins[leader] >= majority else None
-        series_rows.append({
-            "key": series["key"],
-            "team_ids": series["team_ids"],
-            "best_of": series["best_of"],
-            "score": {team: wins[team] for team in series["team_ids"]},
-            "winner": winner,
-        })
+        append_series(series_rows, series, wins)
 
     return {
         "teams": teams,
@@ -142,11 +150,15 @@ def expected_event(event: dict, cache: RawCache, index: dict) -> dict:
         "tournament": tournament,
         "durations": durations,
         "heroes": heroes,
-        "team_ids": team_ids,
-        "accounts": accounts,
+        "team_ids": set(teams),
+        "accounts": {account for account, _ in players},
         "series": series_rows,
         "missing": missing,
     }
+
+
+class ApiError(RuntimeError):
+    """An API request failed after all retries."""
 
 
 class Api:
@@ -176,9 +188,9 @@ class Api:
                     print(f"  rate limited on {path}; waiting {wait} s", file=sys.stderr)
                     time.sleep(wait)
                     continue
-                raise SystemExit(f"GET {path} failed with HTTP {error.code}: {body!r}") from None
+                raise ApiError(f"GET {path} failed with HTTP {error.code}: {body!r}") from None
             except urllib.error.URLError as error:
-                raise SystemExit(f"Could not reach the API at {self.base}: {error.reason}") from None
+                raise ApiError(f"Could not reach the API at {self.base}: {error.reason}") from None
 
 
 class Comparison:
@@ -228,12 +240,7 @@ def compare_stats(result: Comparison, scope: str, stats: Stats, row: dict, team_
     result.check(scope, "avgHeroDamage", mean(stats.hero_damage), row.get("avgHeroDamage"))
 
 
-def compare_event(api: Api, event: dict, expected: dict, names: dict, result: Comparison) -> dict:
-    tournament_id = replay_id(f"tournament:{event['league_id']}")
-    team_uuid = {team: replay_id(f"team:{team}") for team in expected["team_ids"]}
-    team_of_uuid = {value: key for key, value in team_uuid.items()}
-    label = event["name"]
-
+def compare_series(api, event, expected, label, result, team_of_uuid, tournament_id):
     # Series
     matches = {match["matchId"]: match for match in api.get(f"/api/public/tournaments/{tournament_id}/matches")}
     expected_ids = set()
@@ -258,7 +265,10 @@ def compare_event(api: Api, event: dict, expected: dict, names: dict, result: Co
                 series_record[team][0 if team == series["winner"] else 1] += 1
     for extra in set(matches) - expected_ids:
         result.missing(f"{label} series", f"match {extra} is not in the manifest")
+    return series_record
 
+
+def compare_teams(api, expected, label, names, result, team_uuid, tournament_id):
     # Teams
     team_rows = {row["teamId"]: row for row in api.get(
         "/api/public/analytics/teams", {"tournamentId": tournament_id, "limit": 100})}
@@ -284,6 +294,17 @@ def compare_event(api: Api, event: dict, expected: dict, names: dict, result: Co
             compare_stats(result, player_scope, player_stats, player_row, team_level=False)
         for extra in player_rows:
             result.missing(scope, f"player {extra} is not in the payloads")
+
+
+def compare_event(api: Api, event: dict, expected: dict, names: dict, result: Comparison) -> dict:
+    tournament_id = replay_id(f"tournament:{event['league_id']}")
+    team_uuid = {team: replay_id(f"team:{team}") for team in expected["team_ids"]}
+    team_of_uuid = {value: key for key, value in team_uuid.items()}
+    label = event["name"]
+
+    series_record = compare_series(api, event, expected, label, result, team_of_uuid, tournament_id)
+
+    compare_teams(api, expected, label, names, result, team_uuid, tournament_id)
 
     # Tournament summary
     summary = api.get(f"/api/public/analytics/tournaments/{tournament_id}")
@@ -398,4 +419,7 @@ def main() -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    try:
+        sys.exit(main())
+    except ApiError as error:
+        sys.exit(str(error))

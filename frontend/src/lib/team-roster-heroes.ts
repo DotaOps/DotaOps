@@ -29,7 +29,7 @@ function count(value: number | null | undefined) {
 
 function text(value: string | null | undefined) {
   const trimmed = typeof value === "string" ? value.trim() : "";
-  return trimmed ? trimmed : null;
+  return trimmed || null;
 }
 
 function heroKey(row: BackendRosterHeroMetricsResponse, name: string | null) {

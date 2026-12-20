@@ -2002,7 +2002,7 @@ select option {
 
 .analytics-mastery-matches-table td:first-child {
   min-width: 220px;
-  word-break: break-word;
+  overflow-wrap: anywhere;
 }
 
 .analytics-mastery-matches-table td:last-child {
@@ -3353,9 +3353,6 @@ select option {
   display: block;
   background-position: center;
   background-size: cover;
-}
-
-.user-avatar-image {
   border-radius: inherit;
 }
 

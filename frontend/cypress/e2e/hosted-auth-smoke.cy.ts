@@ -37,7 +37,15 @@ describe("hosted email sign-in", () => {
       cy.visit(path);
       cy.location("pathname").should("eq", path);
       if (role === "organizer") {
-        cy.contains("button", /^New tournament$/).should("be.visible");
+        cy.contains("a", /^New tournament$/, { timeout: 30_000 })
+          .should("be.visible")
+          .and("have.attr", "href", "/organizator?new=1");
+        cy.contains("a", /^New tournament$/).click();
+        cy.location("search").should("eq", "?new=1");
+        cy.contains("h1", /^New tournament$/).should("be.visible");
+        cy.contains("a", /^All tournaments$/).click();
+        cy.location("search").should("eq", "");
+        cy.contains("h1", /^Organizer$/).should("be.visible");
       } else {
         cy.contains("button", /^Edit team$/).should("be.visible");
       }

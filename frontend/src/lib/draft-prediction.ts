@@ -126,7 +126,7 @@ function asDraftModel(value: unknown): DraftModel {
 
   if (value.model_type === "ensemble") {
     if (!Array.isArray(value.components)) {
-      throw new Error("Draft prediction ensemble is missing components.");
+      throw new TypeError("Draft prediction ensemble is missing components.");
     }
 
     return value as unknown as EnsembleDraftModel;
@@ -324,77 +324,58 @@ function modelToFeatureSpace(model: SparseDraftModel): FeatureSpace {
   };
 }
 
-function draftFeatureEntries(
-  teamA: number[],
-  teamB: number[],
-  space: FeatureSpace
-): Array<[number, number]> {
-  const heroCount = space.heroIds.length;
-  const unknownPosition = space.heroToPosition.get(UNKNOWN_HERO_ID) ?? 0;
-  const teamAPositions = teamA.map((heroId) => space.heroToPosition.get(heroId) ?? unknownPosition);
-  const teamBPositions = teamB.map((heroId) => space.heroToPosition.get(heroId) ?? unknownPosition);
-  const entries: Array<[number, number]> = [];
+type FeatureEntry = [index: number, value: number];
+
+function allyFeatures(entries: FeatureEntry[], positions: number[], space: FeatureSpace, sign: 1 | -1) {
+  for (let first = 0; first < positions.length; first += 1) {
+    for (let second = first + 1; second < positions.length; second += 1) {
+      const pair = unorderedPairIndex(positions[first], positions[second], space.heroIds.length);
+      entries.push([space.allyPairOffset + pair, sign]);
+    }
+  }
+}
+
+function addRoles(values: number[], positions: number[], space: FeatureSpace, sign: 1 | -1) {
+  for (const position of positions) {
+    const profile = space.roleProfiles[position] ?? [];
+    for (let index = 0; index < values.length; index += 1) {
+      values[index] += sign * (profile[index] ?? 0);
+    }
+  }
+}
+
+function draftFeatureEntries(radiant: number[], dire: number[], space: FeatureSpace): FeatureEntry[] {
+  const unknown = space.heroToPosition.get(UNKNOWN_HERO_ID) ?? 0;
+  const positionOf = (hero: number) => space.heroToPosition.get(hero) ?? unknown;
+  const left = radiant.map(positionOf);
+  const right = dire.map(positionOf);
+  const entries: FeatureEntry[] = [];
 
   if (space.config.use_heroes) {
-    for (const position of teamAPositions) {
-      entries.push([space.heroOffset + position, 1]);
-    }
-
-    for (const position of teamBPositions) {
-      entries.push([space.heroOffset + position, -1]);
-    }
+    for (const position of left) entries.push([space.heroOffset + position, 1]);
+    for (const position of right) entries.push([space.heroOffset + position, -1]);
   }
 
   if (space.config.use_ally_pairs) {
-    for (let first = 0; first < teamAPositions.length; first += 1) {
-      for (let second = first + 1; second < teamAPositions.length; second += 1) {
-        entries.push([
-          space.allyPairOffset + unorderedPairIndex(teamAPositions[first], teamAPositions[second], heroCount),
-          1
-        ]);
-      }
-    }
-
-    for (let first = 0; first < teamBPositions.length; first += 1) {
-      for (let second = first + 1; second < teamBPositions.length; second += 1) {
-        entries.push([
-          space.allyPairOffset + unorderedPairIndex(teamBPositions[first], teamBPositions[second], heroCount),
-          -1
-        ]);
-      }
-    }
+    allyFeatures(entries, left, space, 1);
+    allyFeatures(entries, right, space, -1);
   }
 
   if (space.config.use_counters) {
-    for (const teamAPosition of teamAPositions) {
-      for (const teamBPosition of teamBPositions) {
-        entries.push([space.counterOffset + teamAPosition * heroCount + teamBPosition, 1]);
-        entries.push([space.counterOffset + teamBPosition * heroCount + teamAPosition, -1]);
+    const count = space.heroIds.length;
+    for (const a of left) {
+      for (const b of right) {
+        entries.push([space.counterOffset + a * count + b, 1], [space.counterOffset + b * count + a, -1]);
       }
     }
   }
 
   if (space.config.use_roles) {
-    const roleValues = new Array(space.roleFeatureNames.length).fill(0) as number[];
-
-    for (const position of teamAPositions) {
-      const profile = space.roleProfiles[position] ?? [];
-      for (let index = 0; index < roleValues.length; index += 1) {
-        roleValues[index] += profile[index] ?? 0;
-      }
-    }
-
-    for (const position of teamBPositions) {
-      const profile = space.roleProfiles[position] ?? [];
-      for (let index = 0; index < roleValues.length; index += 1) {
-        roleValues[index] -= profile[index] ?? 0;
-      }
-    }
-
-    roleValues.forEach((value, index) => {
-      if (value !== 0) {
-        entries.push([space.roleOffset + index, value]);
-      }
+    const values = new Array<number>(space.roleFeatureNames.length).fill(0);
+    addRoles(values, left, space, 1);
+    addRoles(values, right, space, -1);
+    values.forEach((value, index) => {
+      if (value !== 0) entries.push([space.roleOffset + index, value]);
     });
   }
 
@@ -441,18 +422,10 @@ function sparseModelProbability(
   }
 
   const space = modelToFeatureSpace(model);
-  const score = dotEntries(model.weights, draftFeatureEntries(teamA, teamB, space)) + model.bias;
-  const probability = calibrateScore(score, model.calibration);
-
-  if (teamASide === "radiant") {
-    return probability;
-  }
-
-  if (teamASide === "dire") {
-    const reverseScore = dotEntries(model.weights, draftFeatureEntries(teamB, teamA, space)) + model.bias;
-    return 1 - calibrateScore(reverseScore, model.calibration);
-  }
-
+  const [radiant, dire] = teamASide === "dire" ? [teamB, teamA] : [teamA, teamB];
+  const score = dotEntries(model.weights, draftFeatureEntries(radiant, dire, space)) + model.bias;
+  if (teamASide === "radiant") return calibrateScore(score, model.calibration);
+  if (teamASide === "dire") return 1 - calibrateScore(score, model.calibration);
   return calibrateScore(score - model.bias, null);
 }
 
@@ -508,7 +481,7 @@ function validateDraft(teamA: number[], teamB: number[]) {
 
 function normalizeHeroIds(value: unknown, fieldName: string) {
   if (!Array.isArray(value)) {
-    throw new Error(`${fieldName} must be an array of hero IDs.`);
+    throw new TypeError(`${fieldName} must be an array of hero IDs.`);
   }
 
   return value.map((item) => {

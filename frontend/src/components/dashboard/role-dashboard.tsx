@@ -68,7 +68,7 @@ export interface InitialDashboard {
 }
 
 /** `initial` is the server-rendered payload; the client only fetches again when the viewer changes or on retry. */
-export function RoleDashboard({ initial, role }: { initial?: InitialDashboard | null; role?: DashboardRoleHint }) {
+export function RoleDashboard({ initial, role }: Readonly<{ initial?: InitialDashboard | null; role?: DashboardRoleHint }>) {
   const shellProfile = useCurrentUserProfile();
   const router = useRouter();
   const [loadedViewer, setLoadedViewer] = useState<Viewer | null>(null);
@@ -117,19 +117,19 @@ export function RoleDashboard({ initial, role }: { initial?: InitialDashboard | 
         writeCachedMeDashboard(viewerKey, dashboard);
         setResult({ dashboard, error: null, viewerKey });
       })
-      .catch((caught: unknown) => {
+      .catch((error_: unknown) => {
         if (!isCurrent) {
           return;
         }
 
-        if (caught instanceof ApiRequestError && caught.status === 401) {
+        if (error_ instanceof ApiRequestError && error_.status === 401) {
           router.replace("/login?next=%2Fdashboard");
           return;
         }
 
         setResult({
           dashboard: null,
-          error: caught instanceof Error ? caught.message : "Dashboard data could not be loaded.",
+          error: error_ instanceof Error ? error_.message : "Dashboard data could not be loaded.",
           viewerKey
         });
       });
@@ -140,8 +140,8 @@ export function RoleDashboard({ initial, role }: { initial?: InitialDashboard | 
   }, [initial?.viewerKey, reloadToken, router, viewerKey]);
 
   const serverResult =
-    reloadToken === 0 && initial?.viewerKey === viewerKey ? { ...initial, error: null } : null;
-  const currentResult = result?.viewerKey === viewerKey ? result : serverResult;
+    viewerKey && reloadToken === 0 && initial?.viewerKey === viewerKey ? { ...initial, error: null } : null;
+  const currentResult = viewerKey && result?.viewerKey === viewerKey ? result : serverResult;
   // Stale-while-revalidate: show the freshest payload we have for this viewer.
   const dashboard = currentResult?.dashboard ?? readCachedMeDashboard(viewerKey);
   const error = currentResult?.error ?? null;
@@ -166,7 +166,7 @@ export function RoleDashboard({ initial, role }: { initial?: InitialDashboard | 
   return <DashboardLoadingSkeleton role={loadingRole(role ?? viewer?.role)} />;
 }
 
-function DashboardView({ dashboard, onRetry }: { dashboard: MeDashboard; onRetry: () => void }) {
+function DashboardView({ dashboard, onRetry }: Readonly<{ dashboard: MeDashboard; onRetry: () => void }>) {
   if (dashboard.role === "player" && dashboard.player) {
     return <PlayerDashboardView capabilities={dashboard.capabilities} dashboard={dashboard.player} />;
   }
@@ -192,11 +192,11 @@ function DashboardState({
   detail,
   onRetry,
   title
-}: {
+}: Readonly<{
   detail: string;
   onRetry: () => void;
   title: string;
-}) {
+}>) {
   return (
     <div className="dash">
       <div className="dash-inner">

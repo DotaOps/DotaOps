@@ -30,7 +30,10 @@ HERE = Path(__file__).resolve().parent
 
 POSITIONS = {1: "Carry", 2: "Mid laner", 3: "Offlaner", 4: "Soft support", 5: "Hard support"}
 # OpenDota keeps some organisations under two team ids; a bio treats them as one team, under the later name.
-SAME_TEAM = {"2026": {"TEAM VISION": "PARIVISION"}}
+TEAM_VISION = "TEAM VISION"
+TEAM_SPIRIT = "Team Spirit"
+TEAM_YANDEX = "Team Yandex"
+SAME_TEAM = {"2026": {TEAM_VISION: "PARIVISION"}}
 
 MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October",
           "November", "December"]
@@ -40,7 +43,7 @@ MONTHS = ["January", "February", "March", "April", "May", "June", "July", "Augus
 SEASONS = {
     "2026": {
         "the-international-2026": {
-            # dotesports.com/dota-2/news/team-spirit-champions-ti-2026,
+            # Source: https://dotesports.com/dota-2/news/team-spirit-champions-ti-2026
             # gosugamers.net/dota2/news/79030-team-spirit-defeat-team-vision-to-win-the-international-2026-claim-third-aegis-of-champions
             "description": "Valve's world championship, played in Shanghai from 13 to 23 August 2026. Sixteen teams "
                            "went through a group stage and an elimination round into the playoffs, and TEAM VISION "
@@ -49,8 +52,8 @@ SEASONS = {
             "prize_pool": "Over US$3 million",
             "image_url": "https://static.gosugamers.net/f9/94/88/"
                          "ed63685b18bda23d9f3d7f114048400e62818192024c721e3db5cc4fd5.webp",
-            "winner": "Team Spirit",
-            "runner_up": "TEAM VISION",
+            "winner": TEAM_SPIRIT,
+            "runner_up": TEAM_VISION,
         },
         "dreamleague-season-29": {
             # gosugamers.net/dota2/news/78487-parivision-claim-second-dreamleague-title-with-victory-at-dreamleague-season-29
@@ -61,7 +64,7 @@ SEASONS = {
             "prize_pool": "US$1,000,000",
             "image_url": "https://static.gosugamers.net/90/f9/da/"
                          "845278f1bf7f990f521e51e5ef2396ce86165b6ee2b3950b713ba443ad.webp",
-            "winner": "TEAM VISION",
+            "winner": TEAM_VISION,
             "runner_up": "Aurora Gaming",
         },
         "blast-slam-vii": {
@@ -72,7 +75,7 @@ SEASONS = {
             "prize_pool": "US$1,000,000",
             "image_url": "https://static.gosugamers.net/fd/20/d4/"
                          "4ac422be91da2daa4ce7104c6e866c73ae1edea2b319c6c0f96ff85432.webp",
-            "winner": "Team Yandex",
+            "winner": TEAM_YANDEX,
             "runner_up": "LGD Gaming",
         },
         "esports-world-cup-2026": {
@@ -104,8 +107,8 @@ SEASONS = {
                            "beat Team Spirit 3–1 in the grand final for a second Slam title in a row.",
             "prize_pool": "US$750,000",
             "image_url": "https://insider-gaming.com/wp-content/uploads/2026/10/Yandex-BLAST-Slam.jpg",
-            "winner": "Team Yandex",
-            "runner_up": "Team Spirit",
+            "winner": TEAM_YANDEX,
+            "runner_up": TEAM_SPIRIT,
         },
         "pari-universe-by-fissure": {
             # gosugamers.net/dota2/news/79461-team-spirit-sweep-team-yandex-to-win-pari-universe,
@@ -116,8 +119,8 @@ SEASONS = {
             "prize_pool": "US$250,000",
             "image_url": "https://static.gosugamers.net/0d/ba/a4/"
                          "aa06d458ffd1ee93fe6447cb9f7824ab4b7dfc44e128b52a62239146d2.webp",
-            "winner": "Team Spirit",
-            "runner_up": "Team Yandex",
+            "winner": TEAM_SPIRIT,
+            "runner_up": TEAM_YANDEX,
         },
         "blast-slam-ix": {
             # gosugamers.net/dota2/news/79545-team-liquid-outlast-team-yandex-to-win-blast-slam-ix
@@ -127,7 +130,7 @@ SEASONS = {
             "image_url": "https://static.gosugamers.net/4f/bc/6f/"
                          "598a9b48c88a2e8678e8e62c5c3a933046e3123b61b05abbcf26a5e9b0.webp",
             "winner": "Team Liquid",
-            "runner_up": "Team Yandex",
+            "runner_up": TEAM_YANDEX,
         },
     }
 }
@@ -222,6 +225,53 @@ def team_story(key: int, role: str | None, stints: list[dict], team_last_day: di
     return sentence
 
 
+def team_stints(games, titles, same_team):
+    stints: dict[str, dict] = {}
+    for game in games:
+        team = same_team.get(game["team"], game["team"]) or "a mix team"
+        stint = stints.setdefault(team, {"team": team, "games": 0, "first": game["day"], "last": game["day"],
+                                         "events": []})
+        stint["games"] += 1
+        stint["last"] = game["day"]
+        if titles[game["slug"]] not in stint["events"]:
+            stint["events"].append(titles[game["slug"]])
+    return stints
+
+
+def player_position(games):
+    confident = Counter(game["position"] for game in games
+                        if game["position"] and game["confidence"] in ("high", "medium"))
+    role = None
+    if sum(confident.values()) >= 5:
+        position, count = confident.most_common(1)[0]
+        role = POSITIONS[position] if count * 2 > sum(confident.values()) else "Flex player"
+    return role
+
+
+def final_results(account, games, event_slugs, titles, played_final, content):
+    won_events, lost_finals = [], []
+    for slug in event_slugs:
+        event = content[slug]
+        teams_here = {game["team"] for game in games if game["slug"] == slug}
+        if (slug, account) not in played_final:
+            continue
+        if event["winner"] in teams_here:
+            won_events.append(titles[slug])
+        elif event["runner_up"] in teams_here:
+            lost_finals.append(titles[slug])
+    return won_events, lost_finals
+
+
+def append_finals(parts, key, won_events, lost_finals):
+    if won_events:
+        parts.append(pick(key // 7, [f"Won {name_list(won_events)}.",
+                                     f"Lifted the trophy at {name_list(won_events)}."]))
+        if lost_finals:
+            parts.append(f"Also reached the final of {name_list(lost_finals)}.")
+    elif lost_finals:
+        parts.append(f"Reached the grand final of {name_list(lost_finals)}.")
+
+
 def bios(events: list[dict], rows: list[dict], played_final: set, content: dict, same_team: dict) -> dict[int, str]:
     titles = {event["slug"]: event["title"] for event in events}
     order = {event["slug"]: index for index, event in enumerate(events)}
@@ -241,33 +291,11 @@ def bios(events: list[dict], rows: list[dict], played_final: set, content: dict,
         wins = sum(1 for game in games if game["won"])
         event_slugs = sorted({game["slug"] for game in games}, key=lambda slug: order[slug])
 
-        stints: dict[str, dict] = {}
-        for game in games:
-            team = same_team.get(game["team"], game["team"]) or "a mix team"
-            stint = stints.setdefault(team, {"team": team, "games": 0, "first": game["day"], "last": game["day"],
-                                             "events": []})
-            stint["games"] += 1
-            stint["last"] = game["day"]
-            if titles[game["slug"]] not in stint["events"]:
-                stint["events"].append(titles[game["slug"]])
+        stints = team_stints(games, titles, same_team)
 
-        confident = Counter(game["position"] for game in games
-                            if game["position"] and game["confidence"] in ("high", "medium"))
-        role = None
-        if sum(confident.values()) >= 5:
-            position, count = confident.most_common(1)[0]
-            role = POSITIONS[position] if count * 2 > sum(confident.values()) else "Flex player"
+        role = player_position(games)
 
-        won_events, lost_finals = [], []
-        for slug in event_slugs:
-            event = content[slug]
-            teams_here = {game["team"] for game in games if game["slug"] == slug}
-            if (slug, account) not in played_final:
-                continue
-            if event["winner"] in teams_here:
-                won_events.append(titles[slug])
-            elif event["runner_up"] in teams_here:
-                lost_finals.append(titles[slug])
+        won_events, lost_finals = final_results(account, games, event_slugs, titles, played_final, content)
 
         heroes = [hero for hero, _ in Counter(game["hero"] for game in games if game["hero"]).most_common(3)]
         rate = round(100 * wins / total)
@@ -280,13 +308,7 @@ def bios(events: list[dict], rows: list[dict], played_final: set, content: dict,
             f"{total} games across {events_text} in 2026, with a {rate}% win rate.",
             f"Won {wins} of {total} games across {events_text} in 2026 ({rate}%).",
         ]))
-        if won_events:
-            parts.append(pick(key // 7, [f"Won {name_list(won_events)}.",
-                                         f"Lifted the trophy at {name_list(won_events)}."]))
-            if lost_finals:
-                parts.append(f"Also reached the final of {name_list(lost_finals)}.")
-        elif lost_finals:
-            parts.append(f"Reached the grand final of {name_list(lost_finals)}.")
+        append_finals(parts, key, won_events, lost_finals)
         if heroes:
             parts.append(pick(key // 11, [
                 f"Most played heroes: {name_list(heroes)}.",

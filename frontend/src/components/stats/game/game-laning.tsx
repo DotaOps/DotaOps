@@ -128,6 +128,11 @@ const COLUMNS = [
 
 type ColumnKey = (typeof COLUMNS)[number]["key"];
 
+function unassignedLane(player: GamePlayer, fallback: string) {
+  if (player.isRoaming) return "Roaming";
+  return player.lane === 4 || player.lane === 5 ? "Jungle" : fallback;
+}
+
 function laneText(laning: GameLaning, player: GamePlayer) {
   const lane = laneOfPlayer(laning, player.slot);
 
@@ -135,7 +140,7 @@ function laneText(laning: GameLaning, player: GamePlayer) {
     return laneTitle(lane).replace(" lane", "");
   }
 
-  return player.isRoaming ? "Roaming" : player.lane === 4 || player.lane === 5 ? "Jungle" : "—";
+  return unassignedLane(player, "—");
 }
 
 function Cell({ column, laning, player }: Readonly<{ column: (typeof COLUMNS)[number]; laning: GameLaning; player: GamePlayer }>) {
@@ -253,7 +258,7 @@ function LaningBody({ game, laning }: Readonly<{ game: PublicGame; laning: GameL
       <p className="gm-first-blood">
         <span className="ui-label">First blood</span>{" "}
         <strong className="ui-num">{formatGameClock(blood.seconds)}</strong>
-        {blood.player ? (
+        {blood.player && (
           <span>
             {" "}
             by {heroLabel(blood.player.hero)}
@@ -272,9 +277,10 @@ function LaningBody({ game, laning }: Readonly<{ game: PublicGame; laning: GameL
             ) : null}
             {blood.sideText ? `, ${blood.sideText}` : ""}
           </span>
-        ) : blood.sideText ? (
+        )}
+        {!blood.player && blood.sideText && (
           <span> for {blood.sideText}</span>
-        ) : null}
+        )}
       </p>
 
       {cards.length === 0 ? (
@@ -295,7 +301,7 @@ function LaningBody({ game, laning }: Readonly<{ game: PublicGame; laning: GameL
               <li {...rowNavigation} className={player.side === "RADIANT" ? "is-radiant" : "is-dire"} key={player.slot}>
                 <PlayerIdentity heroLink player={player} size={24} />
                 <span className="ui-muted gm-unlaned-role">
-                  {sideLabel(player.side)} · {player.isRoaming ? "Roaming" : player.lane === 4 || player.lane === 5 ? "Jungle" : "No lane"}
+                  {sideLabel(player.side)} · {unassignedLane(player, "No lane")}
                 </span>
               </li>
             ))}

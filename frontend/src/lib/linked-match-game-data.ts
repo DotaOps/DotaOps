@@ -211,14 +211,14 @@ export function dotaMatchIdProblem(value: string) {
   const trimmed = value.trim();
 
   if (!trimmed) return null;
-  if (!/^[0-9]+$/.test(trimmed)) return "Match IDs are digits only.";
+  if (!/^\d+$/.test(trimmed)) return "Match IDs are digits only.";
   if (trimmed.length > DOTA_MATCH_ID_MAX_DIGITS || /^0+$/.test(trimmed)) return "That isn't a valid match ID.";
   return null;
 }
 
 /** Splits pasted ids (lines, commas or spaces) in playing order and checks them against the games left. */
 export function parseSeriesMatchIds(value: string, freeGames: number): { error: string | null; ids: string[] } {
-  const ids = value.split(/[\s,;]+/).map((item) => item.replace(/^0+(?=[0-9])/, "")).filter(Boolean);
+  const ids = value.split(/[\s,;]+/).map((item) => item.replace(/^0+(?=\d)/, "")).filter(Boolean);
 
   if (ids.length === 0) {
     return { error: null, ids };
@@ -227,7 +227,8 @@ export function parseSeriesMatchIds(value: string, freeGames: number): { error: 
   const invalid = ids.find((id) => dotaMatchIdProblem(id) !== null);
 
   if (invalid) {
-    return { error: `"${invalid.length > 24 ? `${invalid.slice(0, 24)}…` : invalid}" isn't a valid match ID.`, ids };
+    const label = invalid.length > 24 ? `${invalid.slice(0, 24)}…` : invalid;
+    return { error: `"${label}" isn't a valid match ID.`, ids };
   }
 
   const duplicate = ids.find((id, index) => ids.indexOf(id) !== index);
@@ -237,10 +238,11 @@ export function parseSeriesMatchIds(value: string, freeGames: number): { error: 
   }
 
   if (ids.length > freeGames) {
+    const remaining = freeGames === 1 ? "game is" : "games are";
     return {
       error: freeGames === 0
         ? "Every game of this series is already linked."
-        : `Only ${freeGames} ${freeGames === 1 ? "game is" : "games are"} left to link in this series.`,
+        : `Only ${freeGames} ${remaining} left to link in this series.`,
       ids
     };
   }
@@ -291,12 +293,12 @@ const waitingText: Partial<Record<MatchImportErrorCode, string>> = {
 
 /** Why a queued import is waiting, when it's in a retry backoff after a temporary provider failure. */
 export function importWaitingText(matchImport: LinkedGameImport | null, now = Date.now()) {
-  if (!matchImport || matchImport.status !== "queued" || !matchImport.errorCode) {
+  if (matchImport?.status !== "queued" || !matchImport.errorCode) {
     return null;
   }
 
   const reason = waitingText[matchImport.errorCode] ?? "The last attempt failed";
-  const due = matchImport.nextAttemptAt ? new Date(matchImport.nextAttemptAt).getTime() : NaN;
+  const due = matchImport.nextAttemptAt ? new Date(matchImport.nextAttemptAt).getTime() : Number.NaN;
 
   return Number.isFinite(due) && due > now ? `${reason}; trying again automatically.` : `${reason}; trying again now.`;
 }

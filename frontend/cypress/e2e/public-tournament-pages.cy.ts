@@ -9,7 +9,8 @@
  * `--env API_URL=<backend>/api` (default: the README's http://localhost:8080/api).
  */
 
-const DEFAULT_API_URL = "http://localhost:8080/api";
+import { apiUrl } from "./public-api";
+
 /** The Next.js dev server compiles a route on its first visit. */
 const FIRST_LOAD = 120_000;
 const LOAD = 30_000;
@@ -46,8 +47,20 @@ interface Pick {
   tournamentSlug: string;
 }
 
-function apiUrl(): Cypress.Chainable<string> {
-  return cy.env(["API_URL"]).then((env) => String(env.API_URL || DEFAULT_API_URL).replace(/\/+$/, ""));
+function tournamentPick(data: { teams?: Team[]; matches?: Match[]; title: string; slug: string }): Pick | null {
+  for (const team of data.teams ?? []) {
+    if (!team.slug) continue;
+    const player = team.roster.find((member) => member.profileId);
+    if (!player) continue;
+    return {
+      match: data.matches?.find((entry) => entry.status !== "cancelled" && entry.teamA?.id && entry.teamB?.id) ?? null,
+      player,
+      team,
+      title: data.title,
+      tournamentSlug: data.slug
+    };
+  }
+  return null;
 }
 
 /** The first public tournament with a linked team whose roster has a player with an account. */
@@ -60,22 +73,9 @@ function pickTournament(): Cypress.Chainable<Pick> {
           throw new Error("No public tournament has a team with a roster player; seed the demo data first.");
         }
 
-        return cy.request(`${api}/public/tournaments/${items[index].slug}`).then((detail): Cypress.Chainable<Pick> | Pick => {
-          const data = detail.body.data;
-          const teams: Team[] = data.teams ?? [];
-          const team = teams.find((entry) => entry.slug && entry.roster.some((member) => member.profileId));
-          if (!team) {
-            return find(index + 1);
-          }
-
-          const matches: Match[] = data.matches ?? [];
-          return {
-            match: matches.find((entry) => entry.status !== "cancelled" && entry.teamA?.id && entry.teamB?.id) ?? null,
-            player: team.roster.find((member) => member.profileId) as RosterMember,
-            team,
-            title: data.title,
-            tournamentSlug: data.slug
-          };
+        return cy.request(`${api}/public/tournaments/${items[index].slug}`).then((detail): Cypress.Chainable<Pick> => {
+          const pick = tournamentPick(detail.body.data);
+          return pick ? cy.wrap(pick) : find(index + 1);
         });
       };
 

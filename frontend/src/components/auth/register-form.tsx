@@ -1,9 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { authFormHref, safeLocalRedirectPath } from "@/lib/route-access";
 import { useEffect, useState } from "react";
-import type { FormEvent } from "react";
+import type { SubmitEvent } from "react";
 
 import {
   registerWithEmailPassword,
@@ -40,6 +40,14 @@ type RegisterField =
 
 type RegisterErrors = Partial<Record<RegisterField, string>>;
 
+function hasEmailDomain(email: string) {
+  const parts = email.split("@");
+  const [name, domain] = parts;
+  if (parts.length !== 2 || !name || !domain || /\s/.test(email)) return false;
+  const dot = domain.lastIndexOf(".");
+  return dot > 0 && dot < domain.length - 1;
+}
+
 function normalizedEmail(value: string) {
   return value.trim().toLowerCase();
 }
@@ -73,7 +81,7 @@ function validateRegisterForm(input: {
 
   if (!email) {
     errors.email = "Email is required.";
-  } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+  } else if (!hasEmailDomain(email)) {
     errors.email = "Enter a valid email address.";
   }
 
@@ -98,8 +106,7 @@ function validateRegisterForm(input: {
   return errors;
 }
 
-export function RegisterForm() {
-  const router = useRouter();
+export function RegisterForm({ nextPath }: Readonly<{ nextPath?: string }>) {
   const [nickname, setNickname] = useState("");
   const [displayName, setDisplayName] = useState("");
   const [email, setEmail] = useState("");
@@ -115,6 +122,7 @@ export function RegisterForm() {
   const [isLoading, setIsLoading] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const [cooldownSeconds, setCooldownSeconds] = useState(0);
+  const submitLabel = cooldownSeconds > 0 ? `Retry in ${cooldownSeconds}s` : "Create account";
 
   useEffect(() => {
     if (cooldownSeconds <= 0) {
@@ -128,7 +136,7 @@ export function RegisterForm() {
     return () => window.clearInterval(timer);
   }, [cooldownSeconds]);
 
-  async function onSubmit(event: FormEvent<HTMLFormElement>) {
+  async function onSubmit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
     if (submitted || isLoading) return;
     setError(null);
@@ -175,15 +183,15 @@ export function RegisterForm() {
 
       if (!result.requiresEmailConfirmation) {
         window.setTimeout(() => {
-          router.push(result.dashboardPath);
+          window.location.replace(safeLocalRedirectPath(nextPath, result.dashboardPath));
         }, 900);
       }
-    } catch (caught) {
-      if (caught instanceof RegistrationRateLimitError) {
-        setCooldownSeconds(caught.retryAfterSeconds);
+    } catch (error_) {
+      if (error_ instanceof RegistrationRateLimitError) {
+        setCooldownSeconds(error_.retryAfterSeconds);
       }
 
-      setError(caught instanceof Error ? caught.message : "Registration failed.");
+      setError(error_ instanceof Error ? error_.message : "Registration failed.");
       setIsLoading(false);
     }
   }
@@ -340,15 +348,11 @@ export function RegisterForm() {
             disabled={submitted || isLoading || cooldownSeconds > 0}
             type="submit"
           >
-            {isLoading
-              ? "Creating account..."
-              : cooldownSeconds > 0
-                ? `Retry in ${cooldownSeconds}s`
-                : "Create account"}
+            {isLoading ? "Creating account..." : submitLabel}
           </button>
 
           <p className="au-aside">
-            Already have an account? <Link href="/login">Login</Link>
+            Already have an account? <Link href={authFormHref("login", nextPath)}>Login</Link>
           </p>
         </form>
       </section>

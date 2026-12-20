@@ -290,7 +290,7 @@ export function gameStageText(item: Pick<PublicGameListItem, "gameNumber" | "ser
   const stage = series?.stageName && series.stageName.toLowerCase() !== "main" ? humanize(series.stageName) : null;
   const round = series?.roundName ?? (series?.roundNumber ? `Round ${series.roundNumber}` : null);
   const bestOf = series?.bestOf && series.bestOf > 0 ? series.bestOf : null;
-  const game = bestOf === 1 ? null : item.gameNumber ? `Game ${item.gameNumber}` : null;
+  const game = bestOf !== 1 && item.gameNumber ? `Game ${item.gameNumber}` : null;
 
   return [stage, round, game, bestOf ? `Bo${bestOf}` : null].filter(Boolean).join(" · ");
 }
@@ -354,7 +354,7 @@ function rowSide(
   return {
     heroes: side.players.map((player, index) => ({
       iconUrl: player.hero?.iconUrl ?? null,
-      key: `${sideKey}-${player.slot ?? `i${index}`}`,
+      key: `${sideKey}-${player.slot ?? "i" + index}`,
       name: player.hero?.name ?? null,
       title: heroTitle(player)
     })),
@@ -380,8 +380,8 @@ export function publicGameRow(item: PublicGameListItem, scope: StatsDetailScope 
   const radiantName = item.radiant.team?.name ?? "Radiant";
   const direName = item.dire.team?.name ?? "Dire";
   const score = scoreText(item.radiant.score, item.dire.score);
-  const winner =
-    item.winnerSide === "RADIANT" ? radiantName : item.winnerSide === "DIRE" ? direName : null;
+  const names = { RADIANT: radiantName, DIRE: direName };
+  const winner = item.winnerSide ? names[item.winnerSide] : null;
 
   return {
     ariaLabel: [
@@ -470,8 +470,18 @@ export function teamGameLinks(items: readonly PublicGameListItem[], teamId: stri
   return { heroes, opponents, series: groupPublicGamesBySeries(items), tournaments };
 }
 
+function seriesGameResult(game: PublicGameListItem) {
+  if (!game.winnerSide) return null;
+  const radiant = game.winnerSide === "RADIANT";
+  const team = (radiant ? game.radiant : game.dire).team?.name;
+  const side = radiant ? "Radiant" : "Dire";
+  return team ? `${team} won (${side})` : `${side} won`;
+}
+
 function compareMatchIds(left: string, right: string) {
-  return left.length - right.length || (left < right ? -1 : left > right ? 1 : 0);
+  if (left.length !== right.length) return left.length - right.length;
+  if (left === right) return 0;
+  return left < right ? -1 : 1;
 }
 
 function startTime(item: PublicGameListItem) {
@@ -513,10 +523,7 @@ export function groupPublicGamesBySeries(items: readonly PublicGameListItem[]): 
       seriesId,
       ordered.map((game, index) => {
         const number = game.gameNumber ?? index + 1;
-        const winnerSide = game.winnerSide === "RADIANT" ? game.radiant : game.winnerSide === "DIRE" ? game.dire : null;
-        const winnerTeam = winnerSide?.team?.name ?? null;
-        const sideName = game.winnerSide === "RADIANT" ? "Radiant" : game.winnerSide === "DIRE" ? "Dire" : null;
-        const result = sideName ? (winnerTeam ? `${winnerTeam} won (${sideName})` : `${sideName} won`) : null;
+        const result = seriesGameResult(game);
 
         return {
           dotaMatchId: game.dotaMatchId,

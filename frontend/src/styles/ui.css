@@ -5,6 +5,29 @@
  * Pages compose from these ui-* classes; page-specific layout stays in the page's own CSS.
  */
 
+/* Let the existing control styles set spacing for native groups and live messages. */
+:where(fieldset.ui-segmented, fieldset.tl-filters, fieldset.org-game-sides,
+       fieldset.org-game-confirm, fieldset.cmp-quick-picks, fieldset.gm-picker) {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+:where(output.ui-alert, output.ui-muted, output.org-game-error, output[aria-busy]) {
+  display: block;
+}
+
+.ui-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
 /* Layout */
 .ui-page {
   display: grid;
@@ -502,10 +525,28 @@ textarea.ui-input {
 }
 
 /* Dialog */
-.ui-backdrop {
+.ui-modal {
   position: fixed;
   inset: 0;
-  z-index: 50;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  color: inherit;
+  border: 0;
+}
+
+.ui-modal:not([open]) {
+  display: none;
+}
+
+.ui-modal::backdrop {
+  background: transparent;
+}
+
+.ui-backdrop {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -522,6 +563,8 @@ textarea.ui-input {
 
 .ui-dialog {
   width: min(440px, 100%);
+  max-height: 100%;
+  overflow: auto;
   background: var(--ops-surface-elevated);
   box-shadow: 0 24px 64px rgba(0, 0, 0, 0.5);
 }

@@ -60,20 +60,30 @@ export function safeLocalRedirectPath(value: string | null | undefined, fallback
       return fallback;
     }
 
-    const target = `${url.pathname}${url.search}${url.hash}`;
-
-    if (
-      target === "/login" ||
-      target.startsWith("/login?") ||
-      target === "/register" ||
-      url.pathname === "/portal-entry" ||
-      url.pathname.startsWith("/portal-entry/")
-    ) {
+    const path = url.pathname;
+    if (path.startsWith("//") || /^\/(login|register|portal-entry)(?:\/|$)/.test(path)) {
       return fallback;
     }
 
-    return target.startsWith("/") ? target : fallback;
+    return path + url.search + url.hash;
   } catch {
     return fallback;
   }
+}
+
+export function loginHref(next: string) {
+  return authFormHref("login", next);
+}
+
+/** Keep section anchors and ignore a delayed filter update after the user has left the page. */
+export function replacePageQuery(pathname: string, query: string) {
+  if (window.location.pathname !== pathname) return;
+  const search = query ? "?" + query : "";
+  window.history.replaceState(null, "", pathname + search + window.location.hash);
+}
+
+export function authFormHref(form: "login" | "register", next?: string | null) {
+  const target = safeLocalRedirectPath(next, "");
+  const path = "/" + form;
+  return target ? path + "?next=" + encodeURIComponent(target) : path;
 }

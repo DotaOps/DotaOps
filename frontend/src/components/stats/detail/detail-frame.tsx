@@ -39,20 +39,20 @@ export function DetailBackLink({ kind, scope }: Readonly<{ kind: DetailKind; sco
  * shows the not-found text (the server answers a real 404 when it already knows).
  */
 export function DetailFrame<T>({
-  body,
+  renderBody,
   counts,
   filters,
-  games,
-  header,
+  renderGames,
+  renderHeader,
   kind,
   resource,
   url
 }: Readonly<{
-  body: (data: T) => ReactNode;
+  renderBody: (data: T) => ReactNode;
   counts: (data: T) => DetailScopeCounts;
   filters: AnalyticsResource<StatsFilterOptions>;
-  games: (data: T) => ReactNode;
-  header: (data: T) => ReactNode;
+  renderGames: (data: T) => ReactNode;
+  renderHeader: (data: T) => ReactNode;
   kind: DetailKind;
   resource: DetailResource<T>;
   url: DetailUrl;
@@ -79,7 +79,7 @@ export function DetailFrame<T>({
 
   return (
     <div className="ui-page dt-page">
-      {header(shown)}
+      {renderHeader(shown)}
       <DetailScopeBar
         busy={busy}
         counts={resource.data ? counts(resource.data) : null}
@@ -93,10 +93,10 @@ export function DetailFrame<T>({
         <DetailError message={resource.error ?? detailErrorMessage(kind)(null)} onRetry={resource.reload} />
       ) : (
         <div aria-busy={busy || undefined} className={classNames("dt-body", busy && "is-busy")}>
-          {body(shown)}
+          {renderBody(shown)}
         </div>
       )}
-      {games(shown)}
+      {renderGames(shown)}
     </div>
   );
 }

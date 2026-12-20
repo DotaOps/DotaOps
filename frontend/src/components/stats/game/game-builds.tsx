@@ -34,7 +34,7 @@ function PlayerPicker({
   const playerLabel = useGamePlayerLabel();
 
   return (
-    <div aria-label="Player" className="gm-picker" role="group">
+    <fieldset aria-label="Player" className="gm-picker">
       {(["RADIANT", "DIRE"] as const).map((side) => {
         const sidePlayers = playersOfSide(players, side);
 
@@ -61,7 +61,7 @@ function PlayerPicker({
           </div>
         ) : null;
       })}
-    </div>
+    </fieldset>
   );
 }
 
@@ -88,8 +88,21 @@ function PurchaseList({ label, purchases }: Readonly<{ label: string; purchases:
   );
 }
 
+function PurchaseHistory({ build }: Readonly<{ build: GamePlayerBuild | null }>) {
+  if (!build) return <NotParsed>The purchase log of this game is not parsed.</NotParsed>;
+  const { starting, later } = purchaseGroups(build);
+  if (!starting.length && !later.length) {
+    return <p className="ui-muted gm-empty-note">No purchases were recorded for this player.</p>;
+  }
+  return (
+    <>
+      <PurchaseList label="Starting items" purchases={starting} />
+      <PurchaseList label="Purchases" purchases={later} />
+    </>
+  );
+}
+
 function ItemsPanel({ player }: Readonly<{ player: GamePlayer }>) {
-  const groups = player.build ? purchaseGroups(player.build) : null;
 
   return (
     <div className="gm-build-panel">
@@ -97,18 +110,7 @@ function ItemsPanel({ player }: Readonly<{ player: GamePlayer }>) {
         <h4 className="gm-mini-title">Final build</h4>
         <ItemSlots size="lg" slots={itemSlots(player.items)} />
       </div>
-      {groups ? (
-        groups.starting.length + groups.later.length === 0 ? (
-          <p className="ui-muted gm-empty-note">No purchases were recorded for this player.</p>
-        ) : (
-          <>
-            <PurchaseList label="Starting items" purchases={groups.starting} />
-            <PurchaseList label="Purchases" purchases={groups.later} />
-          </>
-        )
-      ) : (
-        <NotParsed>The purchase log of this game is not parsed.</NotParsed>
-      )}
+      <PurchaseHistory build={player.build} />
     </div>
   );
 }

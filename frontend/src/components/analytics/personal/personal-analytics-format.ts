@@ -54,7 +54,9 @@ export function formatChange(current: number | null, previous: number | null, di
 
   const change = current - previous;
   const rounded = Number(change.toFixed(digits));
-  const sign = rounded > 0 ? "+" : rounded < 0 ? "−" : "±";
+  let sign = "±";
+  if (rounded > 0) sign = "+";
+  if (rounded < 0) sign = "−";
 
   return `${sign}${Math.abs(rounded).toFixed(digits)}${unit}`;
 }

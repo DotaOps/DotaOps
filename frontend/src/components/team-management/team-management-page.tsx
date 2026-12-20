@@ -4,8 +4,9 @@ import { Check, Pencil, UserPlus } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { FormEvent, ReactNode } from "react";
+import type { SubmitEvent, ReactNode } from "react";
 
+import { publicTournamentHref } from "@/lib/organizer-links";
 import { rowNavigation } from "@/components/ui/row-navigation";
 import { useCurrentUserProfile } from "@/components/current-user-profile-context";
 import { TeamLogo } from "@/components/stats/team-logo";
@@ -55,7 +56,22 @@ type LoadState = { status: "loading" } | { message: string; status: "error" } | 
 type TeamDialog = "disband" | "leave" | "transfer";
 
 /** `initialData` is the server-rendered view model; undefined means the server couldn't load it and the client tries. */
-export function TeamManagementPage({ initialData }: { initialData?: TeamManagementViewModel | null }) {
+function rosterSummary(viewModel: TeamManagementViewModel | null, members: TeamMember[]) {
+  const team = viewModel?.team;
+  const manualPlayers = viewModel?.manualPlayers ?? [];
+  const derivedOwner = team ? needsDerivedOwnerRow(team, members) : false;
+  const playerCount = members.length + manualPlayers.length + (derivedOwner ? 1 : 0);
+
+  const pendingOutgoing = (viewModel?.outgoingInvitations ?? []).filter((invitation) => invitation.status === "pending");
+  const pendingIncoming = (viewModel?.incomingInvitations ?? []).filter((invitation) => invitation.status === "pending");
+  const pendingJoinRequests = viewModel?.canManageTeam
+    ? (viewModel?.teamJoinRequests ?? []).filter((request) => request.status === "pending")
+    : [];
+  const activeEvents = viewModel?.activeEvents ?? [];
+  return { activeEvents, derivedOwner, pendingIncoming, pendingJoinRequests, pendingOutgoing, playerCount };
+}
+
+export function TeamManagementPage({ initialData }: Readonly<{ initialData?: TeamManagementViewModel | null }>) {
   const shellProfile = useCurrentUserProfile();
   const router = useRouter();
   const [viewModel, setViewModel] = useState<TeamManagementViewModel | null>(initialData ?? null);
@@ -89,7 +105,7 @@ export function TeamManagementPage({ initialData }: { initialData?: TeamManageme
     Promise.resolve()
       .then(refresh)
       .then(() => setLoadState({ status: "ready" }))
-      .catch((caught: unknown) => setLoadState({ message: readableError(caught, "Your team couldn't be loaded."), status: "error" }));
+      .catch((error_: unknown) => setLoadState({ message: readableError(error_, "Your team couldn't be loaded."), status: "error" }));
   }, [refresh]);
 
   const needsClientLoad = initialData === undefined;
@@ -114,8 +130,8 @@ export function TeamManagementPage({ initialData }: { initialData?: TeamManageme
       router.refresh();
       setNotice(success);
       return true;
-    } catch (caught) {
-      setError(readableError(caught, fallback));
+    } catch (error_) {
+      setError(readableError(error_, fallback));
       return false;
     } finally {
       setIsMutating(false);
@@ -139,15 +155,7 @@ export function TeamManagementPage({ initialData }: { initialData?: TeamManageme
   const canInvite = Boolean(viewModel?.canInvitePlayers);
   const canManageRoster = Boolean(viewModel?.canManageRoster);
   const canManageTeam = Boolean(viewModel?.canManageTeam);
-  const derivedOwner = team ? needsDerivedOwnerRow(team, members) : false;
-  const playerCount = members.length + manualPlayers.length + (derivedOwner ? 1 : 0);
-
-  const pendingOutgoing = (viewModel?.outgoingInvitations ?? []).filter((invitation) => invitation.status === "pending");
-  const pendingIncoming = (viewModel?.incomingInvitations ?? []).filter((invitation) => invitation.status === "pending");
-  const pendingJoinRequests = canManageTeam
-    ? (viewModel?.teamJoinRequests ?? []).filter((request) => request.status === "pending")
-    : [];
-  const activeEvents = viewModel?.activeEvents ?? [];
+  const { activeEvents, derivedOwner, pendingIncoming, pendingJoinRequests, pendingOutgoing, playerCount } = rosterSummary(viewModel, members);
 
   const transferCandidates = useMemo(
     () => (team ? members.filter((member) => !isTeamOwnerMember(team, member) && member.profileId !== currentProfileId) : []),
@@ -174,7 +182,7 @@ export function TeamManagementPage({ initialData }: { initialData?: TeamManageme
     setError(null);
     setNotice(null);
     setSavedMemberId(null);
-    // Optimistic: show the new role at once, revert by reloading on failure.
+    // Show the new role immediately and restore the old one if saving fails.
     setViewModel((current) =>
       current
         ? { ...current, members: current.members.map((item) => (item.id === member.id ? { ...item, role } : item)) }
@@ -185,8 +193,8 @@ export function TeamManagementPage({ initialData }: { initialData?: TeamManageme
       await updateTeamMemberRole(team.id, member.id, role);
       setSavedMemberId(member.id);
       window.setTimeout(() => setSavedMemberId((id) => (id === member.id ? null : id)), 1800);
-    } catch (caught) {
-      setError(readableError(caught, "The role couldn't be saved."));
+    } catch (error_) {
+      setError(readableError(error_, "The role couldn't be saved."));
       setViewModel((current) =>
         current
           ? { ...current, members: current.members.map((item) => (item.id === member.id ? { ...item, role: member.role } : item)) }
@@ -197,7 +205,7 @@ export function TeamManagementPage({ initialData }: { initialData?: TeamManageme
     }
   }
 
-  async function sendInvite(event: FormEvent<HTMLFormElement>) {
+  async function sendInvite(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
 
     if (!team) {
@@ -217,11 +225,14 @@ export function TeamManagementPage({ initialData }: { initialData?: TeamManageme
       return;
     }
 
-    const ok = dialog === "transfer"
-      ? await run(() => transferTeamOwnership(team.id, transferTo), "Ownership transferred.", "Ownership couldn't be transferred.")
-      : dialog === "leave"
-        ? await run(() => leaveCurrentTeam(), `You left ${team.name}.`, "You couldn't leave the team.")
-        : await run(() => disbandTeam(team.id), `${team.name} was disbanded.`, "The team couldn't be disbanded.");
+    let ok: boolean;
+    if (dialog === "transfer") {
+      ok = await run(() => transferTeamOwnership(team.id, transferTo), "Ownership transferred.", "Ownership couldn't be transferred.");
+    } else if (dialog === "leave") {
+      ok = await run(() => leaveCurrentTeam(), `You left ${team.name}.`, "You couldn't leave the team.");
+    } else {
+      ok = await run(() => disbandTeam(team.id), `${team.name} was disbanded.`, "The team couldn't be disbanded.");
+    }
 
     if (ok) {
       setDialog(null);
@@ -230,8 +241,8 @@ export function TeamManagementPage({ initialData }: { initialData?: TeamManageme
 
   const feedback: ReactNode = (
     <>
-      {error ? <p className="ui-alert ui-alert-error" role="alert">{error}</p> : null}
-      {notice ? <p className="ui-alert ui-alert-success" role="status">{notice}</p> : null}
+      {error && <p className="ui-alert ui-alert-error" role="alert">{error}</p>}
+      {notice && <output className="ui-alert ui-alert-success">{notice}</output>}
     </>
   );
 
@@ -308,11 +319,17 @@ export function TeamManagementPage({ initialData }: { initialData?: TeamManageme
     );
   }
 
+  const dialogs = {
+    transfer: { action: "Transfer", title: "Transfer ownership" },
+    leave: { action: "Leave team", title: `Leave ${team.name}?` },
+    disband: { action: "Disband team", title: `Disband ${team.name}?` }
+  };
+  const playerUnit = playerCount === 1 ? "player" : "players";
   const facts = [
     team.region,
     viewModel.capacity
       ? `${playerCount} of ${viewModel.capacity} players`
-      : `${playerCount} ${playerCount === 1 ? "player" : "players"}`,
+      : `${playerCount} ${playerUnit}`,
     team.captainNickname ? `Owner ${team.captainNickname}` : null
   ].filter(Boolean);
   const needsAnswer = pendingJoinRequests.length + pendingIncoming.length;
@@ -329,34 +346,34 @@ export function TeamManagementPage({ initialData }: { initialData?: TeamManageme
           <div className="mt-identity-text">
             <div className="ui-row mt-title-row">
               <h1 className="ui-page-title">{team.name}</h1>
-              {team.tag ? <span className="ui-pill">{team.tag}</span> : null}
-              {team.logoUrl || canManageTeam ? <TeamLogo logoUrl={team.logoUrl} name={team.name} size={40} /> : null}
+              {team.tag && <span className="ui-pill">{team.tag}</span>}
+              {(team.logoUrl || canManageTeam) && <TeamLogo logoUrl={team.logoUrl} name={team.name} size={40} />}
             </div>
             <p className="ui-page-subtitle">{facts.join(" · ")}</p>
-            {team.description ? <p className="mt-description">{team.description}</p> : null}
+            {team.description && <p className="mt-description">{team.description}</p>}
           </div>
         </div>
-        {canManageTeam || canInvite ? (
+        {(canManageTeam || canInvite) && (
           <div className="ui-row mt-header-actions">
-            {canManageTeam ? (
+            {canManageTeam && (
               <button className="ui-button ui-button-ghost" onClick={() => setSettingsOpen(true)} type="button">
                 <Pencil aria-hidden="true" size={14} />
                 Edit team
               </button>
-            ) : null}
-            {canInvite ? (
+            )}
+            {canInvite && (
               <button className="ui-button ui-button-primary" onClick={focusInvite} type="button">
                 <UserPlus aria-hidden="true" size={14} />
                 Invite player
               </button>
-            ) : null}
+            )}
           </div>
-        ) : null}
+        )}
       </header>
 
       {feedback}
 
-      {needsAnswer > 0 ? (
+      {needsAnswer > 0 && (
         <section className="ui-section">
           <h2 className="ui-section-title">Needs your answer</h2>
           <ul className="ui-card ui-card-flush ui-list">
@@ -364,7 +381,7 @@ export function TeamManagementPage({ initialData }: { initialData?: TeamManageme
               <li key={request.id}>
                 <div>
                   <strong>{request.requesterDisplayName ?? "A player"}</strong> wants to join
-                  {request.message ? <p className="ui-muted mt-sub">&ldquo;{request.message}&rdquo;</p> : null}
+                  {request.message && <p className="ui-muted mt-sub">&ldquo;{request.message}&rdquo;</p>}
                 </div>
                 <div className="ui-row">
                   <button
@@ -414,19 +431,19 @@ export function TeamManagementPage({ initialData }: { initialData?: TeamManageme
             ))}
           </ul>
         </section>
-      ) : null}
+      )}
 
       <section className="ui-section">
         <div className="ui-section-head">
           <h2 className="ui-section-title">Roster</h2>
-          {canManageRoster ? <span className="ui-muted">Role changes save automatically</span> : null}
+          {canManageRoster && <span className="ui-muted">Role changes save automatically</span>}
         </div>
 
-        {canManageRoster && positionProblem ? (
-          <p role="status" className="ui-alert">Before entering a tournament, check the lineup. {positionProblem}</p>
-        ) : null}
+        {canManageRoster && positionProblem && (
+          <output  className="ui-alert">Before entering a tournament, check the lineup. {positionProblem}</output>
+        )}
         <ul className="ui-card ui-card-flush mt-roster">
-          {derivedOwner ? (
+          {derivedOwner && (
             <li className="mt-row">
               <span aria-hidden="true" className="ui-avatar">{initials(team.captainNickname ?? "Owner")}</span>
               <div className="mt-row-main">
@@ -434,7 +451,7 @@ export function TeamManagementPage({ initialData }: { initialData?: TeamManageme
                 <span className="ui-muted mt-sub">Owner</span>
               </div>
             </li>
-          ) : null}
+          )}
 
           {members.map((member) => {
             const name = member.displayName || member.nickname;
@@ -479,7 +496,7 @@ export function TeamManagementPage({ initialData }: { initialData?: TeamManageme
                 <div className="mt-row-main">
                   <button data-row-link className="mt-name mt-name-button" onClick={() => setPanelMember(member)} type="button">
                     {name}
-                    {isYou ? <span className="ui-muted"> (you)</span> : null}
+                    {isYou && <span className="ui-muted"> (you)</span>}
                   </button>
                   <span className="ui-muted mt-sub">
                     {[isOwner ? "Owner" : null, joined ? `Joined ${joined}` : null].filter(Boolean).join(" · ") || "Member"}
@@ -487,11 +504,11 @@ export function TeamManagementPage({ initialData }: { initialData?: TeamManageme
                 </div>
 
                 <div className="mt-row-role">
-                  {savedMemberId === member.id ? (
-                    <span className="mt-saved" role="status">
+                  {savedMemberId === member.id && (
+                    <output className="mt-saved">
                       <Check aria-hidden="true" size={14} /> Saved
-                    </span>
-                  ) : null}
+                    </output>
+                  )}
                   {canManageRoster ? (
                     <select
                       aria-label={`Role for ${name}`}
@@ -512,7 +529,7 @@ export function TeamManagementPage({ initialData }: { initialData?: TeamManageme
                 </div>
 
                 <div className="mt-row-actions">
-                  {canManageRoster && !isOwner ? (
+                  {canManageRoster && !isOwner && (
                     <button
                       aria-label={`Kick ${name} from the team`}
                       className="ui-button ui-button-quiet ui-button-sm mt-kick"
@@ -522,7 +539,7 @@ export function TeamManagementPage({ initialData }: { initialData?: TeamManageme
                     >
                       Kick
                     </button>
-                  ) : null}
+                  )}
                 </div>
               </li>
             );
@@ -553,7 +570,7 @@ export function TeamManagementPage({ initialData }: { initialData?: TeamManageme
                   <span className="mt-role-text ui-muted">{roleLabel(invitation.proposedRole)}</span>
                 </div>
                 <div className="mt-row-actions">
-                  {canInvite ? (
+                  {canInvite && (
                     <button
                       className="ui-button ui-button-quiet ui-button-sm"
                       disabled={isMutating}
@@ -562,13 +579,13 @@ export function TeamManagementPage({ initialData }: { initialData?: TeamManageme
                     >
                       Cancel
                     </button>
-                  ) : null}
+                  )}
                 </div>
               </li>
             );
           })}
 
-          {canInvite ? (
+          {canInvite && (
             <li className="mt-invite">
               <form className="mt-invite-form" onSubmit={sendInvite}>
                 <input
@@ -599,23 +616,19 @@ export function TeamManagementPage({ initialData }: { initialData?: TeamManageme
                 </button>
               </form>
             </li>
-          ) : null}
+          )}
         </ul>
       </section>
 
-      {activeEvents.length > 0 ? (
+      {activeEvents.length > 0 && (
         <section className="ui-section">
           <h2 className="ui-section-title">Tournaments</h2>
           <ul className="ui-card ui-card-flush ui-list">
             {activeEvents.map((event) => (
               <li {...rowNavigation} key={event.id}>
-                {event.tournamentSlug ? (
-                  <Link data-row-link className="mt-event-link" href={`/turnirji/${event.tournamentSlug}`}>
-                    {event.tournamentTitle ?? "Tournament"}
-                  </Link>
-                ) : (
-                  <span>{event.tournamentTitle ?? "Tournament"}</span>
-                )}
+                <Link data-row-link className="mt-event-link" href={publicTournamentHref(event.tournamentSlug || event.tournamentId)}>
+                  {event.tournamentTitle ?? "Tournament"}
+                </Link>
                 <span className={classNames("ui-pill", (event.status === "approved" || event.checkedInAt) && "ui-pill-ok", event.status === "pending" && "ui-pill-warn")}>
                   {event.checkedInAt ? "Checked in" : event.status.charAt(0).toUpperCase() + event.status.slice(1).replace(/[-_]/g, " ")}
                 </span>
@@ -623,11 +636,11 @@ export function TeamManagementPage({ initialData }: { initialData?: TeamManageme
             ))}
           </ul>
         </section>
-      ) : null}
+      )}
 
-      {teamControls ? (
+      {teamControls && (
         <section className="mt-controls">
-          {viewModel.canTransferOwnership && transferCandidates.length > 0 ? (
+          {viewModel.canTransferOwnership && transferCandidates.length > 0 && (
             <button
               className="ui-button ui-button-quiet ui-button-sm"
               onClick={() => {
@@ -638,30 +651,30 @@ export function TeamManagementPage({ initialData }: { initialData?: TeamManageme
             >
               Transfer ownership
             </button>
-          ) : null}
-          {viewModel.canLeaveTeam ? (
+          )}
+          {viewModel.canLeaveTeam && (
             <button className="ui-button ui-button-sm mt-leave" onClick={() => setDialog("leave")} type="button">
               Leave team
             </button>
-          ) : null}
-          {viewModel.canDisbandTeam ? (
+          )}
+          {viewModel.canDisbandTeam && (
             <button className="ui-button ui-button-quiet ui-button-sm mt-danger-text" onClick={() => setDialog("disband")} type="button">
               Disband team
             </button>
-          ) : null}
+          )}
         </section>
-      ) : null}
+      )}
 
-      {dialog ? (
+      {dialog && (
         <ConfirmDialog
-          confirmLabel={dialog === "transfer" ? "Transfer" : dialog === "leave" ? "Leave team" : "Disband team"}
+          confirmLabel={dialogs[dialog].action}
           danger={dialog !== "transfer"}
           isWorking={isMutating}
           onCancel={() => setDialog(null)}
           onConfirm={() => void confirmDialog()}
-          title={dialog === "transfer" ? "Transfer ownership" : dialog === "leave" ? `Leave ${team.name}?` : `Disband ${team.name}?`}
+          title={dialogs[dialog].title}
         >
-          {dialog === "transfer" ? (
+          {dialog === "transfer" && (
             <>
               <label className="ui-field">
                 <span>New owner</span>
@@ -675,29 +688,31 @@ export function TeamManagementPage({ initialData }: { initialData?: TeamManageme
               </label>
               <p className="ui-muted">You&apos;ll lose owner permissions for this team.</p>
             </>
-          ) : dialog === "leave" ? (
+          )}
+          {dialog === "leave" && (
             <p className="ui-muted">You&apos;ll lose access to the team&apos;s roster and invitations.</p>
-          ) : (
+          )}
+          {dialog === "disband" && (
             <p className="ui-muted">
               All members are removed, and pending invitations and join requests are cancelled.
             </p>
           )}
-          {error ? <p className="ui-alert ui-alert-error">{error}</p> : null}
+          {error && <p className="ui-alert ui-alert-error">{error}</p>}
         </ConfirmDialog>
-      ) : null}
+      )}
 
-      {settingsOpen && canManageTeam ? (
+      {settingsOpen && canManageTeam && (
         <TeamSettingsPanel onChanged={settingsChanged} onClose={() => setSettingsOpen(false)} team={team} />
-      ) : null}
+      )}
 
-      {panelMember ? (
+      {panelMember && (
         <TeamMemberPanel
           isOwner={isTeamOwnerMember(team, panelMember)}
           member={panelMember}
           onClose={() => setPanelMember(null)}
           teamId={team.id}
         />
-      ) : null}
+      )}
     </div>
   );
 }

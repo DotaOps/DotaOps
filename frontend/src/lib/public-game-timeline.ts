@@ -158,7 +158,7 @@ export function stackLevels(xs: readonly number[], spacing: number, maxLevels: n
 /** The y range (symmetric around zero) and its tick step: at most three ticks above zero. */
 export function niceYScale(maxAbs: number) {
   const target = Math.max(0, maxAbs);
-  const step = Y_STEPS.find((candidate) => target <= candidate * 3) ?? Y_STEPS[Y_STEPS.length - 1];
+  const step = Y_STEPS.find((candidate) => target <= candidate * 3) ?? Y_STEPS.at(-1)!;
   const yMax = Math.max(step, Math.ceil(target / step) * step);
   return { step, yMax };
 }
@@ -205,7 +205,8 @@ export function killTitle(kill: GameKill, players: readonly GamePlayer[]) {
   const side = killSide(kill);
   const killer = heroAndPlayer(playerAt(players, kill.killerSlot));
   const victim = heroAndPlayer(playerAt(players, kill.victimSlot));
-  return `${formatGameClock(kill.timeSeconds)} · ${side ? `${sideLabel(side)} kill: ` : ""}${killer} killed ${victim}`;
+  const prefix = side ? `${sideLabel(side)} kill: ` : "";
+  return `${formatGameClock(kill.timeSeconds)} · ${prefix}${killer} killed ${victim}`;
 }
 
 export function objectiveTitle(objective: GameObjective, players: readonly GamePlayer[]) {
@@ -217,8 +218,10 @@ export function objectiveTitle(objective: GameObjective, players: readonly GameP
   switch (objective.objective) {
     case "tower":
     case "barracks":
-    case "ancient":
-      return `${clock} · ${gainer} destroyed ${buildingLabel(objective.building) ?? `a ${objectiveLabel(objective.objective).toLowerCase()}`}`;
+    case "ancient": {
+      const building = buildingLabel(objective.building) ?? `a ${objectiveLabel(objective.objective).toLowerCase()}`;
+      return `${clock} · ${gainer} destroyed ${building}`;
+    }
     case "roshan":
       return `${clock} · ${gainer} killed Roshan${by}`;
     case "tormentor":
@@ -233,7 +236,8 @@ export function objectiveTitle(objective: GameObjective, players: readonly GameP
 }
 
 export function teamfightTitle(fight: GameTeamfight) {
-  const deaths = fight.deaths !== null ? `, ${fight.deaths} ${fight.deaths === 1 ? "death" : "deaths"}` : "";
+  const unit = fight.deaths === 1 ? "death" : "deaths";
+  const deaths = fight.deaths !== null ? `, ${fight.deaths} ${unit}` : "";
   const gold =
     fight.radiantGoldDelta !== null && fight.direGoldDelta !== null
       ? `. Gold swing: Radiant ${formatSigned(fight.radiantGoldDelta)}, Dire ${formatSigned(fight.direGoldDelta)}`
@@ -343,10 +347,8 @@ export function buildTimelineChart(
 
   const points: TimelinePoint[] = values.map((value, minute) => ({ minute, value, x: xOf(minute), y: yOf(value) }));
   const linePath = points.map((point, index) => `${index === 0 ? "M" : "L"}${point.x} ${point.y}`).join(" ");
-  const areaPath =
-    points.length > 0
-      ? `M${points[0].x} ${zeroY} ${points.map((point) => `L${point.x} ${point.y}`).join(" ")} L${points[points.length - 1].x} ${zeroY} Z`
-      : "";
+  const last = points.at(-1);
+  const areaPath = last ? `M${points[0].x} ${zeroY} L${linePath.slice(1)} L${last.x} ${zeroY} Z` : "";
 
   const yTicks: TimelineTick[] = [];
   for (let value = -yMax; value <= yMax; value += step) {
@@ -481,18 +483,16 @@ export function timelineSummary(timeline: GameTimeline, series: TimelineSeries, 
       }
     });
 
-    parts.push(`${noun} lead per minute, positive when Radiant is ahead.`);
     parts.push(
+      `${noun} lead per minute, positive when Radiant is ahead.`,
       values[maxIndex] > 0
         ? `Radiant's largest lead: ${formatCount(values[maxIndex])} at ${formatGameClock(maxIndex * 60)}.`
-        : "Radiant was never ahead."
-    );
-    parts.push(
+        : "Radiant was never ahead.",
       values[minIndex] < 0
         ? `Dire's largest lead: ${formatCount(-values[minIndex])} at ${formatGameClock(minIndex * 60)}.`
-        : "Dire was never ahead."
+        : "Dire was never ahead.",
+      `Last minute: ${leadText(values.at(-1)!)}.`
     );
-    parts.push(`Last minute: ${leadText(values[values.length - 1])}.`);
   }
 
   const radiantKills = timeline.kills.filter((kill) => killSide(kill) === "RADIANT").length;

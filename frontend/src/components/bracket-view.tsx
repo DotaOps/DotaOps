@@ -1,6 +1,6 @@
 import type { Match } from "@/lib/types";
 
-export function BracketView({ matches }: { matches: Match[] }) {
+export function BracketView({ matches }: Readonly<{ matches: Match[] }>) {
   const rounds = Array.from(new Set(matches.map((match) => match.round)));
 
   return (

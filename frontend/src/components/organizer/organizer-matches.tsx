@@ -2,11 +2,11 @@
 
 import { ChevronDown } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import type { FormEvent } from "react";
+import type { SubmitEvent } from "react";
 
 import { OrganizerImport } from "@/components/organizer/organizer-import";
 import { OrganizerMatchGames } from "@/components/organizer/organizer-match-games";
-import { apiProblem, formatWhen } from "@/components/organizer/organizer-shared";
+import { apiProblem, tournamentSetup, formatWhen } from "@/components/organizer/organizer-shared";
 import { useMatchFilters } from "@/components/tournaments/match-filters";
 import { EmptyState } from "@/components/ui/ui";
 import { useTournamentLiveRefresh } from "@/hooks/use-tournament-live-refresh";
@@ -53,7 +53,7 @@ function groupMatches(matches: TournamentMatch[]): Group[] {
   const live = matches.filter((match) => statusOf(match) === "live");
   const ready = matches.filter((match) => !isClosed(match) && statusOf(match) !== "live" && hasBothTeams(match)).sort(byTime);
   const waiting = matches.filter((match) => !isClosed(match) && statusOf(match) !== "live" && !hasBothTeams(match)).sort(byTime);
-  const finished = matches.filter((match) => statusOf(match) === "finished").sort((left, right) => byTime(right, left));
+  const finished = matches.filter((match) => statusOf(match) === "finished").sort((left, right) => -byTime(left, right));
   const cancelled = matches.filter((match) => statusOf(match) === "cancelled");
 
   return [
@@ -66,14 +66,14 @@ function groupMatches(matches: TournamentMatch[]): Group[] {
 }
 
 /** Every match as a row; expanding a row gives exactly the actions its state allows. */
-export function OrganizerMatches({ canImportStandalone, onChanged, onSetup, onShowAll, selectedMatch, tournament }: {
+export function OrganizerMatches({ canImportStandalone, onChanged, onSetup, onShowAll, selectedMatch, tournament }: Readonly<{
   selectedMatch: string | null;
   onShowAll: () => void;
   onSetup?: () => void;
   canImportStandalone: boolean;
   onChanged: () => void;
   tournament: OrganizerTournament;
-}) {
+}>) {
   const [matches, setMatches] = useState<TournamentMatch[] | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [openId, setOpenId] = useState<string | null>(selectedMatch);
@@ -82,8 +82,8 @@ export function OrganizerMatches({ canImportStandalone, onChanged, onSetup, onSh
     try {
       setMatches(await getOrganizerTournamentMatches(tournament.id));
       setLoadError(null);
-    } catch (caught) {
-      setLoadError(apiProblem(caught, "Matches couldn't be loaded.").message);
+    } catch (error_) {
+      setLoadError(apiProblem(error_, "Matches couldn't be loaded.").message);
     }
   }, [tournament.id]);
 
@@ -109,8 +109,7 @@ export function OrganizerMatches({ canImportStandalone, onChanged, onSetup, onSh
   const playable = matches?.filter((match) => statusOf(match) !== "finished" || hasBothTeams(match)) ?? [];
   const played = playable.filter((match) => statusOf(match) === "finished").length;
   const needsPlayoffs = tournament.format === "groups_playoff" && !matches?.some((match) => !match.groupId);
-  const setupLabel = tournament.format === "round_robin" ? "Schedule & standings"
-    : tournament.format === "groups_playoff" ? "Groups & bracket" : "Bracket";
+  const setupLabel = tournamentSetup[tournament.format].title;
 
   async function afterChange() {
     await load();
@@ -119,11 +118,11 @@ export function OrganizerMatches({ canImportStandalone, onChanged, onSetup, onSh
 
   return (
     <div className="ui-stack org-stack-lg">
-      {loadError ? <p className="ui-alert ui-alert-error" role="alert">{loadError}</p> : null}
+      {loadError && <p className="ui-alert ui-alert-error" role="alert">{loadError}</p>}
 
-      {matches === null && !loadError ? <span aria-hidden="true" className="ui-bone org-block-bone" /> : null}
+      {matches === null && !loadError && <span aria-hidden="true" className="ui-bone org-block-bone" />}
 
-      {matches !== null && matches.length === 0 ? (
+      {matches !== null && matches.length === 0 && (
         <EmptyState
           action={onSetup && canPrepare ? (
             <button type="button" className="ui-button ui-button-primary" onClick={onSetup}>{setupLabel}</button>
@@ -131,40 +130,40 @@ export function OrganizerMatches({ canImportStandalone, onChanged, onSetup, onSh
           detail={onSetup && canPrepare ? `Open ${setupLabel} to generate fixtures for approved teams.` : undefined}
           title="No matches yet."
         />
-      ) : null}
+      )}
 
-      {matches?.length ? (
+      {!!matches?.length && (
         <section className="ui-section">
           <div className="ui-section-head">
             <h2 className="ui-section-title">{played} of {playable.length} matches finished</h2>
-            {onSetup ? (
+            {onSetup && (
               <button type="button" className="ui-button ui-button-ghost ui-button-sm" onClick={onSetup}>
                 {needsPlayoffs && played === playable.length && canEdit ? "Review qualifiers & create playoffs" : setupLabel}
               </button>
-            ) : null}
+            )}
           </div>
-          {canPrepare && !canEdit ? (
+          {canPrepare && !canEdit && (
             <p className="ui-alert">Select Start tournament to manage matches, enter results and link games.</p>
-          ) : null}
-          {canEdit && played === playable.length && !needsPlayoffs && onSetup ? (
+          )}
+          {canEdit && played === playable.length && !needsPlayoffs && onSetup && (
             <p className="ui-muted">All matches are complete. Review the results before finishing the tournament.</p>
-          ) : null}
+          )}
           {selectedMatch ? (
             <div className="ui-row">
               <button type="button" className="ui-button ui-button-quiet ui-button-sm"
                 onClick={() => { setOpenId(null); onShowAll(); }}>
                 Show all matches
               </button>
-              {!groups.length ? <span className="ui-muted">This match is no longer in the bracket.</span> : null}
+              {!groups.length && <span className="ui-muted">This match is no longer in the bracket.</span>}
             </div>
           ) : (
             <>
               {controls}
-              {!groups.length ? <span className="ui-muted">No matches found for these filters.</span> : null}
+              {!groups.length && <span className="ui-muted">No matches found for these filters.</span>}
             </>
           )}
         </section>
-      ) : null}
+      )}
 
       {groups.map((group) => (
         <section className="ui-section" key={group.key}>
@@ -187,12 +186,12 @@ export function OrganizerMatches({ canImportStandalone, onChanged, onSetup, onSh
         </section>
       ))}
 
-      {canEdit && canImportStandalone ? <OrganizerImport /> : null}
+      {canEdit && canImportStandalone && <OrganizerImport />}
     </div>
   );
 }
 
-function SeriesSummary({ match }: { match: TournamentMatch }) {
+function SeriesSummary({ match }: Readonly<{ match: TournamentMatch }>) {
   const finished = statusOf(match) === "finished";
   const bye = finished && Boolean(match.winnerTeamId) && !hasBothTeams(match);
   const score = finished || statusOf(match) === "live"
@@ -223,13 +222,13 @@ function MatchRow({
   match,
   onChanged,
   onToggle
-}: {
+}: Readonly<{
   canEdit: boolean;
   isOpen: boolean;
   match: TournamentMatch;
   onChanged: () => Promise<void>;
   onToggle: () => void;
-}) {
+}>) {
   const status = statusOf(match);
   const when = status === "finished" ? formatWhen(match.finishedAt) : null;
   const round = [match.groupName ?? match.stageName, match.roundName ?? `Round ${match.roundNumber}`].filter(Boolean).join(" · ");
@@ -252,11 +251,34 @@ function MatchRow({
   );
 }
 
-function MatchActions({ canEdit, match, onChanged }: {
+function closedMatchSummary(match: TournamentMatch, ready: boolean) {
+  const status = statusOf(match);
+  if (status === "cancelled") {
+    return match.cancellationReason ? `Cancelled: ${match.cancellationReason}` : "This match was cancelled.";
+  }
+  if (status !== "finished") return "This match is closed for editing.";
+  if (!ready) return `${match.winnerTeamName ?? "The seeded team"} advanced by bye.`;
+  return `${match.winnerTeamName ?? "The winner"} won ${Math.max(match.scoreA, match.scoreB)}–${Math.min(match.scoreA, match.scoreB)}.`;
+}
+
+function scoreDraft(match: TournamentMatch, scoreA: string, scoreB: string) {
+  const a = Number(scoreA);
+  const b = Number(scoreB);
+  const winsNeeded = Math.floor(match.bestOf / 2) + 1;
+  const winUnit = winsNeeded === 1 ? "win" : "wins";
+  const side = seriesWinner(match.bestOf, scoreA, scoreB);
+  const winner = side ? match[`team${side}`] : null;
+  const resultChanged = a !== match.scoreA || b !== match.scoreB;
+  const hasDraft = scoreA === "" || scoreB === "" || resultChanged;
+  const formatHint = hasDraft ? "Save or reset your edits first." : "Applies immediately to this match only.";
+  return { a, b, formatHint, hasDraft, resultChanged, winner, winsNeeded, winUnit };
+}
+
+function MatchActions({ canEdit, match, onChanged }: Readonly<{
   canEdit: boolean;
   match: TournamentMatch;
   onChanged: () => Promise<void>;
-}) {
+}>) {
   const status = statusOf(match);
   const ready = hasBothTeams(match);
   const closed = isClosed(match);
@@ -269,14 +291,7 @@ function MatchActions({ canEdit, match, onChanged }: {
   const [hasGames, setHasGames] = useState(false);
   const [isCorrecting, setIsCorrecting] = useState(false);
 
-  const a = Number(scoreA);
-  const b = Number(scoreB);
-  const winsNeeded = Math.floor(match.bestOf / 2) + 1;
-  const side = seriesWinner(match.bestOf, scoreA, scoreB);
-  const winner = side ? match[`team${side}`] : null;
-  const resultChanged = a !== match.scoreA || b !== match.scoreB;
-  const hasDraft = scoreA === "" || scoreB === "" || resultChanged;
-  const formatHint = hasDraft ? "Save or reset your edits first." : "Applies immediately to this match only.";
+  const { a, b, formatHint, hasDraft, resultChanged, winner, winsNeeded, winUnit } = scoreDraft(match, scoreA, scoreB);
   const canStart = ready && status !== "live" && !closed;
   const canFinish = Boolean(match.winnerTeamId) && !closed;
 
@@ -292,10 +307,10 @@ function MatchActions({ canEdit, match, onChanged }: {
       await action();
       await onChanged();
       return true;
-    } catch (caught) {
-      const problem = apiProblem(caught, fallback);
+    } catch (error_) {
+      const problem = apiProblem(error_, fallback);
       setError([problem.message, ...problem.fieldErrors.map((item) => item.message)].filter(Boolean).join(" "));
-      if (isStaleState(caught)) {
+      if (isStaleState(error_)) {
         // Someone changed the match first: show it as it is now.
         void onChanged();
       }
@@ -305,7 +320,7 @@ function MatchActions({ canEdit, match, onChanged }: {
     }
   }
 
-  function saveResult(event: FormEvent<HTMLFormElement>) {
+  function saveResult(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
 
     if (winner?.id && (!isCorrecting || resultChanged)) {
@@ -325,36 +340,29 @@ function MatchActions({ canEdit, match, onChanged }: {
     return (
       <div className="org-match-panel">
         <p className="ui-muted">
-          {status === "cancelled"
-            ? match.cancellationReason
-              ? `Cancelled: ${match.cancellationReason}`
-              : "This match was cancelled."
-            : status === "finished" ? (ready
-              ? `${match.winnerTeamName ?? "The winner"} won ${Math.max(match.scoreA, match.scoreB)}–${Math.min(match.scoreA, match.scoreB)}.`
-              : `${match.winnerTeamName ?? "The seeded team"} advanced by bye.`)
-            : "This match is closed for editing."}
+          {closedMatchSummary(match, ready)}
         </p>
-        {canEdit && status === "cancelled" ? (
+        {canEdit && status === "cancelled" && (
           <button type="button" className="ui-button ui-button-ghost ui-button-sm" disabled={isMutating}
             onClick={() => void run(() => restoreOrganizerMatch(match.id, { expectedUpdatedAt: version }),
               "The match couldn't be restored.")}>Restore match</button>
-        ) : null}
-        {error ? <p className="ui-alert ui-alert-error" role="alert">{error}</p> : null}
-        {canEdit && status === "finished" && ready ? (
+        )}
+        {error && <p className="ui-alert ui-alert-error" role="alert">{error}</p>}
+        {canEdit && status === "finished" && ready && (
           <button className="ui-button ui-button-ghost ui-button-sm" onClick={() => setIsCorrecting(true)} type="button">
             Correct result
           </button>
-        ) : null}
-        {canEdit && status === "finished" && ready ? <OrganizerMatchGames match={match} /> : null}
+        )}
+        {canEdit && status === "finished" && ready && <OrganizerMatchGames match={match} />}
       </div>
     );
   }
 
   return (
     <div className="org-match-panel">
-      {error ? <p className="ui-alert ui-alert-error" role="alert">{error}</p> : null}
+      {error && <p className="ui-alert ui-alert-error" role="alert">{error}</p>}
 
-      {!closed ? (
+      {!closed && (
         <fieldset className="ui-row org-choice-row" aria-label="Series format">
           <span className="ui-label">Series</span>
           {[1, 3, 5].map((bestOf) => (
@@ -373,7 +381,7 @@ function MatchActions({ canEdit, match, onChanged }: {
               BO{bestOf}
             </button>
           ))}
-          {hasDraft ? (
+          {hasDraft && (
             <button type="button" className="ui-button ui-button-quiet ui-button-sm" disabled={isMutating}
               onClick={() => {
                 setScoreA(String(match.scoreA));
@@ -382,12 +390,12 @@ function MatchActions({ canEdit, match, onChanged }: {
               }}>
               Reset edits
             </button>
-          ) : null}
+          )}
           <span className="ui-field-hint">
             {hasGames ? "Locked after game import." : formatHint}
           </span>
         </fieldset>
-      ) : null}
+      )}
 
       {ready ? (
         <form className="org-result" onSubmit={saveResult}>
@@ -441,7 +449,7 @@ function MatchActions({ canEdit, match, onChanged }: {
             <button className="ui-button ui-button-primary ui-button-sm" disabled={isMutating || !winner || (isCorrecting && !resultChanged)} type="submit">
               {isCorrecting ? "Save correction" : "Save result"}
             </button>
-            {isCorrecting ? (
+            {isCorrecting && (
               <button
                 className="ui-button ui-button-quiet ui-button-sm"
                 disabled={isMutating}
@@ -455,23 +463,23 @@ function MatchActions({ canEdit, match, onChanged }: {
               >
                 Cancel
               </button>
-            ) : null}
+            )}
           </div>
           <span className="ui-field-hint">
             {winner
               ? `${winner.name} wins ${Math.max(a, b)}–${Math.min(a, b)}.`
-              : `Enter the final score. The first team to ${winsNeeded} ${winsNeeded === 1 ? "win" : "wins"} takes the series.`}
+              : `Enter the final score. The first team to ${winsNeeded} ${winUnit} takes the series.`}
           </span>
         </form>
       ) : (
         <p className="ui-muted">Results and game imports open once both teams are known.</p>
       )}
 
-      {ready ? <OrganizerMatchGames match={match} onRecordedChange={setHasGames} /> : null}
+      {ready && <OrganizerMatchGames match={match} onRecordedChange={setHasGames} />}
 
-      {!closed ? <div className="org-match-tools">
+      {!closed && <div className="org-match-tools">
         <div className="ui-row org-match-buttons">
-          {canStart ? (
+          {canStart && (
             <button
               className="ui-button ui-button-ghost ui-button-sm"
               disabled={isMutating}
@@ -480,8 +488,8 @@ function MatchActions({ canEdit, match, onChanged }: {
             >
               Mark live
             </button>
-          ) : null}
-          {canFinish ? (
+          )}
+          {canFinish && (
             <button
               className="ui-button ui-button-ghost ui-button-sm"
               disabled={isMutating}
@@ -490,16 +498,16 @@ function MatchActions({ canEdit, match, onChanged }: {
             >
               Finish match
             </button>
-          ) : null}
-          {ready && !isCancelling ? (
+          )}
+          {ready && !isCancelling && (
             <button className="ui-button ui-button-quiet ui-button-sm org-danger-text" onClick={() => setIsCancelling(true)} type="button">
               Cancel match
             </button>
-          ) : null}
+          )}
         </div>
-      </div> : null}
+      </div>}
 
-      {isCancelling ? (
+      {isCancelling && (
         <form
           className="org-cancel"
           onSubmit={(event) => {
@@ -512,7 +520,6 @@ function MatchActions({ canEdit, match, onChanged }: {
         >
           <input
             aria-label="Reason for cancelling"
-            autoFocus
             className="ui-input"
             maxLength={500}
             onChange={(event) => setCancelReason(event.target.value)}
@@ -526,7 +533,7 @@ function MatchActions({ canEdit, match, onChanged }: {
             Cancel match
           </button>
         </form>
-      ) : null}
+      )}
     </div>
   );
 }

@@ -120,8 +120,8 @@ export function useOwnMatchImports({
         setResult(await importRecentMatches());
         await reload();
       }
-    } catch (caught) {
-      setStartError(startErrorMessage(caught));
+    } catch (error_) {
+      setStartError(startErrorMessage(error_));
     } finally {
       setBusy(null);
     }

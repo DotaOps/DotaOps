@@ -181,7 +181,7 @@ export function StatsFilterBar({
 
   return (
     <div className="st-filters" data-testid="stats-filter-bar">
-      {table ? (
+      {table && (
         <label className="st-field st-field-search">
           <span className="ui-label">Search</span>
           <span className="st-search">
@@ -202,7 +202,7 @@ export function StatsFilterBar({
             />
           </span>
         </label>
-      ) : null}
+      )}
       <OptionSelect
         allLabel="All tournaments"
         disabled={listsUnavailable && !state.tournamentId}
@@ -261,7 +261,7 @@ export function StatsFilterBar({
           value={state.heroId}
         />
       )}
-      {tabTakesPosition(state.tab) ? (
+      {tabTakesPosition(state.tab) && (
         <OptionSelect
           allLabel="All positions"
           label="Position"
@@ -273,8 +273,8 @@ export function StatsFilterBar({
           unknownLabel="Selected position"
           value={state.position === null ? null : String(state.position)}
         />
-      ) : null}
-      {table ? (
+      )}
+      {table && (
         <label className="st-field st-field-narrow">
           <span className="ui-label">Min. games</span>
           <input
@@ -293,8 +293,8 @@ export function StatsFilterBar({
             value={minGames.draft}
           />
         </label>
-      ) : null}
-      {state.profileId ? (
+      )}
+      {state.profileId && (
         <span className="st-chip" title={playerName ? `Games of ${playerName}` : "Games of one player"}>
           <span className="st-chip-text">{playerName ? `Player: ${playerName}` : "Player"}</span>
           <button
@@ -307,14 +307,14 @@ export function StatsFilterBar({
             <X aria-hidden="true" size={14} />
           </button>
         </span>
-      ) : null}
-      {hasActiveStatsFilters(state) ? (
+      )}
+      {hasActiveStatsFilters(state) && (
         <button className="ui-button ui-button-ghost ui-button-sm st-reset" onClick={onReset} type="button">
           <RotateCcw aria-hidden="true" size={14} />
           Reset filters
         </button>
-      ) : null}
-      {listsUnavailable ? (
+      )}
+      {listsUnavailable && (
         <p className="ui-muted st-filter-note">
           The {table ? "tournament, patch and team" : "tournament, patch, team and hero"} lists couldn&apos;t be loaded.
           The other filters still work.{" "}
@@ -322,7 +322,7 @@ export function StatsFilterBar({
             Try again
           </button>
         </p>
-      ) : null}
+      )}
     </div>
   );
 }

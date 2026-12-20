@@ -26,7 +26,8 @@ const NOT_PARSED_TITLE = "OpenDota has not parsed this game, so its page has the
  * team page; the row's click handler leaves links alone.
  */
 function SideCell({ align, side }: Readonly<{ align: "end" | "start"; side: GameRowSide }>) {
-  const teamTitle = side.name ? (side.tag && side.tag !== side.name ? `${side.name} (${side.tag})` : side.name) : "No team";
+  let teamTitle = side.name || "No team";
+  if (side.name && side.tag && side.tag !== side.name) teamTitle += ` (${side.tag})`;
 
   return (
     <div className={classNames("st-game-side", align === "end" && "is-end", side.isWinner && "is-winner")}>
@@ -113,31 +114,31 @@ export function GamesResults({
 
   return (
     <section aria-busy={controls.busy} aria-label="Games" className="st-results">
-      {rows.length === 0 ? (
-        pastTheEnd ? (
-          <EmptyState
-            action={
-              <button className="ui-button ui-button-ghost ui-button-sm" onClick={controls.onFirstPage} type="button">
-                Go to the first page
+      {rows.length === 0 && pastTheEnd && (
+        <EmptyState
+          action={
+            <button className="ui-button ui-button-ghost ui-button-sm" onClick={controls.onFirstPage} type="button">
+              Go to the first page
+            </button>
+          }
+          detail={`The list has ${statsPlural(page.totalElements, "matches")}; this page is past its end.`}
+          title="Nothing on this page."
+        />
+      )}
+      {rows.length === 0 && !pastTheEnd && (
+        <EmptyState
+          action={
+            controls.hasFilters ? (
+              <button className="ui-button ui-button-ghost ui-button-sm" onClick={controls.onReset} type="button">
+                Reset filters
               </button>
-            }
-            detail={`The list has ${statsPlural(page.totalElements, "matches")}; this page is past its end.`}
-            title="Nothing on this page."
-          />
-        ) : (
-          <EmptyState
-            action={
-              controls.hasFilters ? (
-                <button className="ui-button ui-button-ghost ui-button-sm" onClick={controls.onReset} type="button">
-                  Reset filters
-                </button>
-              ) : undefined
-            }
-            detail="No public tournament games match these filters. Try another tournament, team, hero, patch or date range."
-            title="No games to show."
-          />
-        )
-      ) : (
+            ) : undefined
+          }
+          detail="No public tournament games match these filters. Try another tournament, team, hero, patch or date range."
+          title="No games to show."
+        />
+      )}
+      {rows.length > 0 && (
         <>
           <div className={classNames("ui-table-wrap st-table-wrap", controls.busy && "is-busy")} ref={scrollRef}>
             <table className="ui-table st-table st-games-table">

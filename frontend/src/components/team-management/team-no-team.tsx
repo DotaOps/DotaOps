@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import type { FormEvent } from "react";
+import type { SubmitEvent } from "react";
 
 import { roleLabel } from "@/components/team-management/team-shared";
 import { PageHeader } from "@/components/ui/ui";
@@ -22,7 +22,7 @@ export function TeamNoTeam({
   onInvitationAction,
   onRequestTeamMembership,
   outgoingJoinRequests
-}: {
+}: Readonly<{
   availableTeams: TeamSummary[];
   canCreateTeam: boolean;
   canRequestTeamMembership: boolean;
@@ -34,7 +34,7 @@ export function TeamNoTeam({
   onInvitationAction: (action: "accept" | "decline", invitationId: string) => void;
   onRequestTeamMembership: (teamId: string, message: string) => Promise<boolean>;
   outgoingJoinRequests: TeamJoinRequest[];
-}) {
+}>) {
   const [isCreating, setIsCreating] = useState(false);
   const [teamInput, setTeamInput] = useState<CreateTeamInput>(emptyTeam);
   const [joinTeamId, setJoinTeamId] = useState("");
@@ -49,7 +49,7 @@ export function TeamNoTeam({
     setTeamInput((current) => ({ ...current, [field]: value }));
   }
 
-  async function submitCreate(event: FormEvent<HTMLFormElement>) {
+  async function submitCreate(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
 
     if (await onCreateTeam(teamInput)) {
@@ -58,7 +58,7 @@ export function TeamNoTeam({
     }
   }
 
-  async function submitJoin(event: FormEvent<HTMLFormElement>) {
+  async function submitJoin(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
 
     if (joinTeamId && (await onRequestTeamMembership(joinTeamId, joinMessage))) {
@@ -73,7 +73,7 @@ export function TeamNoTeam({
 
       {feedback}
 
-      {pendingInvitations.length > 0 ? (
+      {pendingInvitations.length > 0 && (
         <section className="ui-section">
           <h2 className="ui-section-title">
             {pendingInvitations.length === 1 ? "You have an invitation" : `You have ${pendingInvitations.length} invitations`}
@@ -111,10 +111,10 @@ export function TeamNoTeam({
             ))}
           </ul>
         </section>
-      ) : null}
+      )}
 
       <div className="ui-grid-2 mt-choices">
-        {canCreateTeam ? (
+        {canCreateTeam && (
           <section className="ui-card">
             <div>
               <h2 className="ui-section-title">Create a team</h2>
@@ -126,7 +126,6 @@ export function TeamNoTeam({
                 <label className="ui-field">
                   <span>Team name</span>
                   <input
-                    autoFocus
                     className="ui-input"
                     disabled={isMutating}
                     maxLength={80}
@@ -186,9 +185,9 @@ export function TeamNoTeam({
               </div>
             )}
           </section>
-        ) : null}
+        )}
 
-        {canRequestTeamMembership ? (
+        {canRequestTeamMembership && (
           <section className="ui-card">
             <div>
               <h2 className="ui-section-title">Join a team</h2>
@@ -215,7 +214,7 @@ export function TeamNoTeam({
                     ))}
                   </select>
                 </label>
-                {joinTeamId ? (
+                {joinTeamId && (
                   <label className="ui-field">
                     <span>Message</span>
                     <textarea
@@ -228,7 +227,7 @@ export function TeamNoTeam({
                       value={joinMessage}
                     />
                   </label>
-                ) : null}
+                )}
                 <div>
                   <button className="ui-button ui-button-ghost" disabled={isMutating || !joinTeamId} type="submit">
                     {isMutating ? "Sending…" : "Send request"}
@@ -239,7 +238,7 @@ export function TeamNoTeam({
               <p className="ui-muted">No teams are open to requests right now.</p>
             )}
 
-            {pendingRequests.length > 0 ? (
+            {pendingRequests.length > 0 && (
               <ul className="mt-requests">
                 {pendingRequests.map((request) => (
                   <li key={request.id}>
@@ -257,9 +256,9 @@ export function TeamNoTeam({
                   </li>
                 ))}
               </ul>
-            ) : null}
+            )}
           </section>
-        ) : null}
+        )}
       </div>
     </div>
   );

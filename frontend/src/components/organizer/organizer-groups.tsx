@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { useSearchParams } from "next/navigation";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 
 import { apiProblem } from "@/components/organizer/organizer-shared";
 import { BracketView, GroupPlaces, StandingsView } from "@/components/tournaments/tournament-views";
@@ -21,7 +22,7 @@ interface Props {
   tournament: OrganizerTournament;
 }
 
-export function OrganizerGroups(props: Props) {
+export function OrganizerGroups(props: Readonly<Props>) {
   const [stage, setStage] = useState<OrganizerGroupsData | null>(null);
   const [error, setError] = useState<string | null>(null);
   const id = props.tournament.id;
@@ -29,8 +30,8 @@ export function OrganizerGroups(props: Props) {
     try {
       setStage(await getOrganizerGroupsData(id));
       setError(null);
-    } catch (caught) {
-      setError(apiProblem(caught, "Groups couldn't be loaded.").message);
+    } catch (error_) {
+      setError(apiProblem(error_, "Groups couldn't be loaded.").message);
     }
   }, [id]);
 
@@ -61,32 +62,96 @@ export function OrganizerGroups(props: Props) {
   );
 }
 
-function StageEditor({ approved, children, onChanged, onMatches, onSave, reload, stage, tournament }: Props & {
-  onSave: (stage: OrganizerGroupsData) => void;
-  reload: () => Promise<void>;
+function groupSaveMessage(clear: boolean, generate: boolean, live: boolean) {
+  if (clear) return "Schedule cleared. You can now update registrations and groups.";
+  if (!generate) return "Groups saved.";
+  return live ? "Matches ready. Open Matches to enter results." : "Matches ready. Select Start tournament to enter results.";
+}
+
+function formatDescription(robin: boolean, knockout: boolean) {
+  if (robin) return "Every team plays every opponent once. First place wins the tournament.";
+  if (knockout) return "The upper winner qualifies first. The upper finalist plays the lower winner for second place. In a two-team group, one match decides both places.";
+  return "Every team plays its group once. The top two in each group advance to opposite halves of the playoffs.";
+}
+
+function GroupBrackets({ stage, onMatches }: Readonly<{
   stage: OrganizerGroupsData;
-}) {
-  const [draft, setDraft] = useState<GroupPlan[] | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [confirmClear, setConfirmClear] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
+  onMatches: (id?: string) => void;
+}>) {
+  const chosen = useSearchParams().get("stage");
+  const groups = stage.groups.flatMap((group) => {
+    const bracket = stage.brackets.find((item) => item.matches[0]?.groupId === group.id);
+    return bracket ? [{ group, bracket }] : [];
+  });
+  const selected = chosen ? groups.find(({ bracket }) => bracket.stageName === chosen) : null;
+
+  function select(name?: string) {
+    const url = new URL(window.location.href);
+    if (name) url.searchParams.set("stage", name);
+    else url.searchParams.delete("stage");
+    window.history.replaceState(null, "", url);
+  }
+
+  return (
+    <>
+      {groups.length > 1 ? (
+        <fieldset aria-label="Group brackets" className="ui-segmented org-tabs">
+          <button type="button" aria-pressed={!selected} className={selected ? "ui-segment" : "ui-segment is-active"}
+            onClick={() => select()}>All groups</button>
+          {groups.map(({ group, bracket }) => (
+            <button type="button" key={group.id} aria-pressed={selected?.group.id === group.id}
+              className={selected?.group.id === group.id ? "ui-segment is-active" : "ui-segment"}
+              onClick={() => select(bracket.stageName)}>{group.name}</button>
+          ))}
+        </fieldset>
+      ) : null}
+      {(selected ? [selected] : groups).map(({ group, bracket }) => (
+        <section key={group.id} className="ui-section">
+          <div className="ui-section-head">
+            <h3 className="ui-section-title">{group.name}</h3>
+            <GroupPlaces matches={bracket.matches} />
+          </div>
+          <BracketView bracket={bracket} label={group.name} onMatch={onMatches} />
+        </section>
+      ))}
+    </>
+  );
+}
+
+type EditableGroup = GroupPlan & { key: string };
+
+function groupAssignments(
+  approved: TournamentRegistration[],
+  tournament: OrganizerTournament,
+  stage: OrganizerGroupsData,
+  draft: EditableGroup[] | null
+) {
   const robin = tournament.format === "round_robin";
   const canEdit = tournament.status !== "finished" && tournament.status !== "archived" && !stage.playoffs;
   const teams = orderedTeams(approved);
   const ids = teams.map((team) => team.teamId);
   const teamNames = new Map(teams.map((team) => [team.teamId, team.teamName]));
   const saved = stage.groups.map((group) => ({
-    name: group.name, teamIds: group.teams.map((team) => team.teamId)
+    key: group.id, name: group.name, teamIds: group.teams.map((team) => team.teamId)
   }));
   const partial = stage.locked && stage.groups.some((group) => !group.hasMatches);
   const editable = canEdit && (stage.matches === 0 || partial);
+  const initialGroups = saved.length ? saved : distributeTeams(ids, 2).map((group) => ({ ...group, key: group.name }));
   const groups = robin
-    ? [{ name: saved[0]?.name ?? "Round robin", teamIds: ids }]
-    : (draft ?? (saved.length ? saved : distributeTeams(ids, 2)))
+    ? [{ key: "robin", name: saved[0]?.name ?? "Round robin", teamIds: ids }]
+    : (draft ?? initialGroups)
       .map((group) => ({ ...group, teamIds: group.teamIds.filter((id) => teamNames.has(id)) }));
   const assigned = new Set(groups.flatMap((group) => group.teamIds));
   const waiting = teams.filter((team) => !assigned.has(team.teamId));
+  return { assigned, canEdit, editable, groups, ids, partial, robin, saved, teamNames, teams, waiting };
+}
+
+function groupProgress(
+  approved: TournamentRegistration[],
+  tournament: OrganizerTournament,
+  stage: OrganizerGroupsData,
+  { groups, saved, ids, robin }: ReturnType<typeof groupAssignments>
+) {
   const minimum = Math.max(robin ? 2 : 4, tournament.settings.minTeams);
   const missing = tournament.settings.checkInEnabled ? approved.filter((team) => !team.checkedInAt).length : 0;
   const issue = !robin && groups.length < 2 ? "Create a second group before generating matches."
@@ -95,9 +160,49 @@ function StageEditor({ approved, children, onChanged, onMatches, onSave, reload,
   const expected = fixtureCount(groups, knockout);
   const complete = stage.matches > 0 && stage.finished === stage.matches && stage.matches === fixtureCount(saved, knockout)
     && stage.groups.every((group) => group.hasMatches) && (robin || stage.groups.length >= 2);
+  return { complete, expected, issue, knockout };
+}
+
+function fixtureActionLabel(busy: boolean, partial: boolean, knockout: boolean) {
+  if (busy) return "Saving…";
+  if (partial) return "Generate missing matches";
+  return knockout ? "Generate group brackets" : "Generate schedule";
+}
+
+function fixtureLabels(knockout: boolean) {
+  if (knockout) {
+    return {
+      refresh: "Refresh brackets", edit: "Edit teams and brackets", title: "Clear the unplayed group brackets?",
+      confirm: "Clear brackets", replacement: "new brackets"
+    };
+  }
+  return {
+    refresh: "Refresh standings", edit: "Edit teams and schedule", title: "Clear the unplayed schedule?",
+    confirm: "Clear schedule", replacement: "a new schedule"
+  };
+}
+
+function StageEditor({ approved, children, onChanged, onMatches, onSave, reload, stage, tournament }: Readonly<Props & {
+  onSave: (stage: OrganizerGroupsData) => void;
+  reload: () => Promise<void>;
+  stage: OrganizerGroupsData;
+}>) {
+  const nextId = useRef(0);
+  const [draft, setDraft] = useState<EditableGroup[] | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [confirmClear, setConfirmClear] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const plan = groupAssignments(approved, tournament, stage, draft);
+  const { assigned, canEdit, editable, groups, ids, partial, robin, saved, teamNames, teams, waiting } = plan;
+  const { complete, expected, issue, knockout } = groupProgress(approved, tournament, stage, plan);
+  const labels = fixtureLabels(knockout);
+  const rounds = teams.length % 2 ? teams.length : teams.length - 1;
+  const qualifiers = robin ? 1 : 2;
+  const generateLabel = fixtureActionLabel(busy, partial, knockout);
   const maxGroups = Math.min(64, Math.max(2, Math.floor(tournament.maxTeams / 2)));
 
-  function edit(next: GroupPlan[]) {
+  function edit(next: EditableGroup[]) {
     setDraft(next);
     setNotice(null);
     setError(null);
@@ -112,25 +217,29 @@ function StageEditor({ approved, children, onChanged, onMatches, onSave, reload,
       const updated = await saveGroupStage(tournament.id, {
         expectedRevision: stage.revision,
         generateMatches,
-        groups: clear ? saved : groups,
+        groups: (clear ? saved : groups).map(({ name, teamIds }) => ({ name, teamIds })),
         replaceFixtures: clear
       });
       onSave(updated);
       setDraft(null);
-      setNotice(clear ? "Schedule cleared. You can now update registrations and groups."
-        : !generateMatches ? "Groups saved." : tournament.status === "live"
-          ? "Matches ready. Open Matches to enter results." : "Matches ready. Select Start tournament to enter results.");
+      setNotice(groupSaveMessage(clear, generateMatches, tournament.status === "live"));
       onChanged();
-    } catch (caught) {
-      setError(apiProblem(caught, "The group stage couldn't be saved.").message);
+    } catch (error_) {
+      setError(apiProblem(error_, "The group stage couldn't be saved.").message);
     } finally {
       setConfirmClear(false);
       setBusy(false);
     }
   }
 
+  function nextKey() {
+    nextId.current += 1;
+    return `draft-${nextId.current}`;
+  }
+
   function spread(count: number) {
-    edit(distributeTeams(ids, count, groups.map((group) => group.name)));
+    const distributed = distributeTeams(ids, count, groups.map((group) => group.name));
+    edit(distributed.map((group, i) => ({ ...group, key: groups[i]?.key ?? nextKey() })));
   }
 
   function picker(teamId: string, index: number) {
@@ -146,7 +255,7 @@ function StageEditor({ approved, children, onChanged, onMatches, onSave, reload,
           >
             <option value={-1}>Unassigned</option>
             {groups.map((group, i) => (
-              <option key={i} value={i} disabled={partial && stage.groups[i]?.hasMatches}>
+              <option key={group.key} value={i} disabled={partial && stage.groups[i]?.hasMatches}>
                 {group.name || groupName(i)}
               </option>
             ))}
@@ -161,21 +270,19 @@ function StageEditor({ approved, children, onChanged, onMatches, onSave, reload,
       <section className="ui-section">
         <div className="ui-section-head">
           <h2 className="ui-section-title">{robin ? "Round robin" : "Group stage"}</h2>
-          {stage.matches > 0 ? (
+          {stage.matches > 0 && (
             <button type="button" className="ui-button ui-button-primary ui-button-sm" onClick={() => onMatches()}>
               View matches
             </button>
-          ) : null}
+          )}
         </div>
         <p className="ui-muted">
-          {robin ? "Every team plays every opponent once. First place wins the tournament."
-            : knockout ? "The upper winner qualifies first. The upper finalist plays the lower winner for second place. In a two-team group, one match decides both places."
-            : "Every team plays its group once. The top two in each group advance to opposite halves of the playoffs."}
+          {formatDescription(robin, knockout)}
           {stage.matches > 0 ? ` ${stage.finished} of ${stage.matches} matches completed.` : null}
         </p>
 
-        {notice ? <p role="status" className="ui-muted">{notice}</p> : null}
-        {error ? (
+        {notice && <output className="ui-muted">{notice}</output>}
+        {error && (
           <p role="alert" className="ui-alert ui-alert-error">
             {error}{" "}
             <button className="ui-button ui-button-quiet ui-button-sm" type="button" onClick={() => {
@@ -184,58 +291,58 @@ function StageEditor({ approved, children, onChanged, onMatches, onSave, reload,
               void reload();
             }}>Reload saved groups</button>
           </p>
-        ) : null}
-        {editable ? (
+        )}
+        {editable && (
           <fieldset className="org-fieldset" disabled={busy}>
-            {!robin ? (
+            {!robin && (
               <>
                 <div className="ui-row org-stage-tools">
-                  {!partial ? (
+                  {!partial && (
                     <>
                       <label className="ui-row">
-                        Groups
+                        <span>Groups</span>
                         <select
                           className="ui-input"
                           aria-label="Number of groups for automatic distribution"
                           value={groups.length}
                           onChange={(event) => spread(Number(event.target.value))}
                         >
-                          {groups.length === 1 ? <option value={1} disabled>1</option> : null}
-                          {Array.from({ length: Math.max(groups.length, maxGroups) - 1 }, (_, i) =>
-                            <option key={i} value={i + 2}>{i + 2}</option>)}
+                          {groups.length === 1 && <option value={1} disabled>1</option>}
+                          {Array.from({ length: Math.max(groups.length, maxGroups) - 1 }, (_, i) => i + 2).map((size) =>
+                            <option key={size} value={size}>{size}</option>)}
                         </select>
                       </label>
                       <button className="ui-button ui-button-ghost ui-button-sm" onClick={() => spread(groups.length)} type="button">
                         Auto-assign all
                       </button>
                     </>
-                  ) : null}
+                  )}
                   <button type="button" className="ui-button ui-button-ghost ui-button-sm" disabled={groups.length >= maxGroups}
-                    onClick={() => edit([...groups, { name: groupName(groups.length), teamIds: [] }])}>
+                    onClick={() => edit([...groups, { key: nextKey(), name: groupName(groups.length), teamIds: [] }])}>
                     Add empty group
                   </button>
-                  {waiting.length ? (
+                  {waiting.length > 0 && (
                     <button className="ui-button ui-button-ghost ui-button-sm" type="button" onClick={() =>
                       edit(fillGroups(groups, waiting.map((team) => team.teamId), stage.groups.map((group) => partial && group.hasMatches)))}>
                       Assign remaining ({waiting.length})
                     </button>
-                  ) : null}
-                  {draft ? <button className="ui-button ui-button-quiet ui-button-sm" type="button"
-                    onClick={() => { setDraft(null); setError(null); }}>Discard edits</button> : null}
+                  )}
+                  {draft && <button className="ui-button ui-button-quiet ui-button-sm" type="button"
+                    onClick={() => { setDraft(null); setError(null); }}>Discard edits</button>}
                 </div>
                 <span className="ui-field-hint">
                   {partial ? "Scheduled groups are locked. Complete the remaining groups below."
                     : "Changing the group count redistributes all teams by seed. Use the menu beside a team to move it."}
                 </span>
                 <div className="org-groups">
-                  {waiting.length ? (
+                  {waiting.length > 0 && (
                     <article className="ui-card ui-card-flush">
                       <h3 className="org-group-head org-group-name">Unassigned · {waiting.length}</h3>
                       <ul className="org-group-teams">{waiting.map((team) => picker(team.teamId, -1))}</ul>
                     </article>
-                  ) : null}
+                  )}
                   {groups.map((group, i) => (
-                    <article className="ui-card ui-card-flush" key={i}>
+                    <article className="ui-card ui-card-flush" key={group.key}>
                       <div className="org-group-head">
                         <input
                           className="ui-input"
@@ -247,64 +354,51 @@ function StageEditor({ approved, children, onChanged, onMatches, onSave, reload,
                             index === i ? { ...item, name: event.target.value } : item))}
                         />
                         <span className="ui-muted">{group.teamIds.length}</span>
-                        {!partial && groups.length > 2 ? (
+                        {!partial && groups.length > 2 && (
                           <button
                             aria-label={`Remove ${group.name} and unassign its teams`}
                             className="ui-button ui-button-quiet ui-button-sm org-danger-text"
                             onClick={() => edit(groups.filter((_, index) => index !== i))}
                             type="button"
                           >Remove</button>
-                        ) : null}
+                        )}
                       </div>
                       <ul className="org-group-teams">
                         {group.teamIds.map((id) => picker(id, i))}
-                        {!group.teamIds.length ? <li className="ui-muted">Move a team here or use auto-assign.</li> : null}
+                        {!group.teamIds.length && <li className="ui-muted">Move a team here or use auto-assign.</li>}
                       </ul>
                     </article>
                   ))}
                 </div>
               </>
-            ) : null}
+            )}
             <p className="ui-muted">
               {assigned.size} of {teams.length} approved teams · {expected} matches · BO{tournament.settings.bestOf}
-              {robin && teams.length >= 2 ? ` · ${teams.length % 2 ? teams.length : teams.length - 1} rounds` : ""}
+              {robin && teams.length >= 2 ? ` · ${rounds} rounds` : ""}
               {robin && teams.length % 2 === 1 ? " · One team rests each round" : ""}
             </p>
-            {issue ? <p className="ui-alert" role="status">{issue}</p> : null}
+            {issue && <output className="ui-alert">{issue}</output>}
             <div className="ui-row org-stage-tools">
-              {!robin && !partial ? (
+              {!robin && !partial && (
                 <button className="ui-button ui-button-ghost" disabled={groups.length < 2} onClick={() => void save(false)} type="button">
                   Save groups
                 </button>
-              ) : null}
+              )}
               <button type="button" className="ui-button ui-button-primary" disabled={Boolean(issue)}
                 onClick={() => void save(true)}>
-                {busy ? "Saving…" : partial ? "Generate missing matches" : knockout ? "Generate group brackets" : "Generate schedule"}
+                {generateLabel}
               </button>
-              {draft ? <span className="ui-muted">Unsaved changes</span> : null}
+              {draft && <span className="ui-muted">Unsaved changes</span>}
             </div>
           </fieldset>
-        ) : null}
-        {stage.matches > 0 || !canEdit ? (
+        )}
+        {(stage.matches > 0 || !canEdit) && (
           <>
-            {complete && robin && tournament.status === "live" ? (
+            {complete && robin && tournament.status === "live" && (
               <p className="ui-alert">All results are in. Review the standings and select Finish tournament.</p>
-            ) : null}
-            {knockout ? stage.groups.map((group) => {
-              const bracket = stage.brackets.find((item) => item.matches[0]?.groupId === group.id);
-              if (!bracket) return null;
-              return (
-                <section key={group.id} className="ui-section">
-                  <div className="ui-section-head">
-                    <h3 className="ui-section-title">{group.name}</h3>
-                    <GroupPlaces matches={bracket.matches} />
-                  </div>
-                  <BracketView bracket={bracket} label={group.name}
-                    onMatch={tournament.status === "live" ? onMatches : undefined} />
-                </section>
-              );
-            }) : <StandingsView
-              advanceCount={complete ? robin ? 1 : 2 : 0}
+            )}
+            {knockout ? <GroupBrackets stage={stage} onMatches={onMatches} /> : <StandingsView
+              advanceCount={complete ? qualifiers : 0}
               groups={stage.groups.map((group) => ({
                 groupName: group.name, groupId: group.id, displayOrder: group.sortOrder,
                 tournamentId: group.tournamentId, format: "round_robin", teams: [], stageName: "Group stage"
@@ -313,24 +407,24 @@ function StageEditor({ approved, children, onChanged, onMatches, onSave, reload,
             />}
             <div className="ui-row org-stage-tools">
               <button className="ui-button ui-button-quiet ui-button-sm" onClick={() => void reload()} type="button">
-                {knockout ? "Refresh brackets" : "Refresh standings"}
+                {labels.refresh}
               </button>
-              {canEdit && !stage.locked ? (
+              {canEdit && !stage.locked && (
                 <button type="button" className="ui-button ui-button-ghost ui-button-sm" onClick={() => setConfirmClear(true)}>
-                  {knockout ? "Edit teams and brackets" : "Edit teams and schedule"}
+                  {labels.edit}
                 </button>
-              ) : null}
+              )}
             </div>
           </>
-        ) : null}
+        )}
       </section>
 
       {complete || stage.playoffs ? children : null}
 
-      {confirmClear ? (
+      {confirmClear && (
         <ConfirmDialog
-          title={knockout ? "Clear the unplayed group brackets?" : "Clear the unplayed schedule?"}
-          confirmLabel={knockout ? "Clear brackets" : "Clear schedule"}
+          title={labels.title}
+          confirmLabel={labels.confirm}
           danger
           isWorking={busy}
           onCancel={() => setConfirmClear(false)}
@@ -338,10 +432,10 @@ function StageEditor({ approved, children, onChanged, onMatches, onSave, reload,
         >
           <p className="ui-muted">
             Your groups will be kept. All {stage.matches} fixtures and individual series settings will be removed.
-            You can move teams and generate {knockout ? "new brackets" : "a new schedule"}.
+            You can move teams and generate {labels.replacement}.
           </p>
         </ConfirmDialog>
-      ) : null}
+      )}
     </div>
   );
 }

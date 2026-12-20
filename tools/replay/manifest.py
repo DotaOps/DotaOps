@@ -85,7 +85,9 @@ def best_of(series_type, wins: list[int], games: int) -> tuple[int, str]:
 def merge_orphan_games(grouped: dict[str, list[dict]], problems: list[str]) -> None:
     """Joins a game OpenDota lists without a series id to the series of the same two teams that is closest in time
     (within ORPHAN_WINDOW_SECONDS of one of its games), e.g. a Bo3's first game missing its series_id."""
-    pair = lambda games: frozenset(g.get(side) for g in games for side in ("radiant_team_id", "dire_team_id"))
+    def pair(games):
+        return frozenset(g.get(side) for g in games for side in ("radiant_team_id", "dire_team_id"))
+
     for key in [k for k in grouped if k.startswith("m")]:
         orphan = grouped[key][0]
         candidates = [
@@ -169,6 +171,62 @@ def absorb_series(first: dict, second: dict, games: list[dict], wins: dict, prob
                     f"series ids); merged, {wins[winner]}-{min(wins.values())} for {winner}")
 
 
+def series_wins(games, team_ids):
+    wins = dict.fromkeys(team_ids, 0)
+    for game in games:
+        winner = game["radiant_team_id"] if game.get("radiant_win") else game["dire_team_id"]
+        if winner in wins:
+            wins[winner] += 1
+    return wins
+
+
+def build_series(key, games, problems):
+    games.sort(key=lambda m: (m["start_time"], m["match_id"]))
+    team_ids = sorted({m.get(side) for m in games for side in ("radiant_team_id", "dire_team_id")} - {None})
+    wins = series_wins(games, team_ids)
+    if len(team_ids) != 2:
+        problems.append(f"series {key} has {len(team_ids)} teams; it is skipped by the replay")
+    series_type = next((g["series_type"] for g in games if g.get("series_type") is not None), None)
+    bo, bo_source = best_of(series_type, list(wins.values()), len(games))
+    ranked = sorted(wins.items(), key=lambda item: -item[1])
+    tied = len(ranked) == 2 and ranked[0][1] == ranked[1][1] and len(games) > 0
+    if tied and len(games) % 2 == 0:
+        # OpenDota has no Bo2 series type: a Bo2 group-stage draw is listed as an undecided Bo3.
+        problems.append(f"series {key} ended {ranked[0][1]}-{ranked[1][1]} after {len(games)} games; "
+                        f"stored as a draw (likely a Bo2, which OpenDota lists as Bo{bo})")
+    elif max(wins.values(), default=0) < (bo + 1) // 2:
+        problems.append(f"series {key} is incomplete: score {sorted(wins.values(), reverse=True)} "
+                        f"does not decide a Bo{bo}; OpenDota lists only {len(games)} game(s)")
+    # Only a team that reached the majority of the best-of won the series; 1-0 in a Bo3 decides nothing.
+    decided = len(ranked) == 2 and ranked[0][1] >= (bo + 1) // 2 and ranked[0][1] > ranked[1][1]
+    winner_team = ranked[0][0] if decided else None
+    return {
+        "key": key,
+        "series_id": games[0].get("series_id"),
+        "series_type": series_type,
+        "best_of": bo,
+        "best_of_source": bo_source,
+        "team_ids": team_ids,
+        "score": {str(team_id): count for team_id, count in wins.items()},
+        "winner_team_id": winner_team,
+        "draw": len(ranked) == 2 and ranked[0][1] == ranked[1][1],
+        "incomplete": not decided and not (len(ranked) == 2 and ranked[0][1] == ranked[1][1]),
+        "starts_at": iso(games[0]["start_time"]),
+        "games": [
+            {
+                "match_id": game["match_id"],
+                "game_number": number,
+                "start_time": iso(game["start_time"]),
+                "duration": game.get("duration"),
+                "radiant_team_id": game.get("radiant_team_id"),
+                "dire_team_id": game.get("dire_team_id"),
+                "radiant_win": game.get("radiant_win"),
+            }
+            for number, game in enumerate(games, start=1)
+        ],
+    }
+
+
 def build_event(api: OpenDota, event: dict) -> dict:
     league_id = int(event["league_id"])  # a number, so the season file cannot change the API path
     print(f"{event['name']} ({league_id})")
@@ -189,56 +247,7 @@ def build_event(api: OpenDota, event: dict) -> dict:
         grouped[key].append(match)
     merge_orphan_games(grouped, problems)
 
-    series_list = []
-    for key, games in grouped.items():
-        games.sort(key=lambda m: (m["start_time"], m["match_id"]))
-        team_ids = sorted({m.get(side) for m in games for side in ("radiant_team_id", "dire_team_id")} - {None})
-        wins = {team_id: 0 for team_id in team_ids}
-        for game in games:
-            winner = game["radiant_team_id"] if game.get("radiant_win") else game["dire_team_id"]
-            if winner in wins:
-                wins[winner] += 1
-        if len(team_ids) != 2:
-            problems.append(f"series {key} has {len(team_ids)} teams; it is skipped by the replay")
-        series_type = next((g["series_type"] for g in games if g.get("series_type") is not None), None)
-        bo, bo_source = best_of(series_type, list(wins.values()), len(games))
-        ranked = sorted(wins.items(), key=lambda item: -item[1])
-        tied = len(ranked) == 2 and ranked[0][1] == ranked[1][1] and len(games) > 0
-        if tied and len(games) % 2 == 0:
-            # OpenDota has no Bo2 series type: a Bo2 group-stage draw is listed as an undecided Bo3.
-            problems.append(f"series {key} ended {ranked[0][1]}-{ranked[1][1]} after {len(games)} games; "
-                            f"stored as a draw (likely a Bo2, which OpenDota lists as Bo{bo})")
-        elif max(wins.values(), default=0) < (bo + 1) // 2:
-            problems.append(f"series {key} is incomplete: score {sorted(wins.values(), reverse=True)} "
-                            f"does not decide a Bo{bo}; OpenDota lists only {len(games)} game(s)")
-        # Only a team that reached the majority of the best-of won the series; 1-0 in a Bo3 decides nothing.
-        decided = len(ranked) == 2 and ranked[0][1] >= (bo + 1) // 2 and ranked[0][1] > ranked[1][1]
-        winner_team = ranked[0][0] if decided else None
-        series_list.append({
-            "key": key,
-            "series_id": games[0].get("series_id"),
-            "series_type": series_type,
-            "best_of": bo,
-            "best_of_source": bo_source,
-            "team_ids": team_ids,
-            "score": {str(team_id): count for team_id, count in wins.items()},
-            "winner_team_id": winner_team,
-            "draw": len(ranked) == 2 and ranked[0][1] == ranked[1][1],
-            "incomplete": not decided and not (len(ranked) == 2 and ranked[0][1] == ranked[1][1]),
-            "starts_at": iso(games[0]["start_time"]),
-            "games": [
-                {
-                    "match_id": game["match_id"],
-                    "game_number": number,
-                    "start_time": iso(game["start_time"]),
-                    "duration": game.get("duration"),
-                    "radiant_team_id": game.get("radiant_team_id"),
-                    "dire_team_id": game.get("dire_team_id"),
-                    "radiant_win": game.get("radiant_win"),
-                }
-                for number, game in enumerate(games, start=1)
-            ],
-        })
+    series_list = [build_series(key, games, problems) for key, games in grouped.items()]
 
     series_list = merge_split_series(series_list, problems)
     series_list.sort(key=lambda s: (s["starts_at"], s["key"]))
@@ -359,6 +368,36 @@ def command_rounds(args) -> int:
     return 0
 
 
+def roster_games(event, cache, index, missing, problems):
+    for series in event["series"]:
+        for game in series["games"]:
+            match_id = game["match_id"]
+            if not cache.has(match_id, index):
+                missing.append(match_id)
+                continue
+            payload = cache.read(match_id, index)
+            if (payload.get("radiant_team_id"), payload.get("dire_team_id")) != (
+                    game["radiant_team_id"], game["dire_team_id"]):
+                problems.append(f"game {match_id}: payload sides differ from the league listing; rejected")
+                continue
+            yield game, payload
+
+
+def record_appearances(league, game, payload, team_games, player_games, appearances, handles):
+    for side, team_id in (("radiant", game["radiant_team_id"]), ("dire", game["dire_team_id"])):
+        team_games[team_id] += 1
+        for player in payload.get("players", []):
+            is_radiant = player.get("player_slot", 0) < 128
+            account = player.get("account_id")
+            if account is None or is_radiant != (side == "radiant"):
+                continue
+            player_games[(team_id, account)].append(game["start_time"])
+            appearances[(team_id, account)].append((game["start_time"], league))
+            handle = player.get("name") or player.get("personaname") or f"player-{account}"
+            if account not in handles or handles[account][0] <= game["start_time"]:
+                handles[account] = (game["start_time"], handle)
+
+
 def command_rosters(args) -> int:
     manifest_path = HERE / "manifests" / f"{args.season}.json"
     manifest = load_json(manifest_path)
@@ -372,29 +411,8 @@ def command_rosters(args) -> int:
         team_games: dict[int, int] = defaultdict(int)
         player_games: dict[tuple[int, int], list[str]] = defaultdict(list)
         missing, problems = [], []
-        for series in event["series"]:
-            for game in series["games"]:
-                match_id = game["match_id"]
-                if not cache.has(match_id, index):
-                    missing.append(match_id)
-                    continue
-                payload = cache.read(match_id, index)
-                if (payload.get("radiant_team_id"), payload.get("dire_team_id")) != (
-                        game["radiant_team_id"], game["dire_team_id"]):
-                    problems.append(f"game {match_id}: payload sides differ from the league listing; rejected")
-                    continue
-                for side, team_id in (("radiant", game["radiant_team_id"]), ("dire", game["dire_team_id"])):
-                    team_games[team_id] += 1
-                    for player in payload.get("players", []):
-                        is_radiant = player.get("player_slot", 0) < 128
-                        account = player.get("account_id")
-                        if account is None or is_radiant != (side == "radiant"):
-                            continue
-                        player_games[(team_id, account)].append(game["start_time"])
-                        appearances[(team_id, account)].append((game["start_time"], event["league_id"]))
-                        handle = player.get("name") or player.get("personaname") or f"player-{account}"
-                        if account not in handles or handles[account][0] <= game["start_time"]:
-                            handles[account] = (game["start_time"], handle)
+        for game, payload in roster_games(event, cache, index, missing, problems):
+            record_appearances(event["league_id"], game, payload, team_games, player_games, appearances, handles)
 
         rosters = defaultdict(list)
         for (team_id, account), starts in sorted(player_games.items()):
@@ -421,6 +439,23 @@ def command_rosters(args) -> int:
     return 0
 
 
+def membership_groups(order, seen):
+    by_event: dict[int, list[str]] = defaultdict(list)
+    for start, league in seen:
+        by_event[league].append(start)
+    current: list[int] = []
+    groups: list[list[int]] = []
+    for league in order:
+        if league in by_event:
+            current.append(league)
+        elif current:
+            groups.append(current)
+            current = []
+    if current:
+        groups.append(current)
+    return by_event, groups
+
+
 def memberships(manifest: dict, appearances: dict) -> list[dict]:
     """Membership stints per team and player across the season, with the active-lineup rule."""
     events_by_start = sorted(
@@ -434,26 +469,14 @@ def memberships(manifest: dict, appearances: dict) -> list[dict]:
                 row["account_id"] for row in rows if row["role"] == "starter"}
 
     last_seen: dict[int, str] = {}
-    for (team_id, account), seen in appearances.items():
+    for (_, account), seen in appearances.items():
         latest = max(start for start, _ in seen)
         last_seen[account] = max(last_seen.get(account, ""), latest)
 
     stints = []
     for (team_id, account), seen in sorted(appearances.items()):
         order = team_events[team_id]
-        by_event: dict[int, list[str]] = defaultdict(list)
-        for start, league in seen:
-            by_event[league].append(start)
-        current: list[int] = []
-        groups: list[list[int]] = []
-        for league in order:
-            if league in by_event:
-                current.append(league)
-            elif current:
-                groups.append(current)
-                current = []
-        if current:
-            groups.append(current)
+        by_event, groups = membership_groups(order, seen)
         for group in groups:
             starts = [start for league in group for start in by_event[league]]
             latest_event = order[-1]

@@ -71,7 +71,7 @@ describe("the hero parameter", () => {
     });
 
     assert.equal(url.selectedHeroId, HERO);
-    assert.deepEqual(Object.keys(resolved).sort(), ["teamId"]);
+    assert.deepEqual(Object.keys(resolved), ["teamId"]);
     assert.equal(
       analyticsFiltersKey(url.filters),
       analyticsFiltersKey(parse(`tab=heroes&teamId=${TEAM}`).filters),

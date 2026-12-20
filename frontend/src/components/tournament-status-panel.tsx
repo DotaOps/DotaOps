@@ -11,7 +11,7 @@ interface TournamentStatusPanelProps {
 export function TournamentStatusPanel({
   tournament,
   matches
-}: TournamentStatusPanelProps) {
+}: Readonly<TournamentStatusPanelProps>) {
   const importedMatches = matches.filter((match) => match.dotaMatchId).length;
   const finishedMatches = matches.filter((match) => match.status === "finished").length;
   const liveMatches = matches.filter((match) => match.status === "live").length;

@@ -73,11 +73,14 @@ function minuteReadout(timeline: GameTimelineData, minute: number) {
   const fight = timeline.teamfights.find(
     (entry) => entry.startSeconds <= minute * 60 + 30 && entry.endSeconds >= minute * 60 - 30
   );
-  const fightText = fight
-    ? ` · Teamfight ${formatGameClock(fight.startSeconds)}–${formatGameClock(fight.endSeconds)}${
-        fight.deaths !== null ? `, ${fight.deaths} ${fight.deaths === 1 ? "death" : "deaths"}` : ""
-      }`
-    : "";
+  let fightText = "";
+  if (fight) {
+    fightText = ` · Teamfight ${formatGameClock(fight.startSeconds)}–${formatGameClock(fight.endSeconds)}`;
+    if (fight.deaths !== null) {
+      const unit = fight.deaths === 1 ? "death" : "deaths";
+      fightText += `, ${fight.deaths} ${unit}`;
+    }
+  }
 
   return `${formatGameClock(minute * 60)} · Gold lead: ${leadText(gold)} · XP lead: ${leadText(xp)}${winText}${fightText}`;
 }
@@ -100,6 +103,16 @@ function LaneLabel({ label, span }: Readonly<{ label: string; span: { bottom: nu
   );
 }
 
+function minuteAt(
+  event: PointerEvent<SVGRectElement>,
+  chart: { width: number; points: readonly { x: number; minute: number }[] }
+) {
+  const box = event.currentTarget.ownerSVGElement?.getBoundingClientRect();
+  if (!box?.width) return null;
+  const x = ((event.clientX - box.left) / box.width) * chart.width;
+  return nearestPoint(chart.points, x)?.minute ?? null;
+}
+
 function Chart({
   chart,
   hoverMinute,
@@ -119,39 +132,22 @@ function Chart({
   const lastMinute = chart.points.length - 1;
   const hover = hoverMinute !== null ? (chart.points[hoverMinute] ?? null) : null;
 
-  function minuteAt(event: PointerEvent<SVGRectElement>) {
-    const svg = event.currentTarget.ownerSVGElement;
-
-    if (!svg) {
-      return null;
-    }
-
-    const box = svg.getBoundingClientRect();
-    const x = ((event.clientX - box.left) / box.width) * chart.width;
-    return nearestPoint(chart.points, x)?.minute ?? null;
-  }
-
   function onKeyDown(event: KeyboardEvent<SVGSVGElement>) {
     if (lastMinute < 0) {
       return;
     }
 
     const current = hoverMinute ?? 0;
-    const next =
-      event.key === "ArrowRight"
-        ? Math.min(lastMinute, current + 1)
-        : event.key === "ArrowLeft"
-          ? Math.max(0, current - 1)
-          : event.key === "Home"
-            ? 0
-            : event.key === "End"
-              ? lastMinute
-              : null;
-
-    if (next !== null) {
-      event.preventDefault();
-      onHover(next);
+    let next: number;
+    switch (event.key) {
+      case "ArrowRight": next = Math.min(lastMinute, current + 1); break;
+      case "ArrowLeft": next = Math.max(0, current - 1); break;
+      case "Home": next = 0; break;
+      case "End": next = lastMinute; break;
+      default: return;
     }
+    event.preventDefault();
+    onHover(next);
   }
 
   return (
@@ -276,7 +272,7 @@ function Chart({
           className="gm-chart-hit"
           height={plot.bottom - plot.top}
           onPointerLeave={() => onHover(null)}
-          onPointerMove={(event) => onHover(minuteAt(event))}
+          onPointerMove={(event) => onHover(minuteAt(event, chart))}
           width={plot.right - plot.left}
           x={plot.left}
           y={plot.top}
@@ -307,18 +303,6 @@ function WinProbabilityStrip({
   const { plot } = chart;
   const hoverX = hoverMinute !== null ? minuteX(hoverMinute, plot, chart.maxMinute) : null;
   const hoverY = hoverMinute !== null ? (chart.points[hoverMinute]?.y ?? null) : null;
-
-  function minuteAt(event: PointerEvent<SVGRectElement>) {
-    const svg = event.currentTarget.ownerSVGElement;
-
-    if (!svg) {
-      return null;
-    }
-
-    const box = svg.getBoundingClientRect();
-    const x = ((event.clientX - box.left) / box.width) * chart.width;
-    return nearestPoint(chart.points, x)?.minute ?? null;
-  }
 
   return (
     <svg aria-label={label} className="gm-chart gm-wp-chart" role="img" viewBox={`0 0 ${chart.width} ${chart.height}`}>
@@ -382,7 +366,7 @@ function WinProbabilityStrip({
         className="gm-chart-hit"
         height={plot.bottom - plot.top}
         onPointerLeave={() => onHover(null)}
-        onPointerMove={(event) => onHover(minuteAt(event))}
+        onPointerMove={(event) => onHover(minuteAt(event, chart))}
         width={plot.right - plot.left}
         x={plot.left}
         y={plot.top}
@@ -424,6 +408,12 @@ function WinProbability({
   );
 }
 
+function missingObjectiveNote(count: number) {
+  if (!count) return null;
+  if (count === 1) return " One objective has no known side and is not drawn.";
+  return ` ${count} objectives have no known side and are not drawn.`;
+}
+
 function TimelineBody({ game, timeline }: Readonly<{ game: PublicGame; timeline: GameTimelineData }>) {
   const [series, setSeries] = useState<TimelineSeries>("gold");
   const [hoverMinute, setHoverMinute] = useState<number | null>(null);
@@ -455,12 +445,15 @@ function TimelineBody({ game, timeline }: Readonly<{ game: PublicGame; timeline:
     () => (winLine ? buildWinProbabilityChart(winLine, chart, { compact: chart.width < 600 }) : null),
     [chart, winLine]
   );
+  const help = winChart
+    ? "Point at the charts, or focus the lead chart and use the arrow keys, to read a minute."
+    : "Point at the chart, or focus it and use the arrow keys, to read a minute.";
   const minutes = Math.max(timeline.radiantGoldAdv.length, timeline.radiantXpAdv.length);
 
   return (
     <div className="gm-timeline">
       <div className="gm-timeline-bar">
-        <div aria-label="Curve" className="ui-segmented gm-small-segmented" role="group">
+        <fieldset aria-label="Curve" className="ui-segmented gm-small-segmented">
           {(Object.keys(SERIES_LABELS) as TimelineSeries[]).map((key) => (
             <button
               aria-pressed={series === key}
@@ -472,39 +465,35 @@ function TimelineBody({ game, timeline }: Readonly<{ game: PublicGame; timeline:
               {SERIES_LABELS[key]}
             </button>
           ))}
-        </div>
+        </fieldset>
         <ul aria-label="Legend" className="gm-legend">
           <li>
             <span aria-hidden="true" className="gm-legend-swatch is-radiant" />
-            Radiant ahead (above zero)
+            <span>Radiant ahead (above zero)</span>
           </li>
           <li>
             <span aria-hidden="true" className="gm-legend-swatch is-dire" />
-            Dire ahead (below zero)
+            <span>Dire ahead (below zero)</span>
           </li>
           <li>
             <span aria-hidden="true" className="gm-legend-swatch is-band" />
-            Teamfight
+            <span>Teamfight</span>
           </li>
           <li>
             <span aria-hidden="true" className="gm-legend-dot" />
-            Kill, on the killer&apos;s side
+            <span>Kill, on the killer&apos;s side</span>
           </li>
           <li>
             <span aria-hidden="true" className="gm-legend-glyph">
               T
             </span>
-            Objectives: T tower, B barracks, A Ancient, R Roshan, Ag Aegis, Tm Tormentor, FB first blood
+            <span>Objectives: T tower, B barracks, A Ancient, R Roshan, Ag Aegis, Tm Tormentor, FB first blood</span>
           </li>
         </ul>
       </div>
 
       <p aria-live="polite" className="gm-readout">
-        {hoverMinute !== null
-          ? minuteReadout(timeline, hoverMinute)
-          : winChart
-            ? "Point at the charts, or focus the lead chart and use the arrow keys, to read a minute."
-            : "Point at the chart, or focus it and use the arrow keys, to read a minute."}
+        {hoverMinute !== null ? minuteReadout(timeline, hoverMinute) : help}
       </p>
 
       <div className="gm-chart-wrap" ref={wrapRef}>
@@ -518,9 +507,7 @@ function TimelineBody({ game, timeline }: Readonly<{ game: PublicGame; timeline:
         {series === "gold"
           ? "Gold lead is the difference in gold earned (not net worth): the replay data has no net worth per minute."
           : "XP lead is the difference in experience."}
-        {chart.unplacedObjectives > 0
-          ? ` ${chart.unplacedObjectives} ${chart.unplacedObjectives === 1 ? "objective has" : "objectives have"} no known side and ${chart.unplacedObjectives === 1 ? "is" : "are"} not drawn.`
-          : null}
+        {missingObjectiveNote(chart.unplacedObjectives)}
       </p>
 
       {minutes > 0 ? (

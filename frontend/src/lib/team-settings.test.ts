@@ -33,7 +33,7 @@ describe("team settings", () => {
       tag: "x".repeat(17)
     });
 
-    assert.deepEqual(Object.keys(errors).sort(), ["description", "name", "slug", "tag"]);
+    assert.deepEqual(Object.keys(errors).toSorted((left, right) => left.localeCompare(right)), ["description", "name", "slug", "tag"]);
     assert.match(errors.slug ?? "", /lowercase/);
     assert.match(validateTeamSettings({ ...teamSettingsFrom(team), slug: " " }).slug ?? "", /needs a slug/);
     assert.match(validateTeamSettings({ ...teamSettingsFrom(team), slug: "a--b" }).slug ?? "", /single hyphens/);

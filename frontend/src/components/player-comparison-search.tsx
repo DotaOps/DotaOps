@@ -152,7 +152,7 @@ export function PlayerComparisonSearch({
         </div>
       </label>
 
-      {selectedCandidate ? (
+      {selectedCandidate && (
         <div className="analytics-player-selected">
           <UserAvatar avatarUrl={selectedCandidate.avatarUrl} size={16} />
           <div>
@@ -164,20 +164,20 @@ export function PlayerComparisonSearch({
             <X size={15} />
           </button>
         </div>
-      ) : null}
+      )}
 
-      {!selectedCandidate && trimmedQuery.length > 0 && trimmedQuery.length < 2 ? (
+      {!selectedCandidate && trimmedQuery.length > 0 && trimmedQuery.length < 2 && (
         <p className="analytics-player-search-state">Enter at least two characters.</p>
-      ) : null}
-      {isSearchPending ? <p className="analytics-player-search-state">Preparing search...</p> : null}
-      {isLoading ? <p className="analytics-player-search-state">Searching players...</p> : null}
-      {error ? <p className="analytics-player-search-state analytics-player-search-error">{error}</p> : null}
-      {!isLoading && !error && canSearch && !isSearchPending && visibleCandidates.length === 0 ? (
+      )}
+      {isSearchPending && <p className="analytics-player-search-state">Preparing search...</p>}
+      {isLoading && <p className="analytics-player-search-state">Searching players...</p>}
+      {error && <p className="analytics-player-search-state analytics-player-search-error">{error}</p>}
+      {!isLoading && !error && canSearch && !isSearchPending && visibleCandidates.length === 0 && (
         <p className="analytics-player-search-state">
           {candidates.length > 0 ? "Only the already selected player matched." : "No matching players found."}
         </p>
-      ) : null}
-      {!isLoading && visibleCandidates.length > 0 ? (
+      )}
+      {!isLoading && visibleCandidates.length > 0 && (
         <div className="analytics-player-search-results">
           {visibleCandidates.map((candidate) => (
             <button
@@ -205,7 +205,7 @@ export function PlayerComparisonSearch({
             </button>
           ))}
         </div>
-      ) : null}
+      )}
     </div>
   );
 }

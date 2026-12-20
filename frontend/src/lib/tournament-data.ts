@@ -43,21 +43,21 @@ interface BackendTournamentDto {
   updatedAt?: string | null;
 }
 
-const validStatuses: TournamentStatus[] = [
+const validStatuses = new Set<TournamentStatus>([
   "draft",
   "registration",
   "published",
   "live",
   "finished",
   "archived"
-];
+]);
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return Boolean(value) && typeof value === "object" && !Array.isArray(value);
 }
 
 function normalizeStatus(status?: string | null): TournamentStatus {
-  if (!validStatuses.includes(status as TournamentStatus)) {
+  if (!validStatuses.has(status as TournamentStatus)) {
     throw new Error("Tournament API returned an unsupported tournament status.");
   }
 
@@ -99,25 +99,13 @@ function mapTournamentDto(value: BackendTournamentDto): Tournament {
 }
 
 function safeMapTournamentList(value: unknown): Tournament[] {
-  const items =
-    Array.isArray(value)
-      ? value
-      : isRecord(value) && Array.isArray(value.content)
-        ? value.content
-        : isRecord(value) && Array.isArray(value.items)
-          ? value.items
-          : null;
+  let items: unknown[] | undefined;
+  if (Array.isArray(value)) items = value;
+  else if (isRecord(value) && Array.isArray(value.content)) items = value.content;
+  else if (isRecord(value) && Array.isArray(value.items)) items = value.items;
 
-  if (!items) {
-    throw new Error("Tournament API returned an unexpected list payload shape.");
-  }
-
-  const invalidItems = items.filter((item) => !isRecord(item));
-
-  if (invalidItems.length > 0) {
-    throw new Error("Tournament API returned invalid list items.");
-  }
-
+  if (!items) throw new TypeError("Tournament API returned an unexpected list payload shape.");
+  if (!items.every(isRecord)) throw new TypeError("Tournament API returned invalid list items.");
   return items.map((item) => mapTournamentDto(item as BackendTournamentDto));
 }
 
@@ -146,7 +134,7 @@ export async function getPublicTournaments(): Promise<Tournament[]> {
 
     const meta = isRecord(payload) && isRecord(payload.page) ? payload.page : null;
 
-    if (!meta || meta.hasNext !== true) {
+    if (meta?.hasNext !== true) {
       break;
     }
   }
@@ -167,9 +155,9 @@ export interface PublicTournamentPage {
  * The tournament page's data from one request: the detail embeds the groups with their teams and the schedule, so the
  * page does not ask for them again (#168). `null` when the tournament is not public.
  */
-export async function getPublicTournamentPageBySlug(slug: string): Promise<PublicTournamentPage | null> {
+export async function getPublicTournamentPage(idOrSlug: string): Promise<PublicTournamentPage | null> {
   try {
-    const payload = await getApi<unknown>(`/public/tournaments/${encodeURIComponent(slug)}`);
+    const payload = await getApi<unknown>(`/public/tournaments/${encodeURIComponent(idOrSlug)}`);
     const tournament = safeMapTournament(payload);
 
     if (!tournament || !isRecord(payload)) {

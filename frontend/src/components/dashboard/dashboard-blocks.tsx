@@ -12,7 +12,7 @@ export interface DashboardNextStep {
 }
 
 /** The one thing the viewer should do next. Gets the page's only accent. */
-export function DashboardLead({ step }: { step: DashboardNextStep }) {
+export function DashboardLead({ step }: Readonly<{ step: DashboardNextStep }>) {
   return (
     <section {...rowNavigation} aria-label="Next step" className="dash-lead">
       <span className="ui-label">Next step</span>
@@ -32,11 +32,11 @@ export function DashboardStat({
   href,
   label,
   value
-}: {
+}: Readonly<{
   href: string;
   label: string;
   value: number;
-}) {
+}>) {
   return (
     <Link className="ui-card dash-stat" href={href}>
       <span className="ui-label">{label}</span>

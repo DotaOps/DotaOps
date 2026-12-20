@@ -5,7 +5,6 @@ import {
 } from "@/lib/api";
 import { tournamentTeamVisual } from "@/lib/tournament-team-ref";
 
-export type TournamentMatchStatus = "ready" | "scheduled" | "live" | "finished" | "cancelled" | string;
 
 export interface MatchTeam {
   id: string | null;
@@ -48,7 +47,7 @@ export interface TournamentMatch {
   slots: MatchSlot[];
   stageName: string | null;
   startedAt: string | null;
-  status: TournamentMatchStatus;
+  status: string;
   teamA: MatchTeam;
   teamB: MatchTeam;
   tournamentId: string;

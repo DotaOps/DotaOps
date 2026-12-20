@@ -2,10 +2,11 @@
 
 import { ImageUp, Trash2, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { FormEvent } from "react";
+import type { SubmitEvent } from "react";
 
 import { TeamLogo } from "@/components/stats/team-logo";
 import { readableError } from "@/components/team-management/team-shared";
+import { Modal } from "@/components/ui/modal";
 import {
   deleteTeamBanner,
   deleteTeamLogo,
@@ -135,15 +136,6 @@ export function TeamSettingsPanel({
   const patch = useMemo(() => changedTeamSettings(team, input), [input, team]);
   const hasChanges = Object.keys(patch).length > 0;
 
-  useEffect(() => {
-    function onKey(event: KeyboardEvent) {
-      if (event.key === "Escape" && !busy) onClose();
-    }
-
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [busy, onClose]);
-
   useEffect(() => () => {
     if (preview) URL.revokeObjectURL(preview.url);
   }, [preview]);
@@ -173,8 +165,8 @@ export function TeamSettingsPanel({
       await upload(team.id, file);
       await onChanged(`Team ${label.toLowerCase()} updated.`);
       setImageNotice({ slot, text: `${label} saved.` });
-    } catch (caught) {
-      setError(readableError(caught, `The ${label.toLowerCase()} couldn't be uploaded.`));
+    } catch (error_) {
+      setError(readableError(error_, `The ${label.toLowerCase()} couldn't be uploaded.`));
     } finally {
       setPreview(null);
       setBusy(null);
@@ -191,14 +183,14 @@ export function TeamSettingsPanel({
       await remove(team.id);
       await onChanged(`Team ${label.toLowerCase()} removed.`);
       setImageNotice({ slot, text: `${label} removed.` });
-    } catch (caught) {
-      setError(readableError(caught, `The ${label.toLowerCase()} couldn't be removed.`));
+    } catch (error_) {
+      setError(readableError(error_, `The ${label.toLowerCase()} couldn't be removed.`));
     } finally {
       setBusy(null);
     }
   }
 
-  async function save(event: FormEvent<HTMLFormElement>) {
+  async function save(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
     setError(null);
     const found = validateTeamSettings(input);
@@ -214,8 +206,8 @@ export function TeamSettingsPanel({
       await updateTeamSettings(team.id, patch);
       await onChanged("Team details saved.");
       onClose();
-    } catch (caught) {
-      setError(readableError(caught, "The team details couldn't be saved."));
+    } catch (error_) {
+      setError(readableError(error_, "The team details couldn't be saved."));
     } finally {
       setBusy(null);
     }
@@ -229,12 +221,8 @@ export function TeamSettingsPanel({
   const showSlugSuggestion = suggestedSlug !== "" && suggestedSlug !== input.slug.trim();
 
   return (
-    <div
-      className="mt-backdrop"
-      onClick={(event) => event.target === event.currentTarget && !busy && onClose()}
-      role="presentation"
-    >
-      <aside aria-labelledby="mt-settings-title" aria-modal="true" className="mt-panel" role="dialog">
+    <Modal busy={Boolean(busy)} className="mt-backdrop" labelledBy="mt-settings-title" onDismiss={onClose}>
+      <div className="mt-panel">
         <header className="mt-panel-head">
           <div>
             <h2 className="ui-section-title" id="mt-settings-title">Team settings</h2>
@@ -374,7 +362,7 @@ export function TeamSettingsPanel({
             </button>
           </div>
         </form>
-      </aside>
-    </div>
+      </div>
+    </Modal>
   );
 }

@@ -18,7 +18,7 @@ const labels: Record<Status, string> = {
   idle: "Idle"
 };
 
-export function StatusBadge({ status }: { status: Status }) {
+export function StatusBadge({ status }: Readonly<{ status: Status }>) {
   return (
     <span className={classNames("status-badge ops-badge ops-signal", `status-${status}`)}>
       {labels[status]}

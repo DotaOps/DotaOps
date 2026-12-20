@@ -13,10 +13,10 @@ import { classNames } from "@/lib/utils";
 export function RoleActionButton({
   action,
   variant = "panel"
-}: {
+}: Readonly<{
   action: DashboardAction;
   variant?: "primary" | "panel" | "secondary";
-}) {
+}>) {
   const Icon = action.icon;
   const className = classNames(
     "role-action-button",
@@ -49,10 +49,10 @@ export function RoleActionButton({
 export function RoleKpiGrid({
   columns = "four",
   items
-}: {
+}: Readonly<{
   columns?: "three" | "four" | "five";
   items: DashboardKpi[];
-}) {
+}>) {
   return (
     <section className={classNames("role-kpi-grid", `role-kpi-${columns}`)} aria-label="Dashboard KPIs">
       {items.map((item) => (
@@ -62,7 +62,7 @@ export function RoleKpiGrid({
   );
 }
 
-export function RoleKpiCard({ item }: { item: DashboardKpi }) {
+export function RoleKpiCard({ item }: Readonly<{ item: DashboardKpi }>) {
   const Icon = item.icon;
 
   return (
@@ -84,7 +84,7 @@ export function RoleKpiCard({ item }: { item: DashboardKpi }) {
   );
 }
 
-export function FormChips({ values }: { values: Array<"W" | "L"> }) {
+export function FormChips({ values }: Readonly<{ values: Array<"W" | "L"> }>) {
   if (values.length === 0) {
     return <span className="role-inline-empty-state">No form data yet.</span>;
   }
@@ -103,10 +103,10 @@ export function FormChips({ values }: { values: Array<"W" | "L"> }) {
 export function StatusChip({
   children,
   tone = "muted"
-}: {
+}: Readonly<{
   children: ReactNode;
   tone?: DashboardTone;
-}) {
+}>) {
   return <span className={classNames("role-status-chip", `role-tone-${tone}`)}>{children}</span>;
 }
 
@@ -116,13 +116,13 @@ export function RolePanel({
   className,
   eyebrow,
   title
-}: {
+}: Readonly<{
   action?: ReactNode;
   children: ReactNode;
   className?: string;
   eyebrow?: string;
   title: string;
-}) {
+}>) {
   return (
     <section className={classNames("role-panel", className)}>
       <div className="role-panel-header">
@@ -137,7 +137,7 @@ export function RolePanel({
   );
 }
 
-export function AlertsPanel({ alerts }: { alerts: DashboardAlert[] }) {
+export function AlertsPanel({ alerts }: Readonly<{ alerts: DashboardAlert[] }>) {
   return (
     <RolePanel title="Tactical Alerts" className="role-alert-panel">
       <div className="role-alert-list">
@@ -161,11 +161,11 @@ export function RoleEmptyState({
   className,
   detail,
   title
-}: {
+}: Readonly<{
   className?: string;
   detail: string;
   title: string;
-}) {
+}>) {
   return (
     <div className={classNames("role-empty-state", className)}>
       <strong>{title}</strong>
@@ -174,7 +174,7 @@ export function RoleEmptyState({
   );
 }
 
-export function PlayerAvatar({ player }: { player: RosterPlayer }) {
+export function PlayerAvatar({ player }: Readonly<{ player: RosterPlayer }>) {
   return (
     <span className="role-player-avatar" aria-hidden="true">
       {player.avatarCode}

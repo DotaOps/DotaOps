@@ -64,7 +64,10 @@ export function useTournamentRegistration(
   const [notice, setNotice] = useState<string | null>(null);
   const [registration, setRegistration] = useState<TournamentRegistration | null>(initial?.registration ?? null);
   const [state, setState] = useState<RegistrationLoadState>(
-    initial === undefined ? "loading" : initial ? "ready" : "anonymous"
+    () => {
+      if (initial === undefined) return "loading";
+      return initial ? "ready" : "anonymous";
+    }
   );
   const [hasServerContext] = useState(initial !== undefined);
   const loadVersion = useRef(0);
@@ -90,11 +93,11 @@ export function useTournamentRegistration(
       setManageableTournamentId(next.manageableTournamentId);
       setError(null);
       setState("ready");
-    } catch (caught) {
+    } catch (error_) {
       if (version !== loadVersion.current) return;
-      setError(requestErrorMessage(caught));
+      setError(requestErrorMessage(error_));
       setState((current) => (current === "ready" ? current : "error"));
-      throw caught;
+      throw error_;
     }
   }, [id, profile, slug]);
 
@@ -123,7 +126,6 @@ export function useTournamentRegistration(
   const positionProblem = isCaptain && (!registration || canReapply) && registrationOpen && rosterReady
     ? positionWarning([...activeMembers, ...(data?.manualPlayers ?? [])]) : null;
   const canSubmit = !positionProblem && isCaptain && (!registration || canReapply) && hasRealTournamentId && registrationOpen && rosterReady;
-  const organizerHref = `/organizator?tournamentId=${encodeURIComponent(manageableTournamentId ?? tournament.id)}&slug=${encodeURIComponent(tournament.slug)}&view=registrations`;
 
   const warnings = useMemo(() => {
     const now = referenceTime;
@@ -169,9 +171,9 @@ export function useTournamentRegistration(
       // Cached pages (this one, My Team, the dashboard) were rendered before the change.
       router.refresh();
       return true;
-    } catch (caught) {
-      setError(requestErrorMessage(caught));
-      if (caught instanceof ApiRequestError && caught.status === 409) router.refresh();
+    } catch (error_) {
+      setError(requestErrorMessage(error_));
+      if (error_ instanceof ApiRequestError && error_.status === 409) router.refresh();
       return false;
     } finally {
       setIsMutating(false);
@@ -193,7 +195,6 @@ export function useTournamentRegistration(
     isOrganizer,
     manageableTournamentId,
     notice,
-    organizerHref,
     registration,
     reload: load,
     requiredTeamSize,

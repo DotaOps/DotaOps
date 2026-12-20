@@ -14,7 +14,10 @@ as $$
   )::uuid
 $$;
 
-with demo_login_accounts as (
+with demo_cup as (
+  select pg_temp.demo_uuid('tournament:demo-cup') as id
+),
+demo_login_accounts as (
   select
     'organizer'::text as profile_key,
     'demo.organizer@dotaops.local'::text as email
@@ -156,7 +159,7 @@ checks as (
     (
       select count(*)
       from public.tournament_registrations
-      where tournament_id = pg_temp.demo_uuid('tournament:demo-cup')
+      where tournament_id = (select id from demo_cup)
         and status = 'approved'::public.dotaops_registration_status
     ),
     4
@@ -168,7 +171,7 @@ checks as (
       from public.tournament_registrations
       where status = 'pending'::public.dotaops_registration_status
         and tournament_id in (
-          pg_temp.demo_uuid('tournament:demo-cup'),
+          (select id from demo_cup),
           pg_temp.demo_uuid('tournament:open-qualifier')
         )
     ),
@@ -179,7 +182,7 @@ checks as (
     (
       select count(*)
       from public.matches
-      where tournament_id = pg_temp.demo_uuid('tournament:demo-cup')
+      where tournament_id = (select id from demo_cup)
         and stage_name = 'Playoffs'
     ),
     3
@@ -189,7 +192,7 @@ checks as (
     (
       select count(*)
       from public.matches
-      where tournament_id = pg_temp.demo_uuid('tournament:demo-cup')
+      where tournament_id = (select id from demo_cup)
         and status = 'finished'::public.dotaops_match_status
     ),
     5
@@ -200,7 +203,7 @@ checks as (
       select count(*)
       from public.match_games mg
       join public.matches m on m.id = mg.match_id
-      where m.tournament_id = pg_temp.demo_uuid('tournament:demo-cup')
+      where m.tournament_id = (select id from demo_cup)
     ),
     12
   union all
@@ -210,7 +213,7 @@ checks as (
       select count(*)
       from public.match_players mp
       join public.matches m on m.id = mp.match_id
-      where m.tournament_id = pg_temp.demo_uuid('tournament:demo-cup')
+      where m.tournament_id = (select id from demo_cup)
     ),
     120
   union all
@@ -220,7 +223,7 @@ checks as (
       select count(distinct mp.profile_id)
       from public.match_players mp
       join public.matches m on m.id = mp.match_id
-      where m.tournament_id = pg_temp.demo_uuid('tournament:demo-cup')
+      where m.tournament_id = (select id from demo_cup)
         and mp.profile_id is not null
     ),
     20
@@ -231,4 +234,4 @@ select
   expected_min,
   actual >= expected_min as ok
 from checks
-order by check_name;
+order by check_name asc;

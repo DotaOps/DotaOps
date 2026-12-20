@@ -59,7 +59,7 @@ describe("column definitions", () => {
 
     for (const [tab, columns] of tables) {
       const sortable = columns.filter((col) => col.sortable).map((col) => col.key as string);
-      assert.deepEqual([...sortable].sort(), [...STATS_SORT_KEYS[tab]].sort(), tab);
+      assert.deepEqual([...sortable].toSorted((left, right) => left.localeCompare(right)), [...STATS_SORT_KEYS[tab]].toSorted((left, right) => left.localeCompare(right)), tab);
     }
   });
 
@@ -68,7 +68,7 @@ describe("column definitions", () => {
       .filter((col) => col.better === "lower")
       .map((col) => col.key as string);
 
-    assert.deepEqual([...new Set(lower)].sort(), ["avgDeaths", "losses", "seriesLosses"]);
+    assert.deepEqual([...new Set(lower)].toSorted((left, right) => left.localeCompare(right)), ["avgDeaths", "losses", "seriesLosses"]);
   });
 
   it("names, tags, positions and durations are never colored", () => {
@@ -247,7 +247,7 @@ describe("column views", () => {
     const shown = statsViewColumns(HERO_STATS_COLUMNS, statsViewOf("heroes", "farm"));
 
     assert.deepEqual(
-      shown.map(({ column, hide }) => `${column.key}${hide ? `:${hide}` : ""}`),
+      shown.map(({ column, hide }) => hide ? `${column.key}:${hide}` : column.key),
       ["name", "games:sm", "avgGpm", "avgXpm", "avgLastHits", "avgDenies:md", "avgLevel:md", "avgNetWorth:sm"]
     );
   });

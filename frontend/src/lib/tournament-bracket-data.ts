@@ -6,7 +6,6 @@ import {
 import { tournamentTeamVisual } from "@/lib/tournament-team-ref";
 
 export type BracketSlotSourceType = "manual" | "seed" | "bye" | "winner" | "loser" | "tbd" | "unknown";
-export type BracketMatchStatus = string;
 /** Where a match sits in a double-elimination stage; `null` for a single-elimination bracket. */
 export type BracketSection = "upper" | "lower" | "grand_final" | "third_place";
 
@@ -41,7 +40,7 @@ export interface BracketMatch {
   scoreB: number;
   slots: BracketSlot[];
   stageName: string | null;
-  status: BracketMatchStatus;
+  status: string;
   winnerTeamId: string | null;
   winnerTeamName: string | null;
 }
@@ -165,12 +164,23 @@ function mapSlot(value: unknown, fallbackSlotNumber: number): BracketSlot {
   const sourceType = normalizeSourceType(value.sourceType);
   const sourceMatchId = nullableText(value.sourceMatchId);
   const isBye = value.bye === true || sourceType === "bye";
-  const state = teamName ? "team" : isBye ? "bye" : sourceType === "winner" || sourceType === "loser" ? "source" : "tbd";
+  let state: BracketSlot["state"] = "tbd";
+  let label = "TBD";
+  if (teamName) {
+    state = "team";
+    label = teamName;
+  } else if (isBye) {
+    state = "bye";
+    label = "BYE";
+  } else if (sourceType === "winner" || sourceType === "loser") {
+    state = "source";
+    label = sourceLabel(sourceType, sourceMatchId);
+  }
   const visual = tournamentTeamVisual(teamName ? teamRecord : null);
 
   return {
     isBye,
-    label: teamName ?? (isBye ? "BYE" : state === "source" ? sourceLabel(sourceType, sourceMatchId) : "TBD"),
+    label,
     logoUrl: visual.logoUrl,
     seedNumber,
     slotNumber: numberValue(value.slotNumber ?? value.slot, fallbackSlotNumber),
@@ -263,6 +273,12 @@ function roundsFromMatches(matches: BracketMatch[]) {
     .map(([roundNumber, roundMatches]) => roundFromMatches(roundNumber, roundMatches));
 }
 
+function groupSourceLabel(source: BracketMatch, type: BracketSlotSourceType) {
+  const round = source.roundName === "1st place" ? "upper final" : source.roundName;
+  const position = source.bracketPosition && round !== "upper final" ? ` #${source.bracketPosition}` : "";
+  return `${type === "loser" ? "Loser" : "Winner"} of ${round}${position}`;
+}
+
 /** Name the source round while a group match is waiting for one of its teams. */
 function labelGroupSources(matches: BracketMatch[]) {
   const sources = new Map(matches.map((match) => [match.matchId, match]));
@@ -272,9 +288,7 @@ function labelGroupSources(matches: BracketMatch[]) {
       if (slot.teamId || !slot.sourceMatchId || (slot.sourceType !== "loser" && slot.sourceType !== "winner")) continue;
       const source = sources.get(slot.sourceMatchId);
       if (!source?.roundName || source.groupId !== match.groupId) continue;
-      const round = source.roundName === "1st place" ? "upper final" : source.roundName;
-      const position = source.bracketPosition && round !== "upper final" ? ` #${source.bracketPosition}` : "";
-      slot.label = `${slot.sourceType === "loser" ? "Loser" : "Winner"} of ${round}${position}`;
+      slot.label = groupSourceLabel(source, slot.sourceType);
     }
   }
 }

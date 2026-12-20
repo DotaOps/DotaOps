@@ -102,7 +102,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))  # python -I leaves the
 
 import recompute_advanced as ra  # noqa: E402
 from cache import RawCache  # noqa: E402
-from recompute import Api, Comparison, equal, replay_id  # noqa: E402
+from recompute import Api, ApiError, Comparison, equal, replay_id  # noqa: E402
 
 HERE = Path(__file__).resolve().parent
 TWO_PLACES = Decimal("0.01")
@@ -381,6 +381,21 @@ def game_sides(payload: dict, series_teams: list[int]) -> tuple[int, int] | None
     return None
 
 
+def game_row(player: dict, sides, advanced: dict, radiant_win: bool) -> Row:
+    slot = player["player_slot"]
+    radiant = slot < 128
+    inferred = advanced["players"].get(slot) or {}
+    position = inferred.get("position") if inferred.get("position_confidence") in COUNTED_CONFIDENCE else None
+    values = {column: max(0, player[column]) if is_int(player.get(column)) else 0 for column in CLAMPED_STATS}
+    values.update({column: player[column] if is_int(player.get(column)) else None for column in NULLABLE_STATS})
+    hero = player.get("hero_id")
+    account = player.get("account_id")
+    return Row(slot=slot, radiant=radiant, team=sides[0] if radiant else sides[1],
+               account=account if is_int(account) else None,
+               hero=hero if is_int(hero) and hero > 0 else None,
+               won=radiant == radiant_win, position=position, values=values)
+
+
 def build_game(payload: dict, league_id: int, series: dict) -> Game | str:
     """One game of the dataset, or the reason it is not in it."""
     radiant_win = payload.get("radiant_win")
@@ -390,22 +405,8 @@ def build_game(payload: dict, league_id: int, series: dict) -> Game | str:
     if sides is None:
         return "sides not decidable from the payload's team ids"
     advanced = ra.expected_game(payload)
-    rows = []
-    for player in payload.get("players") or []:
-        slot = player.get("player_slot")
-        if not is_int(slot):
-            continue
-        radiant = slot < 128
-        inferred = advanced["players"].get(slot) or {}
-        position = inferred.get("position") if inferred.get("position_confidence") in COUNTED_CONFIDENCE else None
-        values = {column: max(0, player[column]) if is_int(player.get(column)) else 0 for column in CLAMPED_STATS}
-        values.update({column: player[column] if is_int(player.get(column)) else None for column in NULLABLE_STATS})
-        hero = player.get("hero_id")
-        account = player.get("account_id")
-        rows.append(Row(slot=slot, radiant=radiant, team=sides[0] if radiant else sides[1],
-                        account=account if is_int(account) else None,
-                        hero=hero if is_int(hero) and hero > 0 else None,
-                        won=radiant == radiant_win, position=position, values=values))
+    rows = [game_row(player, sides, advanced, radiant_win) for player in payload.get("players") or []
+            if is_int(player.get("player_slot"))]
     if not rows:
         return "no player rows"
     start = payload.get("start_time")
@@ -452,6 +453,15 @@ def player_names(manifest: dict) -> dict[int, object]:
     return names
 
 
+def load_series_games(series, league, cache, index, games, skipped):
+    for listed in series["games"]:
+        built = build_game(cache.read(listed["match_id"], index), league, series)
+        if isinstance(built, str):
+            skipped.append((listed["match_id"], built))
+        else:
+            games.append(built)
+
+
 def load_season(manifest: dict, cache: RawCache, index: dict, heroes: list[dict], patches: list | None) -> Season:
     teams = team_info(manifest)
     games, series_winner, tournaments, skipped = [], {}, {}, []
@@ -472,12 +482,7 @@ def load_season(manifest: dict, cache: RawCache, index: dict, heroes: list[dict]
                 skipped.extend((game["match_id"], "series without two known teams") for game in series["games"])
                 continue
             series_winner[(league, series["key"])] = decided_winner(series)
-            for listed in series["games"]:
-                built = build_game(cache.read(listed["match_id"], index), league, series)
-                if isinstance(built, str):
-                    skipped.append((listed["match_id"], built))
-                else:
-                    games.append(built)
+            load_series_games(series, league, cache, index, games, skipped)
     patch_names = {entry["id"]: entry.get("name") for entry in patches or [] if is_int(entry.get("id"))}
     return Season(games=games, series_winner=series_winner, heroes=hero_catalog(heroes), teams=teams,
                   players=player_names(manifest), tournaments=tournaments, patch_names=patch_names, skipped=skipped)
@@ -539,14 +544,7 @@ def at_least(rows: dict, filters: Filters, table: str) -> dict:
     return {key: row for key, row in rows.items() if row["games"] >= minimum}
 
 
-def expected_heroes(season: Season, filters: Filters) -> tuple[dict, dict]:
-    games = in_scope(season, filters)
-    rows = defaultdict(list)
-    for game in games:
-        for row in game.rows:
-            if filters.keeps(row) and row.hero in season.heroes:
-                rows[row.hero].append(row)
-    drafted = [game for game in games if game.draft]
+def draft_counts(drafted, season, filters):
     bans, contested = Counter(), Counter()
     for game in drafted:
         side = game.side_of(filters.team) if filters.team is not None else None
@@ -557,6 +555,18 @@ def expected_heroes(season: Season, filters: Filters) -> tuple[dict, dict]:
                     bans[hero] += 1
                 heroes.add(hero)
         contested.update(heroes)
+    return bans, contested
+
+
+def expected_heroes(season: Season, filters: Filters) -> tuple[dict, dict]:
+    games = in_scope(season, filters)
+    rows = defaultdict(list)
+    for game in games:
+        for row in game.rows:
+            if filters.keeps(row) and row.hero in season.heroes:
+                rows[row.hero].append(row)
+    drafted = [game for game in games if game.draft]
+    bans, contested = draft_counts(drafted, season, filters)
 
     listed = set(rows) if filters.position is not None else set(rows) | set(bans)
     result = {}
@@ -674,8 +684,10 @@ def expected_filters(season: Season) -> dict:
 def order_key(item: dict, id_field: str, numeric: str | None):
     name = item.get("name") if isinstance(item.get("name"), str) else ""
     games = item.get(numeric) if numeric else None
-    return ((-Decimal(games) if games is not None else Decimal("Infinity")) if numeric else 0,
-            ascii_lower(name), name, str(item.get(id_field) or ""))
+    score = 0
+    if numeric:
+        score = -Decimal(games) if games is not None else Decimal("Infinity")
+    return score, ascii_lower(name), name, str(item.get(id_field) or "")
 
 
 def check_order(tally: Tally, scope: str, items: list[dict], id_field: str, numeric: str | None) -> None:
@@ -718,6 +730,26 @@ def fetch_all(api: Api, table: str, params: dict) -> list[dict]:
     return pages
 
 
+def check_row_fields(tally, row_scope, fields, key, expected, actual, hero_ids):
+    for field in fields:
+        if field == "heroId":  # a random uuid in the catalog: present, and the same in every response
+            hero_id = actual.get("heroId")
+            first_seen = hero_ids.setdefault(key, hero_id)
+            tally.check(row_scope, "heroId", first_seen if first_seen else "a uuid", hero_id)
+        else:
+            tally.check(row_scope, field, expected[field], actual.get(field))
+
+
+def index_rows(tally, scope, items, key_field):
+    actual_rows = {}
+    for item in items:
+        key = item.get(key_field)
+        if key in actual_rows:
+            tally.extra(scope, f"row {item.get('name')!r} a second time")
+        actual_rows[key] = item
+    return actual_rows
+
+
 def compare_table(api: Api, tally: Tally, season: Season, table: str, label: str, filters: Filters,
                   hero_ids: dict, check_second_page: bool = False) -> None:
     fields, id_field, _ = TABLES[table]
@@ -736,26 +768,15 @@ def compare_table(api: Api, tally: Tally, season: Season, table: str, label: str
         tally.check(scope, "row fields", sorted(fields), sorted({key for item in items for key in item}))
     check_order(tally, scope, items, id_field, "games")
 
-    key_of = (lambda item: item.get("dotaHeroId")) if table == "heroes" else (lambda item: item.get(id_field))
-    actual_rows = {}
-    for item in items:
-        key = key_of(item)
-        if key in actual_rows:
-            tally.extra(scope, f"row {item.get('name')!r} a second time")
-        actual_rows[key] = item
+    key_field = "dotaHeroId" if table == "heroes" else id_field
+    actual_rows = index_rows(tally, scope, items, key_field)
     for key, expected in sorted(expected_rows.items(), key=lambda entry: str(entry[0])):
         row_scope = f"{scope} | {shown(expected['name'])}"
         actual = actual_rows.pop(key, None)
         if actual is None:
             tally.missing(row_scope, "row")
             continue
-        for field in fields:
-            if field == "heroId":  # a random uuid in the catalog: present, and the same in every response
-                hero_id = actual.get("heroId")
-                first_seen = hero_ids.setdefault(key, hero_id)
-                tally.check(row_scope, "heroId", first_seen if first_seen else "a uuid", hero_id)
-            else:
-                tally.check(row_scope, field, expected[field], actual.get(field))
+        check_row_fields(tally, row_scope, fields, key, expected, actual, hero_ids)
     for item in actual_rows.values():
         tally.extra(scope, f"row {item.get('name')!r} ({item.get(id_field)}) is not in the payloads")
 
@@ -768,14 +789,7 @@ def compare_table(api: Api, tally: Tally, season: Season, table: str, label: str
                     (data.get("page") or {}).get("totalElements"))
 
 
-def compare_filters(api: Api, tally: Tally, season: Season, exact: bool, hero_ids: dict | None = None) -> None:
-    """The season's tournaments, patches, teams and heroes must be in /filters with the right fields, and every list in
-    the contract's order. Other entries (games outside the season) are mismatches only when exact. A hero's id must be
-    the heroId seen in the heroes table (hero_ids, by dota hero id), or the first one seen."""
-    expected = expected_filters(season)
-    data = api.get("/api/public/stats/filters")
-    scope = "filters"
-
+def check_tournament_filters(tally, scope, data, expected):
     actual_tournaments = data.get("tournaments") or []
     starts = [parse_time(t.get("startsAt")) for t in actual_tournaments]
     tally.check(scope, "tournaments newest first", "sorted",
@@ -793,7 +807,10 @@ def compare_filters(api: Api, tally: Tally, season: Season, exact: bool, hero_id
             tally.check(f"{scope} | {tournament['title']}", field, tournament[field], actual.get(field))
         tally.check(f"{scope} | {tournament['title']}", "startsAt", tournament["startsAt"],
                     parse_time(actual.get("startsAt")) or actual.get("startsAt"))
+    return by_id
 
+
+def check_patch_filters(tally, scope, data, expected):
     actual_patches = [{"id": p.get("id"), "name": p.get("name")} for p in data.get("patches") or []]
     patch_ids = [p["id"] for p in actual_patches]
     descending = all(is_int(a) and is_int(b) and a > b for a, b in zip(patch_ids, patch_ids[1:]))
@@ -805,7 +822,10 @@ def compare_filters(api: Api, tally: Tally, season: Season, exact: bool, hero_id
             tally.missing(f"{scope} | patch {patch['id']}", "patch")
         else:
             tally.check(f"{scope} | patch {patch['id']}", "name", patch["name"], actual["name"])
+    return remaining_patches
 
+
+def check_team_filters(tally, scope, data, expected):
     actual_teams = data.get("teams") or []
     check_order(tally, scope + " | teams", actual_teams, "id", None)
     if actual_teams:  # exactly the contract's fields (section 7)
@@ -819,7 +839,10 @@ def compare_filters(api: Api, tally: Tally, season: Season, exact: bool, hero_id
             continue
         for field in ("name", "tag", "slug", "logoUrl"):
             tally.check(f"{scope} | {shown(team['name'])}", field, team[field], actual.get(field))
+    return remaining_teams
 
+
+def check_hero_filters(tally, scope, data, expected, hero_ids):
     actual_heroes = data.get("heroes") or []
     check_order(tally, scope + " | heroes", actual_heroes, "id", None)
     remaining_heroes = {hero.get("dotaHeroId"): hero for hero in actual_heroes}
@@ -834,6 +857,24 @@ def compare_filters(api: Api, tally: Tally, season: Season, exact: bool, hero_id
             tally.check(hero_scope, field, hero[field], actual.get(field))
         first_seen = hero_ids.setdefault(dota_hero_id, actual.get("id"))
         tally.check(hero_scope, "id", first_seen if first_seen else "a uuid", actual.get("id"))
+    return remaining_heroes
+
+
+def compare_filters(api: Api, tally: Tally, season: Season, exact: bool, hero_ids: dict | None = None) -> None:
+    """The season's tournaments, patches, teams and heroes must be in /filters with the right fields, and every list in
+    the contract's order. Other entries (games outside the season) are mismatches only when exact. A hero's id must be
+    the heroId seen in the heroes table (hero_ids, by dota hero id), or the first one seen."""
+    expected = expected_filters(season)
+    data = api.get("/api/public/stats/filters")
+    scope = "filters"
+
+    by_id = check_tournament_filters(tally, scope, data, expected)
+
+    remaining_patches = check_patch_filters(tally, scope, data, expected)
+
+    remaining_teams = check_team_filters(tally, scope, data, expected)
+
+    remaining_heroes = check_hero_filters(tally, scope, data, expected, hero_ids)
 
     if exact:
         for kind, extras in (("tournament", by_id.values()), ("patch", remaining_patches.values()),
@@ -898,6 +939,52 @@ def api_is_local(base: str) -> bool:
         return False
 
 
+def check_season_tables(args, api, season, tallies, hero_ids):
+    unscoped = args.unscoped
+    if not unscoped:
+        api_games = (api.get("/api/public/stats/teams", {"size": 1}).get("scope") or {}).get("games")
+        unscoped = api_games == len(season.games)
+        if not unscoped:
+            print(f"unscoped checks skipped: API scope {api_games} games, season {len(season.games)}; "
+                  "the database holds games outside the season")
+    plan = tournament_plan(season) + (season_plan(season) if unscoped else [])
+    for label, tables, filters, second_page in plan:
+        for table in tables:
+            compare_table(api, tallies[table], season, table, label, filters, hero_ids, second_page)
+    compare_filters(api, tallies["filters"], season, exact=unscoped, hero_ids=hero_ids)
+
+
+def report_comparisons(args, api, season, manifest, tallies) -> int:
+    mismatches = [{"table": table, **mismatch} for table, tally in tallies.items() for mismatch in tally.mismatches]
+    notes = [note for tally in tallies.values() for note in tally.notes]
+    for note in notes:
+        print(f"note: {note}")
+    for mismatch in mismatches[:args.show]:
+        print(f"MISMATCH {mismatch['scope']}: {mismatch['field']}: expected {mismatch['expected']}, "
+              f"got {mismatch['actual']}")
+    if len(mismatches) > args.show:
+        print(f"... {len(mismatches) - args.show} more (use --json for all)")
+    for table, tally in tallies.items():
+        print(f"{table}: {tally.compared - len(tally.mismatches)}/{tally.compared} values match; "
+              f"{len(tally.mismatches)} mismatch(es)")
+    compared = sum(tally.compared for tally in tallies.values())
+    print(f"total: {compared - len(mismatches)}/{compared} values match; {len(mismatches)} mismatch(es); "
+          f"{api.requests} API request(s)")
+
+    if args.json:
+        args.json.parent.mkdir(parents=True, exist_ok=True)
+        with args.json.open("w", encoding="utf-8", newline="\n") as handle:
+            json.dump({"season_id": manifest["season_id"], "dataset": manifest["dataset"], "api": args.api,
+                       "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+                       "tables": {table: {"values_compared": tally.compared,
+                                          "values_matched": tally.compared - len(tally.mismatches)}
+                                  for table, tally in tallies.items()},
+                       "games_left_out": [{"match_id": m, "reason": r} for m, r in season.skipped],
+                       "notes": notes, "mismatches": mismatches}, handle, indent=2, ensure_ascii=False)
+            handle.write("\n")
+    return 1 if mismatches else 0
+
+
 def main() -> int:
     for stream in (sys.stdout, sys.stderr):
         if hasattr(stream, "reconfigure"):
@@ -958,50 +1045,12 @@ def main() -> int:
     tallies = {table: Tally() for table in ("heroes", "players", "teams", "filters")}
     hero_ids: dict = {}
     try:
-        unscoped = args.unscoped
-        if not unscoped:
-            api_games = (api.get("/api/public/stats/teams", {"size": 1}).get("scope") or {}).get("games")
-            unscoped = api_games == len(season.games)
-            if not unscoped:
-                print(f"unscoped checks skipped: API scope {api_games} games, season {len(season.games)}; "
-                      "the database holds games outside the season")
-        plan = tournament_plan(season) + (season_plan(season) if unscoped else [])
-        for label, tables, filters, second_page in plan:
-            for table in tables:
-                compare_table(api, tallies[table], season, table, label, filters, hero_ids, second_page)
-        compare_filters(api, tallies["filters"], season, exact=unscoped, hero_ids=hero_ids)
-    except SystemExit as error:  # recompute.Api ends with SystemExit when the API cannot answer
+        check_season_tables(args, api, season, tallies, hero_ids)
+    except ApiError as error:
         print(error, file=sys.stderr)
         return 2
 
-    mismatches = [{"table": table, **mismatch} for table, tally in tallies.items() for mismatch in tally.mismatches]
-    notes = [note for tally in tallies.values() for note in tally.notes]
-    for note in notes:
-        print(f"note: {note}")
-    for mismatch in mismatches[:args.show]:
-        print(f"MISMATCH {mismatch['scope']}: {mismatch['field']}: expected {mismatch['expected']}, "
-              f"got {mismatch['actual']}")
-    if len(mismatches) > args.show:
-        print(f"... {len(mismatches) - args.show} more (use --json for all)")
-    for table, tally in tallies.items():
-        print(f"{table}: {tally.compared - len(tally.mismatches)}/{tally.compared} values match; "
-              f"{len(tally.mismatches)} mismatch(es)")
-    compared = sum(tally.compared for tally in tallies.values())
-    print(f"total: {compared - len(mismatches)}/{compared} values match; {len(mismatches)} mismatch(es); "
-          f"{api.requests} API request(s)")
-
-    if args.json:
-        args.json.parent.mkdir(parents=True, exist_ok=True)
-        with args.json.open("w", encoding="utf-8", newline="\n") as handle:
-            json.dump({"season_id": manifest["season_id"], "dataset": manifest["dataset"], "api": args.api,
-                       "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
-                       "tables": {table: {"values_compared": tally.compared,
-                                          "values_matched": tally.compared - len(tally.mismatches)}
-                                  for table, tally in tallies.items()},
-                       "games_left_out": [{"match_id": m, "reason": r} for m, r in season.skipped],
-                       "notes": notes, "mismatches": mismatches}, handle, indent=2, ensure_ascii=False)
-            handle.write("\n")
-    return 1 if mismatches else 0
+    return report_comparisons(args, api, season, manifest, tallies)
 
 
 if __name__ == "__main__":

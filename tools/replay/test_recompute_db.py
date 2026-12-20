@@ -11,6 +11,7 @@ views until the rollback, which takes about a second.
 from __future__ import annotations
 
 import json
+import struct
 import sys
 import unittest
 from decimal import Decimal
@@ -25,6 +26,99 @@ from recompute_db import Missing, kda, rate, replay_id, same, total  # noqa: E40
 LEAGUE = 19719
 REFRESH = ("refresh materialized view public.mv_player_metrics; refresh materialized view public.mv_team_metrics; "
            "refresh materialized view public.mv_hero_metrics; refresh materialized view public.mv_tournament_metrics;")
+
+
+def example_event():
+    league = 123
+    tournament = replay_id(f"tournament:{league}")
+    match = replay_id(f"match:{league}:s1")
+    event = {
+        "league_id": league, "name": "Final",
+        "teams": [{"opendota_team_id": t, "name": str(t)} for t in (1, 2)],
+        "series": [{"key": "s1", "team_ids": [1, 2], "winner_team_id": 1, "best_of": 1,
+                    "score": {"1": 1, "2": 0}, "games": [
+                        {"match_id": 10, "radiant_team_id": 1, "dire_team_id": 2,
+                         "radiant_win": True, "duration": 1200, "game_number": 1}]}],
+        "rosters": {str(t): [{"account_id": i, "games": 1} for i in range(10) if i // 5 + 1 == t]
+                    for t in (1, 2)},
+    }
+    db = {
+        "tournaments": [{"id": tournament, "dataset": "example"}],
+        "teams": [{"id": str(t), "opendota_team_id": t} for t in (1, 2)],
+        "profiles": [{"id": str(i), "opendota_account_id": i} for i in range(10)],
+        "matches": [{"id": match, "tournament_id": tournament, "status": "finished", "best_of": 1,
+                     "team_a_id": "1", "team_b_id": "2", "winner_team_id": "1", "score_a": 1, "score_b": 0}],
+        "games": [{"id": "game", "dota_match_id": "10", "match_id": match, "game_number": 1,
+                   "status": "finished", "radiant_team_id": "1", "dire_team_id": "2",
+                   "winner_team_id": "1", "duration_seconds": 1200}],
+        "players": [{"match_game_id": "game", "match_id": match, "dota_account_id": i,
+                     "profile_id": str(i), "team_id": str(i // 5 + 1), "is_radiant": i < 5, "is_winner": i < 5,
+                     "hero_id": i + 1, "kills": 1, "deaths": 1, "assists": 2, "duration_seconds": 1200}
+                    for i in range(10)],
+        "mv_tournament": [{"tournament_id": tournament, "series_count": 1, "finished_series_count": 1,
+                           "games_count": 1, "finished_games_count": 1, "avg_game_duration_seconds": 1200}],
+        "mv_team": [{"tournament_id": tournament, "team_id": str(t), "games_played": 1,
+                     "wins": int(t == 1), "win_rate": rate(int(t == 1), 1),
+                     "kills": 5, "deaths": 5, "assists": 10, "kda": kda(5, 10, 5)} for t in (1, 2)],
+        "mv_player": [{"tournament_id": tournament, "profile_id": str(i), "games_played": 1,
+                       "wins": int(i < 5), "losses": int(i >= 5), "win_rate": rate(int(i < 5), 1),
+                       "kills": 1, "deaths": 1, "assists": 2, "kda": kda(1, 2, 1),
+                       "avg_duration_seconds": 1200} for i in range(10)],
+        "mv_hero": [{"tournament_id": tournament, "hero_id": i + 1, "picks": 1, "wins": int(i < 5),
+                     "win_rate": rate(int(i < 5), 1), "avg_kda": kda(1, 2, 1)} for i in range(10)],
+    }
+    return event, db
+
+class EventChecks(unittest.TestCase):
+    def setUp(self):
+        self.event, self.db = example_event()
+        self.checks = recompute_db.Checks()
+
+    def compare(self):
+        return recompute_db.check_event(self.event, {"dataset": "example"}, self.db, self.checks)
+
+    def test_complete_match_with_all_four_metric_views(self):
+        result = self.compare()
+        self.assertEqual(self.checks.mismatches, [])
+        self.assertEqual(self.checks.notes, [])
+        self.assertEqual((result["games"], result["teams"], result["players"], result["heroes"]), (1, 2, 10, 10))
+        self.assertEqual(result["series_won_lost"], {"1": [1, 0], "2": [0, 1]})
+
+    def test_unavailable_match_still_reports_manifest_roster(self):
+        self.db["matches"].clear()
+        result = self.compare()
+        self.assertEqual(result["players"], 10)
+        fields = {m["field"] for m in self.checks.mismatches}
+        self.assertIn("matches row", fields)
+        self.assertIn("series won (matches)", fields)
+        self.assertIn("games (base tables vs manifest roster)", fields)
+
+    def test_unknown_winner_excludes_rows_from_win_totals(self):
+        self.db["games"][0]["winner_team_id"] = None
+        result = self.compare()
+        self.assertEqual(result["heroes"], 0)
+        self.assertTrue(any("10 player row(s) left out" in note for note in self.checks.notes))
+
+    def test_detects_legacy_row_and_incorrect_side(self):
+        player = self.db["players"][0]
+        player.update(match_game_id=None, team_id="2")
+        self.compare()
+        self.assertTrue(any(m["field"] == "player rows" for m in self.checks.mismatches))
+        self.assertTrue(any(m["field"] == "games (base tables vs manifest roster)" for m in self.checks.mismatches))
+
+
+class ProtocolRows(unittest.TestCase):
+    def test_column_types_numeric_text_and_null_values(self):
+        header = struct.pack("!H", 3)
+        for name, oid in ((b"games", 23), (b"name", 25), (b"hero", 23)):
+            header += name + b"\0" + struct.pack("!IhIhih", 0, 0, oid, -1, -1, 0)
+        columns = pgwire._column_types(header)
+        self.assertEqual(columns, [("games", 23), ("name", 25), ("hero", 23)])
+        body = struct.pack("!Hi2si4si", 3, 2, b"42", 4, b"Dire", -1)
+        self.assertEqual(pgwire._data_row(body, columns), {"games": 42, "name": "Dire", "hero": None})
+
+    def test_attributes_keep_equals_characters_in_values(self):
+        self.assertEqual(pgwire._attributes("a=one,b=two=="), {"a": "one", "b": "two=="})
 
 
 class ValueRules(unittest.TestCase):

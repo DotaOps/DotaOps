@@ -1,14 +1,16 @@
 "use client";
 
+import Link from "next/link";
+
 import {
   formatLabel,
   formatWhen,
-  organizerHref,
   tournamentStatusPill,
   tournamentStatusText,
   useOrganizerTimeZone
 } from "@/components/organizer/organizer-shared";
 import { EmptyState, PageHeader } from "@/components/ui/ui";
+import { defaultOrganizerTab, NEW_TOURNAMENT_HREF, organizerHref } from "@/lib/organizer-links";
 import type { OrganizerTournament, OrganizerTournamentStatus } from "@/lib/organizer-tournament-data";
 
 const statusRank: Record<OrganizerTournamentStatus, number> = {
@@ -24,18 +26,26 @@ function startTime(tournament: OrganizerTournament) {
   return tournament.startsAt ? new Date(tournament.startsAt).getTime() : Number.MAX_SAFE_INTEGER;
 }
 
+function reviewSummary(count: number, hasTournaments: boolean) {
+  if (count === 0) return hasTournaments ? "Nothing waiting for review." : undefined;
+  if (count === 1) return "1 registration is waiting for your review.";
+  return `${count} registrations are waiting for your review.`;
+}
+
+function staffLabel(role: OrganizerTournament["viewerRole"]) {
+  if (role === "analyst") return "Analyst";
+  if (role === "referee") return "Referee";
+  return null;
+}
+
 /** Tournaments needing a review first, then live, open, drafts, finished and archived. */
 export function OrganizerList({
-  onCreate,
-  onOpen,
   pendingById,
   tournaments
-}: {
-  onCreate: () => void;
-  onOpen: (href: string) => void;
+}: Readonly<{
   pendingById: Record<string, number>;
   tournaments: OrganizerTournament[];
-}) {
+}>) {
   const timeZone = useOrganizerTimeZone();
   const ordered = [...tournaments].sort((left, right) => {
     const pendingDiff = Number((pendingById[right.id] ?? 0) > 0) - Number((pendingById[left.id] ?? 0) > 0);
@@ -50,26 +60,20 @@ export function OrganizerList({
     <div className="ui-page ui-page-full org">
       <PageHeader
         actions={
-          <button className="ui-button ui-button-primary" onClick={onCreate} type="button">
+          <Link className="ui-button ui-button-primary" href={NEW_TOURNAMENT_HREF}>
             New tournament
-          </button>
+          </Link>
         }
-        subtitle={
-          totalPending > 0
-            ? `${totalPending} ${totalPending === 1 ? "registration is" : "registrations are"} waiting for your review.`
-            : tournaments.length > 0
-              ? "Nothing waiting for review."
-              : undefined
-        }
+        subtitle={reviewSummary(totalPending, tournaments.length > 0)}
         title="Organizer"
       />
 
       {ordered.length === 0 ? (
         <EmptyState
           action={
-            <button className="ui-button ui-button-primary" onClick={onCreate} type="button">
+            <Link className="ui-button ui-button-primary" href={NEW_TOURNAMENT_HREF}>
               Create your first tournament
-            </button>
+            </Link>
           }
           detail="Set the format and dates, then publish it to open registration."
           title="No tournaments yet."
@@ -79,25 +83,17 @@ export function OrganizerList({
           {ordered.map((tournament) => {
             const pending = pendingById[tournament.id] ?? 0;
             const when = formatWhen(tournament.startsAt, timeZone);
-            const href = organizerHref(tournament, tournament.viewerRole === "analyst" ? "analytics"
-              : tournament.viewerRole === "referee" || (tournament.status === "live" && pending === 0) ? "matches" : "registrations");
+            const view = pending > 0 ? "registrations" : defaultOrganizerTab(tournament.status, tournament.viewerRole);
+            const href = organizerHref(tournament, view);
 
             return (
               <li key={tournament.id}>
-                <a
-                  className="org-list-row"
-                  href={href}
-                  onClick={(event) => {
-                    if (event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0) return;
-                    event.preventDefault();
-                    onOpen(href);
-                  }}
-                >
+                <Link className="org-list-row" href={href}>
                   <span className="org-list-main">
                     <span className="org-list-title">{tournament.title}</span>
                     <span className="ui-muted org-sub">
                       {[formatLabel(tournament.format), when ? `Starts ${when}` : "No start date",
-                        tournament.viewerRole === "analyst" ? "Analyst" : tournament.viewerRole === "referee" ? "Referee" : null]
+                        staffLabel(tournament.viewerRole)]
                         .filter(Boolean).join(" · ")}
                     </span>
                   </span>
@@ -108,7 +104,7 @@ export function OrganizerList({
                     {pending > 0 ? <span className="ui-pill ui-pill-warn">{pending} to review</span> : null}
                     <span className={tournamentStatusPill(tournament)}>{tournamentStatusText(tournament)}</span>
                   </span>
-                </a>
+                </Link>
               </li>
             );
           })}

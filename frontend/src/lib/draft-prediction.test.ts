@@ -13,6 +13,14 @@ test("estimates complete drafts made up of heroes from the current model", () =>
   assert.equal(result.teamAWinProbability + result.teamBWinProbability, 1);
 });
 
+test("the same lineup has the same chance viewed from either side", () => {
+  const first = predictDraft({ teamAHeroIds: radiant, teamBHeroIds: dire, teamASide: "radiant" });
+  const second = predictDraft({ teamAHeroIds: dire, teamBHeroIds: radiant, teamASide: "dire" });
+
+  assert.ok(Math.abs(first.teamAWinProbability - second.teamBWinProbability) < 1e-12);
+  assert.ok(Math.abs(first.teamBWinProbability - second.teamAWinProbability) < 1e-12);
+});
+
 test("rejects a hero outside the model instead of assigning the unknown feature", () => {
   const unsupportedId = 999_999;
   assert.equal(getDraftSupportedHeroIds().has(unsupportedId), false);

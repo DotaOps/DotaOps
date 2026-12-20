@@ -25,11 +25,14 @@ export async function GET(request: NextRequest) {
     return redirectToLogin("failed");
   }
 
-  const result = code
-    ? await supabase.auth.exchangeCodeForSession(code)
-    : tokenHash && (type === "signup" || type === "email")
-      ? await supabase.auth.verifyOtp({ token_hash: tokenHash, type })
-      : null;
+  let result;
+  if (code) {
+    result = await supabase.auth.exchangeCodeForSession(code);
+  } else if (tokenHash && (type === "signup" || type === "email")) {
+    result = await supabase.auth.verifyOtp({ token_hash: tokenHash, type });
+  } else {
+    return redirectToLogin("failed");
+  }
 
   if (result?.error || !result?.data.session || !result.data.user) {
     return redirectToLogin("failed");

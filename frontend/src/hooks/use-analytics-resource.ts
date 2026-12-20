@@ -75,7 +75,7 @@ export function useAnalyticsResource<T>({
     }
 
     const last = settledRef.current;
-    if (last && last.key === key && last.token === token) {
+    if (last?.key === key && last.token === token) {
       return;
     }
 
@@ -111,7 +111,7 @@ export function useAnalyticsResource<T>({
     setToken((current) => current + 1);
   }, []);
 
-  if (settled && settled.key === key && settled.token === token) {
+  if (settled?.key === key && settled.token === token) {
     return { data: settled.data, error: settled.error, reload, status: settled.status };
   }
 
@@ -121,7 +121,7 @@ export function useAnalyticsResource<T>({
 
   // A request for this key and token is in flight. Keep the last good data of the same key during a reload.
   return {
-    data: settled && settled.key === key ? settled.data : null,
+    data: settled?.key === key ? settled.data : null,
     error: null,
     reload,
     status: "loading"

@@ -9,8 +9,10 @@ import copy
 import math
 import sys
 import unittest
+import urllib.error
 from decimal import Decimal
 from pathlib import Path
+from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
@@ -26,6 +28,7 @@ HEROES = [{"id": hero, "name": f"npc_dota_hero_h{hero}", "localized_name": f" He
           for hero in list(range(1, 21)) + [50, 51]]
 # Safe, safe, mid, off, off; by net worth this is positions 1, 5, 2, 3, 4 at high confidence.
 LANES = (1, 1, 2, 3, 3)
+
 NET_WORTH = (20000, 6000, 17000, 14000, 8000)
 STATS = {"kills": 2, "deaths": 1, "assists": 3, "last_hits": 100, "denies": 5, "gold_per_min": 500,
          "xp_per_min": 600, "hero_damage": 10000, "tower_damage": 1000, "hero_healing": 0, "level": 20}
@@ -92,6 +95,15 @@ def three_games():
                  picks_bans=draft((0, False, 1, 50)), changes={128: {"kills": 1, "deaths": 2, "assists": 0}})
     g3 = payload(3, A, C, False, [1, 17, 18, 19, 20, 11, 12, 13, 14, 15], 3000)
     return season_of((g1, series("s1", A, B)), (g2, series("s2", A, B)), (g3, series("s3", A, C)))
+
+
+class ApiFailureTest(unittest.TestCase):
+    def test_unavailable_api_raises_a_recoverable_error(self):
+        client = rs.Api("https://example.invalid", None)
+        with patch("urllib.request.urlopen", side_effect=urllib.error.URLError("offline")):
+            with self.assertRaisesRegex(rs.ApiError, "offline"):
+                client.get("/example")
+        self.assertEqual(client.requests, 1)
 
 
 class ValueRules(unittest.TestCase):
@@ -303,7 +315,7 @@ class FakeApi:
     def __init__(self, items: list[dict], scope: dict):
         self.items, self.scope = items, scope
 
-    def get(self, path, params=None):
+    def get(self, _path, params=None):
         page, size = params["page"], params["size"]
         total = len(self.items)
         pages = math.ceil(total / size)
@@ -311,6 +323,16 @@ class FakeApi:
                 "page": {"page": page, "size": size, "totalElements": total, "totalPages": pages,
                          "hasNext": page < pages - 1, "hasPrevious": page > 0},
                 "scope": dict(self.scope), "sort": "games", "direction": "desc"}
+
+
+class FiltersApi:
+    def __init__(self, data):
+        self.data = data
+
+    def get(self, path):
+        if path != "/api/public/stats/filters":
+            raise AssertionError(f"Unexpected filters path: {path}")
+        return copy.deepcopy(self.data)
 
 
 class ChecksTest(unittest.TestCase):
@@ -412,26 +434,22 @@ class ChecksTest(unittest.TestCase):
                                  "startsAt": "2026-05-01T10:00:00Z"}],
                 "patches": [{"id": 60, "name": "7.41"}], "teams": teams, "heroes": filter_heroes(season)}
 
-        class FiltersApi:
-            def get(self, path, params=None):
-                return copy.deepcopy(data)
-
         tally = rs.Tally()
-        rs.compare_filters(FiltersApi(), tally, season, exact=False)
+        rs.compare_filters(FiltersApi(data), tally, season, exact=False)
         self.assertEqual(tally.mismatches, [])
         tally = rs.Tally()
-        rs.compare_filters(FiltersApi(), tally, season, exact=True)
+        rs.compare_filters(FiltersApi(data), tally, season, exact=True)
         self.assertEqual([m["field"] for m in tally.mismatches], ["tournament 'Test' is not in the season"])
         data["teams"][0]["tag"] = "changed"
         tally = rs.Tally()
-        rs.compare_filters(FiltersApi(), tally, season, exact=False)
+        rs.compare_filters(FiltersApi(data), tally, season, exact=False)
         self.assertEqual([m["field"] for m in tally.mismatches], ["tag"])
         data["teams"][0]["tag"] = TEAMS[A]["tag"]
         data["teams"][1]["slug"] = "wrong"
         del data["teams"][2]["slug"]
         data["teams"][2]["captainId"] = "x"
         tally = rs.Tally()
-        rs.compare_filters(FiltersApi(), tally, season, exact=False)
+        rs.compare_filters(FiltersApi(data), tally, season, exact=False)
         self.assertEqual(sorted(m["field"] for m in tally.mismatches), ["fields", "slug", "slug"])
 
     def test_filter_heroes_are_the_played_heroes_by_name_with_the_table_ids(self):
@@ -448,13 +466,9 @@ class ChecksTest(unittest.TestCase):
                                 key=lambda team: team["name"]),
                 "heroes": heroes}
 
-        class FiltersApi:
-            def get(self, path, params=None):
-                return copy.deepcopy(data)
-
         def mismatches(exact=False, hero_ids=None):
             tally = rs.Tally()
-            rs.compare_filters(FiltersApi(), tally, season, exact=exact, hero_ids=hero_ids)
+            rs.compare_filters(FiltersApi(data), tally, season, exact=exact, hero_ids=hero_ids)
             return [m["field"] for m in tally.mismatches]
 
         self.assertEqual(mismatches(exact=True, hero_ids={1: "uuid-1"}), [])

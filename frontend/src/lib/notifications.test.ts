@@ -112,7 +112,15 @@ describe("notification model", () => {
     assert.equal(notificationLink({ target, type: "system" }), null);
     assert.equal(notificationLink({ target, type: null }), null);
     assert.equal(
-      notificationLink({ target: { ...target, tournamentSlug: null }, type: "team_application_submitted" }),
+      notificationLink({ target: { ...target, tournamentSlug: null }, type: "team_application_submitted" })?.href,
+      `/organizator?tournamentId=${TOURNAMENT}&view=registrations`
+    );
+    assert.equal(
+      notificationLink({ target: { ...target, tournamentId: null }, type: "team_application_submitted" })?.href,
+      "/organizator?slug=winter-cup&view=registrations"
+    );
+    assert.equal(
+      notificationLink({ target: { matchId: null, tournamentId: null, tournamentSlug: null }, type: "team_application_submitted" }),
       null
     );
     assert.equal(

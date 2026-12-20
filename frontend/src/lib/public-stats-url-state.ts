@@ -455,12 +455,8 @@ export function withStatsSort(state: StatsUrlState, sortKey: string): StatsUrlSt
     return state;
   }
 
-  const direction =
-    state.sort === sortKey
-      ? state.direction === "asc"
-        ? "desc"
-        : "asc"
-      : defaultDirectionFor(sortKey);
+  const reversed = state.direction === "asc" ? "desc" : "asc";
+  const direction = state.sort === sortKey ? reversed : defaultDirectionFor(sortKey);
 
   return { ...state, direction, page: 0, sort: sortKey };
 }

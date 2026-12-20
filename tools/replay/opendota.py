@@ -24,6 +24,16 @@ class OpenDotaError(RuntimeError):
         self.status = status
 
 
+def retry_delay(path, error, delay):
+    if error.code == 404:
+        raise OpenDotaError(f"{path}: not found", 404) from error
+    if error.code == 429:
+        return 60.0
+    if 500 <= error.code < 600:
+        return delay
+    raise OpenDotaError(f"{path}: HTTP {error.code}", error.code) from error
+
+
 class OpenDota:
     def __init__(self, min_interval: float = 1.0, max_attempts: int = 6, base_url: str = BASE_URL):
         self.min_interval = min_interval
@@ -52,18 +62,10 @@ class OpenDota:
                     return response.read()
             except urllib.error.HTTPError as error:
                 self.requests_made += 1
-                if error.code == 404:
-                    raise OpenDotaError(f"{path}: not found", 404) from error
-                if error.code == 429:
-                    wait = 60.0
-                elif 500 <= error.code < 600:
-                    wait = delay
-                else:
-                    raise OpenDotaError(f"{path}: HTTP {error.code}", error.code) from error
+                wait = retry_delay(path, error, delay)
                 status = error.code
-            except (urllib.error.URLError, TimeoutError) as error:
+            except (urllib.error.URLError, TimeoutError):
                 wait, status = delay, None
-                last = error
             if attempt == self.max_attempts:
                 raise OpenDotaError(f"{path}: gave up after {attempt} attempts", status)
             print(f"  {path}: {'HTTP ' + str(status) if status else 'network error'}, retrying in {wait:.0f} s")

@@ -1,3 +1,4 @@
+import { NEW_TOURNAMENT_HREF } from "@/lib/organizer-links";
 import Link from "next/link";
 
 import { DashboardLead, DashboardStat, type DashboardNextStep } from "@/components/dashboard/dashboard-blocks";
@@ -18,7 +19,7 @@ function organizerNextStep(dashboard: MeOrganizerDashboard): DashboardNextStep {
 
   if (dashboard.tournaments === 0) {
     return {
-      action: { href: "/organizator", label: "Create tournament" },
+      action: { href: NEW_TOURNAMENT_HREF, label: "Create tournament" },
       detail: "Set the format, dates and team limit, then open registration.",
       title: "Create your first tournament"
     };
@@ -39,7 +40,7 @@ function organizerNextStep(dashboard: MeOrganizerDashboard): DashboardNextStep {
   };
 }
 
-export function OrganizerDashboardView({ dashboard }: { dashboard: MeOrganizerDashboard }) {
+export function OrganizerDashboardView({ dashboard }: Readonly<{ dashboard: MeOrganizerDashboard }>) {
   return (
     <div className="dash">
       <div className="dash-inner">

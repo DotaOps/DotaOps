@@ -9,7 +9,8 @@
  * NEXT_PUBLIC_API_URL; pass it as `--env API_URL=<backend>/api` (default: the README's http://localhost:8080/api).
  */
 
-const DEFAULT_API_URL = "http://localhost:8080/api";
+import { apiUrl } from "./public-api";
+
 /** The Next.js dev server compiles a route on its first visit. */
 const FIRST_LOAD = 120_000;
 /** Data loaded in the browser. */
@@ -65,10 +66,6 @@ const VIEWPORTS = [
 interface Tournament {
   id: string;
   title: string;
-}
-
-function apiUrl(): Cypress.Chainable<string> {
-  return cy.env(["API_URL"]).then((env) => String(env.API_URL || DEFAULT_API_URL).replace(/\/+$/, ""));
 }
 
 /**

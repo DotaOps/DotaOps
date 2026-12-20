@@ -1,5 +1,6 @@
 "use client";
 
+import { NEW_TOURNAMENT_HREF } from "@/lib/organizer-links";
 import { Plus } from "lucide-react";
 import Link from "next/link";
 
@@ -14,7 +15,7 @@ export function OrganizerCreateTournamentLink() {
   }
 
   return (
-    <Link className="ui-button ui-button-primary" href="/organizator?new=1">
+    <Link className="ui-button ui-button-primary" href={NEW_TOURNAMENT_HREF}>
       <Plus aria-hidden="true" size={16} />
       New tournament
     </Link>

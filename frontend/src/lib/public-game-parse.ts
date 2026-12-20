@@ -469,6 +469,7 @@ export function mapPublicGame(value: unknown): PublicGame {
   }
 
   const mappedTimeline = timeline(value.timeline);
+  const fallbackState = mappedTimeline ? "FULL" : "PARTIAL";
   const patch = isRecord(value.patch) ? value.patch : null;
   const patchId = patch ? num(patch.id) : null;
   const tournament = isRecord(value.tournament) ? value.tournament : null;
@@ -495,7 +496,7 @@ export function mapPublicGame(value: unknown): PublicGame {
     series: series(value.series),
     startedAt: text(value.startedAt),
     // Unknown states fall back to what the data shows: a game without a timeline is partial.
-    state: value.state === "FULL" || value.state === "PARTIAL" ? value.state : mappedTimeline ? "FULL" : "PARTIAL",
+    state: value.state === "FULL" || value.state === "PARTIAL" ? value.state : fallbackState,
     timeline: mappedTimeline,
     tournament: tournament
       ? { id: text(tournament.id), slug: text(tournament.slug), title: text(tournament.title) }

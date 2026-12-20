@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect } from "react";
 import type { ReactNode } from "react";
+
+import { Modal } from "@/components/ui/modal";
 
 /** Modal confirmation for consequential actions. Escape or the backdrop cancels. */
 export function ConfirmDialog({
@@ -13,7 +14,7 @@ export function ConfirmDialog({
   onCancel,
   onConfirm,
   title
-}: {
+}: Readonly<{
   cancelLabel?: string;
   children?: ReactNode;
   confirmLabel: string;
@@ -22,31 +23,18 @@ export function ConfirmDialog({
   onCancel: () => void;
   onConfirm: () => void;
   title: string;
-}) {
-  useEffect(() => {
-    function onKey(event: KeyboardEvent) {
-      if (event.key === "Escape" && !isWorking) onCancel();
-    }
-
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [isWorking, onCancel]);
-
+}>) {
   return (
-    <div
-      className="ui-backdrop"
-      onClick={(event) => event.target === event.currentTarget && !isWorking && onCancel()}
-      role="presentation"
-    >
-      <section aria-labelledby="ui-dialog-title" aria-modal="true" className="ui-card ui-dialog" role="dialog">
+    <Modal busy={isWorking} className="ui-backdrop" labelledBy="ui-dialog-title" onDismiss={onCancel}>
+      <div className="ui-card ui-dialog">
         <h2 className="ui-section-title" id="ui-dialog-title">{title}</h2>
         {children}
         <div className="ui-row ui-dialog-actions">
-          <button autoFocus={danger} className="ui-button ui-button-quiet" disabled={isWorking} onClick={onCancel} type="button">
+          <button data-initial-focus={danger || undefined} className="ui-button ui-button-quiet" disabled={isWorking} onClick={onCancel} type="button">
             {cancelLabel}
           </button>
           <button
-            autoFocus={!danger}
+            data-initial-focus={!danger || undefined}
             className={danger ? "ui-button ui-button-danger" : "ui-button ui-button-primary"}
             disabled={isWorking}
             onClick={onConfirm}
@@ -55,7 +43,7 @@ export function ConfirmDialog({
             {isWorking ? "Working…" : confirmLabel}
           </button>
         </div>
-      </section>
-    </div>
+      </div>
+    </Modal>
   );
 }

@@ -254,7 +254,7 @@ export interface PlayerComparisonLookupResponse {
 }
 
 export interface AnalyticsComparisonFiltersResponse {
-  accessScope: "protected" | "public" | string;
+  accessScope: string;
   from: string | null;
   heroId: string | null;
   limit: number;
@@ -268,7 +268,7 @@ export interface AnalyticsComparisonFiltersResponse {
 export interface ComparisonScope {
   accessScope: string;
   description: string;
-  kind: "ADMIN" | "PUBLIC" | "SHARED_TEAM" | string;
+  kind: string;
   teamId: string | null;
   tournamentId: string | null;
 }

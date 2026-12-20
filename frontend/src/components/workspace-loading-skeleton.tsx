@@ -4,7 +4,7 @@ import { DashboardLoadingSkeleton } from "@/components/dashboard/dashboard-loadi
 const navRows = ["dashboard", "tournaments", "stats", "team", "analytics", "draft"];
 
 /** The workspace frame while the session is being checked: the header with bars for its links, and the page's skeleton. */
-export function WorkspaceLoadingSkeleton({ dashboard = false }: { dashboard?: boolean }) {
+export function WorkspaceLoadingSkeleton({ dashboard = false }: Readonly<{ dashboard?: boolean }>) {
   return (
     <div aria-busy="true" className="app-shell">
       <header aria-hidden="true" className="pb-header app-header">

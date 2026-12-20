@@ -47,7 +47,7 @@ export async function generateMetadata({ params, searchParams }: TeamRouteProps)
  * a private team is never revealed; any other failure is loaded again in the browser. No loading.tsx here (see the hero
  * page).
  */
-export default async function TeamRoute({ params, searchParams }: TeamRouteProps) {
+export default async function TeamRoute({ params, searchParams }: Readonly<TeamRouteProps>) {
   const { slug } = await params;
   const state = detailStateOf(await searchParams);
   const [loaded, filters] = await Promise.all([loadTeam(slug, detailScopeQuery(state)), loadDetailFilters()]);

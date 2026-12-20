@@ -1,3 +1,5 @@
+import { replacePageQuery } from "./route-access.ts";
+
 /**
  * URL state of /analitika: tab, filters and the selected hero. Pure, so the server page and the client shell read
  * the URL the same way.
@@ -271,5 +273,5 @@ export function hasActiveFilters(filters: AnalyticsUrlFilters) {
  * page).
  */
 export function replaceAnalyticsUrl(pathname: string, query: string) {
-  window.history.replaceState(null, "", `${pathname}${query ? `?${query}` : ""}`);
+  replacePageQuery(pathname, query);
 }

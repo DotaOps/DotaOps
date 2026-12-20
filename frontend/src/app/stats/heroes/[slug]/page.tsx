@@ -47,7 +47,7 @@ export async function generateMetadata({ params, searchParams }: HeroRouteProps)
  * any other failure is loaded again in the browser, which also shows the error. No loading.tsx here: a loading screen
  * above the page would start the response before the page knows the hero is missing, and the 404 would become 200.
  */
-export default async function HeroRoute({ params, searchParams }: HeroRouteProps) {
+export default async function HeroRoute({ params, searchParams }: Readonly<HeroRouteProps>) {
   const { slug } = await params;
   const state = detailStateOf(await searchParams);
   const [loaded, filters] = await Promise.all([loadHero(slug, detailScopeQuery(state)), loadDetailFilters()]);

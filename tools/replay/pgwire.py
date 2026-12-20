@@ -77,6 +77,31 @@ def _parse_value(raw: bytes | None, type_oid: int):
     return text
 
 
+def _column_types(body: bytes) -> list[tuple[str, int]]:
+    count = struct.unpack("!H", body[:2])[0]
+    columns, offset = [], 2
+    for _ in range(count):
+        end = body.index(b"\0", offset)
+        name = body[offset:end].decode("utf-8")
+        type_oid = struct.unpack("!I", body[end + 7:end + 11])[0]
+        columns.append((name, type_oid))
+        offset = end + 19
+    return columns
+
+
+def _data_row(body: bytes, columns: list[tuple[str, int]]) -> dict:
+    count = struct.unpack("!H", body[:2])[0]
+    offset, row = 2, {}
+    for index in range(count):
+        length = struct.unpack("!i", body[offset:offset + 4])[0]
+        offset += 4
+        raw = None if length < 0 else body[offset:offset + length]
+        offset += max(length, 0)
+        name, type_oid = columns[index]
+        row[name] = _parse_value(raw, type_oid)
+    return row
+
+
 class Connection:
     def __init__(self, sock: socket.socket):
         self._sock = sock
@@ -121,31 +146,35 @@ class Connection:
             if kind == b"E":
                 raise PgError(self._error_fields(body))
             if kind == b"R":
-                code = struct.unpack("!I", body[:4])[0]
-                if code == 0:
-                    continue
-                if code == 3:
-                    self._send(b"p", _cstring(password))
-                elif code == 5:
-                    # MD5 password auth is deprecated in PostgreSQL and weak; Supabase (local and hosted) uses SCRAM.
-                    raise ConnectionError("the server asked for MD5 password authentication, which this client does "
-                                          "not support; use SCRAM-SHA-256")
-                elif code == 10:
-                    mechanisms = [m.decode() for m in body[4:].split(b"\0") if m]
-                    if "SCRAM-SHA-256" not in mechanisms:
-                        raise ConnectionError(f"unsupported SASL mechanisms: {mechanisms}")
-                    scram = _Scram(password)
-                    first = scram.client_first().encode("utf-8")
-                    self._send(b"p", _cstring("SCRAM-SHA-256") + struct.pack("!I", len(first)) + first)
-                elif code == 11:
-                    self._send(b"p", scram.client_final(body[4:].decode("utf-8")).encode("utf-8"))
-                elif code == 12:
-                    scram.verify_server(body[4:].decode("utf-8"))
-                else:
-                    raise ConnectionError(f"unsupported authentication request {code}")
+                scram = self._authenticate(body, password, scram)
             elif kind == b"Z":
                 return
             # S (parameter status), K (backend key) and N (notice) need no action.
+
+    def _authenticate(self, body: bytes, password: str, scram):
+        code = struct.unpack("!I", body[:4])[0]
+        if code == 0:
+            return scram
+        if code == 3:
+            self._send(b"p", _cstring(password))
+        elif code == 5:
+            # MD5 password auth is deprecated in PostgreSQL and weak; Supabase (local and hosted) uses SCRAM.
+            raise ConnectionError("the server asked for MD5 password authentication, which this client does "
+                                  "not support; use SCRAM-SHA-256")
+        elif code == 10:
+            mechanisms = [m.decode() for m in body[4:].split(b"\0") if m]
+            if "SCRAM-SHA-256" not in mechanisms:
+                raise ConnectionError(f"unsupported SASL mechanisms: {mechanisms}")
+            scram = _Scram(password)
+            first = scram.client_first().encode("utf-8")
+            self._send(b"p", _cstring("SCRAM-SHA-256") + struct.pack("!I", len(first)) + first)
+        elif code == 11:
+            self._send(b"p", scram.client_final(body[4:].decode("utf-8")).encode("utf-8"))
+        elif code == 12:
+            scram.verify_server(body[4:].decode("utf-8"))
+        else:
+            raise ConnectionError(f"unsupported authentication request {code}")
+        return scram
 
     # -- queries ---------------------------------------------------------------------------------------------------
     def query(self, sql: str) -> list[dict]:
@@ -157,25 +186,10 @@ class Connection:
         while True:
             kind, body = self._receive()
             if kind == b"T":
-                count = struct.unpack("!H", body[:2])[0]
-                columns, offset, rows = [], 2, []
-                for _ in range(count):
-                    end = body.index(b"\0", offset)
-                    name = body[offset:end].decode("utf-8")
-                    type_oid = struct.unpack("!I", body[end + 7:end + 11])[0]
-                    columns.append((name, type_oid))
-                    offset = end + 19
+                columns = _column_types(body)
+                rows = []
             elif kind == b"D":
-                count = struct.unpack("!H", body[:2])[0]
-                offset, row = 2, {}
-                for index in range(count):
-                    length = struct.unpack("!i", body[offset:offset + 4])[0]
-                    offset += 4
-                    raw = None if length < 0 else body[offset:offset + length]
-                    offset += max(length, 0)
-                    name, type_oid = columns[index]
-                    row[name] = _parse_value(raw, type_oid)
-                rows.append(row)
+                rows.append(_data_row(body, columns))
             elif kind == b"E":
                 error = PgError(self._error_fields(body))
             elif kind == b"Z":
@@ -198,6 +212,11 @@ class Connection:
         self.close()
 
 
+def _attributes(message: str) -> dict[str, str]:
+    pairs = (part.split("=", 1) for part in message.split(","))
+    return {key: value for key, value in pairs}
+
+
 class _Scram:
     def __init__(self, password: str):
         self.password = password.encode("utf-8")
@@ -209,7 +228,7 @@ class _Scram:
         return "n,," + self.first_bare
 
     def client_final(self, server_first: str) -> str:
-        attrs = dict(part.split("=", 1) for part in server_first.split(","))
+        attrs = _attributes(server_first)
         if not attrs["r"].startswith(self.nonce):
             raise ConnectionError("SCRAM: the server nonce does not extend the client nonce")
         salted = hashlib.pbkdf2_hmac("sha256", self.password, base64.b64decode(attrs["s"]), int(attrs["i"]))
@@ -224,7 +243,7 @@ class _Scram:
         return f"{without_proof},p={base64.b64encode(proof).decode('ascii')}"
 
     def verify_server(self, server_final: str) -> None:
-        attrs = dict(part.split("=", 1) for part in server_final.split(","))
+        attrs = _attributes(server_final)
         if "v" not in attrs or not hmac.compare_digest(base64.b64decode(attrs["v"]), self.server_signature):
             raise ConnectionError("SCRAM: the server signature does not verify")
 

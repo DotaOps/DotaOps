@@ -12,8 +12,8 @@ describe("LOCAL_HERO_ICON_NAMES", () => {
 
     assert.ok(files.every((file) => file.endsWith(SUFFIX)), "every bundled icon follows the naming pattern");
     assert.deepEqual(
-      [...LOCAL_HERO_ICON_NAMES].sort(),
-      files.map((file) => file.slice(0, -SUFFIX.length)).sort()
+      [...LOCAL_HERO_ICON_NAMES].toSorted((left, right) => left.localeCompare(right)),
+      files.map((file) => file.slice(0, -SUFFIX.length)).toSorted((left, right) => left.localeCompare(right))
     );
   });
 });

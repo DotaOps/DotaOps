@@ -76,8 +76,8 @@ function PracticePlan({ groups, onExplore, player }: Readonly<{
 
 export function PlayerProgress({ stats }: Readonly<{ stats: PersonalInsightStats }>) {
   const [heroId, setHeroId] = useState<string | null>(null);
-  const [grouping, setMode] = useState<Mode>("groups");
-  const [preferredMetric, setMetric] = useState<ProgressMetric>("winRate");
+  const [grouping, setGrouping] = useState<Mode>("groups");
+  const [preferredMetric, setPreferredMetric] = useState<ProgressMetric>("winRate");
   const [picked, setPicked] = useState<number | null>(null);
   const chart = useRef<HTMLFieldSetElement>(null);
   const heroes = stats.mostPlayed.filter((hero) => hero.progress.groups.length > 0);
@@ -90,12 +90,12 @@ export function PlayerProgress({ stats }: Readonly<{ stats: PersonalInsightStats
 
   function showSeries(id: string | null, nextMode: Mode) {
     setHeroId(id);
-    setMode(nextMode);
+    setGrouping(nextMode);
     setPicked(null);
   }
 
   function explore(key: ProgressMetric) {
-    setMetric(key);
+    setPreferredMetric(key);
     showSeries(heroId, "groups");
     chart.current?.focus();
     chart.current?.scrollIntoView({ block: "start" });
@@ -125,7 +125,7 @@ export function PlayerProgress({ stats }: Readonly<{ stats: PersonalInsightStats
       <div className="ui-card ip-chart">
         <fieldset ref={chart} tabIndex={-1} className="ip-metrics" aria-label="Chart metric">
           {available.map((key) => (
-            <button type="button" key={key} aria-pressed={key === metric} onClick={() => setMetric(key)}>
+            <button type="button" key={key} aria-pressed={key === metric} onClick={() => setPreferredMetric(key)}>
               {metrics[key].label}
             </button>
           ))}

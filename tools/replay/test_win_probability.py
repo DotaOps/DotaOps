@@ -277,7 +277,7 @@ class CrossValidationTest(unittest.TestCase):
         self.assertEqual(sorted(result["folds"][0]["weights"]), sorted(wp.GOLD_ONLY_FEATURES))
         sign = wp.evaluate(season, wp.gold_sign_probabilities(season), log_loss=False)
         self.assertIsNone(sign["overall"]["logLoss"])
-        self.assertTrue(set(np.unique(wp.gold_sign_probabilities(season))) <= {0.0, 0.5, 1.0})
+        self.assertLessEqual(set(np.unique(wp.gold_sign_probabilities(season))), {0.0, 0.5, 1.0})
 
 
 class ScoringTest(unittest.TestCase):

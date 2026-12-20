@@ -59,6 +59,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))  # python -I leaves the
 
 import pgwire  # noqa: E402
 
+MV_WINS = "mv wins"
+MV_WIN_RATE = "mv win_rate"
 HERE = Path(__file__).resolve().parent
 
 
@@ -227,193 +229,237 @@ class Tally:
         return total(self.kills, "kills"), total(self.deaths, "deaths"), total(self.assists, "assists")
 
 
-def check_event(event: dict, manifest: dict, db: dict, checks: Checks) -> dict:
-    league = event["league_id"]
-    label = event["name"]
-    tid = replay_id(f"tournament:{league}")
-    team_names = {team["opendota_team_id"]: team["name"].strip() for team in event["teams"]}
-    player_names = manifest.get("players", {})
-    team_uuid = {row["opendota_team_id"]: row["id"] for row in db["teams"]}
-    team_of = {value: key for key, value in team_uuid.items()}
-    profile_uuid = {row["opendota_account_id"]: row["id"] for row in db["profiles"]}
-    profile_of = {value: key for key, value in profile_uuid.items()}
+class EventIndex:
+    """One event's database rows, looked up by their replay and source identifiers."""
 
-    def team_label(team) -> str:
-        return team_names.get(team, str(team))
+    def __init__(self, event: dict, manifest: dict, db: dict):
+        self.league = event["league_id"]
+        self.label = event["name"]
+        self.tid = replay_id(f"tournament:{self.league}")
+        self.team_names = {team["opendota_team_id"]: team["name"].strip() for team in event["teams"]}
+        self.player_names = manifest.get("players", {})
+        self.team_uuid = {row["opendota_team_id"]: row["id"] for row in db["teams"]}
+        self.team_of = {value: key for key, value in self.team_uuid.items()}
+        self.profile_uuid = {row["opendota_account_id"]: row["id"] for row in db["profiles"]}
+        self.profile_of = {value: key for key, value in self.profile_uuid.items()}
 
-    tournament = next((row for row in db["tournaments"] if row["id"] == tid), None)
-    if tournament is None:
-        checks.absent(f"{label}", f"tournament {tid}")
-        return {"league_id": league, "name": label, "loaded": False}
-    checks.check(label, "settings.dataset", manifest["dataset"], tournament["dataset"])
-    for team in team_names:
-        if team not in team_uuid:
-            checks.absent(f"{label} team {team_label(team)}", "teams row with this opendota_team_id")
+    def index_matches(self, db: dict):
+        self.matches = {row["id"]: row for row in db["matches"] if row["tournament_id"] == self.tid}
+        self.games_by_match = defaultdict(list)
+        for game in db["games"]:
+            if game["match_id"] in self.matches:
+                self.games_by_match[game["match_id"]].append(game)
+        self.games_by_dota_id = {game["dota_match_id"]: game for games in self.games_by_match.values() for game in games}
+        self.game_by_id = {game["id"]: game for game in self.games_by_dota_id.values()}
+        self.rows_by_game = defaultdict(list)
+        for row in db["players"]:
+            game = self.game_by_id.get(row["match_game_id"])
+            if game is not None:
+                self.rows_by_game[game["id"]].append(row)
+            elif row["match_id"] in self.matches:
+                self.rows_by_game["legacy-match:" + row["match_id"]].append(row)
 
-    matches = {row["id"]: row for row in db["matches"] if row["tournament_id"] == tid}
-    games_by_match = defaultdict(list)
-    for game in db["games"]:
-        if game["match_id"] in matches:
-            games_by_match[game["match_id"]].append(game)
-    games_by_dota_id = {game["dota_match_id"]: game for games in games_by_match.values() for game in games}
-    game_by_id = {game["id"]: game for game in games_by_dota_id.values()}
-    rows_by_game = defaultdict(list)
-    for row in db["players"]:
-        game = game_by_id.get(row["match_game_id"])
-        if game is not None:
-            rows_by_game[game["id"]].append(row)
-        elif row["match_id"] in matches:
-            rows_by_game["legacy-match:" + row["match_id"]].append(row)
+    def team_label(self, team) -> str:
+        return self.team_names.get(team, str(team))
 
-    # Manifest: series, games, team games and wins, series records, roster games
-    expected_team_games = defaultdict(set)
-    expected_team_wins = defaultdict(set)
-    expected_series = defaultdict(lambda: [0, 0])
-    actual_series = defaultdict(lambda: [0, 0])
-    roster_games = defaultdict(int)
-    durations, game_count, unknown_outcomes = [], 0, []
-    seen_matches, seen_games = set(), set()
 
-    for series in event["series"]:
-        scope = f"{label} series {series['key']}"
-        match_id = replay_id(f"match:{league}:{series['key']}")
-        seen_matches.add(match_id)
-        teams = series["team_ids"]
-        if series.get("winner_team_id") is not None:
-            for team in teams:
-                expected_series[team][0 if team == series["winner_team_id"] else 1] += 1
-        match = matches.get(match_id)
-        if match is None:
-            checks.absent(scope, "matches row")
+class ManifestTotals:
+    def __init__(self):
+        self.expected_team_games = defaultdict(set)
+        self.expected_team_wins = defaultdict(set)
+        self.expected_series = defaultdict(lambda: [0, 0])
+        self.actual_series = defaultdict(lambda: [0, 0])
+        self.durations = []
+        self.game_count = 0
+        self.unknown_outcomes = []
+        self.seen_matches = set()
+        self.seen_games = set()
+
+    def record_game(self, entry):
+        self.game_count += 1
+        dota_id = str(entry["match_id"])
+        radiant, dire = entry.get("radiant_team_id"), entry.get("dire_team_id")
+        radiant_win = entry.get("radiant_win")
+        winner = None
+        if radiant_win is not None:
+            winner = radiant if radiant_win else dire
+        self.durations.append(entry.get("duration"))
+        if winner is None:
+            self.unknown_outcomes.append(dota_id)
         else:
-            checks.check(scope, "status", "finished", match["status"])
-            checks.check(scope, "best_of", series["best_of"], match["best_of"])
-            side_a, side_b = team_of.get(match["team_a_id"]), team_of.get(match["team_b_id"])
-            checks.check(scope, "teams", sorted(teams), sorted(team for team in (side_a, side_b) if team is not None))
-            score = {int(team): value for team, value in series.get("score", {}).items()}
-            checks.check(scope, "score_a", score.get(side_a, Missing("no manifest score")), match["score_a"])
-            checks.check(scope, "score_b", score.get(side_b, Missing("no manifest score")), match["score_b"])
-            checks.check(scope, "winner_team", series.get("winner_team_id"), team_of.get(match["winner_team_id"]))
-            game_winners = defaultdict(int)
-            for game in games_by_match.get(match_id, []):
-                if game["winner_team_id"] is not None:
-                    game_winners[game["winner_team_id"]] += 1
-            checks.check(scope, "score_a = games won (base tables)", game_winners[match["team_a_id"]], match["score_a"])
-            checks.check(scope, "score_b = games won (base tables)", game_winners[match["team_b_id"]], match["score_b"])
-            checks.check(scope, "game count", len(series["games"]), len(games_by_match.get(match_id, [])))
-            winner = team_of.get(match["winner_team_id"])
-            if winner is not None:
-                for team in (side_a, side_b):
-                    if team is not None:
-                        actual_series[team][0 if team == winner else 1] += 1
+            for team in (radiant, dire):
+                self.expected_team_games[team].add(dota_id)
+            self.expected_team_wins[winner].add(dota_id)
+        return winner
 
-        for entry in series["games"]:
-            game_count += 1
-            dota_id = str(entry["match_id"])
-            gscope = f"{scope} game {dota_id}"
-            radiant, dire = entry.get("radiant_team_id"), entry.get("dire_team_id")
-            radiant_win = entry.get("radiant_win")
-            winner = None if radiant_win is None else (radiant if radiant_win else dire)
-            durations.append(entry.get("duration"))
-            if winner is None:
-                unknown_outcomes.append(dota_id)
-            else:
-                for team in (radiant, dire):
-                    expected_team_games[team].add(dota_id)
-                expected_team_wins[winner].add(dota_id)
 
-            game = games_by_dota_id.get(dota_id)
-            if game is None:
-                checks.absent(gscope, "match_games row")
-                continue
-            seen_games.add(game["id"])
-            checks.check(gscope, "series", match_id, game["match_id"])
-            checks.check(gscope, "game_number", entry.get("game_number"), game["game_number"])
-            checks.check(gscope, "status", "finished", game["status"])
-            checks.check(gscope, "radiant_team", radiant, team_of.get(game["radiant_team_id"]))
-            checks.check(gscope, "dire_team", dire, team_of.get(game["dire_team_id"]))
-            checks.check(gscope, "winner_team",
-                         Missing("no radiant_win in manifest") if winner is None else winner,
-                         team_of.get(game["winner_team_id"]))
-            checks.check(gscope, "duration_seconds",
-                         entry.get("duration") if entry.get("duration") is not None else Missing("no duration"),
-                         game["duration_seconds"])
+def check_series_result(index, checks, totals, scope, series, match):
+    match_id = match["id"]
+    teams = series["team_ids"]
+    checks.check(scope, "status", "finished", match["status"])
+    checks.check(scope, "best_of", series["best_of"], match["best_of"])
+    side_a, side_b = index.team_of.get(match["team_a_id"]), index.team_of.get(match["team_b_id"])
+    checks.check(scope, "teams", sorted(teams), sorted(team for team in (side_a, side_b) if team is not None))
+    score = {int(team): value for team, value in series.get("score", {}).items()}
+    checks.check(scope, "score_a", score.get(side_a, Missing("no manifest score")), match["score_a"])
+    checks.check(scope, "score_b", score.get(side_b, Missing("no manifest score")), match["score_b"])
+    checks.check(scope, "winner_team", series.get("winner_team_id"), index.team_of.get(match["winner_team_id"]))
+    game_winners = defaultdict(int)
+    for game in index.games_by_match.get(match_id, []):
+        if game["winner_team_id"] is not None:
+            game_winners[game["winner_team_id"]] += 1
+    checks.check(scope, "score_a = games won (base tables)", game_winners[match["team_a_id"]], match["score_a"])
+    checks.check(scope, "score_b = games won (base tables)", game_winners[match["team_b_id"]], match["score_b"])
+    checks.check(scope, "game count", len(series["games"]), len(index.games_by_match.get(match_id, [])))
+    winner = index.team_of.get(match["winner_team_id"])
+    if winner is not None:
+        for team in (side_a, side_b):
+            if team is not None:
+                totals.actual_series[team][0 if team == winner else 1] += 1
 
-            rows = rows_by_game.get(game["id"], [])
-            checks.check(gscope, "player rows", 10, len(rows))
-            checks.check(gscope, "radiant player rows", 5, sum(1 for row in rows if row["is_radiant"] is True))
-            for row in rows:
-                account = row["dota_account_id"]
-                rscope = f"{gscope} player {player_names.get(str(account), account)}"
-                side = radiant if row["is_radiant"] else dire
-                if row["is_radiant"] is None:
-                    checks.absent(rscope, "is_radiant")
-                    continue
-                checks.check(rscope, "team", side, team_of.get(row["team_id"]))
-                checks.check(rscope, "is_winner", None if winner is None else side == winner, row["is_winner"])
-                if account is None:
-                    checks.absent(rscope, "dota_account_id")
-                else:
-                    checks.check(rscope, "profile", account, profile_of.get(row["profile_id"]))
 
-    for match_id in matches:
-        if match_id not in seen_matches:
-            checks.unexpected(f"{label} series", f"matches row {match_id} that the manifest does not list")
-    for game_id, game in game_by_id.items():
-        if game_id not in seen_games:
-            checks.unexpected(f"{label} game {game['dota_match_id']}", "match_games row that the manifest does not list")
+def check_series(index, checks, totals, series):
+    scope = f"{index.label} series {series['key']}"
+    match_id = replay_id(f"match:{index.league}:{series['key']}")
+    totals.seen_matches.add(match_id)
+    teams = series["team_ids"]
+    if series.get("winner_team_id") is not None:
+        for team in teams:
+            totals.expected_series[team][0 if team == series["winner_team_id"] else 1] += 1
+    match = index.matches.get(match_id)
+    if match is None:
+        checks.absent(scope, "matches row")
+    else:
+        check_series_result(index, checks, totals, scope, series, match)
+    for entry in series["games"]:
+        winner = totals.record_game(entry)
+        check_game(index, checks, totals, entry, match_id, scope, winner)
 
-    for team_key, roster in (event.get("rosters") or {}).items():
-        for member in roster:
-            roster_games[(member["account_id"], int(team_key))] = member["games"]
 
-    # Base tables: tallies by side team, profile and hero, over games with a known outcome
-    team_tally, player_tally, hero_tally = defaultdict(Tally), defaultdict(Tally), defaultdict(Tally)
-    player_side_games = defaultdict(int)
-    hero_rows_without_id = 0
-    excluded_rows = 0
-    for game_key, rows in rows_by_game.items():
-        game = game_by_id.get(game_key)
+def check_game(index, checks, totals, entry, match_id, scope, winner):
+    dota_id = str(entry["match_id"])
+    gscope = f"{scope} game {dota_id}"
+    radiant, dire = entry.get("radiant_team_id"), entry.get("dire_team_id")
+    game = index.games_by_dota_id.get(dota_id)
+    if game is None:
+        checks.absent(gscope, "match_games row")
+        return
+    totals.seen_games.add(game["id"])
+    checks.check(gscope, "series", match_id, game["match_id"])
+    checks.check(gscope, "game_number", entry.get("game_number"), game["game_number"])
+    checks.check(gscope, "status", "finished", game["status"])
+    checks.check(gscope, "radiant_team", radiant, index.team_of.get(game["radiant_team_id"]))
+    checks.check(gscope, "dire_team", dire, index.team_of.get(game["dire_team_id"]))
+    checks.check(gscope, "winner_team",
+                 Missing("no radiant_win in manifest") if winner is None else winner,
+                 index.team_of.get(game["winner_team_id"]))
+    checks.check(gscope, "duration_seconds",
+                 entry.get("duration") if entry.get("duration") is not None else Missing("no duration"),
+                 game["duration_seconds"])
+    check_player_rows(index, checks, gscope, game, radiant, dire, winner)
+
+
+def check_player_rows(index, checks, gscope, game, radiant, dire, winner):
+    rows = index.rows_by_game.get(game["id"], [])
+    checks.check(gscope, "player rows", 10, len(rows))
+    checks.check(gscope, "radiant player rows", 5, sum(1 for row in rows if row["is_radiant"] is True))
+    for row in rows:
+        account = row["dota_account_id"]
+        rscope = f"{gscope} player {index.player_names.get(str(account), account)}"
+        side = radiant if row["is_radiant"] else dire
+        if row["is_radiant"] is None:
+            checks.absent(rscope, "is_radiant")
+            continue
+        checks.check(rscope, "team", side, index.team_of.get(row["team_id"]))
+        checks.check(rscope, "is_winner", None if winner is None else side == winner, row["is_winner"])
+        if account is None:
+            checks.absent(rscope, "dota_account_id")
+        else:
+            checks.check(rscope, "profile", account, index.profile_of.get(row["profile_id"]))
+
+
+def check_manifest(index, checks, event):
+    totals = ManifestTotals()
+    for series in event["series"]:
+        check_series(index, checks, totals, series)
+
+    for match_id in index.matches:
+        if match_id not in totals.seen_matches:
+            checks.unexpected(f"{index.label} series", f"matches row {match_id} that the manifest does not list")
+    for game_id, game in index.game_by_id.items():
+        if game_id not in totals.seen_games:
+            checks.unexpected(f"{index.label} game {game['dota_match_id']}", "match_games row that the manifest does not list")
+    return totals
+
+
+class PlayerTallies:
+    """Totals for rows with a known outcome, grouped by team, player and hero."""
+
+    def __init__(self):
+        self.team_tally = defaultdict(Tally)
+        self.player_tally = defaultdict(Tally)
+        self.hero_tally = defaultdict(Tally)
+        self.player_side_games = defaultdict(int)
+        self.hero_rows_without_id = 0
+        self.excluded_rows = 0
+
+    def add_game(self, index, game_key, rows):
+        game = index.game_by_id.get(game_key)
         if game is None:  # legacy rows without a game: outcome from the series winner
-            match = matches[game_key.split(":", 1)[1]]
+            match = index.matches[game_key.split(":", 1)[1]]
             winner_uuid, radiant_uuid, dire_uuid, duration = match["winner_team_id"], None, None, None
         else:
             winner_uuid, radiant_uuid, dire_uuid = game["winner_team_id"], game["radiant_team_id"], game["dire_team_id"]
             duration = game["duration_seconds"]
         for row in rows:
-            side_uuid = row["team_id"] if game is None else (
-                radiant_uuid if row["is_radiant"] else dire_uuid if row["is_radiant"] is False else None)
+            side_uuid = row["team_id"] if game is None else player_side(row, radiant_uuid, dire_uuid)
             if winner_uuid is None or side_uuid is None:
-                excluded_rows += 1
+                self.excluded_rows += 1
                 continue
-            won = side_uuid == winner_uuid
-            row_duration = duration if duration is not None else row["duration_seconds"]
-            team_tally[side_uuid].add(game_key, won, row, row_duration)
-            if row["profile_id"] is not None:
-                player_tally[row["profile_id"]].add(game_key, won, row, row_duration)
-                player_side_games[(row["profile_id"], side_uuid)] += 1
-            if row["hero_id"] is not None:
-                hero_tally[row["hero_id"]].add(game_key, won, row, row_duration)
-            else:
-                hero_rows_without_id += 1
-    if excluded_rows:
-        checks.notes.append(f"{label}: {excluded_rows} player row(s) left out: game without a known winner or side")
-    if unknown_outcomes:
-        checks.notes.append(f"{label}: {len(unknown_outcomes)} manifest game(s) without a winner left out of "
-                            f"games, wins and losses: {', '.join(unknown_outcomes)}")
-    if hero_rows_without_id:
-        checks.notes.append(f"{label}: {hero_rows_without_id} player row(s) without a hero id, left out of heroes")
+            self.add_player(game_key, side_uuid, side_uuid == winner_uuid, row, duration)
 
-    # Teams
-    mv_team = {row["team_id"]: row for row in db["mv_team"] if row["tournament_id"] == tid}
-    all_teams = set(expected_team_games) | set(team_names)
-    for team in sorted(all_teams, key=team_label):
-        scope = f"{label} team {team_label(team)}"
-        team_id = team_uuid.get(team)
-        tally = team_tally.get(team_id, Tally())
-        games, wins = len(expected_team_games[team]), len(expected_team_wins[team])
-        checks.check(scope, "series won (matches)", expected_series[team][0], actual_series[team][0])
-        checks.check(scope, "series lost (matches)", expected_series[team][1], actual_series[team][1])
+    def add_player(self, game_key, side_uuid, won, row, duration):
+        row_duration = duration if duration is not None else row["duration_seconds"]
+        self.team_tally[side_uuid].add(game_key, won, row, row_duration)
+        if row["profile_id"] is not None:
+            self.player_tally[row["profile_id"]].add(game_key, won, row, row_duration)
+            self.player_side_games[(row["profile_id"], side_uuid)] += 1
+        if row["hero_id"] is not None:
+            self.hero_tally[row["hero_id"]].add(game_key, won, row, row_duration)
+        else:
+            self.hero_rows_without_id += 1
+
+
+def player_side(row, radiant_uuid, dire_uuid):
+    if row["is_radiant"]:
+        return radiant_uuid
+    return dire_uuid if row["is_radiant"] is False else None
+
+
+def tally_players(index, checks, totals):
+    tallies = PlayerTallies()
+    for game_key, players in index.rows_by_game.items():
+        tallies.add_game(index, game_key, players)
+    if tallies.excluded_rows:
+        checks.notes.append(f"{index.label}: {tallies.excluded_rows} player row(s) left out: game without a known winner or side")
+    if totals.unknown_outcomes:
+        checks.notes.append(f"{index.label}: {len(totals.unknown_outcomes)} manifest game(s) without a winner left out of "
+                            f"games, wins and losses: {', '.join(totals.unknown_outcomes)}")
+    if tallies.hero_rows_without_id:
+        checks.notes.append(f"{index.label}: {tallies.hero_rows_without_id} player row(s) without a hero id, left out of heroes")
+    return tallies
+
+
+def check_team_metrics(index, checks, db, totals, tallies):
+    mv_team = {row["team_id"]: row for row in db["mv_team"] if row["tournament_id"] == index.tid}
+    all_teams = set(totals.expected_team_games) | set(index.team_names)
+    for team in sorted(all_teams, key=index.team_label):
+        scope = f"{index.label} team {index.team_label(team)}"
+        team_id = index.team_uuid.get(team)
+        tally = tallies.team_tally.get(team_id, Tally())
+        games, wins = len(totals.expected_team_games[team]), len(totals.expected_team_wins[team])
+        checks.check(scope, "series won (matches)", totals.expected_series[team][0], totals.actual_series[team][0])
+        checks.check(scope, "series lost (matches)", totals.expected_series[team][1], totals.actual_series[team][1])
         checks.check(scope, "games (base tables vs manifest)", games, len(tally.games))
         checks.check(scope, "wins (base tables vs manifest)", wins, len(tally.wins))
         row = mv_team.pop(team_id, None)
@@ -423,89 +469,118 @@ def check_event(event: dict, manifest: dict, db: dict, checks: Checks) -> dict:
             continue
         kills, deaths, assists = tally.totals()
         checks.check(scope, "mv games_played", games, row["games_played"])
-        checks.check(scope, "mv wins", wins, row["wins"])
-        checks.check(scope, "mv win_rate", rate(wins, games), row["win_rate"])
+        checks.check(scope, MV_WINS, wins, row["wins"])
+        checks.check(scope, MV_WIN_RATE, rate(wins, games), row["win_rate"])
         checks.check(scope, "mv kills", kills, row["kills"])
         checks.check(scope, "mv deaths", deaths, row["deaths"])
         checks.check(scope, "mv assists", assists, row["assists"])
         checks.check(scope, "mv kda", kda(kills, assists, deaths), row["kda"])
     for team_id in mv_team:
-        checks.unexpected(f"{label} team {team_of.get(team_id, team_id)}", "mv_team_metrics row")
+        checks.unexpected(f"{index.label} team {index.team_of.get(team_id, team_id)}", "mv_team_metrics row")
+    return all_teams
 
-    # Players
-    mv_player = {row["profile_id"]: row for row in db["mv_player"] if row["tournament_id"] == tid}
-    accounts_in_event = {account for account, _ in roster_games} | {
-        profile_of[profile] for profile in player_tally if profile in profile_of}
+
+def check_player_metrics(index, checks, db, event, tallies):
+    roster = defaultdict(dict)
+    for team_key, members in (event.get("rosters") or {}).items():
+        for member in members:
+            roster[member["account_id"]][int(team_key)] = member["games"]
+    appearances = defaultdict(dict)
+    for (profile, side), count in tallies.player_side_games.items():
+        appearances[profile][side] = count
+
+    mv_player = {row["profile_id"]: row for row in db["mv_player"] if row["tournament_id"] == index.tid}
+    accounts_in_event = set(roster) | {
+        index.profile_of[profile] for profile in tallies.player_tally if profile in index.profile_of}
     for account in sorted(accounts_in_event):
-        scope = f"{label} player {player_names.get(str(account), account)}"
-        profile = profile_uuid.get(account)
+        scope = f"{index.label} player {index.player_names.get(str(account), account)}"
+        profile = index.profile_uuid.get(account)
         if profile is None:
             checks.absent(scope, "profiles row with this opendota_account_id")
             continue
-        sides = {team for (a, team) in roster_games if a == account} | {
-            team_of.get(side, side) for (p, side) in player_side_games if p == profile}
+        sides = set(roster[account]) | {index.team_of.get(side, side) for side in appearances[profile].keys()}
         for team in sorted(sides, key=str):
-            checks.check(f"{scope} for {team_label(team)}", "games (base tables vs manifest roster)",
-                         roster_games.get((account, team), 0), player_side_games.get((profile, team_uuid.get(team)), 0))
-        tally = player_tally.get(profile, Tally())
+            checks.check(f"{scope} for {index.team_label(team)}", "games (base tables vs manifest roster)",
+                         roster[account].get(team, 0), appearances[profile].get(index.team_uuid.get(team), 0))
+        tally = tallies.player_tally.get(profile, Tally())
         row = mv_player.pop(profile, None)
         if row is None:
             if tally.rows:
                 checks.absent(scope, "mv_player_metrics row")
             continue
-        manifest_games = sum(games for (a, _), games in roster_games.items() if a == account)
+        manifest_games = sum(roster[account].values())
         kills, deaths, assists = tally.totals()
         checks.check(scope, "mv games_played (manifest roster)", manifest_games, row["games_played"])
         checks.check(scope, "mv games_played", tally.rows, row["games_played"])
-        checks.check(scope, "mv wins", tally.won_rows, row["wins"])
+        checks.check(scope, MV_WINS, tally.won_rows, row["wins"])
         checks.check(scope, "mv losses", tally.rows - tally.won_rows, row["losses"])
-        checks.check(scope, "mv win_rate", rate(tally.won_rows, tally.rows), row["win_rate"])
+        checks.check(scope, MV_WIN_RATE, rate(tally.won_rows, tally.rows), row["win_rate"])
         checks.check(scope, "mv kills", kills, row["kills"])
         checks.check(scope, "mv deaths", deaths, row["deaths"])
         checks.check(scope, "mv assists", assists, row["assists"])
         checks.check(scope, "mv kda", kda(kills, assists, deaths), row["kda"])
         checks.check(scope, "mv avg_duration_seconds", mean_int(tally.durations), row["avg_duration_seconds"])
     for profile in mv_player:
-        checks.unexpected(f"{label} player {profile_of.get(profile, profile)}", "mv_player_metrics row")
+        checks.unexpected(f"{index.label} player {index.profile_of.get(profile, profile)}", "mv_player_metrics row")
+    return accounts_in_event
 
-    # Heroes
-    mv_hero = {row["hero_id"]: row for row in db["mv_hero"] if row["tournament_id"] == tid}
-    for hero, tally in sorted(hero_tally.items()):
-        scope = f"{label} hero {hero}"
+
+def check_hero_metrics(index, checks, db, tallies):
+    mv_hero = {row["hero_id"]: row for row in db["mv_hero"] if row["tournament_id"] == index.tid}
+    for hero, tally in sorted(tallies.hero_tally.items()):
+        scope = f"{index.label} hero {hero}"
         row = mv_hero.pop(hero, None)
         if row is None:
             checks.absent(scope, "mv_hero_metrics row")
             continue
         checks.check(scope, "mv picks", tally.rows, row["picks"])
-        checks.check(scope, "mv wins", tally.won_rows, row["wins"])
-        checks.check(scope, "mv win_rate", rate(tally.won_rows, tally.rows), row["win_rate"])
+        checks.check(scope, MV_WINS, tally.won_rows, row["wins"])
+        checks.check(scope, MV_WIN_RATE, rate(tally.won_rows, tally.rows), row["win_rate"])
         checks.check(scope, "mv avg_kda", hero_avg_kda(tally), row["avg_kda"])
     for hero in mv_hero:
-        checks.unexpected(f"{label} hero {hero}", "mv_hero_metrics row")
+        checks.unexpected(f"{index.label} hero {hero}", "mv_hero_metrics row")
+
+
+def check_event(event: dict, manifest: dict, db: dict, checks: Checks) -> dict:
+    index = EventIndex(event, manifest, db)
+    tournament = next((row for row in db["tournaments"] if row["id"] == index.tid), None)
+    if tournament is None:
+        checks.absent(index.label, f"tournament {index.tid}")
+        return {"league_id": index.league, "name": index.label, "loaded": False}
+    checks.check(index.label, "settings.dataset", manifest["dataset"], tournament["dataset"])
+    for team in index.team_names:
+        if team not in index.team_uuid:
+            checks.absent(f"{index.label} team {index.team_label(team)}", "teams row with this opendota_team_id")
+    index.index_matches(db)
+    totals = check_manifest(index, checks, event)
+    tallies = tally_players(index, checks, totals)
+    all_teams = check_team_metrics(index, checks, db, totals, tallies)
+    accounts_in_event = check_player_metrics(index, checks, db, event, tallies)
+    check_hero_metrics(index, checks, db, tallies)
 
     # Tournament
-    scope = f"{label} summary"
-    row = next((r for r in db["mv_tournament"] if r["tournament_id"] == tid), None)
+    scope = f"{index.label} summary"
+    row = next((r for r in db["mv_tournament"] if r["tournament_id"] == index.tid), None)
     if row is None:
         checks.absent(scope, "mv_tournament_metrics row")
     else:
         checks.check(scope, "mv series_count", len(event["series"]), row["series_count"])
         checks.check(scope, "mv finished_series_count", len(event["series"]), row["finished_series_count"])
-        checks.check(scope, "mv games_count", game_count, row["games_count"])
-        checks.check(scope, "mv finished_games_count", game_count, row["finished_games_count"])
-        checks.check(scope, "mv avg_game_duration_seconds", mean_int(durations), row["avg_game_duration_seconds"])
+        checks.check(scope, "mv games_count", totals.game_count, row["games_count"])
+        checks.check(scope, "mv finished_games_count", totals.game_count, row["finished_games_count"])
+        checks.check(scope, "mv avg_game_duration_seconds", mean_int(totals.durations), row["avg_game_duration_seconds"])
 
     return {
-        "league_id": league,
-        "name": label,
+        "league_id": index.league,
+        "name": index.label,
         "loaded": True,
         "series": len(event["series"]),
-        "games": game_count,
+        "games": totals.game_count,
         "teams": len(all_teams),
         "players": len(accounts_in_event),
-        "heroes": len(hero_tally),
-        "series_won_lost": {team_label(team): record for team, record in sorted(
-            expected_series.items(), key=lambda item: team_label(item[0]))},
+        "heroes": len(tallies.hero_tally),
+        "series_won_lost": {index.team_label(team): record for team, record in sorted(
+            totals.expected_series.items(), key=lambda item: index.team_label(item[0]))},
     }
 
 

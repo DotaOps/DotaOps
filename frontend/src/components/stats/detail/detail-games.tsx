@@ -47,7 +47,8 @@ function focusOf(filter: DetailGamesFilter): DetailGameFocus {
 }
 
 function resultText(result: DetailGameRow["result"]) {
-  return result === "won" ? "Won" : result === "lost" ? "Lost" : "—";
+  if (!result) return "—";
+  return result === "won" ? "Won" : "Lost";
 }
 
 function ResultMark({ result }: Readonly<{ result: DetailGameRow["result"] }>) {
@@ -160,6 +161,25 @@ function gamesWord(count: number) {
   return `${formatCount(count)} ${count === 1 ? "game" : "games"}`;
 }
 
+function useLastPage(data: PublicGamesPage | null, busy: boolean) {
+  // While the next page or scope loads, keep the last result visible.
+  const [last, setLast] = useState(data);
+  if (data && data !== last) setLast(data);
+  return data ?? (busy ? last : null);
+}
+
+function EmptyGamesPage({ page, onFirst }: Readonly<{ page: PublicGamesPage["page"]; onFirst: () => void }>) {
+  if (page.page <= 0 || page.totalElements <= 0) return <EmptyNote>No public games in this scope.</EmptyNote>;
+  return (
+    <EmptyNote>
+      This page is past the end of the list.{" "}
+      <button className="ui-button ui-button-quiet ui-button-sm" onClick={onFirst} type="button">
+        Go to the first page
+      </button>
+    </EmptyNote>
+  );
+}
+
 /**
  * The entity's public games in the page's scope, 25 a page, newest first (`GET /api/public/games` with `heroId`,
  * `profileId` or `teamId`). A row opens the game page; the score is its link for the keyboard, and team names link to
@@ -192,14 +212,8 @@ export function DetailGames({
     load: (signal) => getPublicGamesPage(key, DETAIL_GAMES_PAGE_SIZE, signal)
   });
 
-  // While the next page or scope loads, the last page stays on screen, marked as loading.
-  const [last, setLast] = useState<PublicGamesPage | null>(resource.data);
-  if (resource.data && resource.data !== last) {
-    setLast(resource.data);
-  }
-
   const busy = resource.status === "loading";
-  const shown = resource.data ?? (busy ? last : null);
+  const shown = useLastPage(resource.data, busy);
   const focus = filter ? focusOf(filter) : null;
   // 25 rows at most: cheap enough to build on every render.
   const rows = shown && focus ? shown.items.map((item) => detailGameRow(item, focus, scope)) : [];
@@ -223,22 +237,12 @@ export function DetailGames({
     body = <DetailError message={resource.error ?? detailGamesErrorMessage(null)} onRetry={resource.reload} />;
   } else if (!shown || !page) {
     body = (
-      <div aria-busy="true" aria-label="Loading games" role="status">
+      <output aria-busy="true" aria-label="Loading games">
         <span aria-hidden="true" className="ui-bone dt-bone-games" />
-      </div>
+      </output>
     );
   } else if (rows.length === 0) {
-    body =
-      page.page > 0 && page.totalElements > 0 ? (
-        <EmptyNote>
-          This page is past the end of the list.{" "}
-          <button className="ui-button ui-button-quiet ui-button-sm" onClick={() => goToPage(0)} type="button">
-            Go to the first page
-          </button>
-        </EmptyNote>
-      ) : (
-        <EmptyNote>No public games in this scope.</EmptyNote>
-      );
+    body = <EmptyGamesPage page={page} onFirst={() => goToPage(0)} />;
   } else {
     const first = page.page * page.size + 1;
     const lastShown = page.page * page.size + rows.length;
@@ -284,9 +288,9 @@ export function DetailGames({
           <span className="ui-muted">
             {formatCount(first)}–{formatCount(lastShown)} of {gamesWord(page.totalElements)}
             {page.totalPages > 1 ? ` · page ${page.page + 1} of ${page.totalPages}` : null}
-            {busy ? <SrOnly> · Loading</SrOnly> : null}
+            {busy && <SrOnly> · Loading</SrOnly>}
           </span>
-          {page.totalPages > 1 ? (
+          {page.totalPages > 1 && (
             <div className="dt-pager-controls">
               <button
                 className="ui-button ui-button-ghost ui-button-sm"
@@ -307,7 +311,7 @@ export function DetailGames({
                 <ChevronRight aria-hidden="true" size={14} />
               </button>
             </div>
-          ) : null}
+          )}
         </nav>
       </>
     );

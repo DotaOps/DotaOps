@@ -38,38 +38,39 @@ from pathlib import Path
 PUBLIC, STAFF, PLAYER = None, "staff", "player"
 
 # name, path, query parameters, token kind. {placeholders} are filled from the command line.
+TOURNAMENT = "{tournament}"
 ENDPOINTS = [
-    ("public players", "/api/public/analytics/players", {"tournamentId": "{tournament}", "limit": "100"}, PUBLIC),
-    ("public teams", "/api/public/analytics/teams", {"tournamentId": "{tournament}", "limit": "100"}, PUBLIC),
-    ("public heroes", "/api/public/analytics/heroes", {"tournamentId": "{tournament}", "limit": "100"}, PUBLIC),
+    ("public players", "/api/public/analytics/players", {"tournamentId": TOURNAMENT, "limit": "100"}, PUBLIC),
+    ("public teams", "/api/public/analytics/teams", {"tournamentId": TOURNAMENT, "limit": "100"}, PUBLIC),
+    ("public heroes", "/api/public/analytics/heroes", {"tournamentId": TOURNAMENT, "limit": "100"}, PUBLIC),
     ("public tournaments", "/api/public/analytics/tournaments", {"limit": "100"}, PUBLIC),
     ("public tournament summary", "/api/public/analytics/tournaments/{tournament}", {}, PUBLIC),
     # The public stats tables (docs/reference/public-analytics-api.md): whole dataset, then one tournament.
     ("stats heroes", "/api/public/stats/heroes", {}, PUBLIC),
     ("stats players", "/api/public/stats/players", {}, PUBLIC),
     ("stats teams", "/api/public/stats/teams", {}, PUBLIC),
-    ("stats heroes (tournament)", "/api/public/stats/heroes", {"tournamentId": "{tournament}"}, PUBLIC),
-    ("stats players (tournament)", "/api/public/stats/players", {"tournamentId": "{tournament}"}, PUBLIC),
-    ("stats teams (tournament)", "/api/public/stats/teams", {"tournamentId": "{tournament}"}, PUBLIC),
+    ("stats heroes (tournament)", "/api/public/stats/heroes", {"tournamentId": TOURNAMENT}, PUBLIC),
+    ("stats players (tournament)", "/api/public/stats/players", {"tournamentId": TOURNAMENT}, PUBLIC),
+    ("stats teams (tournament)", "/api/public/stats/teams", {"tournamentId": TOURNAMENT}, PUBLIC),
     ("stats filters", "/api/public/stats/filters", {}, PUBLIC),
     # The public games (docs/reference/public-analytics-api.md sections 11 and 12): newest page, one tournament, one game page.
     ("games list", "/api/public/games", {}, PUBLIC),
-    ("games list (tournament)", "/api/public/games", {"tournamentId": "{tournament}", "size": "200"}, PUBLIC),
+    ("games list (tournament)", "/api/public/games", {"tournamentId": TOURNAMENT, "size": "200"}, PUBLIC),
     ("game page", "/api/public/games/{game}", {}, PUBLIC),
     # The detail pages (sections 15-18): whole dataset, then one tournament.
     ("hero page", "/api/public/stats/heroes/{hero_slug}", {}, PUBLIC),
     ("player page", "/api/public/stats/players/{player}", {}, PUBLIC),
     ("team page", "/api/public/stats/teams/{team_slug}", {}, PUBLIC),
-    ("hero page (tournament)", "/api/public/stats/heroes/{hero_slug}", {"tournamentId": "{tournament}"}, PUBLIC),
-    ("player page (tournament)", "/api/public/stats/players/{player}", {"tournamentId": "{tournament}"}, PUBLIC),
-    ("team page (tournament)", "/api/public/stats/teams/{team_slug}", {"tournamentId": "{tournament}"}, PUBLIC),
-    ("organizer analytics", "/api/organizer/analytics", {"tournamentId": "{tournament}", "limit": "100"}, STAFF),
+    ("hero page (tournament)", "/api/public/stats/heroes/{hero_slug}", {"tournamentId": TOURNAMENT}, PUBLIC),
+    ("player page (tournament)", "/api/public/stats/players/{player}", {"tournamentId": TOURNAMENT}, PUBLIC),
+    ("team page (tournament)", "/api/public/stats/teams/{team_slug}", {"tournamentId": TOURNAMENT}, PUBLIC),
+    ("organizer analytics", "/api/organizer/analytics", {"tournamentId": TOURNAMENT, "limit": "100"}, STAFF),
     ("organizer tournament", "/api/organizer/tournaments/{tournament}/analytics", {"limit": "100"}, STAFF),
-    ("team analytics (organizer)", "/api/teams/{team}/analytics", {"tournamentId": "{tournament}"}, STAFF),
+    ("team analytics (organizer)", "/api/teams/{team}/analytics", {"tournamentId": TOURNAMENT}, STAFF),
     ("compare teams", "/api/analytics/compare/teams",
-     {"teamAId": "{team}", "teamBId": "{team_b}", "tournamentId": "{tournament}"}, STAFF),
+     {"teamAId": "{team}", "teamBId": "{team_b}", "tournamentId": TOURNAMENT}, STAFF),
     ("compare players", "/api/analytics/compare/players",
-     {"profileAId": "{player}", "profileBId": "{player_b}", "tournamentId": "{tournament}"}, STAFF),
+     {"profileAId": "{player}", "profileBId": "{player_b}", "tournamentId": TOURNAMENT}, STAFF),
     ("personal snapshot", "/api/me/analytics/snapshot", {}, PLAYER),
     ("personal form", "/api/me/analytics/form", {}, PLAYER),
     ("team analytics (member)", "/api/teams/{player_team}/analytics", {}, PLAYER),
@@ -157,6 +158,61 @@ def measure(url: str, token: str | None, runs: int, warmup: int) -> dict:
     }
 
 
+def benchmark_base(args, parser):
+    if args.runs < 1:
+        parser.error("--runs must be at least 1")
+    if args.remote:
+        if args.base:
+            parser.error("pass either --base or --remote")
+        base = remote_base()
+        if base is None:
+            parser.error(f"--remote needs {REMOTE_BASE_ENV} set to the hosted backend's http or https URL")
+    else:
+        if not args.base:
+            parser.error("--base is required (or --remote for the hosted demo)")
+        base = local_base(args.base)
+        if base is None:
+            parser.error(f"refusing --base {args.base!r}: give the backend on this machine as http(s)://127.0.0.1, "
+                         "[::1] or localhost with an optional port; use --remote for the hosted demo")
+    return base
+
+
+def skipped_reason(url, kind, tokens):
+    if url is None:
+        return "missing id"
+    if kind is not None and tokens[kind] is None:
+        return f"no {kind} token"
+    return None
+
+
+def measure_endpoints(args, base, ids, tokens) -> int:
+    results, failed = [], False
+    print(f"{args.runs} runs per endpoint after {args.warmup} warm-up call(s), against {base}")
+    print("| Endpoint | OK | p50 ms | p95 ms | max ms | Errors |")
+    print("| --- | ---: | ---: | ---: | ---: | --- |")
+    for name, path, params, kind in ENDPOINTS:
+        if args.only and not any(text in name for text in args.only):
+            continue
+        url = build_url(base, path, params, ids)
+        reason = skipped_reason(url, kind, tokens)
+        if reason:
+            results.append({"endpoint": name, "path": path, "skipped": reason})
+            print(f"| {name} | - | - | - | - | skipped ({reason}) |")
+            continue
+        row = measure(url, tokens[kind], args.runs, args.warmup)
+        failed = failed or bool(row["errors"])
+        results.append({"endpoint": name, "path": path, **row})
+        errors = ", ".join(f"HTTP {code} x{count}" for code, count in sorted(row["errors"].items())) or "-"
+        print(f"| {name} | {row['ok']} | {row['p50_ms'] or '-'} | {row['p95_ms'] or '-'} | {row['max_ms'] or '-'} "
+              f"| {errors} |")
+
+    if args.json:
+        args.json.write_text(json.dumps({
+            "base": base, "runs": args.runs, "warmup": args.warmup, "results": results,
+        }, indent=2) + "\n", encoding="utf-8")
+    return 1 if failed else 0
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--base", help="backend on this machine, e.g. http://127.0.0.1:8080")
@@ -176,21 +232,7 @@ def main() -> int:
     parser.add_argument("--only", action="append", help="only endpoints whose name contains this text")
     parser.add_argument("--json", type=Path, help="also write the results to this file")
     args = parser.parse_args()
-    if args.runs < 1:
-        parser.error("--runs must be at least 1")
-    if args.remote:
-        if args.base:
-            parser.error("pass either --base or --remote")
-        base = remote_base()
-        if base is None:
-            parser.error(f"--remote needs {REMOTE_BASE_ENV} set to the hosted backend's http or https URL")
-    else:
-        if not args.base:
-            parser.error("--base is required (or --remote for the hosted demo)")
-        base = local_base(args.base)
-        if base is None:
-            parser.error(f"refusing --base {args.base!r}: give the backend on this machine as http(s)://127.0.0.1, "
-                         "[::1] or localhost with an optional port; use --remote for the hosted demo")
+    base = benchmark_base(args, parser)
 
     ids = {key: value for key, value in {
         "tournament": args.tournament, "team": args.team, "team_b": args.team_b,
@@ -203,31 +245,7 @@ def main() -> int:
         PLAYER: os.environ.get("DOTAOPS_LATENCY_PLAYER_TOKEN") or None,
     }
 
-    results, failed = [], False
-    print(f"{args.runs} runs per endpoint after {args.warmup} warm-up call(s), against {base}")
-    print(f"| Endpoint | OK | p50 ms | p95 ms | max ms | Errors |")
-    print(f"| --- | ---: | ---: | ---: | ---: | --- |")
-    for name, path, params, kind in ENDPOINTS:
-        if args.only and not any(text in name for text in args.only):
-            continue
-        url = build_url(base, path, params, ids)
-        if url is None or (kind is not None and tokens[kind] is None):
-            reason = "missing id" if url is None else f"no {kind} token"
-            results.append({"endpoint": name, "path": path, "skipped": reason})
-            print(f"| {name} | - | - | - | - | skipped ({reason}) |")
-            continue
-        row = measure(url, tokens[kind], args.runs, args.warmup)
-        failed = failed or bool(row["errors"])
-        results.append({"endpoint": name, "path": path, **row})
-        errors = ", ".join(f"HTTP {code} x{count}" for code, count in sorted(row["errors"].items())) or "-"
-        print(f"| {name} | {row['ok']} | {row['p50_ms'] or '-'} | {row['p95_ms'] or '-'} | {row['max_ms'] or '-'} "
-              f"| {errors} |")
-
-    if args.json:
-        args.json.write_text(json.dumps({
-            "base": base, "runs": args.runs, "warmup": args.warmup, "results": results,
-        }, indent=2) + "\n", encoding="utf-8")
-    return 1 if failed else 0
+    return measure_endpoints(args, base, ids, tokens)
 
 
 if __name__ == "__main__":

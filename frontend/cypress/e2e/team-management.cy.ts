@@ -32,13 +32,17 @@ describe("Team management", () => {
     openMyTeam();
 
     cy.contains("button", "Edit team").click();
-    cy.get('[role="dialog"]').within(() => {
+    cy.get("dialog[open]").within(() => {
       cy.contains("Logo").should("be.visible");
       cy.contains("Banner").should("be.visible");
       cy.get('input[type="file"]').should("have.length.at.least", 2);
       cy.get('button[aria-label="Close"]').click();
     });
-    cy.get('[role="dialog"]').should("not.exist");
+    cy.get("dialog[open]").should("not.exist");
+    cy.contains("button", "Edit team").should("have.focus").click();
+    cy.get("dialog[open]").should("be.visible");
+    cy.press(Cypress.Keyboard.Keys.ESC);
+    cy.get("dialog[open]").should("not.exist");
   });
 
   it("displays the team's saved images or the roster fallback on the dashboard", () => {
@@ -46,9 +50,9 @@ describe("Team management", () => {
     openMyTeam();
     cy.contains("button", "Edit team").click();
 
-    cy.get('[role="dialog"]').then(($settings) => {
+    cy.get("dialog[open]").then(($settings) => {
       const logoUrl = $settings.find(".mt-logo-edit img").attr("src");
-      const banner = $settings.find<HTMLElement>(".mt-banner-preview")[0];
+      const banner = $settings[0].querySelector<HTMLElement>(".mt-banner-preview");
       const bannerUrl = banner?.style.backgroundImage.match(/^url\("(.*)"\)$/)?.[1];
 
       cy.visit("/dashboard");
@@ -138,6 +142,6 @@ describe("Team management", () => {
     cy.get('select[aria-label^="Role for "]').should("not.exist");
     // Image upload lives only in the captain's settings panel.
     cy.get('input[type="file"]').should("not.exist");
-    cy.get('[role="dialog"]').should("not.exist");
+    cy.get("dialog[open]").should("not.exist");
   });
 });

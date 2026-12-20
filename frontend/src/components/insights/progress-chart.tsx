@@ -47,7 +47,7 @@ function SeriesLines({ values, y, fillId, metric }: Readonly<{
       {lineSegments(values).map((part) => {
         const path = part.map((i) => `${x(i, values.length)},${y(values[i] ?? 0)}`);
         const start = x(part[0], values.length);
-        const end = x(part[part.length - 1], values.length);
+        const end = x(part.at(-1) ?? part[0], values.length);
         return (
           <g key={start}>
             {fillId ? <path d={`M${start},100 L${path.join(" L")} L${end},100 Z`} fill={`url(#${fillId})`} /> : null}
@@ -139,7 +139,7 @@ export function ProgressChart({ points, mode, metric, picked, onPick }: Readonly
       <div className="ip-axis" aria-hidden="true">
         <span>{monthFormat.format(new Date(points[0].from))}</span>
         <span>{mode === "months" ? "Active months" : "Oldest → newest"}</span>
-        <span>{monthFormat.format(new Date(points[points.length - 1].to))}</span>
+        <span>{monthFormat.format(new Date((points.at(-1) ?? points[0]).to))}</span>
       </div>
       {points.length > 1 ? (
         <div className="ip-legend">

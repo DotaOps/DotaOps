@@ -32,6 +32,7 @@ function login(email: string) {
 }
 
 function side(series: "A" | "B", name: string, games: number): Json {
+  const sampleState = games < 5 ? "INSUFFICIENT_DATA" : "OK";
   return {
     eligibleGames: games,
     id: series === "A" ? PLAYER_A : PLAYER_B,
@@ -39,7 +40,7 @@ function side(series: "A" | "B", name: string, games: number): Json {
     missingHeroRows: 0,
     name,
     series,
-    state: games === 0 ? "EMPTY" : games < 5 ? "INSUFFICIENT_DATA" : "OK",
+    state: games === 0 ? "EMPTY" : sampleState,
     unknownOutcomeGames: series === "A" ? 1 : 0
   };
 }
@@ -267,7 +268,7 @@ describe("admin team compare", () => {
 
     cy.get('[data-testid="comparison-summary"]').should("be.visible");
     cy.get('[data-testid="comparison-scope"]').should("contain.text", "Admin");
-    cy.get('[data-testid="comparison-side-a"]').invoke("text").should("match", /\d+ games?/);
+    cy.get('[data-testid="comparison-side-a"]').invoke("text").should("match", /\b\d+ games?/);
 
     cy.get('[data-testid="team-compare-a"]').find("option:selected").invoke("text").then((teamA) => {
       cy.get('[data-testid="team-compare-b"]').find("option:selected").invoke("text").then((teamB) => {

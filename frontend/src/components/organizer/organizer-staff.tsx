@@ -18,13 +18,13 @@ const staffRoles = {
   analyst: "Analyst"
 };
 
-export function OrganizerStaff({ archived, tournamentId }: { archived: boolean; tournamentId: string }) {
+export function OrganizerStaff({ archived, tournamentId }: Readonly<{ archived: boolean; tournamentId: string }>) {
   const [selected, setSelected] = useState<TournamentStaffMember | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const staff = useAnalyticsResource({
     enabled: true,
-    errorMessage: (caught) => apiProblem(caught, "Staff couldn't be loaded.").message,
+    errorMessage: (error_) => apiProblem(error_, "Staff couldn't be loaded.").message,
     key: tournamentId,
     load: () => listTournamentStaff(tournamentId)
   });
@@ -36,8 +36,8 @@ export function OrganizerStaff({ archived, tournamentId }: { archived: boolean; 
     try {
       await removeTournamentStaff(tournamentId, member.profileId);
       staff.reload();
-    } catch (caught) {
-      setError(apiProblem(caught, "The staff member couldn't be removed.").message);
+    } catch (error_) {
+      setError(apiProblem(error_, "The staff member couldn't be removed.").message);
     } finally {
       setBusy(false);
       setSelected(null);

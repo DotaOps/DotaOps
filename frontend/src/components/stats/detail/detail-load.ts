@@ -34,7 +34,8 @@ export function detailStateOf(params: DetailSearchParams): DetailUrlState {
   return parseDetailUrl({
     get: (name) => {
       const value = params[name];
-      return typeof value === "string" ? value : Array.isArray(value) ? (value[0] ?? null) : null;
+      if (typeof value === "string") return value;
+      return Array.isArray(value) ? (value[0] ?? null) : null;
     }
   });
 }

@@ -46,9 +46,9 @@ export function slugify(value: string) {
     .replace(/[̀-ͯ]/g, "")
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "")
+    .replace(/^-/, "")
     .slice(0, TEAM_SLUG_MAX)
-    .replace(/-+$/g, "");
+    .replace(/-$/, "");
 }
 
 export function validateTeamSettings(input: TeamSettingsInput): TeamSettingsErrors {

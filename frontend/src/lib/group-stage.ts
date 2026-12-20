@@ -24,7 +24,7 @@ export function swapSeeds(order: string[], position: number, selected: string) {
 }
 
 export function groupName(index: number) {
-  return index < 26 ? `Group ${String.fromCharCode(65 + index)}` : `Group ${index + 1}`;
+  return index < 26 ? `Group ${String.fromCodePoint(65 + index)}` : `Group ${index + 1}`;
 }
 
 /** Reverse the direction on every pass so the highest seeds go into different groups. */
@@ -37,7 +37,7 @@ export function distributeTeams(teamIds: string[], count: number, names: string[
   return groups;
 }
 
-export function moveTeam(groups: GroupPlan[], teamId: string, target: number): GroupPlan[] {
+export function moveTeam<T extends GroupPlan>(groups: T[], teamId: string, target: number): T[] {
   return groups.map((group, i) => {
     const teamIds = group.teamIds.filter((id) => id !== teamId);
     if (i === target) teamIds.push(teamId);
@@ -46,7 +46,7 @@ export function moveTeam(groups: GroupPlan[], teamId: string, target: number): G
 }
 
 /** Fill the smallest open group first, preserving the organizer's manual assignments. */
-export function fillGroups(groups: GroupPlan[], remaining: string[], fixed: boolean[]) {
+export function fillGroups<T extends GroupPlan>(groups: T[], remaining: string[], fixed: boolean[]): T[] {
   const next = groups.map((group) => ({ ...group, teamIds: [...group.teamIds] }));
   for (const id of remaining) {
     const target = next.reduce<GroupPlan | null>((smallest, group, index) =>

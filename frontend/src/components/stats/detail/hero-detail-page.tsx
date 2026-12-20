@@ -227,10 +227,10 @@ export function HeroDetailPage({ initial, slug }: Readonly<{ initial: DetailInit
 
   return (
     <DetailFrame
-      body={(detail) => <HeroBody detail={detail} scope={url.scope} />}
+      renderBody={(detail) => <HeroBody detail={detail} scope={url.scope} />}
       counts={(detail) => detail.scope}
       filters={filters}
-      games={(detail) => (
+      renderGames={(detail) => (
         <DetailGames
           filter={detail.hero.id ? { heroId: detail.hero.id } : null}
           initial={initial.games}
@@ -240,7 +240,7 @@ export function HeroDetailPage({ initial, slug }: Readonly<{ initial: DetailInit
           state={url.state}
         />
       )}
-      header={(detail) => <HeroHeader hero={detail.hero} scope={url.scope} />}
+      renderHeader={(detail) => <HeroHeader hero={detail.hero} scope={url.scope} />}
       kind="hero"
       resource={resource}
       url={url}

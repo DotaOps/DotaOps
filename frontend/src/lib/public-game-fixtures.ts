@@ -122,6 +122,11 @@ const PLAYERS: PlayerSpec[] = [
   { assists: 9, deaths: 6, dotaHeroId: 26, kills: 2, lane: 3, name: null, position: 5, slot: 132 }
 ];
 
+function laneRole(position: PlayerSpec["position"]) {
+  if (position === 2) return "mid";
+  return position === 1 || position === 5 ? "safe" : "off";
+}
+
 function player(spec: PlayerSpec, index: number): Json {
   const radiant = spec.slot < 128;
   const items =
@@ -146,7 +151,7 @@ function player(spec: PlayerSpec, index: number): Json {
     items,
     kills: spec.kills,
     lane: spec.lane,
-    laneRole: spec.position === 2 ? "mid" : spec.position === 1 || spec.position === 5 ? "safe" : "off",
+    laneRole: laneRole(spec.position),
     laning: {
       deaths10: index % 3 === 0 ? 1 : 0,
       denies10: 3 + index,

@@ -98,7 +98,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))  # python -I leaves the
 import recompute_games as rg  # noqa: E402
 import recompute_stats as rs  # noqa: E402
 from cache import RawCache  # noqa: E402
-from recompute import Api, replay_id  # noqa: E402
+from recompute import Api, ApiError, replay_id  # noqa: E402
 
 HERE = Path(__file__).resolve().parent
 PAGE_SIZE = 200
@@ -108,19 +108,24 @@ MAX_REPORTED_MISMATCHES = 10000
 KINDS = ("heroes", "players", "teams")
 KEY_FIELD = {"heroes": "slug", "players": "profileId", "teams": "slug"}  # the table row's key of the page
 GAMES_FILTER = {"heroes": "heroId", "players": "profileId", "teams": "teamId"}  # the table row's id for /games
-AREAS = ("hero", "hero row", "hero positions", "hero players", "hero teams",
-         "player", "player row", "player teams", "player heroes", "player positions",
-         "team", "team row", "team players", "team heroes", "team opponents",
-         "exit check", "errors")
+HERO_POSITIONS = "hero positions"
+PLAYER_POSITIONS = "player positions"
+PLAYER_TEAMS = "player teams"
+TEAM_OPPONENTS = "team opponents"
+EXIT_CHECK = "exit check"
+AREAS = ("hero", "hero row", HERO_POSITIONS, "hero players", "hero teams",
+         "player", "player row", PLAYER_TEAMS, "player heroes", PLAYER_POSITIONS,
+         "team", "team row", "team players", "team heroes", TEAM_OPPONENTS,
+         EXIT_CHECK, "errors")
 HEADER_AREA = {"heroes": "hero", "players": "player", "teams": "team"}
 PAGE_AREAS = {
-    "heroes": {"hero": "hero", "scope": "hero", "row": "hero row", "positions": "hero positions",
-               "unassignedGames": "hero positions", "players": "hero players", "teams": "hero teams"},
-    "players": {"player": "player", "scope": "player", "row": "player row", "teams": "player teams",
-                "noTeamGames": "player teams", "heroes": "player heroes", "positions": "player positions",
-                "unassignedGames": "player positions"},
+    "heroes": {"hero": "hero", "scope": "hero", "row": "hero row", "positions": HERO_POSITIONS,
+               "unassignedGames": HERO_POSITIONS, "players": "hero players", "teams": "hero teams"},
+    "players": {"player": "player", "scope": "player", "row": "player row", "teams": PLAYER_TEAMS,
+                "noTeamGames": PLAYER_TEAMS, "heroes": "player heroes", "positions": PLAYER_POSITIONS,
+                "unassignedGames": PLAYER_POSITIONS},
     "teams": {"team": "team", "scope": "team", "row": "team row", "players": "team players", "heroes": "team heroes",
-              "opponentPicks": "team opponents", "opponentBans": "team opponents"},
+              "opponentPicks": TEAM_OPPONENTS, "opponentBans": TEAM_OPPONENTS},
 }
 LIST_REF = {"players": ("player", "profileId"), "teams": ("team", "id"), "heroes": ("hero", "dotaHeroId"),
             "opponentPicks": ("hero", "dotaHeroId"), "opponentBans": ("hero", "dotaHeroId")}
@@ -169,7 +174,7 @@ class ScopeData:
 
 
 def scope_data(season: rs.Season, scope: Scope) -> ScopeData:
-    view = replace(season, games=[game for game in season.games if scope.keeps(game)])
+    view: rs.Season = replace(season, games=[game for game in season.games if scope.keeps(game)])
     heroes, counts = rs.expected_heroes(view, rs.Filters())
     tables = {"heroes": heroes, "players": rs.expected_players(view, rs.Filters())[0],
               "teams": rs.expected_teams(view, rs.Filters())[0]}
@@ -419,6 +424,18 @@ def player_page(d: Details, data: ScopeData, account: int) -> dict:
     }
 
 
+def collect_team_rows(game, team, side, season, by_player, by_hero, opponent_picks):
+    won = game.radiant_win == (side == "RADIANT")
+    for row in game.rows:
+        own = row.team == team
+        if own and row.account in season.players:
+            by_player[row.account].append((game, row))
+        if own and row.hero in season.heroes:
+            by_hero[row.hero].append(row)
+        if ("RADIANT" if row.radiant else "DIRE") != side and row.hero in season.heroes:
+            opponent_picks[row.hero].append(won)
+
+
 def team_page(d: Details, data: ScopeData, team: int) -> dict:
     team_id = replay_id(f"team:{team}")
     team_games = [game for game in data.games if any(row.team == team for row in game.rows)]
@@ -430,15 +447,7 @@ def team_page(d: Details, data: ScopeData, team: int) -> dict:
     opponent_bans = Counter()
     for game in complete:
         side = game.side_of(team)
-        won = game.radiant_win == (side == "RADIANT")
-        for row in game.rows:
-            own = row.team == team
-            if own and row.account in d.season.players:
-                by_player[row.account].append((game, row))
-            if own and row.hero in d.season.heroes:
-                by_hero[row.hero].append(row)
-            if (("RADIANT" if row.radiant else "DIRE") != side) and row.hero in d.season.heroes:
-                opponent_picks[row.hero].append(won)
+        collect_team_rows(game, team, side, d.season, by_player, by_hero, opponent_picks)
         for _, is_pick, draft_side, hero in game.draft:
             if not is_pick and draft_side != side and hero in d.season.heroes:
                 opponent_bans[hero] += 1
@@ -572,7 +581,7 @@ def fetch_table(client, checker: DetailChecker, kind: str, label: str, params: d
         status, body, _ = client.call(f"/api/public/stats/{kind}", {**params, "page": pages, "size": PAGE_SIZE})
         data = rg.data_of(body)
         if status != 200 or not isinstance(data, dict):
-            checker.check("exit check", f"{label} | {kind} table", "HTTP status", 200, status)
+            checker.check(EXIT_CHECK, f"{label} | {kind} table", "HTTP status", 200, status)
             return None
         items.extend(item for item in data.get("items") or [] if isinstance(item, dict))
         pages += 1
@@ -581,52 +590,61 @@ def fetch_table(client, checker: DetailChecker, kind: str, label: str, params: d
     return items
 
 
+def check_table_entry(checker, d, kind, entity, item, listed, where):
+    if listed and item is None:
+        checker.missing(EXIT_CHECK, where, f"{kind} table row")
+    elif item is not None and not listed:
+        checker.tallies[EXIT_CHECK].extra(where, f"{kind} table row")
+    key = None
+    if item is not None:
+        expected_key, got = d.expected_key(kind, entity), item.get(KEY_FIELD[kind])
+        checker.check(EXIT_CHECK, where, f"table row {KEY_FIELD[kind]}", expected_key, got)
+        if isinstance(expected_key, rs.OneOf) and got in expected_key.options:
+            d.team_slugs[entity] = got
+        key = got if isinstance(got, str) and got else None
+        if kind == "heroes" and rg.is_uuid(item.get("heroId")):
+            d.hero_ids.setdefault(entity, item["heroId"])
+    return key
+
+
+def check_game_listing(client, checker, scope, kind, entity_id, expected_games, where):
+    status, body, _ = client.call("/api/public/games", {**scope.params(), GAMES_FILTER[kind]: entity_id, "size": 1})
+    listing = rg.data_of(body) if status == 200 else None
+    listing = listing if isinstance(listing, dict) else {}
+    newest = (listing.get("items") or [None])[0]
+    checker.check(EXIT_CHECK, where, "games status", 200, status)
+    checker.check(EXIT_CHECK, where, "games totalElements", len(expected_games),
+                  (listing.get("page") or {}).get("totalElements"))
+    checker.check(EXIT_CHECK, where, "newest game", str(expected_games[0].match_id) if expected_games else None,
+                  newest.get("dotaMatchId") if isinstance(newest, dict) else None)
+
+
 def check_entity(client, checker: DetailChecker, d: Details, data: ScopeData, scope: Scope, label: str, kind: str,
                  entity, item: dict | None = None, listed: bool = False) -> None:
     """The entity's page in the scope against the expected page. With a table item (the exit check): the item's key
     opens the page with 200, the page's row is the item, and the games list with the item's id has the entity's
     games. listed: the expected table lists the entity."""
     where = f"{label} | {HEADER_AREA[kind]} {rs.shown(d.name(kind, entity))}"
-    if listed and item is None:
-        checker.missing("exit check", where, f"{kind} table row")
-    elif item is not None and not listed:
-        checker.tallies["exit check"].extra(where, f"{kind} table row")
-    key = None
-    if item is not None:
-        expected_key, got = d.expected_key(kind, entity), item.get(KEY_FIELD[kind])
-        checker.check("exit check", where, f"table row {KEY_FIELD[kind]}", expected_key, got)
-        if isinstance(expected_key, rs.OneOf) and got in expected_key.options:
-            d.team_slugs[entity] = got
-        key = got if isinstance(got, str) and got else None
-        if kind == "heroes" and rg.is_uuid(item.get("heroId")):
-            d.hero_ids.setdefault(entity, item["heroId"])
+    key = check_table_entry(checker, d, kind, entity, item, listed, where)
 
     status, body, _ = client.call(page_path(kind, key or d.key(kind, entity)), scope.params())
     page = rg.data_of(body)
     ok = status == 200 and isinstance(page, dict)
     if item is not None:
-        checker.check("exit check", where, "page status", 200, status)
+        checker.check(EXIT_CHECK, where, "page status", 200, status)
     elif not ok:
         checker.check(HEADER_AREA[kind], where, "HTTP status", 200, status)
     if ok:
         checker.compare_page(kind, where, expected_page(d, data, kind, entity), page)
         if item is not None:
-            checker.check("exit check", where, "row is the table item", "same",
+            checker.check(EXIT_CHECK, where, "row is the table item", "same",
                           "same" if page.get("row") == item else "differs")
     if item is None:
         return
 
     expected_games = games_of(kind, entity, data)
     entity_id = item.get(GAMES_FILTER[kind]) or (d.hero_ids.get(entity) if kind == "heroes" else None)
-    status, body, _ = client.call("/api/public/games", {**scope.params(), GAMES_FILTER[kind]: entity_id, "size": 1})
-    listing = rg.data_of(body) if status == 200 else None
-    listing = listing if isinstance(listing, dict) else {}
-    newest = (listing.get("items") or [None])[0]
-    checker.check("exit check", where, "games status", 200, status)
-    checker.check("exit check", where, "games totalElements", len(expected_games),
-                  (listing.get("page") or {}).get("totalElements"))
-    checker.check("exit check", where, "newest game", str(expected_games[0].match_id) if expected_games else None,
-                  newest.get("dotaMatchId") if isinstance(newest, dict) else None)
+    check_game_listing(client, checker, scope, kind, entity_id, expected_games, where)
 
 
 def check_scope(client, checker: DetailChecker, d: Details, scope: Scope, label: str) -> None:
@@ -642,14 +660,14 @@ def check_scope(client, checker: DetailChecker, d: Details, scope: Scope, label:
             else:
                 table[entity] = item
         for item in unknown:
-            checker.tallies["exit check"].extra(label, f"{kind} table row {item.get('name')!r} is not in the season "
+            checker.tallies[EXIT_CHECK].extra(label, f"{kind} table row {item.get('name')!r} is not in the season "
                                                        "(or a second time)")
         for entity in sorted(set(entities(kind, data)) | set(table)):
             check_entity(client, checker, d, data, scope, label, kind, entity, table.get(entity),
                          listed=row_key(kind, entity) in data.tables[kind])
 
 
-def sample(d: Details, data: ScopeData) -> list[tuple[str, object]]:
+def sample(data: ScopeData) -> list[tuple[str, object]]:
     """The two heroes and two players with the most rows and the team with the most complete games."""
     heroes = rg.top(Counter({hero: len(rows) for hero, rows in data.by_hero.items()}), 2)
     players = rg.top(Counter({account: len(rows) for account, rows in data.by_account.items()}), 2)
@@ -738,7 +756,7 @@ def estimate(d: Details, leagues: list[int], unscoped: bool) -> int:
         data = scope_data(d.season, Scope(league=league))
         rows = sum(len(table) for table in data.tables.values())
         pages = sum(len(entities(kind, data)) for kind in KINDS)
-        total += 3 + pages + rows + len(sample(d, data)) * len(sample_scopes(d.season, league))
+        total += 3 + pages + rows + len(sample(data)) * len(sample_scopes(d.season, league))
     if unscoped:
         data = scope_data(d.season, Scope())
         total += 3 + sum(len(entities(kind, data)) for kind in KINDS) + sum(len(t) for t in data.tables.values())
@@ -747,6 +765,81 @@ def estimate(d: Details, leagues: list[int], unscoped: bool) -> int:
 
 
 # Main -------------------------------------------------------------------------------------------------------------
+
+def check_details(client, checker, d, leagues, args):
+    season = d.season
+    unscoped = args.unscoped
+    seed_from_filters(client, d, checker)
+    if not unscoped:
+        status, body, _ = client.call("/api/public/stats/teams", {"size": 1})
+        api_games = ((rg.data_of(body) or {}).get("scope") or {}).get("games") if status == 200 else None
+        unscoped = api_games == len(season.games)
+        if not unscoped:
+            print(f"season-wide checks skipped: API scope {api_games} games, season {len(season.games)}; "
+                  "the database holds games outside the season")
+
+    picks_of = {}
+    for number, league in enumerate(leagues, start=1):
+        title = season.tournaments[league]["title"]
+        check_scope(client, checker, d, Scope(league=league), title)
+        picks_of[league] = sample(scope_data(season, Scope(league=league)))
+        check_samples(client, checker, d, picks_of[league], sample_scopes(season, league))
+        print(f"  {number}/{len(leagues)} tournaments checked ({client.requests} requests)")
+    first = picks_of[leagues[0]]
+    picks = [next(pick for pick in first if pick[0] == kind) for kind in KINDS if any(p[0] == kind for p in first)]
+    check_samples(client, checker, d, picks, [("unknown tournament", Scope(league=0))])
+
+    untraced = []
+    if unscoped and not args.league:
+        check_scope(client, checker, d, Scope(), "season")
+        untraced = untraced_heroes(season)
+        print(f"  season-wide checked ({client.requests} requests)")
+    check_errors(client, checker, d, {kind: d.key(kind, entity) for kind, entity in picks}, untraced)
+    return unscoped
+
+
+def report_details(args, checker, client, leagues, manifest, season, unscoped) -> int:
+    mismatches = [{"area": area, **mismatch} for area, tally in checker.tallies.items()
+                  for mismatch in tally.mismatches]
+    notes = checker.notes + [note for tally in checker.tallies.values() for note in tally.notes]
+    for note in notes:
+        print(f"note: {note}")
+    for mismatch in mismatches[:args.show]:
+        print(f"MISMATCH {mismatch['scope']}: {mismatch['field']}: expected {mismatch['expected']}, "
+              f"got {mismatch['actual']}")
+    if len(mismatches) > args.show:
+        print(f"... {len(mismatches) - args.show} more (see the report)")
+    for area, tally in checker.tallies.items():
+        if tally.compared:
+            print(f"{area}: {tally.compared - len(tally.mismatches)}/{tally.compared} values match; "
+                  f"{len(tally.mismatches)} mismatch(es)")
+    compared = sum(tally.compared for tally in checker.tallies.values())
+    print(f"total: {compared - len(mismatches)}/{compared} values match; {len(mismatches)} mismatch(es); "
+          f"pages compared: " + ", ".join(f"{count} {kind}" for kind, count in sorted(checker.pages.items()))
+          + f"; {client.requests} API request(s)")
+
+    by_field = Counter((m["area"], re.sub(r"\[[^\]]*\]", "[]", m["field"])) for m in mismatches)
+    report_path = args.json or HERE / "reports" / f"recompute-details-{args.season}.json"
+    report_path.parent.mkdir(parents=True, exist_ok=True)
+    with report_path.open("w", encoding="utf-8", newline="\n") as handle:
+        json.dump({"season_id": manifest["season_id"], "dataset": manifest["dataset"], "api": args.api,
+                   "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+                   "leagues": leagues, "unscoped": bool(unscoped and not args.league),
+                   "pages_compared": dict(sorted(checker.pages.items())), "requests": client.requests,
+                   "values_compared": compared, "values_matched": compared - len(mismatches),
+                   "areas": {area: {"values_compared": tally.compared,
+                                    "values_matched": tally.compared - len(tally.mismatches)}
+                             for area, tally in checker.tallies.items()},
+                   "games_left_out": [{"match_id": m, "reason": r} for m, r in season.skipped],
+                   "notes": notes,
+                   "mismatches_by_field": [{"area": area, "field": name, "count": count}
+                                           for (area, name), count in by_field.most_common()],
+                   "mismatches": mismatches[:MAX_REPORTED_MISMATCHES]},
+                  handle, indent=2, ensure_ascii=False, default=str)
+        handle.write("\n")
+    print(f"report: {report_path}")
+    return 1 if mismatches else 0
+
 
 def main() -> int:
     for stream in (sys.stdout, sys.stderr):
@@ -814,78 +907,14 @@ def main() -> int:
 
     client = rg.Client(Api(args.api, None))
     checker = DetailChecker(d.hero_ids)
-    unscoped = args.unscoped
+
     try:
-        seed_from_filters(client, d, checker)
-        if not unscoped:
-            status, body, _ = client.call("/api/public/stats/teams", {"size": 1})
-            api_games = ((rg.data_of(body) or {}).get("scope") or {}).get("games") if status == 200 else None
-            unscoped = api_games == len(season.games)
-            if not unscoped:
-                print(f"season-wide checks skipped: API scope {api_games} games, season {len(season.games)}; "
-                      "the database holds games outside the season")
-
-        picks_of = {}
-        for number, league in enumerate(leagues, start=1):
-            title = season.tournaments[league]["title"]
-            check_scope(client, checker, d, Scope(league=league), title)
-            picks_of[league] = sample(d, scope_data(season, Scope(league=league)))
-            check_samples(client, checker, d, picks_of[league], sample_scopes(season, league))
-            print(f"  {number}/{len(leagues)} tournaments checked ({client.requests} requests)")
-        first = picks_of[leagues[0]]
-        picks = [next(pick for pick in first if pick[0] == kind) for kind in KINDS if any(p[0] == kind for p in first)]
-        check_samples(client, checker, d, picks, [("unknown tournament", Scope(league=0))])
-
-        untraced = []
-        if unscoped and not args.league:
-            check_scope(client, checker, d, Scope(), "season")
-            untraced = untraced_heroes(season)
-            print(f"  season-wide checked ({client.requests} requests)")
-        check_errors(client, checker, d, {kind: d.key(kind, entity) for kind, entity in picks}, untraced)
-    except SystemExit as error:  # the API cannot answer
+        unscoped = check_details(client, checker, d, leagues, args)
+    except ApiError as error:
         print(error, file=sys.stderr)
         return 2
 
-    mismatches = [{"area": area, **mismatch} for area, tally in checker.tallies.items()
-                  for mismatch in tally.mismatches]
-    notes = checker.notes + [note for tally in checker.tallies.values() for note in tally.notes]
-    for note in notes:
-        print(f"note: {note}")
-    for mismatch in mismatches[:args.show]:
-        print(f"MISMATCH {mismatch['scope']}: {mismatch['field']}: expected {mismatch['expected']}, "
-              f"got {mismatch['actual']}")
-    if len(mismatches) > args.show:
-        print(f"... {len(mismatches) - args.show} more (see the report)")
-    for area, tally in checker.tallies.items():
-        if tally.compared:
-            print(f"{area}: {tally.compared - len(tally.mismatches)}/{tally.compared} values match; "
-                  f"{len(tally.mismatches)} mismatch(es)")
-    compared = sum(tally.compared for tally in checker.tallies.values())
-    print(f"total: {compared - len(mismatches)}/{compared} values match; {len(mismatches)} mismatch(es); "
-          f"pages compared: " + ", ".join(f"{count} {kind}" for kind, count in sorted(checker.pages.items()))
-          + f"; {client.requests} API request(s)")
-
-    by_field = Counter((m["area"], re.sub(r"\[[^\]]*\]", "[]", m["field"])) for m in mismatches)
-    report_path = args.json or HERE / "reports" / f"recompute-details-{args.season}.json"
-    report_path.parent.mkdir(parents=True, exist_ok=True)
-    with report_path.open("w", encoding="utf-8", newline="\n") as handle:
-        json.dump({"season_id": manifest["season_id"], "dataset": manifest["dataset"], "api": args.api,
-                   "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
-                   "leagues": leagues, "unscoped": bool(unscoped and not args.league),
-                   "pages_compared": dict(sorted(checker.pages.items())), "requests": client.requests,
-                   "values_compared": compared, "values_matched": compared - len(mismatches),
-                   "areas": {area: {"values_compared": tally.compared,
-                                    "values_matched": tally.compared - len(tally.mismatches)}
-                             for area, tally in checker.tallies.items()},
-                   "games_left_out": [{"match_id": m, "reason": r} for m, r in season.skipped],
-                   "notes": notes,
-                   "mismatches_by_field": [{"area": area, "field": name, "count": count}
-                                           for (area, name), count in by_field.most_common()],
-                   "mismatches": mismatches[:MAX_REPORTED_MISMATCHES]},
-                  handle, indent=2, ensure_ascii=False, default=str)
-        handle.write("\n")
-    print(f"report: {report_path}")
-    return 1 if mismatches else 0
+    return report_details(args, checker, client, leagues, manifest, season, unscoped)
 
 
 if __name__ == "__main__":

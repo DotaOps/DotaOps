@@ -11,7 +11,7 @@ import { HeaderNotificationsLink } from "@/components/notifications/header-notif
 import { PublicFooter } from "@/components/public/public-footer";
 import { PUBLIC_LINKS } from "@/components/public/public-header";
 import { getCurrentUserProfile, type CurrentUserProfile } from "@/lib/auth";
-import { isAdminRole, isOrganizerRole, routeAccessForPath } from "@/lib/route-access";
+import { isAdminRole, isOrganizerRole, loginHref, routeAccessForPath } from "@/lib/route-access";
 import { getSupabaseBrowserClient } from "@/lib/supabase";
 import { classNames } from "@/lib/utils";
 import { WorkspaceLoadingSkeleton } from "@/components/workspace-loading-skeleton";
@@ -50,13 +50,48 @@ const WORKSPACE_LINKS = (
   </>
 );
 
+function routeNotice(
+  access: ReturnType<typeof routeAccessForPath>,
+  profile: CurrentUserProfile | null,
+  isPrivateAuthCheckPending: boolean
+): ReactNode {
+  if (!isPrivateAuthCheckPending && !profile && access !== "public-content") {
+    return (
+      <AccessNotice
+        action={<Link className="button ops-button-primary" href="/login">Login</Link>}
+        detail="This page requires an authenticated DotaOps account."
+        title="Login required"
+      />
+    );
+  }
+  if (!isPrivateAuthCheckPending && access === "organizer" && !isOrganizerRole(profile?.role)) {
+    return (
+      <AccessNotice
+        action={WORKSPACE_LINKS}
+        detail="This section is only available to tournament organizers and admins."
+        title="Organizer access required"
+      />
+    );
+  }
+  if (access === "admin" && !isAdminRole(profile?.role)) {
+    return (
+      <AccessNotice
+        action={WORKSPACE_LINKS}
+        detail="This section is only available to DotaOps administrators."
+        title="Admin access required"
+      />
+    );
+  }
+  return null;
+}
+
 /**
  * Layout chrome (the landing page's header and footer around every workspace page) plus the client side of auth.
  * The root layout passes the profile it read on the server, so pages render signed-in immediately. The profile is
  * then kept in memory across page switches and only re-checked in the background (tab focus, Supabase auth events),
  * instead of blocking every navigation on a Supabase + backend round trip.
  */
-export function AppShell({ children, initialProfile }: { children: ReactNode; initialProfile: CurrentUserProfile | null }) {
+export function AppShell({ children, initialProfile }: Readonly<{ children: ReactNode; initialProfile: CurrentUserProfile | null }>) {
   const pathname = usePathname();
   const router = useRouter();
   const isRoleDashboard = pathname.startsWith("/dashboard");
@@ -158,8 +193,8 @@ export function AppShell({ children, initialProfile }: { children: ReactNode; in
       return;
     }
 
-    const destination = pathname + window.location.search;
-    router.replace(`/login?next=${encodeURIComponent(destination)}`);
+    const destination = pathname + window.location.search + window.location.hash;
+    router.replace(loginHref(destination));
   }, [isPrivateAuthCheckPending, isPrivateRoute, pathname, profile, router]);
 
   useEffect(() => {
@@ -182,7 +217,7 @@ export function AppShell({ children, initialProfile }: { children: ReactNode; in
 
   const visibleNavItems = useMemo<readonly NavItem[]>(() => {
     if (!profile && !shouldUseOrganizerLoader) {
-      return PUBLIC_LINKS;
+      return [...PUBLIC_LINKS];
     }
 
     return navItems.filter(
@@ -216,10 +251,8 @@ export function AppShell({ children, initialProfile }: { children: ReactNode; in
         className={classNames(className, isActive && "is-active")}
         href={item.href}
         key={item.href}
-        // Pages read the session cookie, so Next treats them as dynamic and by default prefetches
-        // almost nothing. `true` loads each page and its data in the background (production only),
-        // cached for the 5-minute staleTimes window, so a click shows it at once.
-        prefetch={true}
+        // Private links may otherwise reuse a prefetched tournament list after an edit or role change.
+        prefetch={routeAccessForPath(item.href) === "public-content" ? true : null}
         onClick={(event) => onHeaderLinkClick(item.href, event)}
       >
         {item.label}
@@ -235,34 +268,7 @@ export function AppShell({ children, initialProfile }: { children: ReactNode; in
     return <WorkspaceLoadingSkeleton dashboard={isRoleDashboard} />;
   }
 
-  // A page the visitor may not open: the notice takes the page's place, under the same header and footer.
-  let accessNotice: ReactNode = null;
-
-  if (!isPrivateAuthCheckPending && !profile && access !== "public-content") {
-    accessNotice = (
-      <AccessNotice
-        action={<Link className="button ops-button-primary" href="/login">Login</Link>}
-        detail="This page requires an authenticated DotaOps account."
-        title="Login required"
-      />
-    );
-  } else if (!isPrivateAuthCheckPending && isOrganizerWorkspace && !canUseOrganizer) {
-    accessNotice = (
-      <AccessNotice
-        action={WORKSPACE_LINKS}
-        detail="This section is only available to tournament organizers and admins."
-        title="Organizer access required"
-      />
-    );
-  } else if (access === "admin" && !canUseAdmin) {
-    accessNotice = (
-      <AccessNotice
-        action={WORKSPACE_LINKS}
-        detail="This section is only available to DotaOps administrators."
-        title="Admin access required"
-      />
-    );
-  }
+  const accessNotice = routeNotice(access, profile, isPrivateAuthCheckPending);
 
   return (
     <div className="app-shell">
@@ -270,7 +276,7 @@ export function AppShell({ children, initialProfile }: { children: ReactNode; in
         <Link className="pb-brand" href="/">
           DotaOps
         </Link>
-        {profile ? (
+        {profile && (
           <button
             aria-controls="app-nav"
             aria-expanded={isNavOpen}
@@ -280,7 +286,7 @@ export function AppShell({ children, initialProfile }: { children: ReactNode; in
           >
             {isNavOpen ? "Close" : "Menu"}
           </button>
-        ) : null}
+        )}
         <nav aria-label="Main navigation" className="pb-nav" id="app-nav">
           {/* Narrow screens: the dashboard button has no room beside the profile, so it heads the folded list. */}
           {profile ? renderNavLink({ href: DASHBOARD_HREF, label: "Dashboard" }, "app-nav-dashboard") : null}

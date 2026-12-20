@@ -134,7 +134,7 @@ export function PersonalBenchmarksPanel({
   const benchmarks = resource.data;
 
   const windowSwitch = (
-    <div aria-label="Games to use" className="ui-segmented" role="group">
+    <fieldset aria-label="Games to use" className="ui-segmented">
       {benchmarkWindows.map((option) => (
         <button
           aria-pressed={option === gameWindow}
@@ -146,21 +146,16 @@ export function PersonalBenchmarksPanel({
           Last {option}
         </button>
       ))}
-    </div>
+    </fieldset>
   );
 
-  return (
-    <Section
-      action={benchmarks ? <StateBadge state={benchmarks.state} /> : undefined}
-      description="How your games compare with everyone on the same hero. Each game's percentile comes from OpenDota; this shows the middle one."
-      title="Benchmarks"
-    >
-      <div className="an-bench-head">{windowSwitch}</div>
-      {resource.status === "error" ? (
-        <PanelError message={resource.error ?? personalAnalyticsErrorMessage(null)} onRetry={resource.reload} />
-      ) : !benchmarks ? (
-        <PanelLoading label="Loading benchmarks" />
-      ) : benchmarks.state === "EMPTY" ? (
+  function renderBenchmarks() {
+    if (resource.status === "error") {
+      return <PanelError message={resource.error ?? personalAnalyticsErrorMessage(null)} onRetry={resource.reload} />;
+    }
+    if (!benchmarks) return <PanelLoading label="Loading benchmarks" />;
+    if (benchmarks.state === "EMPTY") {
+      return (
         <div data-testid="personal-benchmarks-empty">
           <EmptyState
             detail={filterKey === "?"
@@ -169,23 +164,35 @@ export function PersonalBenchmarksPanel({
             title={filterKey === "?" ? "None of your games has benchmarks yet." : "No benchmark data for the selected filters."}
           />
         </div>
-      ) : (
-        <>
-          {benchmarks.state === "INSUFFICIENT_DATA" ? (
-            <StateNote
-              title={`Only ${benchmarks.gamesInWindow} of your games have benchmarks; at least ${benchmarks.minimumGames} are needed for a percentile.`}
-            />
-          ) : null}
-          <p className="ui-muted an-bench-note" data-testid="personal-benchmarks-sample">
-            {benchmarks.gamesInWindow} games used
-            {benchmarks.gamesWithoutBenchmarks > 0
-              ? ` · ${benchmarks.gamesWithoutBenchmarks} older or unparsed games have no benchmarks`
-              : ""}
-            . Group: {benchmarks.cohort.charAt(0).toLowerCase() + benchmarks.cohort.slice(1)}.
-          </p>
-          <PersonalBenchmarksTable benchmarks={benchmarks} />
-        </>
-      )}
+      );
+    }
+    return (
+      <>
+        {benchmarks.state === "INSUFFICIENT_DATA" && (
+          <StateNote
+            title={`Only ${benchmarks.gamesInWindow} of your games have benchmarks; at least ${benchmarks.minimumGames} are needed for a percentile.`}
+          />
+        )}
+        <p className="ui-muted an-bench-note" data-testid="personal-benchmarks-sample">
+          {benchmarks.gamesInWindow} games used
+          {benchmarks.gamesWithoutBenchmarks > 0
+            ? ` · ${benchmarks.gamesWithoutBenchmarks} older or unparsed games have no benchmarks`
+            : ""}
+          . Group: {benchmarks.cohort.charAt(0).toLowerCase() + benchmarks.cohort.slice(1)}.
+        </p>
+        <PersonalBenchmarksTable benchmarks={benchmarks} />
+      </>
+    );
+  }
+
+  return (
+    <Section
+      action={benchmarks ? <StateBadge state={benchmarks.state} /> : undefined}
+      description="How your games compare with everyone on the same hero. Each game's percentile comes from OpenDota; this shows the middle one."
+      title="Benchmarks"
+    >
+      <div className="an-bench-head">{windowSwitch}</div>
+      {renderBenchmarks()}
     </Section>
   );
 }
@@ -264,42 +271,49 @@ export function TeamBenchmarksPanel({
   const benchmarks = resource.data;
   const metricKeys = benchmarks?.players[0]?.metrics.map((metric) => metric.key) ?? [];
 
-  return (
-    <Section
-      description="Each player against everyone who played the same position, with their own games as the group."
-      title="Benchmarks by position"
-    >
-      {resource.status === "error" ? (
-        <PanelError message={resource.error ?? teamBenchmarksErrorMessage(null)} onRetry={resource.reload} />
-      ) : !benchmarks ? (
-        <PanelLoading label="Loading benchmarks" />
-      ) : benchmarks.players.length === 0 ? (
+  function renderBenchmarks() {
+    if (resource.status === "error") {
+      return <PanelError message={resource.error ?? teamBenchmarksErrorMessage(null)} onRetry={resource.reload} />;
+    }
+    if (!benchmarks) return <PanelLoading label="Loading benchmarks" />;
+    if (benchmarks.players.length === 0) {
+      return (
         <div data-testid="team-benchmarks-empty">
           <EmptyState
             detail={`A player needs at least ${benchmarks.minimumGames} games at one position, and a group at least ${benchmarks.minimumCohort} players.`}
             title="Not enough games for benchmarks."
           />
         </div>
-      ) : (
-        <>
-          <div className="an-bench-head">
-            <label className="ui-field an-bench-metric">
-              <span className="ui-label">Metric</span>
-              <select className="ui-input" onChange={(event) => setMetricKey(event.target.value)} value={metricKey}>
-                {metricKeys.map((key) => (
-                  <option key={key} value={key}>
-                    {benchmarkMetricLabel(key)}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <p className="ui-muted an-bench-note" data-testid="team-benchmarks-cohort">
-              Group: {benchmarks.cohort.charAt(0).toLowerCase() + benchmarks.cohort.slice(1)}.
-            </p>
-          </div>
-          <TeamBenchmarksTable benchmarks={benchmarks} metricKey={metricKey} />
-        </>
-      )}
+      );
+    }
+    return (
+      <>
+        <div className="an-bench-head">
+          <label className="ui-field an-bench-metric">
+            <span className="ui-label">Metric</span>
+            <select className="ui-input" onChange={(event) => setMetricKey(event.target.value)} value={metricKey}>
+              {metricKeys.map((key) => (
+                <option key={key} value={key}>
+                  {benchmarkMetricLabel(key)}
+                </option>
+              ))}
+            </select>
+          </label>
+          <p className="ui-muted an-bench-note" data-testid="team-benchmarks-cohort">
+            Group: {benchmarks.cohort.charAt(0).toLowerCase() + benchmarks.cohort.slice(1)}.
+          </p>
+        </div>
+        <TeamBenchmarksTable benchmarks={benchmarks} metricKey={metricKey} />
+      </>
+    );
+  }
+
+  return (
+    <Section
+      description="Each player against everyone who played the same position, with their own games as the group."
+      title="Benchmarks by position"
+    >
+      {renderBenchmarks()}
     </Section>
   );
 }

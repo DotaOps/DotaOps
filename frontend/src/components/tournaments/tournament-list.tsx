@@ -1,9 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useMemo, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { useMemo } from "react";
 
+import { publicTournamentHref } from "@/lib/organizer-links";
 import { TournamentThumb } from "@/components/tournaments/tournament-image";
 import { EmptyState } from "@/components/ui/ui";
 import { useTournamentLiveRefresh } from "@/hooks/use-tournament-live-refresh";
@@ -35,8 +36,25 @@ const pillClass: Record<Exclude<TournamentFilter, "all">, string> = {
   upcoming: "ui-pill"
 };
 
-export function TournamentList({ referenceTime, tournaments }: { referenceTime: number; tournaments: Tournament[] }) {
-  const [filter, setFilter] = useState<TournamentFilter>("all");
+export function RetryTournaments() {
+  const router = useRouter();
+  return (
+    <button className="ui-button ui-button-ghost ui-button-sm" type="button" onClick={() => router.refresh()}>
+      Try again
+    </button>
+  );
+}
+
+export function TournamentList({ referenceTime, tournaments }: Readonly<{ referenceTime: number; tournaments: Tournament[] }>) {
+  const search = useSearchParams();
+  const filter = filters.find((option) => option.value === search.get("filter"))?.value ?? "all";
+
+  function setFilter(next: TournamentFilter) {
+    const url = new URL(window.location.href);
+    if (next === "all") url.searchParams.delete("filter");
+    else url.searchParams.set("filter", next);
+    window.history.replaceState(null, "", url);
+  }
   const router = useRouter();
 
   useTournamentLiveRefresh({
@@ -65,7 +83,7 @@ export function TournamentList({ referenceTime, tournaments }: { referenceTime: 
 
   return (
     <div className="ui-stack tl">
-      <div aria-label="Filter tournaments" className="tl-filters" role="group">
+      <fieldset aria-label="Filter tournaments" className="tl-filters">
         {filters.map((option) => (
           <button
             aria-pressed={filter === option.value}
@@ -79,7 +97,7 @@ export function TournamentList({ referenceTime, tournaments }: { referenceTime: 
             <span>{counts[option.value]}</span>
           </button>
         ))}
-      </div>
+      </fieldset>
 
       {visible.length === 0 ? (
         <EmptyState title="No tournaments in this view." />
@@ -99,7 +117,7 @@ export function TournamentList({ referenceTime, tournaments }: { referenceTime: 
 
             return (
               <li key={tournament.id}>
-                <Link className="tl-row" href={`/turnirji/${tournament.slug}`}>
+                <Link className="tl-row" href={publicTournamentHref(tournament.slug)}>
                   <span className="tl-title-cell">
                     <TournamentThumb imageUrl={tournament.imageUrl} title={tournament.title} />
                     <span className="tl-title">
