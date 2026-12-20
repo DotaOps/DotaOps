@@ -109,6 +109,39 @@ public class TournamentRegistrationRepository {
         return count == null ? 0 : count;
     }
 
+    // A captain can fix positions before start. Keep the registered players and all other snapshot fields.
+    public void refreshApprovedPositions(UUID tournamentId) {
+        jdbcTemplate.update("""
+                with positions as (
+                  select rm.id, coalesce(tm.member_role, mp.member_role) as role
+                  from public.tournament_registration_members rm
+                  join public.tournament_registrations r on r.id = rm.registration_id
+                  left join public.team_members tm on tm.id = rm.team_member_id and tm.team_id = r.team_id
+                  left join public.team_manual_players mp on mp.id = rm.manual_player_id and mp.team_id = r.team_id
+                  where r.tournament_id = ? and r.status = 'approved' and rm.is_starter
+                    and (tm.id is not null or mp.id is not null)
+                )
+                update public.tournament_registration_members rm set member_role = p.role
+                from positions p where p.id = rm.id and rm.member_role is distinct from p.role
+                """, tournamentId);
+    }
+
+    public List<String> teamsWithInvalidPositions(UUID tournamentId, UUID registrationId, int size) {
+        return jdbcTemplate.queryForList("""
+                select t.name
+                from public.tournament_registrations r
+                join public.teams t on t.id = r.team_id and t.disbanded_at is null
+                left join public.tournament_registration_members rm on rm.registration_id = r.id and rm.is_starter
+                where r.tournament_id = ? and (r.id = ? or (?::uuid is null and r.status = 'approved'))
+                group by r.id, t.name
+                having count(rm.id) <> ? or count(distinct case
+                  when rm.member_role = 'roamer' then 'support'
+                  when rm.member_role in ('carry','mid','offlane','support','hard_support') then rm.member_role::text
+                end) <> ?
+                order by t.name
+                """, String.class, tournamentId, registrationId, registrationId, size, size);
+    }
+
     public long countApprovedRegistrations(UUID tournamentId, UUID excludingRegistrationId) {
         Long count = jdbcTemplate.queryForObject(
                 """
@@ -336,7 +369,7 @@ public class TournamentRegistrationRepository {
                   tmp.display_name,
                   tmp.nickname,
                   tmp.note,
-                  null,
+                  tmp.member_role,
                   true
                 from public.team_manual_players tmp
                 where tmp.team_id = ?

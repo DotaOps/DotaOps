@@ -56,7 +56,7 @@ class SecurityMatrixApiIntegrationTest extends PostgresIntegrationTestSupport {
 
     /**
      * ORGANIZER owns tournament {ownTournament}; OTHER_ORGANIZER owns {otherTournament}, where CAPTAIN's team {team}
-     * has the pending registration {registration} and where match {match} is scheduled. CAPTAIN requested the import
+     * has the pending registration {registration} and a live tournament with match {match}. CAPTAIN requested the import
      * {import} of that match. PLAYER has no team.
      */
     @BeforeEach
@@ -97,6 +97,8 @@ class SecurityMatrixApiIntegrationTest extends PostgresIntegrationTestSupport {
                 otherTournament,
                 team,
                 profiles.get(Role.CAPTAIN));
+        UUID liveTournament = insertTournament(profiles.get(Role.OTHER_ORGANIZER), "matches-" + suffix);
+        jdbcTemplate.update("update public.tournaments set status = 'live' where id = ?", liveTournament);
         UUID match = jdbcTemplate.queryForObject(
                 """
                 insert into public.matches (tournament_id, round_name, round_number, bracket_position)
@@ -104,7 +106,7 @@ class SecurityMatrixApiIntegrationTest extends PostgresIntegrationTestSupport {
                 returning id
                 """,
                 UUID.class,
-                otherTournament);
+                liveTournament);
         // A finished (failed) import, so no worker in another test claims it.
         UUID matchImport = jdbcTemplate.queryForObject(
                 """

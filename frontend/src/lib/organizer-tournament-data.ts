@@ -26,8 +26,7 @@ export interface TournamentStaffMember {
 export type OrganizerTournamentFormat =
   | "single_elimination"
   | "groups_playoff"
-  | "round_robin"
-  | "best_of_three_playoff";
+  | "round_robin";
 
 export type TournamentRegistrationStatus =
   | "pending"
@@ -193,8 +192,7 @@ const statuses: OrganizerTournamentStatus[] = [
 const formats: OrganizerTournamentFormat[] = [
   "single_elimination",
   "groups_playoff",
-  "round_robin",
-  "best_of_three_playoff"
+  "round_robin"
 ];
 
 function normalizeStatus(value?: string | null): OrganizerTournamentStatus {

@@ -61,6 +61,17 @@ function series(id: string, roundNumber: number, teamA: string, teamB: string, w
 }
 
 describe("tournamentStages", () => {
+  it("draws each knockout group and the playoffs as separate brackets", () => {
+    const groups = [group("a", "Alpha", "knockout", 1), group("b", "Beta", "knockout", 2)];
+    const stages = bracketTabStages(tournamentStages([
+      stageMatch("G1 · Alpha", null, "A"), stageMatch("G2 · Beta", null, "b"), stageMatch("Playoffs", null)
+    ], groups));
+    assert.deepEqual(stages.map(({ name, kind }) => [name, kind]), [
+      ["G1 · Alpha", "bracket"], ["G2 · Beta", "bracket"], ["Playoffs", "bracket"]
+    ]);
+    assert.equal(defaultStage(stages)?.name, "Playoffs");
+  });
+
   it("orders stages by their first match and tells group stages from brackets", () => {
     const groups = [group("b", "Group B", "gsl", 2), group("a", "Group A", "gsl", 1)];
     const stages = tournamentStages(

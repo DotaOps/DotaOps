@@ -101,6 +101,21 @@ class LinkedMatchImportIntegrationTest extends PostgresIntegrationTestSupport {
     }
 
     @Test
+    void organizerCannotLinkGamesBeforeStart() throws Exception {
+        jdbcTemplate.update("""
+                update public.tournaments set status = 'published'
+                where id = (select tournament_id from public.matches where id = ?)
+                """, matchId);
+        mockMvc.perform(post("/api/organizer/matches/" + matchId + "/games")
+                        .header("Authorization", bearer(ORGANIZER_AUTH_USER_ID))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"dotaMatchId\":\"" + randomDotaMatchId() + "\"}"))
+                .andExpect(status().isConflict());
+        assertThat(jdbcTemplate.queryForObject("select count(*) from public.match_games where match_id = ?",
+                Integer.class, matchId)).isZero();
+    }
+
+    @Test
     void linkedGameIsImportedWithSidesFromOpenDotaTeamIds() throws Exception {
         String dotaMatchId = randomDotaMatchId();
         payloads.put(dotaMatchId, payload(dotaMatchId, teamBOpenDotaId, teamAOpenDotaId, true));
@@ -410,7 +425,7 @@ class LinkedMatchImportIntegrationTest extends PostgresIntegrationTestSupport {
         return jdbcTemplate.queryForObject(
                 """
                 insert into public.tournaments (slug, title, status, format, organizer_profile_id, starts_at, is_public, max_teams)
-                values (?, ?, 'published', 'single_elimination', ?, now() + interval '14 days', true, 8)
+                values (?, ?, 'live', 'single_elimination', ?, now() + interval '14 days', true, 8)
                 returning id
                 """,
                 UUID.class,

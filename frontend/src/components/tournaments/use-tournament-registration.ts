@@ -6,6 +6,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ApiRequestError } from "@/lib/api";
 import type { CurrentUserProfile } from "@/lib/auth";
 import { isOrganizerRole } from "@/lib/route-access";
+import { positionWarning } from "@/lib/team-positions";
 import type { TeamManagementViewModel } from "@/lib/team-data";
 import {
   loadTournamentRegistrationContext,
@@ -119,7 +120,9 @@ export function useTournamentRegistration(
     isTournamentWindowOpen(referenceTime, tournament.registrationOpensAt, tournament.registrationClosesAt);
   const rosterReady = requiredTeamSize === null || rosterCount === requiredTeamSize;
   const canReapply = isCaptain && registrationOpen && registration?.status === "rejected" && registration.attempt === 1;
-  const canSubmit = isCaptain && (!registration || canReapply) && hasRealTournamentId && registrationOpen && rosterReady;
+  const positionProblem = isCaptain && (!registration || canReapply) && registrationOpen && rosterReady
+    ? positionWarning([...activeMembers, ...(data?.manualPlayers ?? [])]) : null;
+  const canSubmit = !positionProblem && isCaptain && (!registration || canReapply) && hasRealTournamentId && registrationOpen && rosterReady;
   const organizerHref = `/organizator?tournamentId=${encodeURIComponent(manageableTournamentId ?? tournament.id)}&slug=${encodeURIComponent(tournament.slug)}&view=registrations`;
 
   const warnings = useMemo(() => {
@@ -145,8 +148,9 @@ export function useTournamentRegistration(
       });
     }
 
+    if (positionProblem) list.push({ fix: { href: "/ekipe", label: "Set positions" }, text: positionProblem });
     return list;
-  }, [acceptsRegistrations, full, referenceTime, requiredTeamSize, rosterCount, tournament]);
+  }, [acceptsRegistrations, full, positionProblem, referenceTime, requiredTeamSize, rosterCount, tournament]);
 
   async function submit(input: { contactEmail: string; message: string }) {
     if (!data?.team || !canSubmit || isMutating) {
@@ -179,6 +183,7 @@ export function useTournamentRegistration(
     activeMembers,
     canReapply,
     canSubmit,
+    positionProblem,
     data,
     error,
     full,

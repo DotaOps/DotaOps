@@ -10,6 +10,7 @@ public enum TeamMemberRole {
     MID("mid"),
     OFFLANE("offlane"),
     SUPPORT("support"),
+    HARD_SUPPORT("hard_support"),
     ROAMER("roamer"),
     COACH("coach"),
     SUBSTITUTE("substitute");

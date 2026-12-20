@@ -1,13 +1,13 @@
 # Matches and results
 
-How a series is scheduled, played and closed.
+How a series is prepared, played and closed.
 
 > Updated 19 December 2026.
 
 ## In short
 
 - A **match** is a series between two teams: best of 1, 3 or 5. A **game** is one Dota game inside it.
-- The organizer schedules, starts and finishes a match, and enters the score.
+- The organizer may prepare pairings in advance. **Start tournament** unlocks match actions, game links and results. The organizer enters no per-match dates.
 - Games can be linked to real Dota matches. Their data then comes from OpenDota.
 
 ## Lifecycle
@@ -29,11 +29,11 @@ The status `ready` also exists. It allows the same actions as `scheduled`; the b
 | Action | Allowed from | Also needs |
 | --- | --- | --- |
 | Change series length | `scheduled`, `ready`, `live` | BO1, BO3 or BO5 before scoring or linking games |
-| Schedule | `scheduled`, `ready` | A time |
-| Start | `scheduled`, `ready` | Both teams; the scheduled time has passed |
+| Schedule (legacy API) | `scheduled`, `ready` | A time |
+| Start | `scheduled`, `ready` | Both teams and, for previously timed matches, a start time that has passed |
 | Submit result | Any status except `cancelled` | A valid score |
 | Finish | `scheduled`, `ready`, `live` | A valid stored result |
-| Cancel | `scheduled`, `ready`, `live` | Optional reason |
+| Cancel | `scheduled`, `ready`, `live` | Both teams for a bracket match, optional reason |
 | Restore | `cancelled` | Returns to live if already started, otherwise scheduled or ready |
 
 No action is allowed once the tournament is finished or archived.

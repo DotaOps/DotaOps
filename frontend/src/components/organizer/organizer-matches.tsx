@@ -6,7 +6,7 @@ import type { FormEvent } from "react";
 
 import { OrganizerImport } from "@/components/organizer/organizer-import";
 import { OrganizerMatchGames } from "@/components/organizer/organizer-match-games";
-import { apiProblem, formatWhen, fromLocalInput, openDateTimePicker, toLocalInput } from "@/components/organizer/organizer-shared";
+import { apiProblem, formatWhen } from "@/components/organizer/organizer-shared";
 import { useMatchFilters } from "@/components/tournaments/match-filters";
 import { EmptyState } from "@/components/ui/ui";
 import { useTournamentLiveRefresh } from "@/hooks/use-tournament-live-refresh";
@@ -18,7 +18,6 @@ import {
   finishOrganizerMatch,
   getOrganizerTournamentMatches,
   restoreOrganizerMatch,
-  scheduleOrganizerMatch,
   startOrganizerMatch,
   submitOrganizerMatchResult,
   type TournamentMatch
@@ -92,9 +91,10 @@ export function OrganizerMatches({ canImportStandalone, onChanged, onSetup, onSh
     Promise.resolve().then(load).catch(() => undefined);
   }, [load]);
 
-  const editable = tournament.status !== "finished" && tournament.status !== "archived";
+  const canEdit = tournament.status === "live";
+  const canPrepare = tournament.status !== "finished" && tournament.status !== "archived";
   useTournamentLiveRefresh({
-    enabled: editable && openId === null,
+    enabled: canPrepare && openId === null,
     hiddenIntervalMs: 0,
     intervalMs: 30_000,
     label: "organizer matches",
@@ -106,7 +106,8 @@ export function OrganizerMatches({ canImportStandalone, onChanged, onSetup, onSh
     ? filtered.filter((match) => match.id === selectedMatch)
     : filtered), [filtered, selectedMatch]);
 
-  const played = matches?.filter((match) => statusOf(match) === "finished").length ?? 0;
+  const playable = matches?.filter((match) => statusOf(match) !== "finished" || hasBothTeams(match)) ?? [];
+  const played = playable.filter((match) => statusOf(match) === "finished").length;
   const needsPlayoffs = tournament.format === "groups_playoff" && !matches?.some((match) => !match.groupId);
   const setupLabel = tournament.format === "round_robin" ? "Schedule & standings"
     : tournament.format === "groups_playoff" ? "Groups & bracket" : "Bracket";
@@ -124,10 +125,10 @@ export function OrganizerMatches({ canImportStandalone, onChanged, onSetup, onSh
 
       {matches !== null && matches.length === 0 ? (
         <EmptyState
-          action={onSetup && editable ? (
+          action={onSetup && canPrepare ? (
             <button type="button" className="ui-button ui-button-primary" onClick={onSetup}>{setupLabel}</button>
           ) : undefined}
-          detail={onSetup && editable ? `Open ${setupLabel} to generate fixtures for approved teams.` : undefined}
+          detail={onSetup && canPrepare ? `Open ${setupLabel} to generate fixtures for approved teams.` : undefined}
           title="No matches yet."
         />
       ) : null}
@@ -135,14 +136,17 @@ export function OrganizerMatches({ canImportStandalone, onChanged, onSetup, onSh
       {matches?.length ? (
         <section className="ui-section">
           <div className="ui-section-head">
-            <h2 className="ui-section-title">{played} of {matches.length} matches finished</h2>
+            <h2 className="ui-section-title">{played} of {playable.length} matches finished</h2>
             {onSetup ? (
               <button type="button" className="ui-button ui-button-ghost ui-button-sm" onClick={onSetup}>
-                {needsPlayoffs && played === matches.length && editable ? "Review qualifiers & create playoffs" : setupLabel}
+                {needsPlayoffs && played === playable.length && canEdit ? "Review qualifiers & create playoffs" : setupLabel}
               </button>
             ) : null}
           </div>
-          {tournament.status === "live" && played === matches.length && !needsPlayoffs && onSetup ? (
+          {canPrepare && !canEdit ? (
+            <p className="ui-alert">Select Start tournament to manage matches, enter results and link games.</p>
+          ) : null}
+          {canEdit && played === playable.length && !needsPlayoffs && onSetup ? (
             <p className="ui-muted">All matches are complete. Review the results before finishing the tournament.</p>
           ) : null}
           {selectedMatch ? (
@@ -173,7 +177,7 @@ export function OrganizerMatches({ canImportStandalone, onChanged, onSetup, onSh
                 isOpen={openId === match.id}
                 key={match.id}
                 match={match}
-                canEdit={tournament.status !== "finished" && tournament.status !== "archived"}
+                canEdit={canEdit}
                 onChanged={afterChange}
                 onToggle={() => setOpenId((current) => (current === match.id ? null : match.id))}
               />
@@ -183,7 +187,7 @@ export function OrganizerMatches({ canImportStandalone, onChanged, onSetup, onSh
         </section>
       ))}
 
-      {canImportStandalone ? <OrganizerImport /> : null}
+      {canEdit && canImportStandalone ? <OrganizerImport /> : null}
     </div>
   );
 }
@@ -227,8 +231,8 @@ function MatchRow({
   onToggle: () => void;
 }) {
   const status = statusOf(match);
-  const when = status === "finished" ? formatWhen(match.finishedAt) : formatWhen(match.scheduledAt);
-  const round = [match.groupName, match.roundName ?? `Round ${match.roundNumber}`].filter(Boolean).join(" · ");
+  const when = status === "finished" ? formatWhen(match.finishedAt) : null;
+  const round = [match.groupName ?? match.stageName, match.roundName ?? `Round ${match.roundNumber}`].filter(Boolean).join(" · ");
 
   return (
     <li className={classNames("org-match", isOpen && "is-open")}>
@@ -237,7 +241,7 @@ function MatchRow({
         <SeriesSummary match={match} />
         <span className="org-match-meta ui-muted">
           {status === "live" ? <span className="ui-pill ui-pill-accent">Live</span> : null}
-          {status === "cancelled" ? "Cancelled" : when ?? (isClosed(match) ? "" : "Not scheduled")}
+          {status === "cancelled" ? "Cancelled" : when}
           <span className="ui-muted">BO{match.bestOf}</span>
         </span>
         <ChevronDown aria-hidden="true" className="org-match-chevron" size={16} />
@@ -256,7 +260,6 @@ function MatchActions({ canEdit, match, onChanged }: {
   const status = statusOf(match);
   const ready = hasBothTeams(match);
   const closed = isClosed(match);
-  const [scheduledAt, setScheduledAt] = useState(toLocalInput(match.scheduledAt));
   const [scoreA, setScoreA] = useState(String(match.scoreA ?? 0));
   const [scoreB, setScoreB] = useState(String(match.scoreB ?? 0));
   const [isCancelling, setIsCancelling] = useState(false);
@@ -272,7 +275,7 @@ function MatchActions({ canEdit, match, onChanged }: {
   const side = seriesWinner(match.bestOf, scoreA, scoreB);
   const winner = side ? match[`team${side}`] : null;
   const resultChanged = a !== match.scoreA || b !== match.scoreB;
-  const hasDraft = scoreA === "" || scoreB === "" || resultChanged || scheduledAt !== toLocalInput(match.scheduledAt);
+  const hasDraft = scoreA === "" || scoreB === "" || resultChanged;
   const formatHint = hasDraft ? "Save or reset your edits first." : "Applies immediately to this match only.";
   const canStart = ready && status !== "live" && !closed;
   const canFinish = Boolean(match.winnerTeamId) && !closed;
@@ -318,15 +321,6 @@ function MatchActions({ canEdit, match, onChanged }: {
     }
   }
 
-  function saveSchedule(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const iso = fromLocalInput(scheduledAt);
-
-    if (iso) {
-      void run(() => scheduleOrganizerMatch(match.id, { expectedUpdatedAt: version, scheduledAt: iso }), "The time couldn't be saved.");
-    }
-  }
-
   if (!canEdit || (closed && !isCorrecting)) {
     return (
       <div className="org-match-panel">
@@ -351,7 +345,7 @@ function MatchActions({ canEdit, match, onChanged }: {
             Correct result
           </button>
         ) : null}
-        {status === "finished" && ready ? <OrganizerMatchGames match={match} /> : null}
+        {canEdit && status === "finished" && ready ? <OrganizerMatchGames match={match} /> : null}
       </div>
     );
   }
@@ -382,7 +376,6 @@ function MatchActions({ canEdit, match, onChanged }: {
           {hasDraft ? (
             <button type="button" className="ui-button ui-button-quiet ui-button-sm" disabled={isMutating}
               onClick={() => {
-                setScheduledAt(toLocalInput(match.scheduledAt));
                 setScoreA(String(match.scoreA));
                 setScoreB(String(match.scoreB));
                 setError(null);
@@ -477,25 +470,6 @@ function MatchActions({ canEdit, match, onChanged }: {
       {ready ? <OrganizerMatchGames match={match} onRecordedChange={setHasGames} /> : null}
 
       {!closed ? <div className="org-match-tools">
-        <form className="org-schedule" onSubmit={saveSchedule}>
-          <input
-            aria-label="Match time"
-            className="ui-input"
-            disabled={isMutating || status === "live"}
-            onChange={(event) => setScheduledAt(event.target.value)}
-            onClick={openDateTimePicker}
-            type="datetime-local"
-            value={scheduledAt}
-          />
-          <button
-            className="ui-button ui-button-ghost ui-button-sm"
-            disabled={isMutating || status === "live" || !scheduledAt || scheduledAt === toLocalInput(match.scheduledAt)}
-            type="submit"
-          >
-            {match.scheduledAt ? "Reschedule" : "Schedule"}
-          </button>
-        </form>
-
         <div className="ui-row org-match-buttons">
           {canStart ? (
             <button
@@ -517,7 +491,7 @@ function MatchActions({ canEdit, match, onChanged }: {
               Finish match
             </button>
           ) : null}
-          {!isCancelling ? (
+          {ready && !isCancelling ? (
             <button className="ui-button ui-button-quiet ui-button-sm org-danger-text" onClick={() => setIsCancelling(true)} type="button">
               Cancel match
             </button>

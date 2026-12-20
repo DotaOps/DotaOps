@@ -46,14 +46,13 @@ import {
   type TeamMember,
   type TeamMemberRole
 } from "@/lib/team-data";
+import { playingPosition, playingPositions, positionWarning } from "@/lib/team-positions";
 import { classNames } from "@/lib/utils";
 
 import "./my-team.css";
 
 type LoadState = { status: "loading" } | { message: string; status: "error" } | { status: "ready" };
 type TeamDialog = "disband" | "leave" | "transfer";
-
-const CORE_ROLES: TeamMemberRole[] = ["carry", "mid", "offlane", "support", "roamer"];
 
 /** `initialData` is the server-rendered view model; undefined means the server couldn't load it and the client tries. */
 export function TeamManagementPage({ initialData }: { initialData?: TeamManagementViewModel | null }) {
@@ -135,6 +134,7 @@ export function TeamManagementPage({ initialData }: { initialData?: TeamManageme
   const team = viewModel?.team ?? null;
   const members = useMemo(() => (viewModel?.members ?? []).filter((member) => member.active), [viewModel?.members]);
   const manualPlayers = viewModel?.manualPlayers ?? [];
+  const positionProblem = positionWarning([...members, ...manualPlayers]);
   const currentProfileId = viewModel?.currentProfile.profileId ?? null;
   const canInvite = Boolean(viewModel?.canInvitePlayers);
   const canManageRoster = Boolean(viewModel?.canManageRoster);
@@ -155,9 +155,9 @@ export function TeamManagementPage({ initialData }: { initialData?: TeamManageme
   );
 
   const suggestedRole = useMemo(() => {
-    const taken = new Set(members.map((member) => member.role));
-    return CORE_ROLES.find((role) => !taken.has(role)) ?? "substitute";
-  }, [members]);
+    const taken = new Set<TeamMemberRole | null>([...members, ...(viewModel?.manualPlayers ?? [])].map((member) => playingPosition(member.role)));
+    return playingPositions.find((role) => !taken.has(role)) ?? "substitute";
+  }, [members, viewModel?.manualPlayers]);
   const effectiveInviteRole = inviteRole ?? suggestedRole;
 
   function focusInvite() {
@@ -422,6 +422,9 @@ export function TeamManagementPage({ initialData }: { initialData?: TeamManageme
           {canManageRoster ? <span className="ui-muted">Role changes save automatically</span> : null}
         </div>
 
+        {canManageRoster && positionProblem ? (
+          <p role="status" className="ui-alert">Before entering a tournament, check the lineup. {positionProblem}</p>
+        ) : null}
         <ul className="ui-card ui-card-flush mt-roster">
           {derivedOwner ? (
             <li className="mt-row">

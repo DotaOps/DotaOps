@@ -11,6 +11,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 
 import si.um.feri.dotaops.backend.team.domain.TeamManualPlayer;
+import si.um.feri.dotaops.backend.team.domain.TeamMemberRole;
 
 @Repository
 public class TeamManualPlayerRepository {
@@ -63,15 +64,17 @@ public class TeamManualPlayerRepository {
                   team_id,
                   display_name,
                   nickname,
-                  note
+                  note,
+                  member_role
                 )
-                values (?, ?, ?, ?)
+                values (?, ?, ?, ?, ?::public.dotaops_team_member_role)
                 returning
                   id,
                   team_id,
                   display_name,
                   nickname,
                   note,
+                  member_role::text as member_role,
                   created_at,
                   updated_at
                 """,
@@ -79,7 +82,8 @@ public class TeamManualPlayerRepository {
                 command.teamId(),
                 command.displayName(),
                 command.nickname(),
-                command.note());
+                command.note(),
+                command.role() == null ? null : command.role().databaseValue());
     }
 
     public Optional<TeamManualPlayer> update(
@@ -94,6 +98,7 @@ public class TeamManualPlayerRepository {
                           display_name = case when ? then ? else display_name end,
                           nickname = case when ? then ? else nickname end,
                           note = case when ? then ? else note end,
+                          member_role = coalesce(?::public.dotaops_team_member_role, member_role),
                           updated_at = now()
                         where id = ?
                           and team_id = ?
@@ -103,6 +108,7 @@ public class TeamManualPlayerRepository {
                           display_name,
                           nickname,
                           note,
+                          member_role::text as member_role,
                           created_at,
                           updated_at
                         """,
@@ -113,6 +119,7 @@ public class TeamManualPlayerRepository {
                         command.nickname(),
                         command.notePresent(),
                         command.note(),
+                        command.role() == null ? null : command.role().databaseValue(),
                         manualPlayerId,
                         teamId)
                 .stream()
@@ -131,6 +138,7 @@ public class TeamManualPlayerRepository {
                           display_name,
                           nickname,
                           note,
+                          member_role::text as member_role,
                           created_at,
                           updated_at
                         """,
@@ -149,6 +157,7 @@ public class TeamManualPlayerRepository {
                   tmp.display_name,
                   tmp.nickname,
                   tmp.note,
+                  tmp.member_role::text as member_role,
                   tmp.created_at,
                   tmp.updated_at
                 from public.team_manual_players tmp
@@ -162,6 +171,7 @@ public class TeamManualPlayerRepository {
                 resultSet.getString("display_name"),
                 resultSet.getString("nickname"),
                 resultSet.getString("note"),
+                resultSet.getString("member_role") == null ? null : TeamMemberRole.fromDatabaseValue(resultSet.getString("member_role")),
                 resultSet.getObject("created_at", OffsetDateTime.class),
                 resultSet.getObject("updated_at", OffsetDateTime.class));
     }

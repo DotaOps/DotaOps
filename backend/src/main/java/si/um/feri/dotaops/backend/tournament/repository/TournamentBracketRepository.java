@@ -136,6 +136,8 @@ public class TournamentBracketRepository {
                 """
                 insert into public.matches (
                   tournament_id,
+                  group_id,
+                  bracket_section,
                   stage_name,
                   round_name,
                   round_number,
@@ -147,11 +149,12 @@ public class TournamentBracketRepository {
                   winner_team_id,
                   finished_at
                 )
-                values (?, ?, ?, ?, ?, ?::public.dotaops_match_status, ?, ?, ?, ?, ?)
+                values (?, ?, ?, ?, ?, ?, ?, ?::public.dotaops_match_status, ?, ?, ?, ?, ?)
                 returning
                   id,
                   tournament_id,
                   group_id,
+                  bracket_section,
                   round_number,
                   bracket_position,
                   stage_name,
@@ -186,6 +189,8 @@ public class TournamentBracketRepository {
                 """,
                 this::mapMatchWithoutSlots,
                 command.tournamentId(),
+                command.groupId(),
+                command.bracketSection(),
                 command.stageName(),
                 command.roundName(),
                 command.roundNumber(),
@@ -223,6 +228,11 @@ public class TournamentBracketRepository {
                 command.displayLabel());
     }
 
+    public List<BracketMatch> findGroupBrackets(UUID tournamentId) {
+        return findBracket(tournamentId, null);
+    }
+
+    /** A null stage reads all generated knockout groups in one batch, including their slots. */
     public List<BracketMatch> findBracket(UUID tournamentId, String stageName) {
         List<BracketMatch> matches = jdbcTemplate.query(
                 """
@@ -230,6 +240,7 @@ public class TournamentBracketRepository {
                   m.id,
                   m.tournament_id,
                   m.group_id,
+                  m.bracket_section,
                   m.round_number,
                   m.bracket_position,
                   m.stage_name,
@@ -254,13 +265,15 @@ public class TournamentBracketRepository {
                 left join public.teams tb on tb.id = m.team_b_id
                 left join public.teams tw on tw.id = m.winner_team_id
                 where m.tournament_id = ?
-                  and m.stage_name = ?
-                  and m.group_id is null
+                  and ((m.stage_name = ? and (m.group_id is null or m.bracket_position is not null))
+                    or (?::text is null and m.bracket_position is not null and exists (
+                      select 1 from public.tournament_groups g where g.id = m.group_id and g.settings ->> 'format' = 'knockout'
+                    )))
                 order by m.round_number asc, m.bracket_position asc, m.id asc
                 """,
                 this::mapMatchWithoutSlots,
                 tournamentId,
-                stageName);
+                stageName, stageName);
 
         Map<UUID, List<BracketMatchSlot>> slotsByMatchId = findSlots(tournamentId, stageName)
                 .stream()
@@ -271,6 +284,7 @@ public class TournamentBracketRepository {
                         match.id(),
                         match.tournamentId(),
                         match.groupId(),
+                        match.bracketSection(),
                         match.roundNumber(),
                         match.bracketPosition(),
                         match.stageName(),
@@ -310,13 +324,15 @@ public class TournamentBracketRepository {
                 join public.matches m on m.id = ms.match_id
                 left join public.teams tm on tm.id = ms.team_id
                 where m.tournament_id = ?
-                  and m.stage_name = ?
-                  and m.group_id is null
+                  and ((m.stage_name = ? and (m.group_id is null or m.bracket_position is not null))
+                    or (?::text is null and m.bracket_position is not null and exists (
+                      select 1 from public.tournament_groups g where g.id = m.group_id and g.settings ->> 'format' = 'knockout'
+                    )))
                 order by m.round_number asc, m.bracket_position asc, ms.slot asc
                 """,
                 this::mapSlot,
                 tournamentId,
-                stageName);
+                stageName, stageName);
     }
 
     private BracketParticipant mapParticipant(ResultSet resultSet, int rowNumber) throws SQLException {
@@ -333,6 +349,7 @@ public class TournamentBracketRepository {
                 resultSet.getObject("id", UUID.class),
                 resultSet.getObject("tournament_id", UUID.class),
                 resultSet.getObject("group_id", UUID.class),
+                resultSet.getString("bracket_section"),
                 resultSet.getInt("round_number"),
                 resultSet.getInt("bracket_position"),
                 resultSet.getString("stage_name"),

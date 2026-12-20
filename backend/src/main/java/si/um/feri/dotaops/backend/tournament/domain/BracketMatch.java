@@ -8,6 +8,7 @@ public record BracketMatch(
         UUID id,
         UUID tournamentId,
         UUID groupId,
+        String bracketSection,
         int roundNumber,
         int bracketPosition,
         String stageName,

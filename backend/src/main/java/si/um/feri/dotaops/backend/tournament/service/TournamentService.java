@@ -333,6 +333,12 @@ public class TournamentService {
         }
 
         databaseActorContext.apply(actor);
+        registrationRepository.refreshApprovedPositions(tournamentId);
+        var invalidTeams = registrationRepository.teamsWithInvalidPositions(tournamentId, null, tournament.settings().teamSize());
+        if (!invalidTeams.isEmpty()) {
+            throw new ConflictException("A full lineup with a different position for each player is required for "
+                    + String.join(", ", invalidTeams) + ". Ask the captains to update their positions.");
+        }
         return tournamentRepository.start(tournamentId)
                 .map(TournamentResponse::from)
                 .orElseThrow(() -> new ResourceNotFoundException("Tournament", "id", tournamentId));

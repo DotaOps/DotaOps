@@ -2,6 +2,7 @@
 
 import { ArrowLeft, RefreshCw } from "lucide-react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { useCurrentUserProfile } from "@/components/current-user-profile-context";
@@ -21,6 +22,7 @@ import {
   useTournamentRegistration,
   type TournamentRegistrationState
 } from "@/components/tournaments/use-tournament-registration";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { EmptyState } from "@/components/ui/ui";
 import { useTournamentLiveRefresh } from "@/hooks/use-tournament-live-refresh";
 import type { TournamentRegistrationContext } from "@/lib/tournament-registration-context";
@@ -89,6 +91,8 @@ export function TournamentDetail({
   const [teams, setTeams] = useState(initialTeams);
   const teamSlugs = useMemo(() => teamSlugsById(teams), [teams]);
   const stages = useMemo(() => bracketTabStages(tournamentStages(matches, groups.groups)), [groups.groups, matches]);
+  const router = useRouter();
+  const [positionsOpen, setPositionsOpen] = useState(false);
   const [panelOpen, setPanelOpen] = useState(false);
   const [chosenTab, setChosenTab] = useState<DetailTab | null>(null);
   // Links to the game pages; loaded in the browser and left out when the request fails.
@@ -146,7 +150,7 @@ export function TournamentDetail({
 
   const tabs: Array<{ count: number; id: DetailTab; label: string }> = [
     { count: matches.length, id: "matches" as const, label: "Matches" },
-    { count: groups.groups.length, id: "standings" as const, label: "Standings" },
+    { count: groups.groups.filter((group) => group.format !== "knockout").length, id: "standings" as const, label: "Standings" },
     { count: stages.length, id: "bracket" as const, label: "Bracket" },
     { count: teams.length, id: "teams" as const, label: "Teams" },
     { count: matches.length, id: "analytics" as const, label: "Analytics" }
@@ -188,13 +192,22 @@ export function TournamentDetail({
           ) : null}
         </div>
         <HeaderAction
-          onOpen={() => setPanelOpen(true)}
+          onOpen={() => registration.positionProblem ? setPositionsOpen(true) : setPanelOpen(true)}
           panelOpen={panelOpen}
           registration={registration}
           tournament={tournament}
         />
       </header>
 
+      {positionsOpen && registration.positionProblem ? (
+        <ConfirmDialog title="Set your team’s positions" confirmLabel="Set positions" isWorking={false}
+          onCancel={() => setPositionsOpen(false)} onConfirm={() => {
+            setPositionsOpen(false);
+            router.push("/ekipe");
+          }}>
+          <p>{registration.positionProblem}</p>
+        </ConfirmDialog>
+      ) : null}
       {panelOpen ? (
         <TournamentRegistration onClose={() => setPanelOpen(false)} registration={registration} tournament={tournament} />
       ) : null}

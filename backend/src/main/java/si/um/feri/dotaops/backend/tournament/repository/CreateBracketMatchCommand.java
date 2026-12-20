@@ -5,6 +5,8 @@ import java.util.UUID;
 
 public record CreateBracketMatchCommand(
         UUID tournamentId,
+        UUID groupId,
+        String bracketSection,
         String stageName,
         String roundName,
         int roundNumber,

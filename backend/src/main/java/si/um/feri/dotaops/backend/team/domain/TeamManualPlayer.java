@@ -9,6 +9,7 @@ public record TeamManualPlayer(
         String displayName,
         String nickname,
         String note,
+        TeamMemberRole role,
         OffsetDateTime createdAt,
         OffsetDateTime updatedAt
 ) {

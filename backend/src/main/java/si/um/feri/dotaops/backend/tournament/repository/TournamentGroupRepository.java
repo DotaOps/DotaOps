@@ -171,6 +171,7 @@ public class TournamentGroupRepository {
                          or exists (select 1 from public.match_games mg where mg.match_id = m.id)
                          or exists (select 1 from public.match_imports mi where mi.match_id = m.id)), false) as locked
                 from public.matches m where m.tournament_id = ? and m.group_id is not null
+                  and not exists (select 1 from public.match_slots s where s.match_id = m.id and s.source_type = 'bye')
                 """, (rs, row) -> new GroupStageProgress(rs.getString("revision"), rs.getInt("total"),
                 rs.getInt("finished"), rs.getBoolean("locked")), tournamentId, tournamentId);
     }
@@ -182,10 +183,29 @@ public class TournamentGroupRepository {
                 """, tournamentId);
     }
 
+    public void markKnockout(UUID groupId, String stage) {
+        jdbcTemplate.update("""
+                update public.tournament_groups
+                set settings = coalesce(settings, '{}'::jsonb) || jsonb_build_object('format','knockout','stage',?::text)
+                where id = ?
+                """, stage, groupId);
+    }
+
+    public boolean hasLeagueFixtures(UUID tournamentId) {
+        return Boolean.TRUE.equals(jdbcTemplate.queryForObject("""
+                select exists (select 1 from public.matches
+                  where tournament_id = ? and group_id is not null and bracket_position is null)
+                """, Boolean.class, tournamentId));
+    }
+
     public void clearStage(UUID tournamentId) {
         jdbcTemplate.update("""
                 delete from public.notification_outbox n using public.matches m
                 where m.tournament_id = ? and m.group_id is not null and n.payload->>'matchId' = m.id::text
+                """, tournamentId);
+        jdbcTemplate.update("""
+                delete from public.match_slots s using public.matches m
+                where m.tournament_id = ? and m.group_id is not null and s.match_id = m.id
                 """, tournamentId);
         jdbcTemplate.update("delete from public.matches where tournament_id = ? and group_id is not null", tournamentId);
         jdbcTemplate.update("delete from public.tournament_groups where tournament_id = ?", tournamentId);
@@ -483,6 +503,7 @@ public class TournamentGroupRepository {
                     on m.group_id = tg.id
                     and m.tournament_id = tg.tournament_id
                     and (m.team_a_id = tgt.team_id or m.team_b_id = tgt.team_id)
+                  where tg.settings ->> 'format' is distinct from 'knockout'
                 ),
                 standings as (
                   select

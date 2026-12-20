@@ -7,6 +7,7 @@ public record GroupStageResponse(
         List<TournamentGroupResponse> groups,
         List<TournamentGroupTeamResponse> teams,
         List<GroupStandingResponse> standings,
+        List<BracketResponse> brackets,
         int matches,
         int finished,
         boolean locked,

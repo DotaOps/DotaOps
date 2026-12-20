@@ -43,6 +43,7 @@ export function tournamentStages(
   matches: readonly StageMatch[],
   groups: readonly PublicTournamentGroup[]
 ): TournamentStage[] {
+  const knockoutGroups = new Set(groups.filter((group) => group.format === "knockout").map((group) => group.groupId.toLowerCase()));
   const byStage = new Map<string, { first: string | null; groupIds: Set<string> }>();
   for (const match of matches) {
     const name = stageNameOf(match);
@@ -50,7 +51,7 @@ export function tournamentStages(
     if (match.scheduledAt && (!stage.first || match.scheduledAt < stage.first)) {
       stage.first = match.scheduledAt;
     }
-    if (match.groupId) {
+    if (match.groupId && !knockoutGroups.has(match.groupId.toLowerCase())) {
       stage.groupIds.add(match.groupId.toLowerCase());
     }
     byStage.set(name, stage);
@@ -64,7 +65,7 @@ export function tournamentStages(
       if (Boolean(left.first) !== Boolean(right.first)) {
         return left.first ? -1 : 1;
       }
-      return leftName.localeCompare(rightName);
+      return leftName.localeCompare(rightName, undefined, { numeric: true });
     })
     .map(([name, stage]) => {
       const stageGroups = groups

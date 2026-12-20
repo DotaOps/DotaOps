@@ -34,6 +34,13 @@ describe("manualPlayerCreatePayload", () => {
 });
 
 describe("manualPlayerPatch", () => {
+  it("persists a manual player’s position and only sends changes", () => {
+    const input = { ...manualPlayerInputFrom(player), role: "hard_support" as const };
+    assert.equal(manualPlayerCreatePayload(input).role, "hard_support");
+    assert.deepEqual(manualPlayerPatch(player, input), { role: "hard_support" });
+    assert.deepEqual(manualPlayerPatch({ ...player, role: "hard_support" }, input), {});
+  });
+
   it("is empty when nothing changed", () => {
     assert.deepEqual(manualPlayerPatch(player, manualPlayerInputFrom(player)), {});
     assert.deepEqual(manualPlayerPatch(player, { displayName: " Ana Novak ", nickname: "Ana ", note: "  " }), {});

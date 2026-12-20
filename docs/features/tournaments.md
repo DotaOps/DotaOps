@@ -28,16 +28,15 @@ The status `registration` also exists. It behaves like `published`: both are pub
 | Step | Needs |
 | --- | --- |
 | Publish | A title, a slug, a start time, valid dates and valid settings |
-| Start | The start time has arrived, enough teams are approved and the organizer has confirmed their attendance if required |
+| Start | The start time has arrived, enough teams are approved, each lineup has unique playing positions and the organizer has confirmed attendance if required |
 | Finish | A completed playoff final, or completed round-robin fixtures; no match still open |
 
 ## Formats
 
 | Format | Stages |
 | --- | --- |
-| `single_elimination` | Playoff bracket |
-| `best_of_three_playoff` | Playoff bracket. The backend treats it like `single_elimination`; the series length comes from `bestOf` |
-| `groups_playoff` | Groups, then a playoff bracket of the best two teams of each group |
+| `single_elimination` | Playoff bracket, also used for older `best_of_three_playoff` events |
+| `groups_playoff` | Each group has an upper bracket for first place and a lower bracket for second. Both qualify for single elimination. |
 | `round_robin` | One group; its standings are the final result |
 
 ## Settings

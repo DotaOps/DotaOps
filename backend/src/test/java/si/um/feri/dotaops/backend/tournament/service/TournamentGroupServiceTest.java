@@ -57,6 +57,7 @@ class TournamentGroupServiceTest {
     private final CurrentUserProvider currentUserProvider = mock(CurrentUserProvider.class);
     private final DatabaseActorContext databaseActorContext = mock(DatabaseActorContext.class);
     private final TournamentGroupService service = new TournamentGroupService(
+            mock(TournamentBracketService.class),
             groupRepository,
             tournamentRepository,
             teamRepository,
@@ -200,6 +201,7 @@ class TournamentGroupServiceTest {
     @Test
     void createsExactlyOneMatchPerPairAndOneMatchPerTeamPerRoundWithAnOddRoster() {
         mockGroupAddPreconditions();
+        when(tournamentRepository.findById(TOURNAMENT_ID)).thenReturn(Optional.of(tournament(TournamentFormat.ROUND_ROBIN)));
         UUID teamB = UUID.randomUUID();
         UUID teamC = UUID.randomUUID();
         when(groupRepository.findEligibleGroupTeamIds(GROUP_ID, false)).thenReturn(List.of(TEAM_ID, teamB, teamC));
@@ -245,12 +247,16 @@ class TournamentGroupServiceTest {
     }
 
     private static Tournament tournament() {
+        return tournament(TournamentFormat.GROUPS_PLAYOFF);
+    }
+
+    private static Tournament tournament(TournamentFormat format) {
         return new Tournament(
                 TOURNAMENT_ID,
                 "group-stage-cup",
                 "Group Stage Cup",
                 TournamentStatus.PUBLISHED,
-                TournamentFormat.GROUPS_PLAYOFF,
+                format,
                 ORGANIZER_PROFILE_ID,
                 "Organizer",
                 "Qualifier",
@@ -267,7 +273,7 @@ class TournamentGroupServiceTest {
                 null,
                 null,
                 NOW.minusDays(1),
-                new TournamentSettings(8, 2, 5, 1, TournamentFormat.GROUPS_PLAYOFF, false, true),
+                new TournamentSettings(8, 2, 5, 1, format, false, true),
                 0,
                 NOW.minusDays(5),
                 NOW.minusDays(1),

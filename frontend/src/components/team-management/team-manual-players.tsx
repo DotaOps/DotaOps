@@ -4,6 +4,7 @@ import { UserPlus } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 
+import { roleLabel, roleOptions } from "@/components/team-management/team-shared";
 import { initials } from "@/components/ui/ui";
 import {
   createTeamManualPlayer,
@@ -115,7 +116,7 @@ export function TeamManualPlayerRows({
             <div className="mt-row-main">
               <span className="mt-name">{name}</span>
               <span className="ui-muted mt-sub">
-                {[player.nickname ? player.displayName : null, "No account", player.note].filter(Boolean).join(" · ")}
+                {[player.nickname ? player.displayName : null, "No account", player.role ? roleLabel(player.role) : "Position needed", player.note].filter(Boolean).join(" · ")}
               </span>
             </div>
             <div className="mt-row-role">
@@ -260,6 +261,14 @@ function ManualPlayerForm({
           {errors.nickname ? <span className="mt-field-error">{errors.nickname}</span> : null}
         </label>
       </div>
+      <label className="ui-field">
+        <span>Position</span>
+        <select className="ui-input" value={input.role ?? ""} disabled={isMutating}
+          onChange={(event) => setField("role", event.target.value)}>
+          <option value="" disabled>Choose position</option>
+          {roleOptions.map(({ value, label }) => <option key={value} value={value}>{label}</option>)}
+        </select>
+      </label>
       <label className="ui-field">
         <span>Note</span>
         <input

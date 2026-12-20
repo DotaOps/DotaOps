@@ -5,9 +5,12 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.security.access.AccessDeniedException;
 
 import si.um.feri.dotaops.backend.auth.domain.AuthenticatedActor;
@@ -88,7 +91,8 @@ class TournamentBracketServiceTest {
             BracketMatch match = new BracketMatch(
                     matchId,
                     command.tournamentId(),
-                    null,
+                    command.groupId(),
+                    command.bracketSection(),
                     command.roundNumber(),
                     command.bracketPosition(),
                     command.stageName(),
@@ -134,10 +138,30 @@ class TournamentBracketServiceTest {
         assertWinnerSlot(5, 2L);
     }
 
+    @ParameterizedTest
+    @ValueSource(ints = {2, 3, 4, 5, 6, 7, 8, 9, 15, 16, 17, 31, 32, 63, 64, 65, 126})
+    void eachUpperMatchWithTwoTeamsDropsExactlyOneLoserAndNoByeOpponent(int count) {
+        var group = new TournamentGroup(UUID.randomUUID(), TOURNAMENT_ID, "A", 1, false, NOW, NOW);
+        var teams = participants(count);
+        int playable = service.generateGroupBracket(tournament(TournamentFormat.GROUPS_PLAYOFF), group,
+                teams.stream().map(BracketParticipant::teamId).toList(),
+                teams.stream().collect(Collectors.toMap(BracketParticipant::teamId, team -> team)), ORGANIZER_PROFILE_ID);
+
+        assertThat(playable).isEqualTo(2 * count - 3);
+        assertThat(createdSlots).hasSize(2 * createdMatches.size());
+        assertThat(createdMatches).filteredOn(match -> "lower".equals(match.bracketSection())).hasSize(count - 2);
+        var lost = createdSlots.stream().filter(slot -> slot.sourceType() == MatchSlotSourceType.LOSER)
+                .map(CreateMatchSlotCommand::sourceMatchId).toList();
+        var upper = returnedMatches.stream().filter(match -> "upper".equals(match.bracketSection()))
+                .filter(match -> match.winnerTeamId() == null).map(BracketMatch::id).toList();
+        assertThat(lost).doesNotHaveDuplicates().containsExactlyInAnyOrderElementsOf(upper);
+        assertThat(lost).hasSize(count == 2 ? 0 : count - 1);
+    }
+
     @Test
     void bestOfThreePlayoffUsesSingleEliminationAndAdvancesWinners() {
         when(tournamentRepository.findById(TOURNAMENT_ID))
-                .thenReturn(Optional.of(tournament(TournamentFormat.BEST_OF_THREE_PLAYOFF)));
+                .thenReturn(Optional.of(tournament(TournamentFormat.fromDatabaseValue("best_of_three_playoff"))));
         when(bracketRepository.findApprovedParticipants(TOURNAMENT_ID)).thenReturn(participants(4));
 
         var bracket = service.generateBracket(TOURNAMENT_ID, null);

@@ -147,7 +147,7 @@
             "type" : "string"
           },
           "role" : {
-            "enum" : [ "carry", "mid", "offlane", "support", "roamer", "coach", "substitute" ],
+            "enum" : [ "carry", "mid", "offlane", "support", "hard_support", "roamer", "coach", "substitute" ],
             "type" : "string"
           }
         },
@@ -1573,6 +1573,9 @@
             "format" : "int32",
             "type" : "integer"
           },
+          "bracketSection" : {
+            "type" : "string"
+          },
           "cancellationReason" : {
             "type" : "string"
           },
@@ -1964,7 +1967,7 @@
             "type" : "string"
           },
           "proposedRole" : {
-            "enum" : [ "carry", "mid", "offlane", "support", "roamer", "coach", "substitute" ],
+            "enum" : [ "carry", "mid", "offlane", "support", "hard_support", "roamer", "coach", "substitute" ],
             "type" : "string"
           }
         },
@@ -1995,6 +1998,10 @@
           "note" : {
             "maxLength" : 500,
             "minLength" : 0,
+            "type" : "string"
+          },
+          "role" : {
+            "enum" : [ "carry", "mid", "offlane", "support", "hard_support", "roamer", "coach", "substitute" ],
             "type" : "string"
           }
         },
@@ -2095,7 +2102,7 @@
             "type" : "string"
           },
           "format" : {
-            "enum" : [ "single_elimination", "groups_playoff", "round_robin", "best_of_three_playoff" ],
+            "enum" : [ "single_elimination", "groups_playoff", "round_robin" ],
             "type" : "string"
           },
           "maxTeams" : {
@@ -2512,6 +2519,12 @@
       },
       "GroupStageResponse" : {
         "properties" : {
+          "brackets" : {
+            "items" : {
+              "$ref" : "#/components/schemas/BracketResponse"
+            },
+            "type" : "array"
+          },
           "finished" : {
             "format" : "int32",
             "type" : "integer"
@@ -8699,7 +8712,7 @@
             "type" : "string"
           },
           "proposedRole" : {
-            "enum" : [ "carry", "mid", "offlane", "support", "roamer", "coach", "substitute" ],
+            "enum" : [ "carry", "mid", "offlane", "support", "hard_support", "roamer", "coach", "substitute" ],
             "type" : "string"
           },
           "status" : {
@@ -8794,6 +8807,10 @@
           "note" : {
             "type" : "string"
           },
+          "role" : {
+            "enum" : [ "carry", "mid", "offlane", "support", "hard_support", "roamer", "coach", "substitute" ],
+            "type" : "string"
+          },
           "teamId" : {
             "format" : "uuid",
             "type" : "string"
@@ -8836,7 +8853,7 @@
             "type" : "string"
           },
           "role" : {
-            "enum" : [ "carry", "mid", "offlane", "support", "roamer", "coach", "substitute" ],
+            "enum" : [ "carry", "mid", "offlane", "support", "hard_support", "roamer", "coach", "substitute" ],
             "type" : "string"
           },
           "teamId" : {
@@ -9088,7 +9105,7 @@
             "type" : "array"
           },
           "role" : {
-            "enum" : [ "carry", "mid", "offlane", "support", "roamer", "coach", "substitute" ],
+            "enum" : [ "carry", "mid", "offlane", "support", "hard_support", "roamer", "coach", "substitute" ],
             "type" : "string"
           },
           "stats" : {
@@ -10116,7 +10133,7 @@
             "type" : "boolean"
           },
           "format" : {
-            "enum" : [ "single_elimination", "groups_playoff", "round_robin", "best_of_three_playoff" ],
+            "enum" : [ "single_elimination", "groups_playoff", "round_robin" ],
             "type" : "string"
           },
           "maxTeams" : {
@@ -10238,6 +10255,11 @@
           "note" : {
             "type" : "string",
             "writeOnly" : true
+          },
+          "role" : {
+            "enum" : [ "carry", "mid", "offlane", "support", "hard_support", "roamer", "coach", "substitute" ],
+            "type" : "string",
+            "writeOnly" : true
           }
         },
         "type" : "object"
@@ -10245,7 +10267,7 @@
       "UpdateTeamMemberRequest" : {
         "properties" : {
           "role" : {
-            "enum" : [ "carry", "mid", "offlane", "support", "roamer", "coach", "substitute" ],
+            "enum" : [ "carry", "mid", "offlane", "support", "hard_support", "roamer", "coach", "substitute" ],
             "type" : "string"
           }
         },
@@ -10303,7 +10325,7 @@
             "writeOnly" : true
           },
           "format" : {
-            "enum" : [ "single_elimination", "groups_playoff", "round_robin", "best_of_three_playoff" ],
+            "enum" : [ "single_elimination", "groups_playoff", "round_robin" ],
             "type" : "string",
             "writeOnly" : true
           },

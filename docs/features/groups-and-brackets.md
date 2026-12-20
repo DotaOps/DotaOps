@@ -4,25 +4,45 @@ How the approved teams become a schedule of matches.
 
 ## In short
 
-- A **group** is a set of teams that all play each other.
-- A **bracket** is a single-elimination tree. The winner of a match moves to the next one automatically.
+- A **group** contains the teams that play one another in a league or compete for two playoff places in a bracket.
+- A **bracket** connects each match to the matches that follow it. Teams advance automatically.
 - Seeds decide who meets whom. The same input always gives the same bracket.
 
 ## Groups
 
-1. Approve the teams. If attendance is required, the organizer confirms each team before generating fixtures.
+1. Approve the teams. You can prepare brackets before the tournament starts. Select **Start tournament** before editing matches or entering results. If attendance is required, the organizer confirms each team before generating fixtures.
 2. In **Round robin**, open **Schedule & standings**. One group includes all approved teams. Generate the schedule and enter results under **Matches**. Each pair plays once. An odd field gives every team one rest round. The final standings decide the winner.
-3. In **Groups + playoff**, open **Groups & bracket**. Create at least two groups of at least two teams each. Automatic distribution alternates direction on each pass through the seeds. Move teams using the menu next to their names. Save incomplete groups as a draft or generate the full schedule in one operation.
-4. To change the field before play, choose **Edit teams and schedule** and confirm clearing fixtures. This preserves the assignments and removes match times and individual series settings. A started or cancelled match, recorded game or linked import protects the schedule. Older events with only some pools scheduled can still generate the missing pools without replacing the existing fixtures.
-5. The table uses 3 points for a win, 1 for a draw and 0 for a loss. Ties use match wins, game difference, game wins and then team name. All pairs must have a finished result. Restore cancelled matches from **Matches**.
+3. In **Groups + playoff**, open **Groups & bracket**. Create at least two groups of at least two teams each. Automatic distribution alternates direction on each pass through the seeds. Move teams using the menu next to their names. Save incomplete groups as a draft or choose **Generate group brackets**.
+4. To change the field before play, choose **Edit teams and brackets** or **Edit teams and schedule** and confirm clearing fixtures. This preserves the assignments and clears individual series settings. A started or cancelled match, recorded game or linked import protects the schedule. Older events with only some pools scheduled can still generate the missing pools without replacing the existing fixtures.
+5. The round-robin table uses 3 points for a win, 1 for a draw and 0 for a loss. Ties use match wins, game difference, game wins and then team name. All pairs must have a finished result. Restore cancelled matches from **Matches**.
 6. In **Groups + playoff**, review the two qualifiers per group, then generate the playoffs. Each winner and runner-up from the same pool enter opposite halves. A later correction cannot change playoff seeds.
+
+### How the two group places are decided
+
+The winner of the upper final takes first place. Teams that lose earlier in the upper bracket drop into the lower bracket. The lower survivor plays the loser of the upper final for second place. Both qualifiers advance. A bye advances a team without adding a lower opponent. A two-team group uses one match to decide both places.
+
+A four-team group plays five matches.
+
+```mermaid
+flowchart LR
+  a["Semifinal A"] -->|winner| top["1st place"]
+  b["Semifinal B"] -->|winner| top
+  a -->|loser| lower["Lower round"]
+  b -->|loser| lower
+  top -->|loser| second["2nd place"]
+  lower -->|winner| second
+  top -->|winner| playoffs["Playoffs"]
+  second -->|winner| playoffs
+```
+
+Events that already have round-robin group fixtures keep their original qualification rules. Clearing unplayed fixtures and regenerating them switches those groups to brackets.
 
 ## Brackets
 
 1. The organizer asks for the bracket of a stage (by default `Playoffs`).
 2. The backend takes the participants in seed order.
-   - `groups_playoff`: the best two teams of each group, once the group stage is complete.
-   - `single_elimination` and `best_of_three_playoff` use all active approved teams. The organizer can swap seeds before generating the bracket or rebuilding an unplayed bracket. Playoff defaults to BO3 in the organizer form. The default series length and individual match lengths remain editable.
+   - `groups_playoff` takes the two qualifiers from each completed group.
+   - `single_elimination` uses all active approved teams. The organizer can swap seeds before generating the bracket or rebuilding an unplayed bracket. Existing `best_of_three_playoff` tournaments use single elimination with their saved series length.
 3. The bracket size is the next power of two. Missing opponents become **byes**.
 4. A team with a bye moves to the next round at once.
 
@@ -46,7 +66,7 @@ Each match has two slots. A slot says where its team comes from.
 
 ## Advancement
 
-When a match finishes, its winner is written into the slot that points to it.
+When a match finishes, its winner and loser move into the slots that refer to their respective results.
 
 - Every move adds a row to `match_advancement_audit_logs`.
 - A locked slot or a manually filled slot is never overwritten.

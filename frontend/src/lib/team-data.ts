@@ -28,6 +28,7 @@ export type TeamMemberRole =
   | "mid"
   | "offlane"
   | "support"
+  | "hard_support"
   | "roamer"
   | "coach"
   | "substitute";
@@ -61,6 +62,7 @@ export interface TeamManualPlayer {
   id: string;
   nickname: string | null;
   note: string | null;
+  role: TeamMemberRole | null;
   teamId: string;
   updatedAt: string | null;
 }
@@ -225,6 +227,7 @@ interface BackendTeamManualPlayerResponse {
   id: string;
   nickname?: string | null;
   note?: string | null;
+  role?: TeamMemberRole | null;
   teamId: string;
   updatedAt?: string | null;
 }
@@ -374,6 +377,7 @@ function asManualPlayer(response: BackendTeamManualPlayerResponse): TeamManualPl
     id: response.id,
     nickname: response.nickname ?? null,
     note: response.note ?? null,
+    role: response.role ?? null,
     teamId: response.teamId,
     updatedAt: response.updatedAt ?? null
   };

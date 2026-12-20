@@ -114,6 +114,9 @@ public class TournamentRegistrationService {
                     ? registrationRepository.reapply(command, rosterSize)
                     : registrationRepository.create(command, rosterSize);
 
+            if (!registrationRepository.teamsWithInvalidPositions(tournamentId, registration.id(), rosterSize).isEmpty()) {
+                throw new BadRequestException("Assign a different playing position to every player before registering.");
+            }
             notificationOutboxService.createTeamApplicationSubmittedNotification(tournament, registration);
             return toResponse(registration);
         } catch (DataIntegrityViolationException exception) {

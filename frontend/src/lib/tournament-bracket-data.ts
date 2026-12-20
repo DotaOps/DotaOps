@@ -263,6 +263,22 @@ function roundsFromMatches(matches: BracketMatch[]) {
     .map(([roundNumber, roundMatches]) => roundFromMatches(roundNumber, roundMatches));
 }
 
+/** Name the source round while a group match is waiting for one of its teams. */
+function labelGroupSources(matches: BracketMatch[]) {
+  const sources = new Map(matches.map((match) => [match.matchId, match]));
+  for (const match of matches) {
+    if (!match.groupId) continue;
+    for (const slot of match.slots) {
+      if (slot.teamId || !slot.sourceMatchId || (slot.sourceType !== "loser" && slot.sourceType !== "winner")) continue;
+      const source = sources.get(slot.sourceMatchId);
+      if (!source?.roundName || source.groupId !== match.groupId) continue;
+      const round = source.roundName === "1st place" ? "upper final" : source.roundName;
+      const position = source.bracketPosition && round !== "upper final" ? ` #${source.bracketPosition}` : "";
+      slot.label = `${slot.sourceType === "loser" ? "Loser" : "Winner"} of ${round}${position}`;
+    }
+  }
+}
+
 function mapPublicBracket(value: unknown): TournamentBracket {
   if (!isRecord(value)) {
     throw new Error("Public bracket API returned an unexpected bracket shape.");
@@ -284,6 +300,7 @@ function mapPublicBracket(value: unknown): TournamentBracket {
   });
 
   const matches = rounds.flatMap((round) => round.matches);
+  labelGroupSources(matches);
 
   return {
     bracketSize: numberValue(value.bracketSize),
@@ -296,12 +313,13 @@ function mapPublicBracket(value: unknown): TournamentBracket {
   };
 }
 
-function mapOrganizerBracket(value: unknown): TournamentBracket {
+export function mapOrganizerBracket(value: unknown): TournamentBracket {
   if (!isRecord(value)) {
     throw new Error("Organizer bracket API returned an unexpected bracket shape.");
   }
 
   const matches = arrayPayload(value.matches).map(mapMatch);
+  labelGroupSources(matches);
 
   return {
     bracketSize: numberValue(value.bracketSize),

@@ -4,6 +4,7 @@ import {
   getApiAuthenticated,
   postApiAuthenticated
 } from "@/lib/api";
+import { mapOrganizerBracket, type TournamentBracket } from "@/lib/tournament-bracket-data";
 
 export interface PublicTournamentTeam {
   bannerUrl: string | null;
@@ -24,9 +25,9 @@ export interface PublicTournamentManualPlayer {
 
 /**
  * How a group is played: every team against every other (`round_robin`), a GSL group of four as a small
- * double-elimination bracket (`gsl`), or a Swiss pool (`swiss`). A group that does not say is a round robin.
+ * double-elimination bracket (`gsl`), a Swiss pool (`swiss`) or a group bracket (`knockout`). A group that does not say is a round robin.
  */
-export type GroupFormat = "round_robin" | "gsl" | "swiss";
+export type GroupFormat = "round_robin" | "gsl" | "swiss" | "knockout";
 
 export interface PublicTournamentGroup {
   displayOrder: number;
@@ -87,6 +88,7 @@ export interface PublicGroupsStandingsData {
 }
 
 export interface OrganizerGroupsData {
+  brackets: TournamentBracket[];
   groups: TournamentGroup[];
   standings: GroupStanding[];
   revision: string;
@@ -181,7 +183,7 @@ function mapPublicGroup(value: unknown): PublicTournamentGroup {
 
   return {
     displayOrder: numberValue(value.displayOrder ?? value.sortOrder, 0),
-    format: value.format === "gsl" || value.format === "swiss" ? value.format : "round_robin",
+    format: value.format === "knockout" || value.format === "gsl" || value.format === "swiss" ? value.format : "round_robin",
     groupId: text(value.groupId ?? value.id),
     groupName: text(value.groupName ?? value.name, "Unnamed group"),
     stageName: nullableText(value.stageName),
@@ -297,6 +299,7 @@ function mapStage(value: unknown): OrganizerGroupsData {
   const teams = mapOrganizerGroupTeams(value.teams);
   return {
     revision: value.revision,
+    brackets: Array.isArray(value.brackets) ? value.brackets.map(mapOrganizerBracket) : [],
     groups: mapOrganizerGroups(value.groups).map((group) => ({
       ...group, teams: teams.filter((team) => team.groupId === group.id)
     })),

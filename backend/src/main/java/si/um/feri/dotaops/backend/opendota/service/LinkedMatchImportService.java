@@ -30,6 +30,7 @@ import si.um.feri.dotaops.backend.opendota.repository.MatchImportRepository;
 import si.um.feri.dotaops.backend.tournament.domain.MatchStatus;
 import si.um.feri.dotaops.backend.tournament.domain.TournamentMatch;
 import si.um.feri.dotaops.backend.tournament.domain.TournamentStaffRole;
+import si.um.feri.dotaops.backend.tournament.domain.TournamentStatus;
 import si.um.feri.dotaops.backend.tournament.repository.MatchRepository;
 import si.um.feri.dotaops.backend.tournament.repository.TournamentRepository;
 
@@ -259,6 +260,11 @@ public class LinkedMatchImportService {
         tournamentRepository.lockForUpdate(match.tournamentId());
         TournamentMatch lockedMatch = findMatch(matchId);
         ensureCanManage(actor, lockedMatch);
+        var tournament = tournamentRepository.findById(lockedMatch.tournamentId())
+                .orElseThrow(() -> new ResourceNotFoundException("Tournament", "id", lockedMatch.tournamentId()));
+        if (tournament.status() != TournamentStatus.LIVE) {
+            throw new ConflictException("Games can only be managed while the tournament is live.");
+        }
         return lockedMatch;
     }
 

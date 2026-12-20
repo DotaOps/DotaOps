@@ -50,13 +50,13 @@ the form set "Registration opens" to the moment you created the tournament.
 Do this once for each of the four captains:
 
 1. Sign out, then sign in as the captain.
-2. Select **Tournaments**, then **Tutorial Cup**.
-3. Select **Register your team**, then **Send registration**. The two fields are optional.
+2. Open **My team** and assign Carry, Mid, Offlane, Soft support and Hard support to five different players.
+3. Select **Tournaments**, then **Tutorial Cup**.
+4. Select **Register your team**, then **Send registration**. The two fields are optional.
 
 The page says "Registration sent. The organizer will review it." and shows the status **Pending review**.
 
-Only a captain sees the button. The backend copies the team's five players into the registration at this moment;
-later changes of the team do not change it.
+Only a captain sees the button. The registration keeps the same five players. Captains can correct their positions before the organizer starts the tournament.
 
 ## 4. Approve the registrations
 

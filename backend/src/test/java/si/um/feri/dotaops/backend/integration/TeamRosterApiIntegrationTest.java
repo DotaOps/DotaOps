@@ -240,18 +240,20 @@ class TeamRosterApiIntegrationTest extends PostgresIntegrationTestSupport {
                         .header("Authorization", bearerToken(captainAuthUserId))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                { "displayName": "Ana Novak", "nickname": "Ana", "note": "Subs on weekends" }
+                                { "displayName": "Ana Novak", "nickname": "Ana", "note": "Subs on weekends", "role": "mid" }
                                 """))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.data.displayName").value("Ana Novak"))
+                .andExpect(jsonPath("$.data.role").value("mid"))
                 .andReturn());
         mockMvc.perform(patch("/api/teams/" + teamId + "/manual-players/" + manualPlayerId)
                         .header("Authorization", bearerToken(captainAuthUserId))
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{ \"nickname\": null, \"note\": \"Plays support\" }"))
+                        .content("{ \"nickname\": null, \"note\": \"Plays support\", \"role\": \"hard_support\" }"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.nickname").doesNotExist())
-                .andExpect(jsonPath("$.data.note").value("Plays support"));
+                .andExpect(jsonPath("$.data.note").value("Plays support"))
+                .andExpect(jsonPath("$.data.role").value("hard_support"));
 
         mockMvc.perform(get("/api/me/team")
                         .header("Authorization", bearerToken(inviteeAuthUserId)))

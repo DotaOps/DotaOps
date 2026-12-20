@@ -155,7 +155,9 @@ function BracketSection({
       {state.status === "loading" ? <span aria-hidden="true" className="ui-bone org-block-bone" /> : null}
       {state.status === "error" ? <p className="ui-alert ui-alert-error">{state.message}</p> : null}
 
-      {hasBracket ? <p className="ui-muted">Enter results in Matches. Winners advance automatically.</p> : null}
+      {hasBracket && canGenerate ? <p className="ui-muted">{tournament.status === "live"
+        ? "Enter results in Matches. Winners advance automatically."
+        : "Select Start tournament to unlock match controls and results."}</p> : null}
       {rosterChanged && canGenerate ? (
         <p className="ui-alert">The approved teams have changed. Rebuild this bracket before entering results. {issue}</p>
       ) : null}
@@ -201,13 +203,13 @@ function BracketSection({
           title="Replace the existing bracket?"
         >
           <p className="ui-muted">
-            This will reseed {approvedCount} teams and clear individual match times and format changes.
+            This will reseed {tournament.format === "groups_playoff" ? seeded.size : approvedCount} teams and clear individual series settings.
             A bracket with live matches, results or imports cannot be replaced.
           </p>
         </ConfirmDialog>
       ) : null}
 
-      {state.status === "ready" && hasBracket && bracket ? <BracketView bracket={bracket} onMatch={canGenerate ? onMatches : undefined} /> : null}
+      {state.status === "ready" && hasBracket && bracket ? <BracketView bracket={bracket} onMatch={tournament.status === "live" ? onMatches : undefined} /> : null}
 
       {state.status === "ready" && !hasBracket ? (
         <EmptyState

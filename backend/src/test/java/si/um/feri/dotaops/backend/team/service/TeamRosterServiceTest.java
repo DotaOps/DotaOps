@@ -349,7 +349,7 @@ class TeamRosterServiceTest {
 
         var response = teamRosterService.createManualPlayer(
                 TEAM_ID,
-                new CreateTeamManualPlayerRequest("  Guest Mid  ", " guest ", "  local player  "));
+                new CreateTeamManualPlayerRequest("  Guest Mid  ", " guest ", "  local player  ", TeamMemberRole.MID));
 
         ArgumentCaptor<CreateTeamManualPlayerCommand> captor = ArgumentCaptor.forClass(CreateTeamManualPlayerCommand.class);
         verify(teamManualPlayerRepository).create(captor.capture());
@@ -369,7 +369,7 @@ class TeamRosterServiceTest {
 
         assertThatThrownBy(() -> teamRosterService.createManualPlayer(
                 TEAM_ID,
-                new CreateTeamManualPlayerRequest("Guest", null, null)))
+                new CreateTeamManualPlayerRequest("Guest", null, null, null)))
                 .isInstanceOf(BadRequestException.class)
                 .hasMessage("Team roster cannot exceed 1 players.");
 
@@ -383,7 +383,7 @@ class TeamRosterServiceTest {
 
         assertThatThrownBy(() -> teamRosterService.createManualPlayer(
                 TEAM_ID,
-                new CreateTeamManualPlayerRequest("Guest", null, null)))
+                new CreateTeamManualPlayerRequest("Guest", null, null, null)))
                 .isInstanceOf(AccessDeniedException.class);
 
         verify(teamManualPlayerRepository, never()).create(any());
@@ -847,6 +847,7 @@ class TeamRosterServiceTest {
                 "Guest Mid",
                 "guest",
                 "local player",
+                TeamMemberRole.MID,
                 NOW,
                 NOW);
     }

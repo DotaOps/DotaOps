@@ -9,7 +9,7 @@ import si.um.feri.dotaops.backend.tournament.domain.PublicTournamentGroup;
  * A tournament group as the public tournament page shows it.
  *
  * @param stageName the stage the group belongs to; null for a group without one
- * @param format    {@code round_robin}, {@code gsl} or {@code swiss}; null for a group that does not say (a round robin)
+ * @param format    {@code round_robin}, {@code gsl}, {@code swiss} or {@code knockout}; null for a group that does not say (a round robin)
  */
 public record PublicTournamentGroupResponse(
         UUID groupId,

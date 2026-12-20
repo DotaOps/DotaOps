@@ -97,7 +97,7 @@ export function MatchesView({
         return (
           <li {...rowNavigation} className="td-match" key={match.id}>
             <span className="td-match-when ui-muted">
-              {bye ? "Automatic advance" : match.scheduledAt ? formatDateTime(match.scheduledAt) : "Not scheduled"}
+              {bye ? "Automatic advance" : match.scheduledAt ? formatDateTime(match.scheduledAt) : null}
               {hasSeriesPage(match, [match.teamA.id, match.teamB.id]) ? (
                 <Link
                   className="td-series-link"
@@ -415,6 +415,20 @@ function bracketMatchLabel(match: BracketMatch) {
   const round = match.roundName ?? `Round ${match.roundNumber}`;
   const teams = match.slots.slice(0, 2).map((slot) => slot.label).join(" vs ");
   return `${round}: ${teams}`;
+}
+
+export function GroupPlaces({ matches }: { matches: BracketMatch[] }) {
+  const upper = matches.filter((match) => match.bracketSection !== "lower").at(-1);
+  const lower = matches.filter((match) => match.bracketSection === "lower").at(-1);
+  const second = lower ? lower.winnerTeamName : upper?.winnerTeamId
+    ? upper.slots.find((slot) => slot.teamId !== upper.winnerTeamId)?.teamName : null;
+
+  return (
+    <div className="ui-row ui-muted">
+      <span>1st · {upper?.winnerTeamName ?? "TBD"}</span>
+      <span>2nd · {second ?? "TBD"}</span>
+    </div>
+  );
 }
 
 /**

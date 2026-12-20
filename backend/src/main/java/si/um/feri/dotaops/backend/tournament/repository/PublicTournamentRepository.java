@@ -397,6 +397,7 @@ public class PublicTournamentRepository {
                 from public.v_group_standings v
                 join public.tournament_groups tg on tg.id = v.group_id
                 where v.tournament_id = ?
+                  and tg.settings ->> 'format' is distinct from 'knockout'
                 order by tg.sort_order asc, tg.name asc, v.rank asc, v.team_name asc
                 """,
                 this::mapStanding,

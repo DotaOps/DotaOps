@@ -5,6 +5,8 @@ import com.fasterxml.jackson.annotation.JsonIgnore;
 
 import jakarta.validation.constraints.Size;
 
+import si.um.feri.dotaops.backend.team.domain.TeamMemberRole;
+
 public class UpdateTeamManualPlayerRequest {
 
     @Size(min = 1, max = 80)
@@ -15,6 +17,16 @@ public class UpdateTeamManualPlayerRequest {
 
     @Size(max = 500)
     private String note;
+
+    private TeamMemberRole role;
+
+    public TeamMemberRole role() {
+        return role;
+    }
+
+    public void setRole(TeamMemberRole role) {
+        this.role = role;
+    }
 
     @JsonIgnore
     private boolean displayNamePresent;
@@ -86,6 +98,6 @@ public class UpdateTeamManualPlayerRequest {
 
     @JsonIgnore
     public boolean hasChanges() {
-        return displayNamePresent || nicknamePresent || notePresent;
+        return displayNamePresent || nicknamePresent || notePresent || role != null;
     }
 }

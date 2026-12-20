@@ -81,15 +81,19 @@ Reducing `maxTeams` below the number of approved teams returns HTTP 409. Moving 
 | Linked games | `GET\|POST /organizer/matches/{matchId}/games`, `POST /organizer/matches/{matchId}/games/series`, `PUT /organizer/matches/{matchId}/games/{gameNumber}/sides`, `DELETE /organizer/matches/{matchId}/games/{gameNumber}` | `linked-match-game-data` |
 | Analytics | `GET /organizer/tournaments/{id}/analytics` | `analytics-data` |
 
+Captains must assign unique playing positions before registration, including the `role` of each manual player. The five positions are `carry`, `mid`, `offlane`, `support` and `hard_support`. The legacy role `roamer` counts as `support`. Invalid lineups return 400 without consuming an attempt. Start refreshes the registered players' positions and returns 409 with affected team names for an incomplete or invalid lineup.
+
+Match changes and linked game changes require a live tournament. The organizer can prepare brackets before starting. The schedule endpoint remains available for older clients.
+
 The match format endpoint accepts `bestOf` (1, 3 or 5) and optional `expectedUpdatedAt`. See [match lifecycle](../reference/match-lifecycle.md) for restrictions.
 
 Organizer routes return the full rows, including drafts and private fields. Public routes return projections of the same data, filtered by the visibility rule above. The organizer routes were not merged in #154.
 
 ### Managing a tournament
 
-- `GET /organizer/tournaments/{id}/group-stage` returns the ordered groups, assignments, standings, match counts and a revision. Send this revision as `expectedRevision` when posting the ordered `groups` array. Each group has a `name` and a list of `teamIds`. Set `generateMatches` to schedule the round robin. An incomplete draft can be saved without fixtures.
+- `GET /organizer/tournaments/{id}/group-stage` returns the ordered groups, assignments, standings, `brackets`, playable match counts and a revision. Send this revision as `expectedRevision` when posting the ordered `groups` array. Each group has a `name` and a list of `teamIds`. Set `generateMatches` to schedule a round robin or generate group brackets. Each `knockout` group has a separate stage with `upper` and `lower` matches. A two-team group has one match. An incomplete draft can be saved without fixtures.
 - Replacing unplayed group fixtures requires `replaceFixtures: true`. A stale revision or a locked schedule returns 409. A partially scheduled legacy event may generate the remaining fixtures while retaining every scheduled group and its matches.
-- Bracket generation accepts an optional `teamOrder` containing every active approved team ID in seed order for direct elimination. For group playoffs the server determines the seeds from the completed standings.
+- Bracket generation accepts an optional `teamOrder` containing every active approved team ID in seed order for direct elimination. For group playoffs the server seeds the first and second place finishers in opposite halves.
 - `POST /organizer/matches/{matchId}/restore` accepts the same `expectedUpdatedAt` as a match start. It restores a cancelled series to live, scheduled or ready.
 - `POST /organizer/tournaments/{id}/reset` accepts `expectedUpdatedAt` from the live tournament detail. A tournament manager or admin can reset a live tournament to `published`. The response is the updated tournament. A stale tournament version or any other status returns 409. This action removes all competition data and match notifications, preserving registration decisions, check-ins, seeds, visibility, dates and settings.
 - Tournament managers and admins can permanently delete a tournament at any stage. This removes its registrations, fixtures, results, groups, staff assignments and related notifications. Teams, profiles and separately stored image files remain.
