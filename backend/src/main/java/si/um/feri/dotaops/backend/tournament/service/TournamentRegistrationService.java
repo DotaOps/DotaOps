@@ -343,15 +343,9 @@ public class TournamentRegistrationService {
             if (approvedCount >= tournament.maxTeams()) {
                 throw new ConflictException("Tournament already has the maximum number of approved teams.");
             }
-
-            if (seedNumber != null && seedNumber < 1) {
-                throw new BadRequestException("Registration seed number must be positive.");
-            }
-            return;
         }
-
         if (seedNumber != null) {
-            throw new BadRequestException("Seed number is only allowed when approving a registration.");
+            throw new BadRequestException("Team placement is automatic.");
         }
     }
 

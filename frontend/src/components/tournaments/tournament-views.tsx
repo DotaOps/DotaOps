@@ -1,5 +1,6 @@
 import Link from "next/link";
 
+import { TournamentTeamLink } from "@/components/tournaments/tournament-team-link";
 import { rowNavigation } from "@/components/ui/row-navigation";
 import { TeamLogo } from "@/components/stats/team-logo";
 import { SeriesGameLinks, type SeriesGamesById } from "@/components/tournaments/series-game-links";
@@ -53,16 +54,13 @@ function MatchTeamName({ isWinner, side, team }: Readonly<{ isWinner: boolean; s
   }
 
   const logo = <TeamLogo logoUrl={team.logoUrl} name={team.name} size={20} />;
-  const href = teamPagePath(team.slug);
 
   return (
     <span className={classNames("td-team td-team-logo", side === "a" && "td-team-a", isWinner && "is-winner")}>
       {side === "b" ? logo : null}
-      {href ? (
-        <Link className="td-team-name td-team-link" href={href} prefetch={false}>{team.name}</Link>
-      ) : (
-        <span className="td-team-name">{team.name}</span>
-      )}
+      <TournamentTeamLink teamId={team.id} slug={team.slug} className="td-team-name td-team-link">
+        {team.name}
+      </TournamentTeamLink>
       {side === "a" ? logo : null}
     </span>
   );
@@ -132,24 +130,15 @@ export function MatchesView({
 
 /* Standings */
 
-/** A team's name, linked to its page when it has a slug (a disbanded team has none). */
-function TeamNameLink({ name, slug }: Readonly<{ name: string; slug: string | null | undefined }>) {
-  const href = teamPagePath(slug);
-
-  return href ? (
-    <Link className="td-team-link" data-row-link href={href} prefetch={false}>{name}</Link>
-  ) : (
-    <>{name}</>
-  );
-}
-
 export function StandingsView({
   advanceCount = 0,
+  playoffTeams,
   groups,
   standings,
   teamSlugs
 }: Readonly<{
   advanceCount?: number;
+  playoffTeams?: ReadonlySet<string>;
   groups: PublicTournamentGroup[];
   standings: GroupStanding[];
   /** Team id (lower case) to its page's slug; names stay text without it. */
@@ -186,8 +175,11 @@ export function StandingsView({
                         <tr {...rowNavigation} key={row.teamId}>
                           <td className="ui-num ui-muted">{row.rank}</td>
                           <td>
-                            <strong><TeamNameLink name={row.teamName} slug={teamSlugs?.get(row.teamId.toLowerCase())} /></strong>
-                            {row.rank <= advanceCount ? <span className="ui-label"> · {advanceCount === 1 ? "Winner" : "Qualified"}</span> : null}
+                            <strong><TournamentTeamLink teamId={row.teamId} slug={teamSlugs?.get(row.teamId.toLowerCase())} rowLink>{row.teamName}</TournamentTeamLink></strong>
+                            {playoffTeams?.has(row.teamId.toLowerCase()) && <span className="ui-label"> · Playoffs</span>}
+                          {!playoffTeams && row.rank <= advanceCount && (
+                            <span className="ui-label"> · {advanceCount === 1 ? "Winner" : "Qualified"}</span>
+                          )}
                           </td>
                           <td className="ui-num">{row.matchWins}-{row.matchLosses}-{row.matchDraws}</td>
                           <td className="ui-num">
@@ -207,7 +199,7 @@ export function StandingsView({
                   ) : (
                     group.teams.map((team) => (
                       <li {...rowNavigation} key={team.id}>
-                        <span><TeamNameLink name={team.name} slug={team.slug} /></span>
+                        <span><TournamentTeamLink teamId={team.id} slug={team.slug} rowLink>{team.name}</TournamentTeamLink></span>
                         {team.seedNumber ? <span className="ui-muted">Seed {team.seedNumber}</span> : null}
                       </li>
                     ))
@@ -345,15 +337,7 @@ function BracketTeam({ slot }: Readonly<{ slot: BracketSlot }>) {
       <span className="td-bteam-name">{slot.teamName}</span>
     </>
   );
-  const href = teamPagePath(slot.teamSlug);
-
-  return href ? (
-    <Link className="td-bteam" href={href} title={`${slot.teamName} stats`}>
-      {content}
-    </Link>
-  ) : (
-    <span className="td-bteam">{content}</span>
-  );
+  return <TournamentTeamLink teamId={slot.teamId} slug={slot.teamSlug} className="td-bteam">{content}</TournamentTeamLink>;
 }
 
 /* Bracket geometry, in pixels; the card heights are fixed in tournaments.css (.td-bracket-canvas). */
@@ -423,14 +407,19 @@ function bracketMatchLabel(match: BracketMatch) {
 export function GroupPlaces({ matches }: Readonly<{ matches: BracketMatch[] }>) {
   const upper = matches.findLast((match) => match.bracketSection !== "lower");
   const lower = matches.findLast((match) => match.bracketSection === "lower");
-  const runnerUp = upper?.winnerTeamId
-    ? upper.slots.find((slot) => slot.teamId !== upper.winnerTeamId)?.teamName : null;
-  const second = lower ? lower.winnerTeamName : runnerUp;
+  const first = upper?.slots.find((slot) => slot.teamId && slot.teamId === upper.winnerTeamId);
+  const second = lower
+    ? lower.slots.find((slot) => slot.teamId && slot.teamId === lower.winnerTeamId)
+    : upper?.slots.find((slot) => upper.winnerTeamId && slot.teamId && slot.teamId !== upper.winnerTeamId);
 
   return (
     <div className="ui-row ui-muted">
-      <span>1st · {upper?.winnerTeamName ?? "TBD"}</span>
-      <span>2nd · {second ?? "TBD"}</span>
+      <span>1st · <TournamentTeamLink teamId={upper?.winnerTeamId} slug={first?.teamSlug}>
+        {first?.teamName ?? upper?.winnerTeamName ?? "TBD"}
+      </TournamentTeamLink></span>
+      <span>2nd · <TournamentTeamLink teamId={second?.teamId ?? lower?.winnerTeamId} slug={second?.teamSlug}>
+        {second?.teamName ?? lower?.winnerTeamName ?? "TBD"}
+      </TournamentTeamLink></span>
     </div>
   );
 }

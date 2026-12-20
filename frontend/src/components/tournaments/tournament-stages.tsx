@@ -4,14 +4,15 @@ import { useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 
 import { rowNavigation } from "@/components/ui/row-navigation";
-import { BracketMatchCard, BracketView, GroupPlaces, StandingsView } from "@/components/tournaments/tournament-views";
+import { BracketMatchCard, BracketView, GroupPlaces, MatchesView, StandingsView } from "@/components/tournaments/tournament-views";
 import { replaceTournamentView } from "@/lib/organizer-links";
 import { getPublicTournamentBracket, type BracketMatch, type TournamentBracket } from "@/lib/tournament-bracket-data";
+import type { TournamentMatch } from "@/lib/tournament-match-data";
 import type { GroupStanding, PublicTournamentGroup } from "@/lib/tournament-group-data";
 import {
   bracketParts,
   defaultStage,
-  groupsInFormat,
+  playoffTeamIds,
   roundNameInGroup,
   stageLabel,
   swissRounds,
@@ -41,6 +42,7 @@ function sameId(left: string | null, right: string) {
  */
 export function StagesView({
   bracket,
+  matches,
   refreshKey,
   stages,
   standings,
@@ -49,6 +51,7 @@ export function StagesView({
 }: Readonly<{
   /** The playoffs bracket the page loaded; `null` when it has none or it couldn't be loaded. */
   bracket: TournamentBracket | null;
+  matches: TournamentMatch[];
   /** Changes when the page refreshes, so an open stage loads again. */
   refreshKey: number;
   stages: TournamentStage[];
@@ -118,23 +121,24 @@ export function StagesView({
           ))}
         </fieldset>
       ) : null}
-      <StageContent stage={active} stageBracket={stageBracket} standings={standings} teamSlugs={teamSlugs} />
+      <StageContent key={active.name} schedule={matches} stage={active} stageBracket={stageBracket} standings={standings} teamSlugs={teamSlugs} />
     </div>
   );
 }
 
 function StageContent({
+  schedule,
   stage,
   stageBracket,
   standings,
   teamSlugs
 }: Readonly<{
+  schedule: TournamentMatch[];
   stage: TournamentStage;
   stageBracket: StageBracket;
   standings: GroupStanding[];
   teamSlugs?: ReadonlyMap<string, string | null>;
 }>) {
-  const roundRobin = groupsInFormat(stage, "round_robin");
   const label = stageLabel(stage.name);
 
   if (needsMatches(stage) && stageBracket.status !== "ready") {
@@ -163,22 +167,73 @@ function StageContent({
     );
   }
 
+  return <StageGroups stage={stage} schedule={schedule} series={matches} standings={standings} teamSlugs={teamSlugs} />;
+}
+
+function StageGroups({ stage, series, schedule, standings, teamSlugs }: Readonly<{
+  stage: TournamentStage;
+  series: BracketMatch[];
+  schedule: TournamentMatch[];
+  standings: GroupStanding[];
+  teamSlugs?: ReadonlyMap<string, string | null>;
+}>) {
+  const [picked, setPicked] = useState<string | null>(null);
+  const selected = stage.groups.find((group) => group.groupId === picked);
+  const groups = selected ? [selected] : stage.groups;
+  const playoffTeams = useMemo(() => playoffTeamIds(schedule), [schedule]);
+  const pools = useMemo(() => {
+    const byGroup = new Map<string, TournamentMatch[]>();
+    for (const match of schedule) {
+      if (!match.groupId || match.stageName !== stage.name) continue;
+      const id = match.groupId.toLowerCase();
+      const rows = byGroup.get(id);
+      if (rows) rows.push(match);
+      else byGroup.set(id, [match]);
+    }
+    return byGroup;
+  }, [schedule, stage.name]);
+
   return (
     <div className="ui-stack">
-      {roundRobin.length > 0 ? <StandingsView groups={roundRobin} standings={standings} teamSlugs={teamSlugs} /> : null}
-      {groupsInFormat(stage, "gsl").length > 0 ? (
+      {stage.groups.length > 1 && (
+        <fieldset className="tl-filters tl-stage-picker" aria-label="Select group">
+          <button type="button" className={classNames("tl-filter", !selected && "is-active")}
+            aria-pressed={!selected} onClick={() => setPicked(null)}>All groups</button>
+          {stage.groups.map((group) => (
+            <button type="button" className={classNames("tl-filter", selected === group && "is-active")}
+              key={group.groupId} aria-pressed={selected === group} onClick={() => setPicked(group.groupId)}>
+              {group.groupName}
+            </button>
+          ))}
+        </fieldset>
+      )}
+      {groups.some((group) => group.format === "gsl") && (
         <div className="td-stage-groups">
-          {groupsInFormat(stage, "gsl").map((group) => (
-            <GslGroup group={group} key={group.groupId} matches={matches} />
+          {groups.filter((group) => group.format === "gsl").map((group) => (
+            <GslGroup group={group} key={group.groupId} matches={series} />
           ))}
         </div>
-      ) : null}
-      {groupsInFormat(stage, "swiss").map((group) => (
+      )}
+      {groups.filter((group) => group.format === "swiss").map((group) => (
         <section aria-label={group.groupName} className="ui-stack" key={group.groupId}>
-          <SwissView label={`${group.groupName} rounds`} matches={matches.filter((match) => sameId(match.groupId, group.groupId))} />
-          <StandingsView groups={[group]} standings={standings} teamSlugs={teamSlugs} />
+          <SwissView label={`${group.groupName} rounds`} matches={series.filter((match) => sameId(match.groupId, group.groupId))} />
+          <StandingsView groups={[group]} standings={standings} teamSlugs={teamSlugs} playoffTeams={playoffTeams} />
         </section>
       ))}
+      {groups.filter((group) => group.format === "round_robin").map((group) => {
+        const games = pools.get(group.groupId.toLowerCase()) ?? [];
+        return (
+          <section className="ui-section" key={group.groupId} aria-label={group.groupName}>
+            <StandingsView groups={[group]} standings={standings} teamSlugs={teamSlugs} playoffTeams={playoffTeams} />
+            {games.length > 0 && (
+              <details className="td-pool-series" open={groups.length === 1}>
+                <summary>{group.groupName} · Round robin · {games.length} series</summary>
+                <MatchesView matches={games} />
+              </details>
+            )}
+          </section>
+        );
+      })}
     </div>
   );
 }

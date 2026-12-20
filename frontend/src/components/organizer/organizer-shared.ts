@@ -89,21 +89,9 @@ export function canArchive(status: OrganizerTournamentStatus) {
 }
 
 export const tournamentSetup = {
-  round_robin: {
-    title: "Schedule & standings",
-    description: "Ready to schedule every pair of teams.",
-    action: "Review schedule"
-  },
-  groups_playoff: {
-    title: "Groups & bracket",
-    description: "Ready to assign the approved teams to groups.",
-    action: "Review groups"
-  },
-  single_elimination: {
-    title: "Bracket",
-    description: "Ready to review seeds and generate the bracket.",
-    action: "Review bracket"
-  }
+  round_robin: "Schedule & standings",
+  groups_playoff: "Groups & bracket",
+  single_elimination: "Bracket"
 };
 
 export function isActiveStatus(status: OrganizerTournamentStatus) {

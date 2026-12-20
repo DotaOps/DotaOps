@@ -132,7 +132,7 @@ class TournamentBracketGenerationIntegrationTest extends PostgresIntegrationTest
         for (int seed = 1; seed <= teams; seed++) {
             UUID team = insertTeam("Seed " + seed + " " + suffix, "seed-" + seed + "-" + suffix);
             insertRegistration(tournament, team, "approved", seed);
-            order.addFirst(team);
+            order.add(team);
         }
         String generate = "/api/organizer/tournaments/" + tournament + "/bracket/generate";
         mockMvc.perform(post(generate).header("Authorization", bearerToken()).contentType(MediaType.APPLICATION_JSON)
@@ -141,7 +141,7 @@ class TournamentBracketGenerationIntegrationTest extends PostgresIntegrationTest
         for (boolean rebuild : new boolean[] {false, true}) {
             mockMvc.perform(post(generate).header("Authorization", bearerToken())
                             .contentType(MediaType.APPLICATION_JSON)
-                            .content(json.writeValueAsString(Map.of("teamOrder", order, "forceRegenerate", rebuild))))
+                            .content(json.writeValueAsString(Map.of("forceRegenerate", rebuild))))
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.data.matches[0].teamAId").value(order.getFirst().toString()))
                     .andExpect(jsonPath("$.data.bracketSize").value(slots))
@@ -426,7 +426,11 @@ class TournamentBracketGenerationIntegrationTest extends PostgresIntegrationTest
                 }
             }
         }
-        if (!format.equals("round_robin")) action(id, "bracket/generate");
+        if (!format.equals("round_robin")) {
+            action(id, "bracket/generate");
+            verifyBracketReset(id, url);
+            assertThat(jdbcTemplate.queryForList(registrationQuery, id)).isEqualTo(registrations);
+        }
         UUID match = jdbcTemplate.queryForObject("""
                 select id from public.matches where tournament_id = ? and status <> 'finished'
                   and team_a_id is not null and team_b_id is not null order by round_number limit 1
@@ -487,6 +491,26 @@ class TournamentBracketGenerationIntegrationTest extends PostgresIntegrationTest
         mockMvc.perform(delete("/api/organizer/tournaments/" + id).header("Authorization", bearerToken()))
                 .andExpect(status().isNoContent());
         assertThat(jdbcTemplate.queryForObject("select count(*) from public.tournaments where id = ?", Integer.class, id)).isZero();
+    }
+
+    private void verifyBracketReset(UUID id, String url) throws Exception {
+        String groupMatches = "select id, status, winner_team_id from public.matches "
+                + "where tournament_id = ? and group_id is not null order by id";
+        var groupResults = jdbcTemplate.queryForList(groupMatches, id);
+        String draw = "select id from public.matches where tournament_id = ? and group_id is null";
+        var ids = jdbcTemplate.queryForList(draw, UUID.class, id);
+        assertThat(ids).isNotEmpty();
+        String body = json.writeValueAsString(Map.of("expectedMatchIds", ids));
+        mockMvc.perform(post(url + "/bracket/reset").header("Authorization", bearerToken())
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data").value(ids.size()));
+        assertThat(jdbcTemplate.queryForList(draw, UUID.class, id)).isEmpty();
+        assertThat(jdbcTemplate.queryForList(groupMatches, id)).isEqualTo(groupResults);
+        action(id, "bracket/generate");
+        mockMvc.perform(post(url + "/bracket/reset").header("Authorization", bearerToken())
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("STALE_STATE"));
+        assertThat(jdbcTemplate.queryForList(draw, UUID.class, id)).hasSize(ids.size());
     }
 
     private void assertSlot(

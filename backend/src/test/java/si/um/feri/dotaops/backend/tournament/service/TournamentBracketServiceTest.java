@@ -18,6 +18,7 @@ import si.um.feri.dotaops.backend.auth.domain.ProfileRole;
 import si.um.feri.dotaops.backend.auth.service.CurrentUserProvider;
 import si.um.feri.dotaops.backend.common.error.BadRequestException;
 import si.um.feri.dotaops.backend.common.error.ConflictException;
+import si.um.feri.dotaops.backend.common.error.StaleStateException;
 import si.um.feri.dotaops.backend.common.security.DatabaseActorContext;
 import si.um.feri.dotaops.backend.tournament.domain.BracketMatch;
 import si.um.feri.dotaops.backend.tournament.domain.BracketParticipant;
@@ -120,6 +121,58 @@ class TournamentBracketServiceTest {
             createdSlots.add(invocation.getArgument(0));
             return null;
         }).when(bracketRepository).createSlot(any(CreateMatchSlotCommand.class));
+    }
+
+    @Test
+    void resetRemovesOnlyTheUnplayedDrawConfirmedByTheOrganizer() {
+        when(bracketRepository.findApprovedParticipants(TOURNAMENT_ID)).thenReturn(participants(3));
+        service.generateBracket(TOURNAMENT_ID, null);
+        var ids = returnedMatches.stream().map(BracketMatch::id).toList();
+        assertThat(ids).hasSize(3);
+        assertThat(service.resetBracket(TOURNAMENT_ID, ids)).isEqualTo(3);
+        verify(bracketRepository).deleteBracket(TOURNAMENT_ID, "Playoffs");
+    }
+
+    @Test
+    void staleOrStartedBracketsSurviveResetRequests() {
+        when(bracketRepository.findApprovedParticipants(TOURNAMENT_ID)).thenReturn(participants(2));
+        service.generateBracket(TOURNAMENT_ID, null);
+        assertThatThrownBy(() -> service.resetBracket(TOURNAMENT_ID, List.of(PLAYER_PROFILE_ID)))
+                .isInstanceOf(StaleStateException.class);
+        when(bracketRepository.hasBlockingMatchesForRegeneration(TOURNAMENT_ID, "Playoffs")).thenReturn(true);
+        var current = returnedMatches.stream().map(BracketMatch::id).toList();
+        assertThatThrownBy(() -> service.resetBracket(TOURNAMENT_ID, current))
+                .isInstanceOf(ConflictException.class);
+        verify(bracketRepository, never()).deleteBracket(TOURNAMENT_ID, "Playoffs");
+    }
+
+    @Test
+    void resetNeverClearsManualMatchesWithTheSameStageName() {
+        var manual = mock(BracketMatch.class);
+        when(manual.id()).thenReturn(PLAYER_PROFILE_ID);
+        returnedMatches.add(manual);
+        assertThatThrownBy(() -> service.resetBracket(TOURNAMENT_ID, List.of(manual.id())))
+                .isInstanceOf(StaleStateException.class);
+        verify(bracketRepository, never()).deleteBracket(TOURNAMENT_ID, "Playoffs");
+    }
+
+    @Test
+    void resetRequiresOrganizerPermissions() {
+        when(currentUserProvider.requireActor()).thenReturn(actor(PLAYER_PROFILE_ID, ProfileRole.PLAYER));
+        assertThatThrownBy(() -> service.resetBracket(TOURNAMENT_ID, List.of(PLAYER_PROFILE_ID)))
+                .isInstanceOf(AccessDeniedException.class);
+        verify(bracketRepository, never()).deleteBracket(TOURNAMENT_ID, "Playoffs");
+    }
+
+    @Test
+    void clientCannotReorderApprovedTeams() {
+        var entries = participants(2);
+        when(bracketRepository.findApprovedParticipants(TOURNAMENT_ID)).thenReturn(entries);
+        var reversed = List.of(entries.get(1).teamId(), entries.getFirst().teamId());
+        var request = new GenerateBracketRequest(null, false, reversed);
+        assertThatThrownBy(() -> service.generateBracket(TOURNAMENT_ID, request))
+                .isInstanceOf(ConflictException.class);
+        verify(bracketRepository, never()).createMatch(any());
     }
 
     @Test

@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 
+import { useOrganizerFeedback } from "@/hooks/use-organizer-feedback";
 import { apiProblem } from "@/components/organizer/organizer-shared";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { useAnalyticsResource } from "@/hooks/use-analytics-resource";
@@ -21,7 +22,7 @@ const staffRoles = {
 export function OrganizerStaff({ archived, tournamentId }: Readonly<{ archived: boolean; tournamentId: string }>) {
   const [selected, setSelected] = useState<TournamentStaffMember | null>(null);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useOrganizerFeedback();
   const staff = useAnalyticsResource({
     enabled: true,
     errorMessage: (error_) => apiProblem(error_, "Staff couldn't be loaded.").message,

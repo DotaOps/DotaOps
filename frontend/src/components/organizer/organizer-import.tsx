@@ -3,6 +3,7 @@
 import { useCallback, useState } from "react";
 import type { SubmitEvent } from "react";
 
+import { useOrganizerFeedback } from "@/hooks/use-organizer-feedback";
 import { apiProblem, formatWhen } from "@/components/organizer/organizer-shared";
 import { useTournamentLiveRefresh } from "@/hooks/use-tournament-live-refresh";
 import { importErrorCode, importErrorText } from "@/lib/linked-match-game-data";
@@ -48,7 +49,7 @@ function jobErrorText(code: string | null) {
 export function OrganizerImport() {
   const [matchId, setMatchId] = useState("");
   const [job, setJob] = useState<MatchImportJob | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useOrganizerFeedback();
   const [isSubmitting, setIsSubmitting] = useState(false);
   const validation = validate(matchId);
   const isActive = job?.status === "queued" || job?.status === "processing";

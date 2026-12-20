@@ -128,12 +128,15 @@ class SecurityMatrixApiIntegrationTest extends PostgresIntegrationTestSupport {
     }
 
     static Stream<Arguments> matrix() {
+        String resetBracket = "/api/organizer/tournaments/{otherTournament}/bracket/reset";
+        String draw = "{\"expectedMatchIds\":[\"00000000-0000-0000-0000-000000000001\"]}";
         return Stream.of(
                 // Public reads need no sign-in; everything under /api/me, /api/organizer and /api/admin does.
                 row(Role.ANON, "GET", "/api/public/tournaments", null, 200),
                 row(Role.ANON, "GET", "/api/me/profile", null, 401),
                 row(Role.ANON, "POST", "/api/teams", "{\"name\": \"Anon Team\", \"slug\": \"anon-team\"}", 401),
                 row(Role.ANON, "GET", "/api/organizer/tournaments", null, 401),
+                row(Role.ANON, "POST", resetBracket, draw, 401),
                 row(Role.ANON, "GET", "/api/admin/audit-logs", null, 401),
                 row(Role.ANON, "GET", "/api/me/notifications", null, 401),
                 row(Role.ANON, "GET", "/api/match-imports/{import}", null, 401),
@@ -145,6 +148,7 @@ class SecurityMatrixApiIntegrationTest extends PostgresIntegrationTestSupport {
                 row(Role.PLAYER, "PATCH", "/api/teams/{team}", "{\"description\": \"taken over\"}", 403),
                 row(Role.PLAYER, "GET", "/api/teams/{team}/invitations", null, 403),
                 row(Role.PLAYER, "POST", approve(), null, 403),
+                row(Role.PLAYER, "POST", resetBracket, draw, 403),
                 row(Role.PLAYER, "GET", "/api/admin/audit-logs", null, 403),
                 row(Role.PLAYER, "POST", "/api/admin/analytics/refresh", null, 403),
                 // Someone else's import does not exist for them (44. Razširi backend security, concurrency in recovery
@@ -156,6 +160,7 @@ class SecurityMatrixApiIntegrationTest extends PostgresIntegrationTestSupport {
                 row(Role.CAPTAIN, "PATCH", "/api/teams/{team}", "{\"description\": \"captain edit\"}", 200),
                 row(Role.CAPTAIN, "GET", "/api/teams/{team}/invitations", null, 200),
                 row(Role.CAPTAIN, "POST", approve(), null, 403),
+                row(Role.CAPTAIN, "POST", resetBracket, draw, 403),
                 row(Role.CAPTAIN, "GET", "/api/organizer/tournaments/{otherTournament}", null, 403),
                 row(Role.CAPTAIN, "PATCH", "/api/organizer/matches/{match}/schedule", schedule(), 403),
                 row(Role.CAPTAIN, "PATCH", "/api/organizer/matches/{match}/format", "{\"bestOf\":3}", 403),
@@ -169,6 +174,7 @@ class SecurityMatrixApiIntegrationTest extends PostgresIntegrationTestSupport {
                 row(Role.ORGANIZER, "PATCH", "/api/organizer/tournaments/{otherTournament}", "{\"title\": \"Taken\"}", 403),
                 row(Role.ORGANIZER, "GET", "/api/organizer/tournaments/{otherTournament}/registrations", null, 403),
                 row(Role.ORGANIZER, "POST", approve(), null, 403),
+                row(Role.ORGANIZER, "POST", resetBracket, draw, 403),
                 row(Role.ORGANIZER, "PATCH", "/api/organizer/matches/{match}/schedule", schedule(), 403),
                 row(Role.ORGANIZER, "PATCH", "/api/organizer/matches/{match}/format", "{\"bestOf\":3}", 403),
                 row(Role.ORGANIZER, "GET", "/api/organizer/tournaments/{otherTournament}/staff", null, 403),

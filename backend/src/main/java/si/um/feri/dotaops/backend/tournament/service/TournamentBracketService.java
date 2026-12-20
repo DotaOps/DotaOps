@@ -23,6 +23,7 @@ import si.um.feri.dotaops.backend.auth.service.CurrentUserProvider;
 import si.um.feri.dotaops.backend.common.error.BadRequestException;
 import si.um.feri.dotaops.backend.common.error.ConflictException;
 import si.um.feri.dotaops.backend.common.error.ResourceNotFoundException;
+import si.um.feri.dotaops.backend.common.error.StaleStateException;
 import si.um.feri.dotaops.backend.common.security.DatabaseActorContext;
 import si.um.feri.dotaops.backend.tournament.domain.BracketMatch;
 import si.um.feri.dotaops.backend.tournament.domain.BracketParticipant;
@@ -81,6 +82,32 @@ public class TournamentBracketService {
         this.matchAdvancementService = matchAdvancementService;
     }
 
+    /** Remove only the unplayed main draw the organizer actually confirmed. */
+    @Transactional
+    public int resetBracket(UUID tournamentId, List<UUID> expectedMatchIds) {
+        AuthenticatedActor actor = currentUserProvider.requireActor();
+        tournamentRepository.lockForUpdate(tournamentId);
+        Tournament tournament = findTournament(tournamentId);
+        ensureCanManage(actor, tournamentId);
+        if (tournament.status() == TournamentStatus.FINISHED || tournament.status() == TournamentStatus.ARCHIVED
+                || tournament.format() == TournamentFormat.ROUND_ROBIN) {
+            throw new ConflictException("This tournament has no editable elimination bracket.");
+        }
+        List<BracketMatch> matches = bracketRepository.findBracket(tournamentId, DEFAULT_STAGE_NAME);
+        var expected = new HashSet<>(expectedMatchIds);
+        if (matches.isEmpty() || expected.size() != expectedMatchIds.size() || expected.size() != matches.size()
+                || matches.stream().anyMatch(match -> match.groupId() != null || match.bracketPosition() < 1
+                        || !expected.contains(match.id()))) {
+            throw new StaleStateException("The bracket has changed. Reload it before resetting.");
+        }
+        if (bracketRepository.hasBlockingMatchesForRegeneration(tournamentId, DEFAULT_STAGE_NAME)) {
+            throw new ConflictException("A bracket with results, live matches or linked games cannot be cleared.");
+        }
+        databaseActorContext.apply(actor);
+        bracketRepository.deleteBracket(tournamentId, DEFAULT_STAGE_NAME);
+        return matches.size();
+    }
+
     @Transactional
     public BracketResponse generateBracket(UUID tournamentId, GenerateBracketRequest request) {
         String stageName = normalizeStageName(request == null ? null : request.stageName());
@@ -115,18 +142,10 @@ public class TournamentBracketService {
 
         List<BracketParticipant> eligible = tournament.format() == TournamentFormat.GROUPS_PLAYOFF
                 ? playoffParticipants(tournament.id()) : bracketRepository.findApprovedParticipants(tournament.id());
-        if (request != null && request.teamOrder() != null) {
-            if (tournament.format() == TournamentFormat.GROUPS_PLAYOFF) {
-                throw new BadRequestException("Playoff seeds are decided by group results.");
-            }
-            var byTeam = eligible.stream().collect(Collectors.toMap(BracketParticipant::teamId, Function.identity()));
-            var order = request.teamOrder();
-            if (order.size() != eligible.size() || !new HashSet<>(order).equals(byTeam.keySet())) {
-                throw new ConflictException("The seed list must include every active approved team exactly once.");
-            }
-            eligible = order.stream().map(byTeam::get)
-                    .map(team -> new BracketParticipant(team.registrationId(), team.teamId(), team.teamName(), null, team.registeredAt()))
-                    .toList();
+        // Older clients submit their displayed order. Never let it override the approved entries.
+        if (request != null && request.teamOrder() != null
+                && !request.teamOrder().equals(eligible.stream().map(BracketParticipant::teamId).toList())) {
+            throw new ConflictException("Placement is automatic. Refresh the list of approved teams.");
         }
         List<SeededParticipant> participants = seededParticipants(eligible);
         if (participants.size() < 2) {

@@ -1,5 +1,6 @@
 "use client";
 
+import { TournamentTeamLink } from "@/components/tournaments/tournament-team-link";
 import { formatWhen } from "@/components/organizer/organizer-shared";
 import { EmptyState } from "@/components/ui/ui";
 import type { OrganizerTournament } from "@/lib/organizer-tournament-data";
@@ -23,7 +24,7 @@ function TeamCell({ registration }: Readonly<{ registration: TournamentRegistrat
   return (
     <div className="org-reg-team">
       <span className="org-reg-name">
-        {registration.teamName}
+        <TournamentTeamLink teamId={registration.teamId} slug={registration.teamSlug}>{registration.teamName}</TournamentTeamLink>
         {registration.teamTag ? <span className="ui-muted"> {registration.teamTag}</span> : null}
       </span>
       <span className="ui-muted org-sub">{teamLine(registration)}</span>
@@ -137,7 +138,6 @@ export function OrganizerRegistrations({
 
               return (
                 <li className="org-row" key={registration.id}>
-                  <span className="org-seed ui-muted">{registration.seedNumber ?? "–"}</span>
                   <TeamCell registration={registration} />
                   <div className="org-row-actions">
                     {isCheckedIn ? (

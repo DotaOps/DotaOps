@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 
+import { useOrganizerProblem } from "@/hooks/use-organizer-feedback";
 import { useCurrentUserProfile } from "@/components/current-user-profile-context";
 import { OrganizerDetail } from "@/components/organizer/organizer-detail";
 import { OrganizerForm } from "@/components/organizer/organizer-form";
@@ -13,8 +14,7 @@ import {
   apiProblem,
   emptyForm,
   isActiveStatus,
-  payloadFromForm,
-  type ApiProblem
+  payloadFromForm
 } from "@/components/organizer/organizer-shared";
 import { EmptyState, PageHeader } from "@/components/ui/ui";
 import { ApiRequestError } from "@/lib/api";
@@ -161,7 +161,7 @@ function TournamentIndex({ initialTournaments }: Readonly<ListProps>) {
 
 function CreateTournament({ onCreated }: Readonly<{ onCreated: (tournament: OrganizerTournament) => void }>) {
   const [form, setForm] = useState(() => emptyForm());
-  const [problem, setProblem] = useState<ApiProblem | null>(null);
+  const { message, fieldErrors, setProblem } = useOrganizerProblem();
   const [isSaving, setIsSaving] = useState(false);
 
   async function submit() {
@@ -183,7 +183,7 @@ function CreateTournament({ onCreated }: Readonly<{ onCreated: (tournament: Orga
         <ArrowLeft aria-hidden="true" size={14} /> All tournaments
       </Link>
       <PageHeader subtitle="It's saved as a draft. Publish it when you're ready to open registration." title="New tournament" />
-      {problem ? <p className="ui-alert ui-alert-error" role="alert">{problem.message}</p> : null}
+      {message ? <p className="ui-alert ui-alert-error" role="alert">{message}</p> : null}
       <OrganizerForm
         actions={
           <>
@@ -196,7 +196,7 @@ function CreateTournament({ onCreated }: Readonly<{ onCreated: (tournament: Orga
           </>
         }
         disabled={isSaving}
-        errors={problem?.fieldErrors ?? []}
+        errors={fieldErrors}
         form={form}
         onChange={(key, value) => setForm((current) => ({ ...current, [key]: value }))}
         onSubmit={() => void submit()}

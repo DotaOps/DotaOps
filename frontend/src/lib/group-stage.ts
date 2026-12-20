@@ -15,14 +15,6 @@ export function orderedTeams(entries: Entry[]) {
     (a.createdAt ?? "").localeCompare(b.createdAt ?? "") || a.teamName.localeCompare(b.teamName));
 }
 
-export function swapSeeds(order: string[], position: number, selected: string) {
-  const other = order.indexOf(selected);
-  if (other < 0 || position < 0 || position >= order.length) return order;
-  const next = [...order];
-  [next[position], next[other]] = [next[other], next[position]];
-  return next;
-}
-
 export function groupName(index: number) {
   return index < 26 ? `Group ${String.fromCodePoint(65 + index)}` : `Group ${index + 1}`;
 }

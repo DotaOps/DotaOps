@@ -154,14 +154,6 @@
   border-top: 1px solid var(--ops-line-soft);
 }
 
-.org-seed {
-  width: 24px;
-  flex: none;
-  font-size: 0.875rem;
-  font-variant-numeric: tabular-nums;
-  text-align: right;
-}
-
 .org-reg-team {
   flex: 1;
   min-width: 0;
@@ -272,21 +264,6 @@
   white-space: nowrap;
 }
 
-.org-seeding summary {
-  cursor: pointer;
-  font-weight: 600;
-}
-
-.org-seeding .ui-input {
-  flex: 1;
-  min-width: 0;
-}
-
-.org-seeding .org-groups {
-  gap: 8px 20px;
-  margin-top: 12px;
-}
-
 .org-stage-tools {
   flex-wrap: wrap;
   gap: 10px;
@@ -325,7 +302,35 @@
   border-top: 1px solid var(--ops-line-soft);
 }
 
+.org :is(button, a):is(.td-team-link, .td-bteam) {
+  position: relative;
+  z-index: 1;
+  cursor: pointer;
+}
+
+.org button:is(.td-team-link, .td-bteam),
+.org-match-toggle {
+  border: 0;
+  background: transparent;
+  padding: 0;
+  color: inherit;
+  font: inherit;
+  text-align: inherit;
+  cursor: pointer;
+}
+
+.org :is(button, a):is(.td-team-link, .td-bteam):hover {
+  text-decoration: underline;
+}
+
+.org-match-toggle::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+
 .org-match-summary {
+  position: relative;
   display: grid;
   grid-template-columns: 112px minmax(0, 1fr) minmax(120px, auto) 16px;
   align-items: center;
@@ -346,7 +351,7 @@
   background: var(--ops-surface-low);
 }
 
-.org-match-summary:focus-visible {
+.org-match-summary:has(.org-match-toggle:focus-visible) {
   outline: 2px solid var(--ops-primary);
   outline-offset: -2px;
 }
@@ -826,7 +831,7 @@
     justify-content: flex-start;
   }
 
-  .org-match-chevron {
+  .org-match-toggle {
     grid-column: 2;
     grid-row: 1 / 4;
   }
