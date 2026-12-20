@@ -93,7 +93,7 @@ import sys
 import unicodedata
 import urllib.parse
 from collections import Counter, defaultdict
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 from datetime import datetime, timezone
 from decimal import ROUND_HALF_UP, Decimal
 from pathlib import Path
@@ -349,7 +349,10 @@ class Season:
 
     def with_games(self, games: list[Game]) -> Season:
         """Limit the games while retaining the season catalogs and series results."""
-        return replace(self, games=games)
+        return Season(
+            games=games, series_winner=self.series_winner, heroes=self.heroes, teams=self.teams,
+            players=self.players, tournaments=self.tournaments, patch_names=self.patch_names, skipped=self.skipped,
+        )
 
 
 def parse_time(value) -> datetime | None:

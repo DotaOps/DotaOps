@@ -32,7 +32,43 @@ select
   'rune-raiders'::text as raiders,
   'approved'::text as approved,
   'pending'::text as pending,
-  'rejected'::text as rejected;
+  'rejected'::text as rejected,
+  -- Players and positions
+  'player-01'::text as wolves_captain,
+  'player-07'::text as ravens_mid,
+  'carry'::text as carry_role,
+  'offlane'::text as offlane_role,
+  'support'::text as support_role,
+  'roamer'::text as roamer_role,
+  -- Account defaults
+  'email'::text as email_provider,
+  timestamptz '2026-05-01 00:00:00+00' as account_created_at,
+  -- Stable ID namespaces
+  'profile:'::text as profile_prefix,
+  'team:'::text as team_prefix,
+  'team-member:'::text as member_prefix,
+  'registration:demo-cup:'::text as cup_registration_prefix,
+  'match:'::text as match_prefix,
+  'match-game:'::text as game_prefix,
+  'match-import:'::text as import_prefix,
+  -- Shared records
+  pg_temp.demo_uuid('profile:organizer') as organizer_id,
+  pg_temp.demo_uuid('tournament:demo-cup') as cup_id,
+  -- Stages and series
+  'Group Stage'::text as group_stage,
+  'Playoffs'::text as playoffs_stage,
+  'group-wolves-ravens'::text as wolves_ravens,
+  'group-titans-hunters'::text as titans_hunters,
+  'group-wolves-titans'::text as wolves_titans,
+  'semi-1'::text as semifinal_one,
+  'semi-2'::text as semifinal_two,
+  'final'::text as final_match,
+  -- Game imports
+  'finished'::text as finished_status,
+  'ready'::public.dotaops_import_status as ready_status,
+  interval '5 minutes' as normalization_delay,
+  'dotaMatchId'::text as match_id_field,
+  jsonb_build_object('demo', true, 'source', 'BE/DB-27') as source_metadata;
 
 create temporary table demo_profile_seed (
   profile_key text primary key,
@@ -64,36 +100,36 @@ from demo_keys k
 cross join lateral (values
   ('admin', 'nika_ops', 'Nika Horvat', 'admin', 'demo.admin@dotaops.local', null, null, null, 'SI', null),
   ('organizer', 'matej_novak', 'Matej Novak', k.organizer_role, 'demo.organizer@dotaops.local', null, null, null, 'SI', null),
-  ('player-01', 'luka_aegis', 'Luka Kranjc', k.player_role, 'demo.player1@dotaops.local', k.wolves, 1, 'carry', 'SI', 900000001),
+  (k.wolves_captain, 'luka_aegis', 'Luka Kranjc', k.player_role, 'demo.player1@dotaops.local', k.wolves, 1, k.carry_role, 'SI', 900000001),
   ('player-02', 'tina_mid', 'Tina Zupan', k.player_role, 'demo.player2@dotaops.local', k.wolves, 2, 'mid', 'SI', 900000002),
-  ('player-03', 'marko_anchor', 'Marko Kos', k.player_role, 'demo.player3@dotaops.local', k.wolves, 3, 'offlane', 'SI', 900000003),
-  ('player-04', 'sara_ward', 'Sara Vidmar', k.player_role, 'demo.player4@dotaops.local', k.wolves, 4, 'support', 'SI', 900000004),
-  ('player-05', 'nejc_smoke', 'Nejc Kolar', k.player_role, 'demo.player5@dotaops.local', k.wolves, 5, 'support', 'SI', 900000005),
-  ('player-06', 'ivan_edge', 'Ivan Petrovic', k.player_role, 'demo.player6@dotaops.local', k.ravens, 1, 'carry', 'HR', 900000006),
-  ('player-07', 'mia_risk', 'Mia Horvat', k.player_role, 'demo.player7@dotaops.local', k.ravens, 2, 'mid', 'HR', 900000007),
-  ('player-08', 'dario_lane', 'Dario Vukovic', k.player_role, 'demo.player8@dotaops.local', k.ravens, 3, 'offlane', 'HR', 900000008),
-  ('player-09', 'lara_rune', 'Lara Kovac', k.player_role, 'demo.player9@dotaops.local', k.ravens, 4, 'roamer', 'HR', 900000009),
-  ('player-10', 'petra_crow', 'Petra Maric', k.player_role, 'demo.player10@dotaops.local', k.ravens, 5, 'support', 'HR', 900000010),
-  ('player-11', 'felix_titan', 'Felix Berger', k.player_role, 'demo.player11@dotaops.local', k.titans, 1, 'carry', 'AT', 900000011),
+  ('player-03', 'marko_anchor', 'Marko Kos', k.player_role, 'demo.player3@dotaops.local', k.wolves, 3, k.offlane_role, 'SI', 900000003),
+  ('player-04', 'sara_ward', 'Sara Vidmar', k.player_role, 'demo.player4@dotaops.local', k.wolves, 4, k.support_role, 'SI', 900000004),
+  ('player-05', 'nejc_smoke', 'Nejc Kolar', k.player_role, 'demo.player5@dotaops.local', k.wolves, 5, k.support_role, 'SI', 900000005),
+  ('player-06', 'ivan_edge', 'Ivan Petrovic', k.player_role, 'demo.player6@dotaops.local', k.ravens, 1, k.carry_role, 'HR', 900000006),
+  (k.ravens_mid, 'mia_risk', 'Mia Horvat', k.player_role, 'demo.player7@dotaops.local', k.ravens, 2, 'mid', 'HR', 900000007),
+  ('player-08', 'dario_lane', 'Dario Vukovic', k.player_role, 'demo.player8@dotaops.local', k.ravens, 3, k.offlane_role, 'HR', 900000008),
+  ('player-09', 'lara_rune', 'Lara Kovac', k.player_role, 'demo.player9@dotaops.local', k.ravens, 4, k.roamer_role, 'HR', 900000009),
+  ('player-10', 'petra_crow', 'Petra Maric', k.player_role, 'demo.player10@dotaops.local', k.ravens, 5, k.support_role, 'HR', 900000010),
+  ('player-11', 'felix_titan', 'Felix Berger', k.player_role, 'demo.player11@dotaops.local', k.titans, 1, k.carry_role, 'AT', 900000011),
   ('player-12', 'anna_tempo', 'Anna Gruber', k.player_role, 'demo.player12@dotaops.local', k.titans, 2, 'mid', 'AT', 900000012),
-  ('player-13', 'leo_wall', 'Leon Weiss', k.player_role, 'demo.player13@dotaops.local', k.titans, 3, 'offlane', 'AT', 900000013),
-  ('player-14', 'nora_roam', 'Nora Huber', k.player_role, 'demo.player14@dotaops.local', k.titans, 4, 'roamer', 'AT', 900000014),
-  ('player-15', 'max_ward', 'Max Steiner', k.player_role, 'demo.player15@dotaops.local', k.titans, 5, 'support', 'AT', 900000015),
-  ('player-16', 'jonas_core', 'Jonas Keller', k.player_role, 'demo.player16@dotaops.local', k.hunters, 1, 'carry', 'DE', 900000016),
+  ('player-13', 'leo_wall', 'Leon Weiss', k.player_role, 'demo.player13@dotaops.local', k.titans, 3, k.offlane_role, 'AT', 900000013),
+  ('player-14', 'nora_roam', 'Nora Huber', k.player_role, 'demo.player14@dotaops.local', k.titans, 4, k.roamer_role, 'AT', 900000014),
+  ('player-15', 'max_ward', 'Max Steiner', k.player_role, 'demo.player15@dotaops.local', k.titans, 5, k.support_role, 'AT', 900000015),
+  ('player-16', 'jonas_core', 'Jonas Keller', k.player_role, 'demo.player16@dotaops.local', k.hunters, 1, k.carry_role, 'DE', 900000016),
   ('player-17', 'emil_pit', 'Emil Schneider', k.player_role, 'demo.player17@dotaops.local', k.hunters, 2, 'mid', 'DE', 900000017),
-  ('player-18', 'klara_shard', 'Klara Fischer', k.player_role, 'demo.player18@dotaops.local', k.hunters, 3, 'offlane', 'DE', 900000018),
-  ('player-19', 'paul_aegis', 'Paul Wagner', k.player_role, 'demo.player19@dotaops.local', k.hunters, 4, 'support', 'DE', 900000019),
-  ('player-20', 'lena_guard', 'Lena Hoffmann', k.player_role, 'demo.player20@dotaops.local', k.hunters, 5, 'support', 'DE', 900000020),
-  ('player-21', 'marco_mage', 'Marco Rossi', k.player_role, 'demo.player21@dotaops.local', k.mages, 1, 'carry', 'IT', 900000021),
+  ('player-18', 'klara_shard', 'Klara Fischer', k.player_role, 'demo.player18@dotaops.local', k.hunters, 3, k.offlane_role, 'DE', 900000018),
+  ('player-19', 'paul_aegis', 'Paul Wagner', k.player_role, 'demo.player19@dotaops.local', k.hunters, 4, k.support_role, 'DE', 900000019),
+  ('player-20', 'lena_guard', 'Lena Hoffmann', k.player_role, 'demo.player20@dotaops.local', k.hunters, 5, k.support_role, 'DE', 900000020),
+  ('player-21', 'marco_mage', 'Marco Rossi', k.player_role, 'demo.player21@dotaops.local', k.mages, 1, k.carry_role, 'IT', 900000021),
   ('player-22', 'giulia_arcane', 'Giulia Bianchi', k.player_role, 'demo.player22@dotaops.local', k.mages, 2, 'mid', 'IT', 900000022),
-  ('player-23', 'andrea_glyph', 'Andrea Romano', k.player_role, 'demo.player23@dotaops.local', k.mages, 3, 'offlane', 'IT', 900000023),
-  ('player-24', 'sofia_scout', 'Sofia Conti', k.player_role, 'demo.player24@dotaops.local', k.mages, 4, 'roamer', 'IT', 900000024),
-  ('player-25', 'luca_scroll', 'Luca Ferri', k.player_role, 'demo.player25@dotaops.local', k.mages, 5, 'support', 'IT', 900000025),
-  ('player-26', 'balazs_rune', 'Balazs Nagy', k.player_role, 'demo.player26@dotaops.local', k.raiders, 1, 'carry', 'HU', 900000026),
+  ('player-23', 'andrea_glyph', 'Andrea Romano', k.player_role, 'demo.player23@dotaops.local', k.mages, 3, k.offlane_role, 'IT', 900000023),
+  ('player-24', 'sofia_scout', 'Sofia Conti', k.player_role, 'demo.player24@dotaops.local', k.mages, 4, k.roamer_role, 'IT', 900000024),
+  ('player-25', 'luca_scroll', 'Luca Ferri', k.player_role, 'demo.player25@dotaops.local', k.mages, 5, k.support_role, 'IT', 900000025),
+  ('player-26', 'balazs_rune', 'Balazs Nagy', k.player_role, 'demo.player26@dotaops.local', k.raiders, 1, k.carry_role, 'HU', 900000026),
   ('player-27', 'eszter_water', 'Eszter Kovacs', k.player_role, 'demo.player27@dotaops.local', k.raiders, 2, 'mid', 'HU', 900000027),
-  ('player-28', 'mate_power', 'Mate Toth', k.player_role, 'demo.player28@dotaops.local', k.raiders, 3, 'offlane', 'HU', 900000028),
-  ('player-29', 'reka_bounty', 'Reka Szabo', k.player_role, 'demo.player29@dotaops.local', k.raiders, 4, 'roamer', 'HU', 900000029),
-  ('player-30', 'dora_lotus', 'Dora Varga', k.player_role, 'demo.player30@dotaops.local', k.raiders, 5, 'support', 'HU', 900000030)
+  ('player-28', 'mate_power', 'Mate Toth', k.player_role, 'demo.player28@dotaops.local', k.raiders, 3, k.offlane_role, 'HU', 900000028),
+  ('player-29', 'reka_bounty', 'Reka Szabo', k.player_role, 'demo.player29@dotaops.local', k.raiders, 4, k.roamer_role, 'HU', 900000029),
+  ('player-30', 'dora_lotus', 'Dora Varga', k.player_role, 'demo.player30@dotaops.local', k.raiders, 5, k.support_role, 'HU', 900000030)
 ) as entries;
 
 insert into public.profiles (
@@ -107,7 +143,7 @@ insert into public.profiles (
   country_code
 )
 select
-  pg_temp.demo_uuid('profile:' || profile_key),
+  pg_temp.demo_uuid(k.profile_prefix || profile_key),
   null,
   nickname,
   display_name,
@@ -116,6 +152,7 @@ select
   'Synthetic DotaOps player profile for local, development, and demo environments.',
   country_code
 from demo_profile_seed
+cross join demo_keys k
 on conflict (id) do update
 set nickname = excluded.nickname,
     display_name = excluded.display_name,
@@ -137,14 +174,15 @@ insert into public.profile_external_accounts (
 )
 select
   pg_temp.demo_uuid('email-account:' || profile_key),
-  pg_temp.demo_uuid('profile:' || profile_key),
-  'email'::public.dotaops_external_account_provider,
+  pg_temp.demo_uuid(k.profile_prefix || profile_key),
+  k.email_provider::public.dotaops_external_account_provider,
   email,
   display_name,
   true,
-  timestamptz '2026-05-01 00:00:00+00',
+  k.account_created_at,
   jsonb_build_object('demo', true)
 from demo_profile_seed
+cross join demo_keys k
 on conflict (provider, provider_account_id) do update
 set profile_id = excluded.profile_id,
     display_name = excluded.display_name,
@@ -162,7 +200,7 @@ select
   s.display_name,
   s.role,
   s.email,
-  pg_temp.demo_uuid('profile:' || s.profile_key) as profile_id,
+  pg_temp.demo_uuid(k.profile_prefix || s.profile_key) as profile_id,
   coalesce(
     (
       select u.id
@@ -201,14 +239,14 @@ select
   'authenticated',
   email,
   crypt('DotaOpsDemo123!', gen_salt('bf')),
-  timestamptz '2026-05-01 00:00:00+00',
+  k.account_created_at,
   '',
   '',
   '',
   '',
   jsonb_build_object(
-    'provider', 'email',
-    'providers', jsonb_build_array('email'),
+    'provider', k.email_provider,
+    'providers', jsonb_build_array(k.email_provider),
     'demo_seed', true
   ),
   jsonb_build_object(
@@ -217,9 +255,10 @@ select
     'display_name', display_name,
     'account_type', role
   ),
-  timestamptz '2026-05-01 00:00:00+00',
+  k.account_created_at,
   now()
 from demo_auth_seed
+cross join demo_keys k
 on conflict (id) do update
 set aud = excluded.aud,
     role = excluded.role,
@@ -254,11 +293,12 @@ select
     'email_verified', true,
     'phone_verified', false
   ),
-  'email',
+  k.email_provider,
   null,
-  timestamptz '2026-05-01 00:00:00+00',
+  k.account_created_at,
   now()
 from demo_auth_seed
+cross join demo_keys k
 on conflict (provider_id, provider) do update
 set user_id = excluded.user_id,
     identity_data = excluded.identity_data,
@@ -283,7 +323,7 @@ from demo_auth_seed s
 where p.id = s.profile_id
   and p.auth_user_id is distinct from s.auth_user_id;
 
-select set_config('request.dotaops.profile_id', pg_temp.demo_uuid('profile:organizer')::text, true);
+select set_config('request.dotaops.profile_id', (select organizer_id::text from demo_keys), true);
 
 create temporary table demo_team_seed (
   team_key text primary key,
@@ -311,7 +351,7 @@ insert into demo_team_seed (
 select entries.*
 from demo_keys k
 cross join lateral (values
-  (k.wolves, 'Ljubljana Wardens', 'LJU', 'ljubljana-wardens', 'player-01', 'Slovenia', 1, k.approved, 'Roster confirmed; all five players checked in for group-stage play.'),
+  (k.wolves, 'Ljubljana Wardens', 'LJU', 'ljubljana-wardens', k.wolves_captain, 'Slovenia', 1, k.approved, 'Roster confirmed; all five players checked in for group-stage play.'),
   (k.ravens, 'Adriatic Ravens', 'ADR', 'adriatic-ravens', 'player-06', 'Adriatic', 4, k.approved, 'Captain submitted availability and confirmed the playoff schedule.'),
   (k.titans, 'Alpine Aegis', 'ALP', 'alpine-aegis', 'player-11', 'Alps', 2, k.approved, 'Experienced roster with complete profile and match-history coverage.'),
   (k.hunters, 'Roshan Hunters Club', 'RHC', 'roshan-hunters-club', 'player-16', 'DACH', 3, k.approved, 'Objective-focused roster seeded for standings, bracket, and analytics flows.'),
@@ -333,11 +373,11 @@ insert into public.teams (
   disbanded_at
 )
 select
-  pg_temp.demo_uuid('team:' || team_key),
+  pg_temp.demo_uuid(k.team_prefix || team_key),
   name,
   tag,
   slug,
-  pg_temp.demo_uuid('profile:' || captain_key),
+  pg_temp.demo_uuid(k.profile_prefix || captain_key),
   region,
   'https://api.dicebear.com/9.x/initials/svg?seed=' || replace(name, ' ', '%20'),
   'https://api.dicebear.com/9.x/shapes/svg?seed=' || replace(name, ' ', '%20'),
@@ -345,6 +385,7 @@ select
   null,
   null
 from demo_team_seed
+cross join demo_keys k
 on conflict (id) do update
 set name = excluded.name,
     tag = excluded.tag,
@@ -367,14 +408,15 @@ insert into public.team_members (
   left_at
 )
 select
-  pg_temp.demo_uuid('team-member:' || profile_key),
-  pg_temp.demo_uuid('team:' || team_key),
-  pg_temp.demo_uuid('profile:' || profile_key),
+  pg_temp.demo_uuid(k.member_prefix || profile_key),
+  pg_temp.demo_uuid(k.team_prefix || team_key),
+  pg_temp.demo_uuid(k.profile_prefix || profile_key),
   member_role::public.dotaops_team_member_role,
   true,
   timestamptz '2026-05-05 12:00:00+00' + ((slot_order || ' hours')::interval),
   null
 from demo_profile_seed
+cross join demo_keys k
 where team_key is not null
 on conflict (id) do update
 set team_id = excluded.team_id,
@@ -385,6 +427,19 @@ set team_id = excluded.team_id,
     left_at = null,
     updated_at = now();
 
+with hero_labels as (
+  select
+    'Melee'::text as melee,
+    'Ranged'::text as ranged,
+    'Carry'::text as carry,
+    'Support'::text as support,
+    'Nuker'::text as nuker,
+    'Disabler'::text as disabler,
+    'Escape'::text as escape,
+    'Pusher'::text as pusher,
+    'Initiator'::text as initiator,
+    'Durable'::text as durable
+)
 insert into public.heroes (
   id,
   dota_hero_id,
@@ -397,134 +452,137 @@ insert into public.heroes (
   image_url,
   icon_url
 )
-values
-  (pg_temp.demo_uuid('hero:1'), 1, 'npc_dota_hero_antimage', 'Anti-Mage', 'agi', 'Melee', array['Carry', 'Escape', 'Nuker'], 'antimage', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/antimage.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/antimage.png'),
-  (pg_temp.demo_uuid('hero:2'), 2, 'npc_dota_hero_axe', 'Axe', 'str', 'Melee', array['Initiator', 'Durable', 'Disabler', 'Carry'], 'axe', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/axe.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/axe.png'),
-  (pg_temp.demo_uuid('hero:3'), 3, 'npc_dota_hero_bane', 'Bane', 'all', 'Ranged', array['Support', 'Disabler', 'Nuker', 'Durable'], 'bane', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/bane.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/bane.png'),
-  (pg_temp.demo_uuid('hero:4'), 4, 'npc_dota_hero_bloodseeker', 'Bloodseeker', 'agi', 'Melee', array['Carry', 'Disabler', 'Nuker', 'Initiator'], 'bloodseeker', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/bloodseeker.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/bloodseeker.png'),
-  (pg_temp.demo_uuid('hero:5'), 5, 'npc_dota_hero_crystal_maiden', 'Crystal Maiden', 'int', 'Ranged', array['Support', 'Disabler', 'Nuker'], 'crystal-maiden', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/crystal_maiden.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/crystal_maiden.png'),
-  (pg_temp.demo_uuid('hero:6'), 6, 'npc_dota_hero_drow_ranger', 'Drow Ranger', 'agi', 'Ranged', array['Carry', 'Disabler', 'Pusher'], 'drow-ranger', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/drow_ranger.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/drow_ranger.png'),
-  (pg_temp.demo_uuid('hero:7'), 7, 'npc_dota_hero_earthshaker', 'Earthshaker', 'str', 'Melee', array['Support', 'Initiator', 'Disabler', 'Nuker'], 'earthshaker', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/earthshaker.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/earthshaker.png'),
-  (pg_temp.demo_uuid('hero:8'), 8, 'npc_dota_hero_juggernaut', 'Juggernaut', 'agi', 'Melee', array['Carry', 'Pusher', 'Escape'], 'juggernaut', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/juggernaut.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/juggernaut.png'),
-  (pg_temp.demo_uuid('hero:9'), 9, 'npc_dota_hero_mirana', 'Mirana', 'agi', 'Ranged', array['Carry', 'Support', 'Escape', 'Nuker', 'Disabler'], 'mirana', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/mirana.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/mirana.png'),
-  (pg_temp.demo_uuid('hero:10'), 10, 'npc_dota_hero_morphling', 'Morphling', 'agi', 'Ranged', array['Carry', 'Escape', 'Durable', 'Nuker', 'Disabler'], 'morphling', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/morphling.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/morphling.png'),
-  (pg_temp.demo_uuid('hero:11'), 11, 'npc_dota_hero_nevermore', 'Shadow Fiend', 'agi', 'Ranged', array['Carry', 'Nuker'], 'nevermore', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/nevermore.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/nevermore.png'),
-  (pg_temp.demo_uuid('hero:12'), 12, 'npc_dota_hero_phantom_lancer', 'Phantom Lancer', 'agi', 'Melee', array['Carry', 'Escape', 'Pusher', 'Nuker'], 'phantom-lancer', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/phantom_lancer.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/phantom_lancer.png'),
-  (pg_temp.demo_uuid('hero:13'), 13, 'npc_dota_hero_puck', 'Puck', 'int', 'Ranged', array['Initiator', 'Disabler', 'Escape', 'Nuker'], 'puck', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/puck.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/puck.png'),
-  (pg_temp.demo_uuid('hero:14'), 14, 'npc_dota_hero_pudge', 'Pudge', 'str', 'Melee', array['Disabler', 'Initiator', 'Durable', 'Nuker'], 'pudge', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/pudge.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/pudge.png'),
-  (pg_temp.demo_uuid('hero:15'), 15, 'npc_dota_hero_razor', 'Razor', 'agi', 'Ranged', array['Carry', 'Durable', 'Nuker', 'Pusher'], 'razor', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/razor.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/razor.png'),
-  (pg_temp.demo_uuid('hero:16'), 16, 'npc_dota_hero_sand_king', 'Sand King', 'all', 'Melee', array['Initiator', 'Disabler', 'Support', 'Nuker', 'Escape'], 'sand-king', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/sand_king.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/sand_king.png'),
-  (pg_temp.demo_uuid('hero:17'), 17, 'npc_dota_hero_storm_spirit', 'Storm Spirit', 'int', 'Ranged', array['Carry', 'Escape', 'Nuker', 'Initiator', 'Disabler'], 'storm-spirit', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/storm_spirit.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/storm_spirit.png'),
-  (pg_temp.demo_uuid('hero:18'), 18, 'npc_dota_hero_sven', 'Sven', 'str', 'Melee', array['Carry', 'Disabler', 'Initiator', 'Durable', 'Nuker'], 'sven', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/sven.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/sven.png'),
-  (pg_temp.demo_uuid('hero:19'), 19, 'npc_dota_hero_tiny', 'Tiny', 'str', 'Melee', array['Carry', 'Nuker', 'Pusher', 'Initiator', 'Durable', 'Disabler'], 'tiny', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/tiny.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/tiny.png'),
-  (pg_temp.demo_uuid('hero:20'), 20, 'npc_dota_hero_vengefulspirit', 'Vengeful Spirit', 'agi', 'Ranged', array['Support', 'Initiator', 'Disabler', 'Nuker', 'Escape'], 'vengefulspirit', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/vengefulspirit.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/vengefulspirit.png'),
-  (pg_temp.demo_uuid('hero:21'), 21, 'npc_dota_hero_windrunner', 'Windranger', 'all', 'Ranged', array['Carry', 'Support', 'Disabler', 'Escape', 'Nuker'], 'windrunner', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/windrunner.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/windrunner.png'),
-  (pg_temp.demo_uuid('hero:22'), 22, 'npc_dota_hero_zuus', 'Zeus', 'int', 'Ranged', array['Nuker', 'Carry'], 'zuus', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/zuus.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/zuus.png'),
-  (pg_temp.demo_uuid('hero:23'), 23, 'npc_dota_hero_kunkka', 'Kunkka', 'str', 'Melee', array['Carry', 'Support', 'Disabler', 'Initiator', 'Durable', 'Nuker'], 'kunkka', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/kunkka.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/kunkka.png'),
-  (pg_temp.demo_uuid('hero:25'), 25, 'npc_dota_hero_lina', 'Lina', 'int', 'Ranged', array['Support', 'Carry', 'Nuker', 'Disabler'], 'lina', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/lina.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/lina.png'),
-  (pg_temp.demo_uuid('hero:26'), 26, 'npc_dota_hero_lion', 'Lion', 'int', 'Ranged', array['Support', 'Disabler', 'Nuker', 'Initiator'], 'lion', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/lion.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/lion.png'),
-  (pg_temp.demo_uuid('hero:27'), 27, 'npc_dota_hero_shadow_shaman', 'Shadow Shaman', 'int', 'Ranged', array['Support', 'Pusher', 'Disabler', 'Nuker', 'Initiator'], 'shadow-shaman', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/shadow_shaman.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/shadow_shaman.png'),
-  (pg_temp.demo_uuid('hero:28'), 28, 'npc_dota_hero_slardar', 'Slardar', 'str', 'Melee', array['Carry', 'Durable', 'Initiator', 'Disabler', 'Escape'], 'slardar', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/slardar.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/slardar.png'),
-  (pg_temp.demo_uuid('hero:29'), 29, 'npc_dota_hero_tidehunter', 'Tidehunter', 'str', 'Melee', array['Initiator', 'Durable', 'Disabler', 'Nuker', 'Carry'], 'tidehunter', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/tidehunter.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/tidehunter.png'),
-  (pg_temp.demo_uuid('hero:30'), 30, 'npc_dota_hero_witch_doctor', 'Witch Doctor', 'int', 'Ranged', array['Support', 'Nuker', 'Disabler'], 'witch-doctor', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/witch_doctor.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/witch_doctor.png'),
-  (pg_temp.demo_uuid('hero:31'), 31, 'npc_dota_hero_lich', 'Lich', 'int', 'Ranged', array['Support', 'Nuker'], 'lich', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/lich.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/lich.png'),
-  (pg_temp.demo_uuid('hero:32'), 32, 'npc_dota_hero_riki', 'Riki', 'agi', 'Melee', array['Carry', 'Escape', 'Disabler'], 'riki', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/riki.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/riki.png'),
-  (pg_temp.demo_uuid('hero:33'), 33, 'npc_dota_hero_enigma', 'Enigma', 'all', 'Ranged', array['Disabler', 'Initiator', 'Pusher'], 'enigma', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/enigma.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/enigma.png'),
-  (pg_temp.demo_uuid('hero:34'), 34, 'npc_dota_hero_tinker', 'Tinker', 'int', 'Ranged', array['Carry', 'Nuker', 'Pusher'], 'tinker', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/tinker.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/tinker.png'),
-  (pg_temp.demo_uuid('hero:35'), 35, 'npc_dota_hero_sniper', 'Sniper', 'agi', 'Ranged', array['Carry', 'Nuker'], 'sniper', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/sniper.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/sniper.png'),
-  (pg_temp.demo_uuid('hero:36'), 36, 'npc_dota_hero_necrolyte', 'Necrophos', 'int', 'Ranged', array['Carry', 'Nuker', 'Durable', 'Disabler'], 'necrolyte', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/necrolyte.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/necrolyte.png'),
-  (pg_temp.demo_uuid('hero:37'), 37, 'npc_dota_hero_warlock', 'Warlock', 'int', 'Ranged', array['Support', 'Initiator', 'Disabler'], 'warlock', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/warlock.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/warlock.png'),
-  (pg_temp.demo_uuid('hero:38'), 38, 'npc_dota_hero_beastmaster', 'Beastmaster', 'all', 'Melee', array['Initiator', 'Disabler', 'Durable', 'Nuker'], 'beastmaster', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/beastmaster.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/beastmaster.png'),
-  (pg_temp.demo_uuid('hero:39'), 39, 'npc_dota_hero_queenofpain', 'Queen of Pain', 'int', 'Ranged', array['Carry', 'Nuker', 'Escape'], 'queenofpain', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/queenofpain.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/queenofpain.png'),
-  (pg_temp.demo_uuid('hero:40'), 40, 'npc_dota_hero_venomancer', 'Venomancer', 'all', 'Ranged', array['Support', 'Nuker', 'Initiator', 'Pusher', 'Disabler'], 'venomancer', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/venomancer.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/venomancer.png'),
-  (pg_temp.demo_uuid('hero:41'), 41, 'npc_dota_hero_faceless_void', 'Faceless Void', 'agi', 'Melee', array['Carry', 'Initiator', 'Disabler', 'Escape', 'Durable'], 'faceless-void', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/faceless_void.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/faceless_void.png'),
-  (pg_temp.demo_uuid('hero:42'), 42, 'npc_dota_hero_skeleton_king', 'Wraith King', 'str', 'Melee', array['Carry', 'Support', 'Durable', 'Disabler', 'Initiator'], 'skeleton-king', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/skeleton_king.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/skeleton_king.png'),
-  (pg_temp.demo_uuid('hero:43'), 43, 'npc_dota_hero_death_prophet', 'Death Prophet', 'all', 'Ranged', array['Carry', 'Pusher', 'Nuker', 'Disabler'], 'death-prophet', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/death_prophet.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/death_prophet.png'),
-  (pg_temp.demo_uuid('hero:44'), 44, 'npc_dota_hero_phantom_assassin', 'Phantom Assassin', 'agi', 'Melee', array['Carry', 'Escape'], 'phantom-assassin', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/phantom_assassin.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/phantom_assassin.png'),
-  (pg_temp.demo_uuid('hero:45'), 45, 'npc_dota_hero_pugna', 'Pugna', 'int', 'Ranged', array['Nuker', 'Pusher'], 'pugna', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/pugna.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/pugna.png'),
-  (pg_temp.demo_uuid('hero:46'), 46, 'npc_dota_hero_templar_assassin', 'Templar Assassin', 'agi', 'Ranged', array['Carry', 'Escape'], 'templar-assassin', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/templar_assassin.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/templar_assassin.png'),
-  (pg_temp.demo_uuid('hero:47'), 47, 'npc_dota_hero_viper', 'Viper', 'agi', 'Ranged', array['Carry', 'Durable', 'Initiator', 'Disabler'], 'viper', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/viper.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/viper.png'),
-  (pg_temp.demo_uuid('hero:48'), 48, 'npc_dota_hero_luna', 'Luna', 'agi', 'Ranged', array['Carry', 'Nuker', 'Pusher'], 'luna', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/luna.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/luna.png'),
-  (pg_temp.demo_uuid('hero:49'), 49, 'npc_dota_hero_dragon_knight', 'Dragon Knight', 'str', 'Melee', array['Carry', 'Pusher', 'Durable', 'Disabler', 'Initiator', 'Nuker'], 'dragon-knight', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/dragon_knight.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/dragon_knight.png'),
-  (pg_temp.demo_uuid('hero:50'), 50, 'npc_dota_hero_dazzle', 'Dazzle', 'all', 'Ranged', array['Support', 'Nuker', 'Disabler'], 'dazzle', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/dazzle.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/dazzle.png'),
-  (pg_temp.demo_uuid('hero:51'), 51, 'npc_dota_hero_rattletrap', 'Clockwerk', 'str', 'Melee', array['Initiator', 'Disabler', 'Durable', 'Nuker'], 'rattletrap', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/rattletrap.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/rattletrap.png'),
-  (pg_temp.demo_uuid('hero:52'), 52, 'npc_dota_hero_leshrac', 'Leshrac', 'int', 'Ranged', array['Carry', 'Support', 'Nuker', 'Pusher', 'Disabler'], 'leshrac', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/leshrac.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/leshrac.png'),
-  (pg_temp.demo_uuid('hero:53'), 53, 'npc_dota_hero_furion', 'Nature''s Prophet', 'all', 'Ranged', array['Carry', 'Pusher', 'Escape', 'Nuker'], 'furion', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/furion.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/furion.png'),
-  (pg_temp.demo_uuid('hero:54'), 54, 'npc_dota_hero_life_stealer', 'Lifestealer', 'str', 'Melee', array['Carry', 'Durable', 'Escape', 'Disabler'], 'life-stealer', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/life_stealer.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/life_stealer.png'),
-  (pg_temp.demo_uuid('hero:55'), 55, 'npc_dota_hero_dark_seer', 'Dark Seer', 'int', 'Melee', array['Initiator', 'Escape', 'Disabler'], 'dark-seer', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/dark_seer.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/dark_seer.png'),
-  (pg_temp.demo_uuid('hero:56'), 56, 'npc_dota_hero_clinkz', 'Clinkz', 'agi', 'Ranged', array['Carry', 'Escape', 'Pusher'], 'clinkz', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/clinkz.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/clinkz.png'),
-  (pg_temp.demo_uuid('hero:57'), 57, 'npc_dota_hero_omniknight', 'Omniknight', 'str', 'Melee', array['Support', 'Durable', 'Nuker'], 'omniknight', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/omniknight.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/omniknight.png'),
-  (pg_temp.demo_uuid('hero:58'), 58, 'npc_dota_hero_enchantress', 'Enchantress', 'int', 'Ranged', array['Support', 'Pusher', 'Durable', 'Disabler'], 'enchantress', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/enchantress.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/enchantress.png'),
-  (pg_temp.demo_uuid('hero:59'), 59, 'npc_dota_hero_huskar', 'Huskar', 'str', 'Ranged', array['Carry', 'Durable', 'Initiator'], 'huskar', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/huskar.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/huskar.png'),
-  (pg_temp.demo_uuid('hero:60'), 60, 'npc_dota_hero_night_stalker', 'Night Stalker', 'str', 'Melee', array['Carry', 'Initiator', 'Durable', 'Disabler', 'Nuker'], 'night-stalker', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/night_stalker.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/night_stalker.png'),
-  (pg_temp.demo_uuid('hero:61'), 61, 'npc_dota_hero_broodmother', 'Broodmother', 'agi', 'Melee', array['Carry', 'Pusher', 'Escape', 'Nuker'], 'broodmother', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/broodmother.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/broodmother.png'),
-  (pg_temp.demo_uuid('hero:62'), 62, 'npc_dota_hero_bounty_hunter', 'Bounty Hunter', 'agi', 'Melee', array['Escape', 'Nuker'], 'bounty-hunter', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/bounty_hunter.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/bounty_hunter.png'),
-  (pg_temp.demo_uuid('hero:63'), 63, 'npc_dota_hero_weaver', 'Weaver', 'agi', 'Ranged', array['Carry', 'Escape'], 'weaver', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/weaver.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/weaver.png'),
-  (pg_temp.demo_uuid('hero:64'), 64, 'npc_dota_hero_jakiro', 'Jakiro', 'int', 'Ranged', array['Support', 'Nuker', 'Pusher', 'Disabler'], 'jakiro', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/jakiro.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/jakiro.png'),
-  (pg_temp.demo_uuid('hero:65'), 65, 'npc_dota_hero_batrider', 'Batrider', 'all', 'Ranged', array['Initiator', 'Disabler', 'Escape'], 'batrider', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/batrider.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/batrider.png'),
-  (pg_temp.demo_uuid('hero:66'), 66, 'npc_dota_hero_chen', 'Chen', 'int', 'Ranged', array['Support', 'Pusher'], 'chen', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/chen.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/chen.png'),
-  (pg_temp.demo_uuid('hero:67'), 67, 'npc_dota_hero_spectre', 'Spectre', 'agi', 'Melee', array['Carry', 'Durable', 'Escape'], 'spectre', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/spectre.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/spectre.png'),
-  (pg_temp.demo_uuid('hero:68'), 68, 'npc_dota_hero_ancient_apparition', 'Ancient Apparition', 'int', 'Ranged', array['Support', 'Disabler', 'Nuker'], 'ancient-apparition', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/ancient_apparition.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/ancient_apparition.png'),
-  (pg_temp.demo_uuid('hero:69'), 69, 'npc_dota_hero_doom_bringer', 'Doom', 'str', 'Melee', array['Carry', 'Disabler', 'Initiator', 'Durable', 'Nuker'], 'doom-bringer', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/doom_bringer.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/doom_bringer.png'),
-  (pg_temp.demo_uuid('hero:70'), 70, 'npc_dota_hero_ursa', 'Ursa', 'agi', 'Melee', array['Carry', 'Durable', 'Disabler'], 'ursa', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/ursa.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/ursa.png'),
-  (pg_temp.demo_uuid('hero:71'), 71, 'npc_dota_hero_spirit_breaker', 'Spirit Breaker', 'str', 'Melee', array['Carry', 'Initiator', 'Disabler', 'Durable', 'Escape'], 'spirit-breaker', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/spirit_breaker.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/spirit_breaker.png'),
-  (pg_temp.demo_uuid('hero:72'), 72, 'npc_dota_hero_gyrocopter', 'Gyrocopter', 'agi', 'Ranged', array['Carry', 'Nuker', 'Disabler'], 'gyrocopter', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/gyrocopter.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/gyrocopter.png'),
-  (pg_temp.demo_uuid('hero:73'), 73, 'npc_dota_hero_alchemist', 'Alchemist', 'str', 'Melee', array['Carry', 'Support', 'Durable', 'Disabler', 'Initiator', 'Nuker'], 'alchemist', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/alchemist.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/alchemist.png'),
-  (pg_temp.demo_uuid('hero:74'), 74, 'npc_dota_hero_invoker', 'Invoker', 'int', 'Ranged', array['Carry', 'Nuker', 'Disabler', 'Escape', 'Pusher'], 'invoker', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/invoker.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/invoker.png'),
-  (pg_temp.demo_uuid('hero:75'), 75, 'npc_dota_hero_silencer', 'Silencer', 'int', 'Ranged', array['Carry', 'Support', 'Disabler', 'Initiator', 'Nuker'], 'silencer', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/silencer.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/silencer.png'),
-  (pg_temp.demo_uuid('hero:76'), 76, 'npc_dota_hero_obsidian_destroyer', 'Outworld Destroyer', 'int', 'Ranged', array['Carry', 'Nuker', 'Disabler'], 'obsidian-destroyer', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/obsidian_destroyer.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/obsidian_destroyer.png'),
-  (pg_temp.demo_uuid('hero:77'), 77, 'npc_dota_hero_lycan', 'Lycan', 'str', 'Melee', array['Carry', 'Pusher', 'Durable', 'Escape'], 'lycan', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/lycan.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/lycan.png'),
-  (pg_temp.demo_uuid('hero:78'), 78, 'npc_dota_hero_brewmaster', 'Brewmaster', 'all', 'Melee', array['Carry', 'Initiator', 'Durable', 'Disabler', 'Nuker'], 'brewmaster', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/brewmaster.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/brewmaster.png'),
-  (pg_temp.demo_uuid('hero:79'), 79, 'npc_dota_hero_shadow_demon', 'Shadow Demon', 'int', 'Ranged', array['Support', 'Disabler', 'Initiator', 'Nuker'], 'shadow-demon', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/shadow_demon.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/shadow_demon.png'),
-  (pg_temp.demo_uuid('hero:80'), 80, 'npc_dota_hero_lone_druid', 'Lone Druid', 'agi', 'Ranged', array['Carry', 'Pusher', 'Durable'], 'lone-druid', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/lone_druid.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/lone_druid.png'),
-  (pg_temp.demo_uuid('hero:81'), 81, 'npc_dota_hero_chaos_knight', 'Chaos Knight', 'str', 'Melee', array['Carry', 'Disabler', 'Durable', 'Pusher', 'Initiator'], 'chaos-knight', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/chaos_knight.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/chaos_knight.png'),
-  (pg_temp.demo_uuid('hero:82'), 82, 'npc_dota_hero_meepo', 'Meepo', 'agi', 'Melee', array['Carry', 'Escape', 'Nuker', 'Disabler', 'Initiator', 'Pusher'], 'meepo', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/meepo.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/meepo.png'),
-  (pg_temp.demo_uuid('hero:83'), 83, 'npc_dota_hero_treant', 'Treant Protector', 'str', 'Melee', array['Support', 'Initiator', 'Durable', 'Disabler', 'Escape'], 'treant', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/treant.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/treant.png'),
-  (pg_temp.demo_uuid('hero:84'), 84, 'npc_dota_hero_ogre_magi', 'Ogre Magi', 'str', 'Melee', array['Support', 'Nuker', 'Disabler', 'Durable', 'Initiator'], 'ogre-magi', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/ogre_magi.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/ogre_magi.png'),
-  (pg_temp.demo_uuid('hero:85'), 85, 'npc_dota_hero_undying', 'Undying', 'str', 'Melee', array['Support', 'Durable', 'Disabler', 'Nuker'], 'undying', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/undying.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/undying.png'),
-  (pg_temp.demo_uuid('hero:86'), 86, 'npc_dota_hero_rubick', 'Rubick', 'int', 'Ranged', array['Support', 'Disabler', 'Nuker'], 'rubick', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/rubick.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/rubick.png'),
-  (pg_temp.demo_uuid('hero:87'), 87, 'npc_dota_hero_disruptor', 'Disruptor', 'int', 'Ranged', array['Support', 'Disabler', 'Nuker', 'Initiator'], 'disruptor', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/disruptor.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/disruptor.png'),
-  (pg_temp.demo_uuid('hero:88'), 88, 'npc_dota_hero_nyx_assassin', 'Nyx Assassin', 'all', 'Melee', array['Disabler', 'Nuker', 'Initiator', 'Escape'], 'nyx-assassin', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/nyx_assassin.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/nyx_assassin.png'),
-  (pg_temp.demo_uuid('hero:89'), 89, 'npc_dota_hero_naga_siren', 'Naga Siren', 'agi', 'Melee', array['Carry', 'Support', 'Pusher', 'Disabler', 'Initiator', 'Escape'], 'naga-siren', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/naga_siren.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/naga_siren.png'),
-  (pg_temp.demo_uuid('hero:90'), 90, 'npc_dota_hero_keeper_of_the_light', 'Keeper of the Light', 'int', 'Ranged', array['Support', 'Nuker', 'Disabler'], 'keeper-of-the-light', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/keeper_of_the_light.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/keeper_of_the_light.png'),
-  (pg_temp.demo_uuid('hero:91'), 91, 'npc_dota_hero_wisp', 'Io', 'all', 'Ranged', array['Support', 'Escape', 'Nuker'], 'wisp', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/wisp.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/wisp.png'),
-  (pg_temp.demo_uuid('hero:92'), 92, 'npc_dota_hero_visage', 'Visage', 'all', 'Ranged', array['Support', 'Nuker', 'Durable', 'Disabler', 'Pusher'], 'visage', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/visage.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/visage.png'),
-  (pg_temp.demo_uuid('hero:93'), 93, 'npc_dota_hero_slark', 'Slark', 'agi', 'Melee', array['Carry', 'Escape', 'Disabler', 'Nuker'], 'slark', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/slark.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/slark.png'),
-  (pg_temp.demo_uuid('hero:94'), 94, 'npc_dota_hero_medusa', 'Medusa', 'agi', 'Ranged', array['Carry', 'Disabler', 'Durable'], 'medusa', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/medusa.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/medusa.png'),
-  (pg_temp.demo_uuid('hero:95'), 95, 'npc_dota_hero_troll_warlord', 'Troll Warlord', 'agi', 'Ranged', array['Carry', 'Pusher', 'Disabler', 'Durable'], 'troll-warlord', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/troll_warlord.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/troll_warlord.png'),
-  (pg_temp.demo_uuid('hero:96'), 96, 'npc_dota_hero_centaur', 'Centaur Warrunner', 'str', 'Melee', array['Durable', 'Initiator', 'Disabler', 'Nuker', 'Escape'], 'centaur', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/centaur.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/centaur.png'),
-  (pg_temp.demo_uuid('hero:97'), 97, 'npc_dota_hero_magnataur', 'Magnus', 'all', 'Melee', array['Initiator', 'Disabler', 'Nuker', 'Escape'], 'magnataur', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/magnataur.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/magnataur.png'),
-  (pg_temp.demo_uuid('hero:98'), 98, 'npc_dota_hero_shredder', 'Timbersaw', 'str', 'Melee', array['Nuker', 'Durable', 'Escape'], 'shredder', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/shredder.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/shredder.png'),
-  (pg_temp.demo_uuid('hero:99'), 99, 'npc_dota_hero_bristleback', 'Bristleback', 'str', 'Melee', array['Carry', 'Durable', 'Initiator', 'Nuker'], 'bristleback', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/bristleback.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/bristleback.png'),
-  (pg_temp.demo_uuid('hero:100'), 100, 'npc_dota_hero_tusk', 'Tusk', 'str', 'Melee', array['Initiator', 'Disabler', 'Nuker'], 'tusk', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/tusk.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/tusk.png'),
-  (pg_temp.demo_uuid('hero:101'), 101, 'npc_dota_hero_skywrath_mage', 'Skywrath Mage', 'int', 'Ranged', array['Support', 'Nuker', 'Disabler'], 'skywrath-mage', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/skywrath_mage.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/skywrath_mage.png'),
-  (pg_temp.demo_uuid('hero:102'), 102, 'npc_dota_hero_abaddon', 'Abaddon', 'all', 'Melee', array['Support', 'Carry', 'Durable'], 'abaddon', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/abaddon.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/abaddon.png'),
-  (pg_temp.demo_uuid('hero:103'), 103, 'npc_dota_hero_elder_titan', 'Elder Titan', 'str', 'Melee', array['Initiator', 'Disabler', 'Nuker', 'Durable'], 'elder-titan', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/elder_titan.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/elder_titan.png'),
-  (pg_temp.demo_uuid('hero:104'), 104, 'npc_dota_hero_legion_commander', 'Legion Commander', 'str', 'Melee', array['Carry', 'Disabler', 'Initiator', 'Durable', 'Nuker'], 'legion-commander', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/legion_commander.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/legion_commander.png'),
-  (pg_temp.demo_uuid('hero:105'), 105, 'npc_dota_hero_techies', 'Techies', 'all', 'Ranged', array['Nuker', 'Disabler'], 'techies', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/techies.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/techies.png'),
-  (pg_temp.demo_uuid('hero:106'), 106, 'npc_dota_hero_ember_spirit', 'Ember Spirit', 'agi', 'Melee', array['Carry', 'Escape', 'Nuker', 'Disabler', 'Initiator'], 'ember-spirit', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/ember_spirit.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/ember_spirit.png'),
-  (pg_temp.demo_uuid('hero:107'), 107, 'npc_dota_hero_earth_spirit', 'Earth Spirit', 'str', 'Melee', array['Nuker', 'Escape', 'Disabler', 'Initiator', 'Durable'], 'earth-spirit', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/earth_spirit.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/earth_spirit.png'),
-  (pg_temp.demo_uuid('hero:108'), 108, 'npc_dota_hero_abyssal_underlord', 'Underlord', 'str', 'Melee', array['Support', 'Nuker', 'Disabler', 'Durable', 'Escape'], 'abyssal-underlord', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/abyssal_underlord.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/abyssal_underlord.png'),
-  (pg_temp.demo_uuid('hero:109'), 109, 'npc_dota_hero_terrorblade', 'Terrorblade', 'agi', 'Melee', array['Carry', 'Pusher', 'Nuker'], 'terrorblade', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/terrorblade.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/terrorblade.png'),
-  (pg_temp.demo_uuid('hero:110'), 110, 'npc_dota_hero_phoenix', 'Phoenix', 'str', 'Ranged', array['Support', 'Nuker', 'Initiator', 'Escape', 'Disabler'], 'phoenix', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/phoenix.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/phoenix.png'),
-  (pg_temp.demo_uuid('hero:111'), 111, 'npc_dota_hero_oracle', 'Oracle', 'int', 'Ranged', array['Support', 'Nuker', 'Disabler', 'Escape'], 'oracle', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/oracle.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/oracle.png'),
-  (pg_temp.demo_uuid('hero:112'), 112, 'npc_dota_hero_winter_wyvern', 'Winter Wyvern', 'int', 'Ranged', array['Support', 'Disabler', 'Nuker'], 'winter-wyvern', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/winter_wyvern.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/winter_wyvern.png'),
-  (pg_temp.demo_uuid('hero:113'), 113, 'npc_dota_hero_arc_warden', 'Arc Warden', 'all', 'Ranged', array['Carry', 'Escape', 'Nuker'], 'arc-warden', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/arc_warden.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/arc_warden.png'),
-  (pg_temp.demo_uuid('hero:114'), 114, 'npc_dota_hero_monkey_king', 'Monkey King', 'agi', 'Melee', array['Carry', 'Escape', 'Disabler', 'Initiator'], 'monkey-king', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/monkey_king.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/monkey_king.png'),
-  (pg_temp.demo_uuid('hero:119'), 119, 'npc_dota_hero_dark_willow', 'Dark Willow', 'int', 'Ranged', array['Support', 'Nuker', 'Disabler', 'Escape'], 'dark-willow', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/dark_willow.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/dark_willow.png'),
-  (pg_temp.demo_uuid('hero:120'), 120, 'npc_dota_hero_pangolier', 'Pangolier', 'all', 'Melee', array['Carry', 'Nuker', 'Disabler', 'Durable', 'Escape', 'Initiator'], 'pangolier', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/pangolier.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/pangolier.png'),
-  (pg_temp.demo_uuid('hero:121'), 121, 'npc_dota_hero_grimstroke', 'Grimstroke', 'int', 'Ranged', array['Support', 'Nuker', 'Disabler', 'Escape'], 'grimstroke', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/grimstroke.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/grimstroke.png'),
-  (pg_temp.demo_uuid('hero:123'), 123, 'npc_dota_hero_hoodwink', 'Hoodwink', 'agi', 'Ranged', array['Support', 'Nuker', 'Escape', 'Disabler'], 'hoodwink', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/hoodwink.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/hoodwink.png'),
-  (pg_temp.demo_uuid('hero:126'), 126, 'npc_dota_hero_void_spirit', 'Void Spirit', 'all', 'Melee', array['Carry', 'Escape', 'Nuker', 'Disabler'], 'void-spirit', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/void_spirit.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/void_spirit.png'),
-  (pg_temp.demo_uuid('hero:128'), 128, 'npc_dota_hero_snapfire', 'Snapfire', 'all', 'Ranged', array['Support', 'Nuker', 'Disabler', 'Escape'], 'snapfire', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/snapfire.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/snapfire.png'),
-  (pg_temp.demo_uuid('hero:129'), 129, 'npc_dota_hero_mars', 'Mars', 'str', 'Melee', array['Carry', 'Initiator', 'Disabler', 'Durable'], 'mars', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/mars.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/mars.png'),
-  (pg_temp.demo_uuid('hero:131'), 131, 'npc_dota_hero_ringmaster', 'Ringmaster', 'int', 'Ranged', array['Support', 'Nuker', 'Escape', 'Disabler'], 'ringmaster', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/ringmaster.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/ringmaster.png'),
-  (pg_temp.demo_uuid('hero:135'), 135, 'npc_dota_hero_dawnbreaker', 'Dawnbreaker', 'str', 'Melee', array['Carry', 'Durable'], 'dawnbreaker', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/dawnbreaker.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/dawnbreaker.png'),
-  (pg_temp.demo_uuid('hero:136'), 136, 'npc_dota_hero_marci', 'Marci', 'all', 'Melee', array['Support', 'Carry', 'Initiator', 'Disabler', 'Escape'], 'marci', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/marci.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/marci.png'),
-  (pg_temp.demo_uuid('hero:137'), 137, 'npc_dota_hero_primal_beast', 'Primal Beast', 'str', 'Melee', array['Initiator', 'Durable', 'Disabler'], 'primal-beast', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/primal_beast.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/primal_beast.png'),
-  (pg_temp.demo_uuid('hero:138'), 138, 'npc_dota_hero_muerta', 'Muerta', 'int', 'Ranged', array['Carry', 'Nuker', 'Disabler'], 'muerta', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/muerta.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/muerta.png'),
-  (pg_temp.demo_uuid('hero:145'), 145, 'npc_dota_hero_kez', 'Kez', 'agi', 'Melee', array['Carry', 'Escape', 'Disabler'], 'kez', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/kez.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/kez.png'),
-  (pg_temp.demo_uuid('hero:155'), 155, 'npc_dota_hero_largo', 'Largo', 'str', 'Melee', array['Durable', 'Disabler', 'Support'], 'largo', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/largo.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/largo.png')
+select entries.*
+from hero_labels h
+cross join lateral (values
+  (pg_temp.demo_uuid('hero:1'), 1, 'npc_dota_hero_antimage', 'Anti-Mage', 'agi', h.melee, array[h.carry, h.escape, h.nuker], 'antimage', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/antimage.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/antimage.png'),
+  (pg_temp.demo_uuid('hero:2'), 2, 'npc_dota_hero_axe', 'Axe', 'str', h.melee, array[h.initiator, h.durable, h.disabler, h.carry], 'axe', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/axe.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/axe.png'),
+  (pg_temp.demo_uuid('hero:3'), 3, 'npc_dota_hero_bane', 'Bane', 'all', h.ranged, array[h.support, h.disabler, h.nuker, h.durable], 'bane', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/bane.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/bane.png'),
+  (pg_temp.demo_uuid('hero:4'), 4, 'npc_dota_hero_bloodseeker', 'Bloodseeker', 'agi', h.melee, array[h.carry, h.disabler, h.nuker, h.initiator], 'bloodseeker', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/bloodseeker.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/bloodseeker.png'),
+  (pg_temp.demo_uuid('hero:5'), 5, 'npc_dota_hero_crystal_maiden', 'Crystal Maiden', 'int', h.ranged, array[h.support, h.disabler, h.nuker], 'crystal-maiden', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/crystal_maiden.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/crystal_maiden.png'),
+  (pg_temp.demo_uuid('hero:6'), 6, 'npc_dota_hero_drow_ranger', 'Drow Ranger', 'agi', h.ranged, array[h.carry, h.disabler, h.pusher], 'drow-ranger', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/drow_ranger.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/drow_ranger.png'),
+  (pg_temp.demo_uuid('hero:7'), 7, 'npc_dota_hero_earthshaker', 'Earthshaker', 'str', h.melee, array[h.support, h.initiator, h.disabler, h.nuker], 'earthshaker', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/earthshaker.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/earthshaker.png'),
+  (pg_temp.demo_uuid('hero:8'), 8, 'npc_dota_hero_juggernaut', 'Juggernaut', 'agi', h.melee, array[h.carry, h.pusher, h.escape], 'juggernaut', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/juggernaut.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/juggernaut.png'),
+  (pg_temp.demo_uuid('hero:9'), 9, 'npc_dota_hero_mirana', 'Mirana', 'agi', h.ranged, array[h.carry, h.support, h.escape, h.nuker, h.disabler], 'mirana', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/mirana.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/mirana.png'),
+  (pg_temp.demo_uuid('hero:10'), 10, 'npc_dota_hero_morphling', 'Morphling', 'agi', h.ranged, array[h.carry, h.escape, h.durable, h.nuker, h.disabler], 'morphling', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/morphling.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/morphling.png'),
+  (pg_temp.demo_uuid('hero:11'), 11, 'npc_dota_hero_nevermore', 'Shadow Fiend', 'agi', h.ranged, array[h.carry, h.nuker], 'nevermore', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/nevermore.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/nevermore.png'),
+  (pg_temp.demo_uuid('hero:12'), 12, 'npc_dota_hero_phantom_lancer', 'Phantom Lancer', 'agi', h.melee, array[h.carry, h.escape, h.pusher, h.nuker], 'phantom-lancer', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/phantom_lancer.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/phantom_lancer.png'),
+  (pg_temp.demo_uuid('hero:13'), 13, 'npc_dota_hero_puck', 'Puck', 'int', h.ranged, array[h.initiator, h.disabler, h.escape, h.nuker], 'puck', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/puck.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/puck.png'),
+  (pg_temp.demo_uuid('hero:14'), 14, 'npc_dota_hero_pudge', 'Pudge', 'str', h.melee, array[h.disabler, h.initiator, h.durable, h.nuker], 'pudge', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/pudge.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/pudge.png'),
+  (pg_temp.demo_uuid('hero:15'), 15, 'npc_dota_hero_razor', 'Razor', 'agi', h.ranged, array[h.carry, h.durable, h.nuker, h.pusher], 'razor', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/razor.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/razor.png'),
+  (pg_temp.demo_uuid('hero:16'), 16, 'npc_dota_hero_sand_king', 'Sand King', 'all', h.melee, array[h.initiator, h.disabler, h.support, h.nuker, h.escape], 'sand-king', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/sand_king.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/sand_king.png'),
+  (pg_temp.demo_uuid('hero:17'), 17, 'npc_dota_hero_storm_spirit', 'Storm Spirit', 'int', h.ranged, array[h.carry, h.escape, h.nuker, h.initiator, h.disabler], 'storm-spirit', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/storm_spirit.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/storm_spirit.png'),
+  (pg_temp.demo_uuid('hero:18'), 18, 'npc_dota_hero_sven', 'Sven', 'str', h.melee, array[h.carry, h.disabler, h.initiator, h.durable, h.nuker], 'sven', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/sven.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/sven.png'),
+  (pg_temp.demo_uuid('hero:19'), 19, 'npc_dota_hero_tiny', 'Tiny', 'str', h.melee, array[h.carry, h.nuker, h.pusher, h.initiator, h.durable, h.disabler], 'tiny', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/tiny.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/tiny.png'),
+  (pg_temp.demo_uuid('hero:20'), 20, 'npc_dota_hero_vengefulspirit', 'Vengeful Spirit', 'agi', h.ranged, array[h.support, h.initiator, h.disabler, h.nuker, h.escape], 'vengefulspirit', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/vengefulspirit.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/vengefulspirit.png'),
+  (pg_temp.demo_uuid('hero:21'), 21, 'npc_dota_hero_windrunner', 'Windranger', 'all', h.ranged, array[h.carry, h.support, h.disabler, h.escape, h.nuker], 'windrunner', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/windrunner.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/windrunner.png'),
+  (pg_temp.demo_uuid('hero:22'), 22, 'npc_dota_hero_zuus', 'Zeus', 'int', h.ranged, array[h.nuker, h.carry], 'zuus', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/zuus.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/zuus.png'),
+  (pg_temp.demo_uuid('hero:23'), 23, 'npc_dota_hero_kunkka', 'Kunkka', 'str', h.melee, array[h.carry, h.support, h.disabler, h.initiator, h.durable, h.nuker], 'kunkka', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/kunkka.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/kunkka.png'),
+  (pg_temp.demo_uuid('hero:25'), 25, 'npc_dota_hero_lina', 'Lina', 'int', h.ranged, array[h.support, h.carry, h.nuker, h.disabler], 'lina', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/lina.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/lina.png'),
+  (pg_temp.demo_uuid('hero:26'), 26, 'npc_dota_hero_lion', 'Lion', 'int', h.ranged, array[h.support, h.disabler, h.nuker, h.initiator], 'lion', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/lion.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/lion.png'),
+  (pg_temp.demo_uuid('hero:27'), 27, 'npc_dota_hero_shadow_shaman', 'Shadow Shaman', 'int', h.ranged, array[h.support, h.pusher, h.disabler, h.nuker, h.initiator], 'shadow-shaman', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/shadow_shaman.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/shadow_shaman.png'),
+  (pg_temp.demo_uuid('hero:28'), 28, 'npc_dota_hero_slardar', 'Slardar', 'str', h.melee, array[h.carry, h.durable, h.initiator, h.disabler, h.escape], 'slardar', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/slardar.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/slardar.png'),
+  (pg_temp.demo_uuid('hero:29'), 29, 'npc_dota_hero_tidehunter', 'Tidehunter', 'str', h.melee, array[h.initiator, h.durable, h.disabler, h.nuker, h.carry], 'tidehunter', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/tidehunter.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/tidehunter.png'),
+  (pg_temp.demo_uuid('hero:30'), 30, 'npc_dota_hero_witch_doctor', 'Witch Doctor', 'int', h.ranged, array[h.support, h.nuker, h.disabler], 'witch-doctor', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/witch_doctor.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/witch_doctor.png'),
+  (pg_temp.demo_uuid('hero:31'), 31, 'npc_dota_hero_lich', 'Lich', 'int', h.ranged, array[h.support, h.nuker], 'lich', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/lich.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/lich.png'),
+  (pg_temp.demo_uuid('hero:32'), 32, 'npc_dota_hero_riki', 'Riki', 'agi', h.melee, array[h.carry, h.escape, h.disabler], 'riki', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/riki.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/riki.png'),
+  (pg_temp.demo_uuid('hero:33'), 33, 'npc_dota_hero_enigma', 'Enigma', 'all', h.ranged, array[h.disabler, h.initiator, h.pusher], 'enigma', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/enigma.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/enigma.png'),
+  (pg_temp.demo_uuid('hero:34'), 34, 'npc_dota_hero_tinker', 'Tinker', 'int', h.ranged, array[h.carry, h.nuker, h.pusher], 'tinker', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/tinker.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/tinker.png'),
+  (pg_temp.demo_uuid('hero:35'), 35, 'npc_dota_hero_sniper', 'Sniper', 'agi', h.ranged, array[h.carry, h.nuker], 'sniper', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/sniper.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/sniper.png'),
+  (pg_temp.demo_uuid('hero:36'), 36, 'npc_dota_hero_necrolyte', 'Necrophos', 'int', h.ranged, array[h.carry, h.nuker, h.durable, h.disabler], 'necrolyte', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/necrolyte.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/necrolyte.png'),
+  (pg_temp.demo_uuid('hero:37'), 37, 'npc_dota_hero_warlock', 'Warlock', 'int', h.ranged, array[h.support, h.initiator, h.disabler], 'warlock', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/warlock.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/warlock.png'),
+  (pg_temp.demo_uuid('hero:38'), 38, 'npc_dota_hero_beastmaster', 'Beastmaster', 'all', h.melee, array[h.initiator, h.disabler, h.durable, h.nuker], 'beastmaster', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/beastmaster.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/beastmaster.png'),
+  (pg_temp.demo_uuid('hero:39'), 39, 'npc_dota_hero_queenofpain', 'Queen of Pain', 'int', h.ranged, array[h.carry, h.nuker, h.escape], 'queenofpain', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/queenofpain.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/queenofpain.png'),
+  (pg_temp.demo_uuid('hero:40'), 40, 'npc_dota_hero_venomancer', 'Venomancer', 'all', h.ranged, array[h.support, h.nuker, h.initiator, h.pusher, h.disabler], 'venomancer', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/venomancer.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/venomancer.png'),
+  (pg_temp.demo_uuid('hero:41'), 41, 'npc_dota_hero_faceless_void', 'Faceless Void', 'agi', h.melee, array[h.carry, h.initiator, h.disabler, h.escape, h.durable], 'faceless-void', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/faceless_void.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/faceless_void.png'),
+  (pg_temp.demo_uuid('hero:42'), 42, 'npc_dota_hero_skeleton_king', 'Wraith King', 'str', h.melee, array[h.carry, h.support, h.durable, h.disabler, h.initiator], 'skeleton-king', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/skeleton_king.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/skeleton_king.png'),
+  (pg_temp.demo_uuid('hero:43'), 43, 'npc_dota_hero_death_prophet', 'Death Prophet', 'all', h.ranged, array[h.carry, h.pusher, h.nuker, h.disabler], 'death-prophet', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/death_prophet.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/death_prophet.png'),
+  (pg_temp.demo_uuid('hero:44'), 44, 'npc_dota_hero_phantom_assassin', 'Phantom Assassin', 'agi', h.melee, array[h.carry, h.escape], 'phantom-assassin', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/phantom_assassin.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/phantom_assassin.png'),
+  (pg_temp.demo_uuid('hero:45'), 45, 'npc_dota_hero_pugna', 'Pugna', 'int', h.ranged, array[h.nuker, h.pusher], 'pugna', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/pugna.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/pugna.png'),
+  (pg_temp.demo_uuid('hero:46'), 46, 'npc_dota_hero_templar_assassin', 'Templar Assassin', 'agi', h.ranged, array[h.carry, h.escape], 'templar-assassin', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/templar_assassin.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/templar_assassin.png'),
+  (pg_temp.demo_uuid('hero:47'), 47, 'npc_dota_hero_viper', 'Viper', 'agi', h.ranged, array[h.carry, h.durable, h.initiator, h.disabler], 'viper', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/viper.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/viper.png'),
+  (pg_temp.demo_uuid('hero:48'), 48, 'npc_dota_hero_luna', 'Luna', 'agi', h.ranged, array[h.carry, h.nuker, h.pusher], 'luna', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/luna.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/luna.png'),
+  (pg_temp.demo_uuid('hero:49'), 49, 'npc_dota_hero_dragon_knight', 'Dragon Knight', 'str', h.melee, array[h.carry, h.pusher, h.durable, h.disabler, h.initiator, h.nuker], 'dragon-knight', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/dragon_knight.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/dragon_knight.png'),
+  (pg_temp.demo_uuid('hero:50'), 50, 'npc_dota_hero_dazzle', 'Dazzle', 'all', h.ranged, array[h.support, h.nuker, h.disabler], 'dazzle', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/dazzle.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/dazzle.png'),
+  (pg_temp.demo_uuid('hero:51'), 51, 'npc_dota_hero_rattletrap', 'Clockwerk', 'str', h.melee, array[h.initiator, h.disabler, h.durable, h.nuker], 'rattletrap', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/rattletrap.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/rattletrap.png'),
+  (pg_temp.demo_uuid('hero:52'), 52, 'npc_dota_hero_leshrac', 'Leshrac', 'int', h.ranged, array[h.carry, h.support, h.nuker, h.pusher, h.disabler], 'leshrac', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/leshrac.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/leshrac.png'),
+  (pg_temp.demo_uuid('hero:53'), 53, 'npc_dota_hero_furion', 'Nature''s Prophet', 'all', h.ranged, array[h.carry, h.pusher, h.escape, h.nuker], 'furion', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/furion.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/furion.png'),
+  (pg_temp.demo_uuid('hero:54'), 54, 'npc_dota_hero_life_stealer', 'Lifestealer', 'str', h.melee, array[h.carry, h.durable, h.escape, h.disabler], 'life-stealer', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/life_stealer.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/life_stealer.png'),
+  (pg_temp.demo_uuid('hero:55'), 55, 'npc_dota_hero_dark_seer', 'Dark Seer', 'int', h.melee, array[h.initiator, h.escape, h.disabler], 'dark-seer', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/dark_seer.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/dark_seer.png'),
+  (pg_temp.demo_uuid('hero:56'), 56, 'npc_dota_hero_clinkz', 'Clinkz', 'agi', h.ranged, array[h.carry, h.escape, h.pusher], 'clinkz', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/clinkz.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/clinkz.png'),
+  (pg_temp.demo_uuid('hero:57'), 57, 'npc_dota_hero_omniknight', 'Omniknight', 'str', h.melee, array[h.support, h.durable, h.nuker], 'omniknight', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/omniknight.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/omniknight.png'),
+  (pg_temp.demo_uuid('hero:58'), 58, 'npc_dota_hero_enchantress', 'Enchantress', 'int', h.ranged, array[h.support, h.pusher, h.durable, h.disabler], 'enchantress', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/enchantress.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/enchantress.png'),
+  (pg_temp.demo_uuid('hero:59'), 59, 'npc_dota_hero_huskar', 'Huskar', 'str', h.ranged, array[h.carry, h.durable, h.initiator], 'huskar', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/huskar.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/huskar.png'),
+  (pg_temp.demo_uuid('hero:60'), 60, 'npc_dota_hero_night_stalker', 'Night Stalker', 'str', h.melee, array[h.carry, h.initiator, h.durable, h.disabler, h.nuker], 'night-stalker', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/night_stalker.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/night_stalker.png'),
+  (pg_temp.demo_uuid('hero:61'), 61, 'npc_dota_hero_broodmother', 'Broodmother', 'agi', h.melee, array[h.carry, h.pusher, h.escape, h.nuker], 'broodmother', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/broodmother.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/broodmother.png'),
+  (pg_temp.demo_uuid('hero:62'), 62, 'npc_dota_hero_bounty_hunter', 'Bounty Hunter', 'agi', h.melee, array[h.escape, h.nuker], 'bounty-hunter', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/bounty_hunter.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/bounty_hunter.png'),
+  (pg_temp.demo_uuid('hero:63'), 63, 'npc_dota_hero_weaver', 'Weaver', 'agi', h.ranged, array[h.carry, h.escape], 'weaver', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/weaver.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/weaver.png'),
+  (pg_temp.demo_uuid('hero:64'), 64, 'npc_dota_hero_jakiro', 'Jakiro', 'int', h.ranged, array[h.support, h.nuker, h.pusher, h.disabler], 'jakiro', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/jakiro.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/jakiro.png'),
+  (pg_temp.demo_uuid('hero:65'), 65, 'npc_dota_hero_batrider', 'Batrider', 'all', h.ranged, array[h.initiator, h.disabler, h.escape], 'batrider', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/batrider.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/batrider.png'),
+  (pg_temp.demo_uuid('hero:66'), 66, 'npc_dota_hero_chen', 'Chen', 'int', h.ranged, array[h.support, h.pusher], 'chen', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/chen.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/chen.png'),
+  (pg_temp.demo_uuid('hero:67'), 67, 'npc_dota_hero_spectre', 'Spectre', 'agi', h.melee, array[h.carry, h.durable, h.escape], 'spectre', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/spectre.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/spectre.png'),
+  (pg_temp.demo_uuid('hero:68'), 68, 'npc_dota_hero_ancient_apparition', 'Ancient Apparition', 'int', h.ranged, array[h.support, h.disabler, h.nuker], 'ancient-apparition', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/ancient_apparition.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/ancient_apparition.png'),
+  (pg_temp.demo_uuid('hero:69'), 69, 'npc_dota_hero_doom_bringer', 'Doom', 'str', h.melee, array[h.carry, h.disabler, h.initiator, h.durable, h.nuker], 'doom-bringer', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/doom_bringer.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/doom_bringer.png'),
+  (pg_temp.demo_uuid('hero:70'), 70, 'npc_dota_hero_ursa', 'Ursa', 'agi', h.melee, array[h.carry, h.durable, h.disabler], 'ursa', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/ursa.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/ursa.png'),
+  (pg_temp.demo_uuid('hero:71'), 71, 'npc_dota_hero_spirit_breaker', 'Spirit Breaker', 'str', h.melee, array[h.carry, h.initiator, h.disabler, h.durable, h.escape], 'spirit-breaker', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/spirit_breaker.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/spirit_breaker.png'),
+  (pg_temp.demo_uuid('hero:72'), 72, 'npc_dota_hero_gyrocopter', 'Gyrocopter', 'agi', h.ranged, array[h.carry, h.nuker, h.disabler], 'gyrocopter', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/gyrocopter.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/gyrocopter.png'),
+  (pg_temp.demo_uuid('hero:73'), 73, 'npc_dota_hero_alchemist', 'Alchemist', 'str', h.melee, array[h.carry, h.support, h.durable, h.disabler, h.initiator, h.nuker], 'alchemist', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/alchemist.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/alchemist.png'),
+  (pg_temp.demo_uuid('hero:74'), 74, 'npc_dota_hero_invoker', 'Invoker', 'int', h.ranged, array[h.carry, h.nuker, h.disabler, h.escape, h.pusher], 'invoker', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/invoker.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/invoker.png'),
+  (pg_temp.demo_uuid('hero:75'), 75, 'npc_dota_hero_silencer', 'Silencer', 'int', h.ranged, array[h.carry, h.support, h.disabler, h.initiator, h.nuker], 'silencer', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/silencer.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/silencer.png'),
+  (pg_temp.demo_uuid('hero:76'), 76, 'npc_dota_hero_obsidian_destroyer', 'Outworld Destroyer', 'int', h.ranged, array[h.carry, h.nuker, h.disabler], 'obsidian-destroyer', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/obsidian_destroyer.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/obsidian_destroyer.png'),
+  (pg_temp.demo_uuid('hero:77'), 77, 'npc_dota_hero_lycan', 'Lycan', 'str', h.melee, array[h.carry, h.pusher, h.durable, h.escape], 'lycan', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/lycan.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/lycan.png'),
+  (pg_temp.demo_uuid('hero:78'), 78, 'npc_dota_hero_brewmaster', 'Brewmaster', 'all', h.melee, array[h.carry, h.initiator, h.durable, h.disabler, h.nuker], 'brewmaster', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/brewmaster.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/brewmaster.png'),
+  (pg_temp.demo_uuid('hero:79'), 79, 'npc_dota_hero_shadow_demon', 'Shadow Demon', 'int', h.ranged, array[h.support, h.disabler, h.initiator, h.nuker], 'shadow-demon', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/shadow_demon.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/shadow_demon.png'),
+  (pg_temp.demo_uuid('hero:80'), 80, 'npc_dota_hero_lone_druid', 'Lone Druid', 'agi', h.ranged, array[h.carry, h.pusher, h.durable], 'lone-druid', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/lone_druid.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/lone_druid.png'),
+  (pg_temp.demo_uuid('hero:81'), 81, 'npc_dota_hero_chaos_knight', 'Chaos Knight', 'str', h.melee, array[h.carry, h.disabler, h.durable, h.pusher, h.initiator], 'chaos-knight', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/chaos_knight.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/chaos_knight.png'),
+  (pg_temp.demo_uuid('hero:82'), 82, 'npc_dota_hero_meepo', 'Meepo', 'agi', h.melee, array[h.carry, h.escape, h.nuker, h.disabler, h.initiator, h.pusher], 'meepo', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/meepo.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/meepo.png'),
+  (pg_temp.demo_uuid('hero:83'), 83, 'npc_dota_hero_treant', 'Treant Protector', 'str', h.melee, array[h.support, h.initiator, h.durable, h.disabler, h.escape], 'treant', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/treant.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/treant.png'),
+  (pg_temp.demo_uuid('hero:84'), 84, 'npc_dota_hero_ogre_magi', 'Ogre Magi', 'str', h.melee, array[h.support, h.nuker, h.disabler, h.durable, h.initiator], 'ogre-magi', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/ogre_magi.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/ogre_magi.png'),
+  (pg_temp.demo_uuid('hero:85'), 85, 'npc_dota_hero_undying', 'Undying', 'str', h.melee, array[h.support, h.durable, h.disabler, h.nuker], 'undying', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/undying.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/undying.png'),
+  (pg_temp.demo_uuid('hero:86'), 86, 'npc_dota_hero_rubick', 'Rubick', 'int', h.ranged, array[h.support, h.disabler, h.nuker], 'rubick', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/rubick.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/rubick.png'),
+  (pg_temp.demo_uuid('hero:87'), 87, 'npc_dota_hero_disruptor', 'Disruptor', 'int', h.ranged, array[h.support, h.disabler, h.nuker, h.initiator], 'disruptor', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/disruptor.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/disruptor.png'),
+  (pg_temp.demo_uuid('hero:88'), 88, 'npc_dota_hero_nyx_assassin', 'Nyx Assassin', 'all', h.melee, array[h.disabler, h.nuker, h.initiator, h.escape], 'nyx-assassin', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/nyx_assassin.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/nyx_assassin.png'),
+  (pg_temp.demo_uuid('hero:89'), 89, 'npc_dota_hero_naga_siren', 'Naga Siren', 'agi', h.melee, array[h.carry, h.support, h.pusher, h.disabler, h.initiator, h.escape], 'naga-siren', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/naga_siren.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/naga_siren.png'),
+  (pg_temp.demo_uuid('hero:90'), 90, 'npc_dota_hero_keeper_of_the_light', 'Keeper of the Light', 'int', h.ranged, array[h.support, h.nuker, h.disabler], 'keeper-of-the-light', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/keeper_of_the_light.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/keeper_of_the_light.png'),
+  (pg_temp.demo_uuid('hero:91'), 91, 'npc_dota_hero_wisp', 'Io', 'all', h.ranged, array[h.support, h.escape, h.nuker], 'wisp', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/wisp.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/wisp.png'),
+  (pg_temp.demo_uuid('hero:92'), 92, 'npc_dota_hero_visage', 'Visage', 'all', h.ranged, array[h.support, h.nuker, h.durable, h.disabler, h.pusher], 'visage', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/visage.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/visage.png'),
+  (pg_temp.demo_uuid('hero:93'), 93, 'npc_dota_hero_slark', 'Slark', 'agi', h.melee, array[h.carry, h.escape, h.disabler, h.nuker], 'slark', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/slark.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/slark.png'),
+  (pg_temp.demo_uuid('hero:94'), 94, 'npc_dota_hero_medusa', 'Medusa', 'agi', h.ranged, array[h.carry, h.disabler, h.durable], 'medusa', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/medusa.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/medusa.png'),
+  (pg_temp.demo_uuid('hero:95'), 95, 'npc_dota_hero_troll_warlord', 'Troll Warlord', 'agi', h.ranged, array[h.carry, h.pusher, h.disabler, h.durable], 'troll-warlord', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/troll_warlord.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/troll_warlord.png'),
+  (pg_temp.demo_uuid('hero:96'), 96, 'npc_dota_hero_centaur', 'Centaur Warrunner', 'str', h.melee, array[h.durable, h.initiator, h.disabler, h.nuker, h.escape], 'centaur', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/centaur.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/centaur.png'),
+  (pg_temp.demo_uuid('hero:97'), 97, 'npc_dota_hero_magnataur', 'Magnus', 'all', h.melee, array[h.initiator, h.disabler, h.nuker, h.escape], 'magnataur', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/magnataur.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/magnataur.png'),
+  (pg_temp.demo_uuid('hero:98'), 98, 'npc_dota_hero_shredder', 'Timbersaw', 'str', h.melee, array[h.nuker, h.durable, h.escape], 'shredder', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/shredder.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/shredder.png'),
+  (pg_temp.demo_uuid('hero:99'), 99, 'npc_dota_hero_bristleback', 'Bristleback', 'str', h.melee, array[h.carry, h.durable, h.initiator, h.nuker], 'bristleback', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/bristleback.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/bristleback.png'),
+  (pg_temp.demo_uuid('hero:100'), 100, 'npc_dota_hero_tusk', 'Tusk', 'str', h.melee, array[h.initiator, h.disabler, h.nuker], 'tusk', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/tusk.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/tusk.png'),
+  (pg_temp.demo_uuid('hero:101'), 101, 'npc_dota_hero_skywrath_mage', 'Skywrath Mage', 'int', h.ranged, array[h.support, h.nuker, h.disabler], 'skywrath-mage', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/skywrath_mage.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/skywrath_mage.png'),
+  (pg_temp.demo_uuid('hero:102'), 102, 'npc_dota_hero_abaddon', 'Abaddon', 'all', h.melee, array[h.support, h.carry, h.durable], 'abaddon', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/abaddon.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/abaddon.png'),
+  (pg_temp.demo_uuid('hero:103'), 103, 'npc_dota_hero_elder_titan', 'Elder Titan', 'str', h.melee, array[h.initiator, h.disabler, h.nuker, h.durable], 'elder-titan', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/elder_titan.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/elder_titan.png'),
+  (pg_temp.demo_uuid('hero:104'), 104, 'npc_dota_hero_legion_commander', 'Legion Commander', 'str', h.melee, array[h.carry, h.disabler, h.initiator, h.durable, h.nuker], 'legion-commander', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/legion_commander.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/legion_commander.png'),
+  (pg_temp.demo_uuid('hero:105'), 105, 'npc_dota_hero_techies', 'Techies', 'all', h.ranged, array[h.nuker, h.disabler], 'techies', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/techies.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/techies.png'),
+  (pg_temp.demo_uuid('hero:106'), 106, 'npc_dota_hero_ember_spirit', 'Ember Spirit', 'agi', h.melee, array[h.carry, h.escape, h.nuker, h.disabler, h.initiator], 'ember-spirit', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/ember_spirit.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/ember_spirit.png'),
+  (pg_temp.demo_uuid('hero:107'), 107, 'npc_dota_hero_earth_spirit', 'Earth Spirit', 'str', h.melee, array[h.nuker, h.escape, h.disabler, h.initiator, h.durable], 'earth-spirit', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/earth_spirit.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/earth_spirit.png'),
+  (pg_temp.demo_uuid('hero:108'), 108, 'npc_dota_hero_abyssal_underlord', 'Underlord', 'str', h.melee, array[h.support, h.nuker, h.disabler, h.durable, h.escape], 'abyssal-underlord', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/abyssal_underlord.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/abyssal_underlord.png'),
+  (pg_temp.demo_uuid('hero:109'), 109, 'npc_dota_hero_terrorblade', 'Terrorblade', 'agi', h.melee, array[h.carry, h.pusher, h.nuker], 'terrorblade', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/terrorblade.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/terrorblade.png'),
+  (pg_temp.demo_uuid('hero:110'), 110, 'npc_dota_hero_phoenix', 'Phoenix', 'str', h.ranged, array[h.support, h.nuker, h.initiator, h.escape, h.disabler], 'phoenix', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/phoenix.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/phoenix.png'),
+  (pg_temp.demo_uuid('hero:111'), 111, 'npc_dota_hero_oracle', 'Oracle', 'int', h.ranged, array[h.support, h.nuker, h.disabler, h.escape], 'oracle', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/oracle.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/oracle.png'),
+  (pg_temp.demo_uuid('hero:112'), 112, 'npc_dota_hero_winter_wyvern', 'Winter Wyvern', 'int', h.ranged, array[h.support, h.disabler, h.nuker], 'winter-wyvern', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/winter_wyvern.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/winter_wyvern.png'),
+  (pg_temp.demo_uuid('hero:113'), 113, 'npc_dota_hero_arc_warden', 'Arc Warden', 'all', h.ranged, array[h.carry, h.escape, h.nuker], 'arc-warden', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/arc_warden.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/arc_warden.png'),
+  (pg_temp.demo_uuid('hero:114'), 114, 'npc_dota_hero_monkey_king', 'Monkey King', 'agi', h.melee, array[h.carry, h.escape, h.disabler, h.initiator], 'monkey-king', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/monkey_king.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/monkey_king.png'),
+  (pg_temp.demo_uuid('hero:119'), 119, 'npc_dota_hero_dark_willow', 'Dark Willow', 'int', h.ranged, array[h.support, h.nuker, h.disabler, h.escape], 'dark-willow', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/dark_willow.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/dark_willow.png'),
+  (pg_temp.demo_uuid('hero:120'), 120, 'npc_dota_hero_pangolier', 'Pangolier', 'all', h.melee, array[h.carry, h.nuker, h.disabler, h.durable, h.escape, h.initiator], 'pangolier', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/pangolier.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/pangolier.png'),
+  (pg_temp.demo_uuid('hero:121'), 121, 'npc_dota_hero_grimstroke', 'Grimstroke', 'int', h.ranged, array[h.support, h.nuker, h.disabler, h.escape], 'grimstroke', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/grimstroke.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/grimstroke.png'),
+  (pg_temp.demo_uuid('hero:123'), 123, 'npc_dota_hero_hoodwink', 'Hoodwink', 'agi', h.ranged, array[h.support, h.nuker, h.escape, h.disabler], 'hoodwink', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/hoodwink.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/hoodwink.png'),
+  (pg_temp.demo_uuid('hero:126'), 126, 'npc_dota_hero_void_spirit', 'Void Spirit', 'all', h.melee, array[h.carry, h.escape, h.nuker, h.disabler], 'void-spirit', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/void_spirit.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/void_spirit.png'),
+  (pg_temp.demo_uuid('hero:128'), 128, 'npc_dota_hero_snapfire', 'Snapfire', 'all', h.ranged, array[h.support, h.nuker, h.disabler, h.escape], 'snapfire', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/snapfire.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/snapfire.png'),
+  (pg_temp.demo_uuid('hero:129'), 129, 'npc_dota_hero_mars', 'Mars', 'str', h.melee, array[h.carry, h.initiator, h.disabler, h.durable], 'mars', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/mars.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/mars.png'),
+  (pg_temp.demo_uuid('hero:131'), 131, 'npc_dota_hero_ringmaster', 'Ringmaster', 'int', h.ranged, array[h.support, h.nuker, h.escape, h.disabler], 'ringmaster', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/ringmaster.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/ringmaster.png'),
+  (pg_temp.demo_uuid('hero:135'), 135, 'npc_dota_hero_dawnbreaker', 'Dawnbreaker', 'str', h.melee, array[h.carry, h.durable], 'dawnbreaker', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/dawnbreaker.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/dawnbreaker.png'),
+  (pg_temp.demo_uuid('hero:136'), 136, 'npc_dota_hero_marci', 'Marci', 'all', h.melee, array[h.support, h.carry, h.initiator, h.disabler, h.escape], 'marci', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/marci.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/marci.png'),
+  (pg_temp.demo_uuid('hero:137'), 137, 'npc_dota_hero_primal_beast', 'Primal Beast', 'str', h.melee, array[h.initiator, h.durable, h.disabler], 'primal-beast', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/primal_beast.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/primal_beast.png'),
+  (pg_temp.demo_uuid('hero:138'), 138, 'npc_dota_hero_muerta', 'Muerta', 'int', h.ranged, array[h.carry, h.nuker, h.disabler], 'muerta', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/muerta.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/muerta.png'),
+  (pg_temp.demo_uuid('hero:145'), 145, 'npc_dota_hero_kez', 'Kez', 'agi', h.melee, array[h.carry, h.escape, h.disabler], 'kez', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/kez.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/kez.png'),
+  (pg_temp.demo_uuid('hero:155'), 155, 'npc_dota_hero_largo', 'Largo', 'str', h.melee, array[h.durable, h.disabler, h.support], 'largo', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/largo.png', 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/icons/largo.png')
+) as entries
 on conflict (dota_hero_id) do update
 set name = excluded.name,
     localized_name = excluded.localized_name,
@@ -640,7 +698,7 @@ select
   title,
   status::public.dotaops_tournament_status,
   format::public.dotaops_tournament_format,
-  pg_temp.demo_uuid('profile:organizer'),
+  k.organizer_id,
   description,
   rules,
   prize_pool,
@@ -657,6 +715,7 @@ select
   published_at,
   settings
 from demo_tournament_seed
+cross join demo_keys k
 on conflict (id) do update
 set slug = excluded.slug,
     title = excluded.title,
@@ -688,9 +747,10 @@ insert into public.tournament_staff (
 select
   pg_temp.demo_uuid('tournament-staff:' || tournament_key || ':organizer'),
   pg_temp.demo_uuid('tournament:' || tournament_key),
-  pg_temp.demo_uuid('profile:organizer'),
+  k.organizer_id,
   'owner'::public.dotaops_tournament_staff_role
 from demo_tournament_seed
+cross join demo_keys k
 on conflict (tournament_id, profile_id) do update
 set staff_role = excluded.staff_role,
     updated_at = now();
@@ -710,18 +770,18 @@ insert into public.tournament_registrations (
   metadata
 )
 select
-  pg_temp.demo_uuid('registration:demo-cup:' || team_key),
-  pg_temp.demo_uuid('tournament:demo-cup'),
-  pg_temp.demo_uuid('team:' || team_key),
-  pg_temp.demo_uuid('profile:' || captain_key),
+  pg_temp.demo_uuid(k.cup_registration_prefix || team_key),
+  k.cup_id,
+  pg_temp.demo_uuid(k.team_prefix || team_key),
+  pg_temp.demo_uuid(k.profile_prefix || captain_key),
   registration_status::public.dotaops_registration_status,
   registration_message,
-  case when registration_status in (k.approved, k.rejected, 'waitlisted') then pg_temp.demo_uuid('profile:organizer') else null end,
+  case when registration_status in (k.approved, k.rejected, 'waitlisted') then k.organizer_id else null end,
   case when registration_status in (k.approved, k.rejected, 'waitlisted') then timestamptz '2026-05-26 11:00:00+00' else null end,
   seed_number,
   case when registration_status = k.approved then timestamptz '2026-06-01 10:45:00+00' else null end,
   replace(team_key, '-', '.') || '@dotaops.local',
-  jsonb_build_object('demo', true, 'source', 'BE/DB-27')
+  k.source_metadata
 from demo_team_seed
 cross join demo_keys k
 on conflict (tournament_id, team_id) do update
@@ -751,10 +811,11 @@ select
   pg_temp.demo_uuid('tournament:open-qualifier'),
   pg_temp.demo_uuid('team:rune-raiders'),
   pg_temp.demo_uuid('profile:player-26'),
-  (select pending from demo_keys)::public.dotaops_registration_status,
+  k.pending::public.dotaops_registration_status,
   'Pending qualifier entry awaiting organizer review.',
   'rune.raiders@dotaops.local',
-  jsonb_build_object('demo', true, 'source', 'BE/DB-27')
+  k.source_metadata
+from demo_keys k
 on conflict (tournament_id, team_id) do update
 set captain_profile_id = excluded.captain_profile_id,
     status = excluded.status,
@@ -777,12 +838,13 @@ insert into public.tournament_registration_members (
 )
 select
   pg_temp.demo_uuid('registration-member:demo-cup:' || p.profile_key),
-  pg_temp.demo_uuid('registration:demo-cup:' || p.team_key),
-  pg_temp.demo_uuid('profile:' || p.profile_key),
-  pg_temp.demo_uuid('team-member:' || p.profile_key),
+  pg_temp.demo_uuid(k.cup_registration_prefix || p.team_key),
+  pg_temp.demo_uuid(k.profile_prefix || p.profile_key),
+  pg_temp.demo_uuid(k.member_prefix || p.profile_key),
   p.member_role::public.dotaops_team_member_role,
   true
 from demo_profile_seed p
+cross join demo_keys k
 where p.team_key is not null
 on conflict (id) do update
 set registration_id = excluded.registration_id,
@@ -807,8 +869,8 @@ insert into public.tournament_registration_members (
 select
   pg_temp.demo_uuid('registration-member:open-qualifier:' || p.profile_key),
   pg_temp.demo_uuid('registration:open-qualifier:rune-raiders'),
-  pg_temp.demo_uuid('profile:' || p.profile_key),
-  pg_temp.demo_uuid('team-member:' || p.profile_key),
+  pg_temp.demo_uuid(k.profile_prefix || p.profile_key),
+  pg_temp.demo_uuid(k.member_prefix || p.profile_key),
   p.member_role::public.dotaops_team_member_role,
   true
 from demo_profile_seed p
@@ -836,7 +898,7 @@ insert into public.tournament_groups (
 values
   (
     pg_temp.demo_uuid('group:demo-cup:a'),
-    pg_temp.demo_uuid('tournament:demo-cup'),
+    (select cup_id from demo_keys),
     'Group A',
     1,
     '{"demo":true}'::jsonb
@@ -857,8 +919,8 @@ insert into public.tournament_group_teams (
 select
   pg_temp.demo_uuid('group-team:demo-cup:a:' || team_key),
   pg_temp.demo_uuid('group:demo-cup:a'),
-  pg_temp.demo_uuid('team:' || team_key),
-  pg_temp.demo_uuid('registration:demo-cup:' || team_key),
+  pg_temp.demo_uuid(k.team_prefix || team_key),
+  pg_temp.demo_uuid(k.cup_registration_prefix || team_key),
   seed_number
 from demo_team_seed
 cross join demo_keys k
@@ -908,13 +970,13 @@ insert into demo_match_seed (
 select entries.*
 from demo_keys k
 cross join lateral (values
-  ('group-wolves-ravens', 'Group Stage', 'a', 'Group Round 1', 1, 1, 'finished', timestamptz '2026-06-01 14:00:00+00', timestamptz '2026-06-01 14:05:00+00', timestamptz '2026-06-01 17:05:00+00', 3, k.wolves, k.ravens, 2, 1, k.wolves),
-  ('group-titans-hunters', 'Group Stage', 'a', 'Group Round 1', 1, 2, 'finished', timestamptz '2026-06-01 18:00:00+00', timestamptz '2026-06-01 18:04:00+00', timestamptz '2026-06-01 20:20:00+00', 3, k.titans, k.hunters, 2, 0, k.titans),
-  ('group-wolves-titans', 'Group Stage', 'a', 'Group Round 2', 2, 1, 'finished', timestamptz '2026-06-02 14:00:00+00', timestamptz '2026-06-02 14:03:00+00', timestamptz '2026-06-02 16:10:00+00', 3, k.wolves, k.titans, 2, 0, k.wolves),
-  ('group-ravens-hunters', 'Group Stage', 'a', 'Group Round 2', 2, 2, 'scheduled', timestamptz '2026-06-03 18:00:00+00', null, null, 3, k.ravens, k.hunters, 0, 0, null),
-  ('semi-1', 'Playoffs', null, 'Semifinal', 1, 1, 'finished', timestamptz '2026-06-04 16:00:00+00', timestamptz '2026-06-04 16:03:00+00', timestamptz '2026-06-04 18:20:00+00', 3, k.wolves, k.hunters, 2, 0, k.wolves),
-  ('semi-2', 'Playoffs', null, 'Semifinal', 1, 2, 'finished', timestamptz '2026-06-04 19:00:00+00', timestamptz '2026-06-04 19:03:00+00', timestamptz '2026-06-04 22:10:00+00', 3, k.titans, k.ravens, 2, 1, k.titans),
-  ('final', 'Playoffs', null, 'Final', 2, 1, 'scheduled', timestamptz '2026-06-06 18:00:00+00', null, null, 5, k.wolves, k.titans, 0, 0, null)
+  (k.wolves_ravens, k.group_stage, 'a', 'Group Round 1', 1, 1, k.finished_status, timestamptz '2026-06-01 14:00:00+00', timestamptz '2026-06-01 14:05:00+00', timestamptz '2026-06-01 17:05:00+00', 3, k.wolves, k.ravens, 2, 1, k.wolves),
+  (k.titans_hunters, k.group_stage, 'a', 'Group Round 1', 1, 2, k.finished_status, timestamptz '2026-06-01 18:00:00+00', timestamptz '2026-06-01 18:04:00+00', timestamptz '2026-06-01 20:20:00+00', 3, k.titans, k.hunters, 2, 0, k.titans),
+  (k.wolves_titans, k.group_stage, 'a', 'Group Round 2', 2, 1, k.finished_status, timestamptz '2026-06-02 14:00:00+00', timestamptz '2026-06-02 14:03:00+00', timestamptz '2026-06-02 16:10:00+00', 3, k.wolves, k.titans, 2, 0, k.wolves),
+  ('group-ravens-hunters', k.group_stage, 'a', 'Group Round 2', 2, 2, 'scheduled', timestamptz '2026-06-03 18:00:00+00', null, null, 3, k.ravens, k.hunters, 0, 0, null),
+  (k.semifinal_one, k.playoffs_stage, null, 'Semifinal', 1, 1, k.finished_status, timestamptz '2026-06-04 16:00:00+00', timestamptz '2026-06-04 16:03:00+00', timestamptz '2026-06-04 18:20:00+00', 3, k.wolves, k.hunters, 2, 0, k.wolves),
+  (k.semifinal_two, k.playoffs_stage, null, 'Semifinal', 1, 2, k.finished_status, timestamptz '2026-06-04 19:00:00+00', timestamptz '2026-06-04 19:03:00+00', timestamptz '2026-06-04 22:10:00+00', 3, k.titans, k.ravens, 2, 1, k.titans),
+  (k.final_match, k.playoffs_stage, null, 'Final', 2, 1, 'scheduled', timestamptz '2026-06-06 18:00:00+00', null, null, 5, k.wolves, k.titans, 0, 0, null)
 ) as entries;
 
 insert into public.matches (
@@ -939,8 +1001,8 @@ insert into public.matches (
   notes
 )
 select
-  pg_temp.demo_uuid('match:' || match_key),
-  pg_temp.demo_uuid('tournament:demo-cup'),
+  pg_temp.demo_uuid(k.match_prefix || match_key),
+  k.cup_id,
   case when group_key is null then null else pg_temp.demo_uuid('group:demo-cup:' || group_key) end,
   stage_name,
   round_name,
@@ -951,14 +1013,15 @@ select
   started_at,
   finished_at,
   best_of,
-  case when team_a_key is null then null else pg_temp.demo_uuid('team:' || team_a_key) end,
-  case when team_b_key is null then null else pg_temp.demo_uuid('team:' || team_b_key) end,
+  case when team_a_key is null then null else pg_temp.demo_uuid(k.team_prefix || team_a_key) end,
+  case when team_b_key is null then null else pg_temp.demo_uuid(k.team_prefix || team_b_key) end,
   score_a,
   score_b,
-  case when winner_team_key is null then null else pg_temp.demo_uuid('team:' || winner_team_key) end,
+  case when winner_team_key is null then null else pg_temp.demo_uuid(k.team_prefix || winner_team_key) end,
   jsonb_build_object('demo', true),
   'Synthetic match seeded for the realistic DotaOps mock dataset.'
 from demo_match_seed
+cross join demo_keys k
 on conflict (id) do update
 set group_id = excluded.group_id,
     stage_name = excluded.stage_name,
@@ -992,16 +1055,17 @@ insert into public.match_slots (
 )
 select
   pg_temp.demo_uuid('match-slot:' || match_key || ':team-a'),
-  pg_temp.demo_uuid('match:' || match_key),
+  pg_temp.demo_uuid(k.match_prefix || match_key),
   'team_a'::public.dotaops_match_slot,
-  case when match_key = 'final' then 'winner' else 'seed' end::public.dotaops_match_slot_source,
-  case when team_a_key is null then null else pg_temp.demo_uuid('team:' || team_a_key) end,
-  case when match_key = 'final' then pg_temp.demo_uuid('match:semi-1') else null end,
-  case when team_a_key is null then null else pg_temp.demo_uuid('registration:demo-cup:' || team_a_key) end,
+  case when match_key = k.final_match then 'winner' else 'seed' end::public.dotaops_match_slot_source,
+  case when team_a_key is null then null else pg_temp.demo_uuid(k.team_prefix || team_a_key) end,
+  case when match_key = k.final_match then pg_temp.demo_uuid('match:semi-1') else null end,
+  case when team_a_key is null then null else pg_temp.demo_uuid(k.cup_registration_prefix || team_a_key) end,
   case when team_a_key is null then null else (select seed_number from demo_team_seed dts where dts.team_key = team_a_key) end,
-  case when match_key = 'final' then 'Winner of semifinal 1' else null end
+  case when match_key = k.final_match then 'Winner of semifinal 1' else null end
 from demo_match_seed
-where stage_name = 'Playoffs'
+cross join demo_keys k
+where stage_name = k.playoffs_stage
 on conflict (match_id, slot) do update
 set source_type = excluded.source_type,
     team_id = excluded.team_id,
@@ -1024,16 +1088,17 @@ insert into public.match_slots (
 )
 select
   pg_temp.demo_uuid('match-slot:' || match_key || ':team-b'),
-  pg_temp.demo_uuid('match:' || match_key),
+  pg_temp.demo_uuid(k.match_prefix || match_key),
   'team_b'::public.dotaops_match_slot,
-  case when match_key = 'final' then 'winner' else 'seed' end::public.dotaops_match_slot_source,
-  case when team_b_key is null then null else pg_temp.demo_uuid('team:' || team_b_key) end,
-  case when match_key = 'final' then pg_temp.demo_uuid('match:semi-2') else null end,
-  case when team_b_key is null then null else pg_temp.demo_uuid('registration:demo-cup:' || team_b_key) end,
+  case when match_key = k.final_match then 'winner' else 'seed' end::public.dotaops_match_slot_source,
+  case when team_b_key is null then null else pg_temp.demo_uuid(k.team_prefix || team_b_key) end,
+  case when match_key = k.final_match then pg_temp.demo_uuid('match:semi-2') else null end,
+  case when team_b_key is null then null else pg_temp.demo_uuid(k.cup_registration_prefix || team_b_key) end,
   case when team_b_key is null then null else (select seed_number from demo_team_seed dts where dts.team_key = team_b_key) end,
-  case when match_key = 'final' then 'Winner of semifinal 2' else null end
+  case when match_key = k.final_match then 'Winner of semifinal 2' else null end
 from demo_match_seed
-where stage_name = 'Playoffs'
+cross join demo_keys k
+where stage_name = k.playoffs_stage
 on conflict (match_id, slot) do update
 set source_type = excluded.source_type,
     team_id = excluded.team_id,
@@ -1069,18 +1134,18 @@ insert into demo_game_seed (
 select entries.*
 from demo_keys k
 cross join lateral (values
-  ('gwr-1', 'group-wolves-ravens', 1, k.wolves, k.ravens, k.wolves, '9100000001', 2250, timestamptz '2026-06-01 14:05:00+00'),
-  ('gwr-2', 'group-wolves-ravens', 2, k.ravens, k.wolves, k.ravens, '9100000002', 2410, timestamptz '2026-06-01 15:05:00+00'),
-  ('gwr-3', 'group-wolves-ravens', 3, k.wolves, k.ravens, k.wolves, '9100000003', 2110, timestamptz '2026-06-01 16:15:00+00'),
-  ('gth-1', 'group-titans-hunters', 1, k.titans, k.hunters, k.titans, '9100000004', 1980, timestamptz '2026-06-01 18:04:00+00'),
-  ('gth-2', 'group-titans-hunters', 2, k.hunters, k.titans, k.titans, '9100000005', 2160, timestamptz '2026-06-01 19:08:00+00'),
-  ('gwt-1', 'group-wolves-titans', 1, k.wolves, k.titans, k.wolves, '9100000006', 2050, timestamptz '2026-06-02 14:03:00+00'),
-  ('gwt-2', 'group-wolves-titans', 2, k.titans, k.wolves, k.wolves, '9100000007', 2250, timestamptz '2026-06-02 15:05:00+00'),
-  ('s1-1', 'semi-1', 1, k.wolves, k.hunters, k.wolves, '9100000008', 2320, timestamptz '2026-06-04 16:03:00+00'),
-  ('s1-2', 'semi-1', 2, k.hunters, k.wolves, k.wolves, '9100000009', 2460, timestamptz '2026-06-04 17:07:00+00'),
-  ('s2-1', 'semi-2', 1, k.titans, k.ravens, k.ravens, '9100000010', 2550, timestamptz '2026-06-04 19:03:00+00'),
-  ('s2-2', 'semi-2', 2, k.ravens, k.titans, k.titans, '9100000011', 2370, timestamptz '2026-06-04 20:07:00+00'),
-  ('s2-3', 'semi-2', 3, k.titans, k.ravens, k.titans, '9100000012', 2680, timestamptz '2026-06-04 21:04:00+00')
+  ('gwr-1', k.wolves_ravens, 1, k.wolves, k.ravens, k.wolves, '9100000001', 2250, timestamptz '2026-06-01 14:05:00+00'),
+  ('gwr-2', k.wolves_ravens, 2, k.ravens, k.wolves, k.ravens, '9100000002', 2410, timestamptz '2026-06-01 15:05:00+00'),
+  ('gwr-3', k.wolves_ravens, 3, k.wolves, k.ravens, k.wolves, '9100000003', 2110, timestamptz '2026-06-01 16:15:00+00'),
+  ('gth-1', k.titans_hunters, 1, k.titans, k.hunters, k.titans, '9100000004', 1980, timestamptz '2026-06-01 18:04:00+00'),
+  ('gth-2', k.titans_hunters, 2, k.hunters, k.titans, k.titans, '9100000005', 2160, timestamptz '2026-06-01 19:08:00+00'),
+  ('gwt-1', k.wolves_titans, 1, k.wolves, k.titans, k.wolves, '9100000006', 2050, timestamptz '2026-06-02 14:03:00+00'),
+  ('gwt-2', k.wolves_titans, 2, k.titans, k.wolves, k.wolves, '9100000007', 2250, timestamptz '2026-06-02 15:05:00+00'),
+  ('s1-1', k.semifinal_one, 1, k.wolves, k.hunters, k.wolves, '9100000008', 2320, timestamptz '2026-06-04 16:03:00+00'),
+  ('s1-2', k.semifinal_one, 2, k.hunters, k.wolves, k.wolves, '9100000009', 2460, timestamptz '2026-06-04 17:07:00+00'),
+  ('s2-1', k.semifinal_two, 1, k.titans, k.ravens, k.ravens, '9100000010', 2550, timestamptz '2026-06-04 19:03:00+00'),
+  ('s2-2', k.semifinal_two, 2, k.ravens, k.titans, k.titans, '9100000011', 2370, timestamptz '2026-06-04 20:07:00+00'),
+  ('s2-3', k.semifinal_two, 3, k.titans, k.ravens, k.titans, '9100000012', 2680, timestamptz '2026-06-04 21:04:00+00')
 ) as entries;
 
 insert into public.match_games (
@@ -1107,20 +1172,20 @@ insert into public.match_games (
   winner_side
 )
 select
-  pg_temp.demo_uuid('match-game:' || game_key),
-  pg_temp.demo_uuid('match:' || match_key),
+  pg_temp.demo_uuid(k.game_prefix || game_key),
+  pg_temp.demo_uuid(k.match_prefix || match_key),
   game_number,
-  'finished'::public.dotaops_match_status,
-  'ready'::public.dotaops_import_status,
+  k.finished_status::public.dotaops_match_status,
+  k.ready_status,
   dota_match_id,
-  pg_temp.demo_uuid('team:' || radiant_team_key),
-  pg_temp.demo_uuid('team:' || dire_team_key),
-  pg_temp.demo_uuid('team:' || winner_team_key),
+  pg_temp.demo_uuid(k.team_prefix || radiant_team_key),
+  pg_temp.demo_uuid(k.team_prefix || dire_team_key),
+  pg_temp.demo_uuid(k.team_prefix || winner_team_key),
   duration_seconds,
   started_at,
   started_at + (duration_seconds || ' seconds')::interval,
-  jsonb_build_object('demo', true, 'dotaMatchId', dota_match_id),
-  jsonb_build_object('demo', true, 'source', 'BE/DB-27'),
+  jsonb_build_object('demo', true, k.match_id_field, dota_match_id),
+  k.source_metadata,
   jsonb_build_object('demo', true, 'playersNormalized', 10, 'durationSeconds', duration_seconds),
   winner_team_key = radiant_team_key,
   22,
@@ -1129,6 +1194,7 @@ select
   case when winner_team_key = dire_team_key then 42 else 28 end,
   case when winner_team_key = radiant_team_key then 'RADIANT' else 'DIRE' end
 from demo_game_seed
+cross join demo_keys k
 on conflict (id) do update
 set match_id = excluded.match_id,
     game_number = excluded.game_number,
@@ -1169,21 +1235,22 @@ insert into public.match_imports (
   metadata
 )
 select
-  pg_temp.demo_uuid('match-import:' || game_key),
-  pg_temp.demo_uuid('match:' || match_key),
-  pg_temp.demo_uuid('match-game:' || game_key),
+  pg_temp.demo_uuid(k.import_prefix || game_key),
+  pg_temp.demo_uuid(k.match_prefix || match_key),
+  pg_temp.demo_uuid(k.game_prefix || game_key),
   dota_match_id,
-  'ready'::public.dotaops_import_status,
-  pg_temp.demo_uuid('profile:organizer'),
-  jsonb_build_object('demo', true, 'dotaMatchId', dota_match_id),
-  jsonb_build_object('demo', true, 'normalizedAt', (started_at + interval '5 minutes')),
+  k.ready_status,
+  k.organizer_id,
+  jsonb_build_object('demo', true, k.match_id_field, dota_match_id),
+  jsonb_build_object('demo', true, 'normalizedAt', (started_at + k.normalization_delay)),
   'demo-seed',
   1,
   started_at + interval '2 minutes',
   started_at + interval '3 minutes',
-  started_at + interval '5 minutes',
-  jsonb_build_object('demo', true, 'source', 'BE/DB-27')
+  started_at + k.normalization_delay,
+  k.source_metadata
 from demo_game_seed
+cross join demo_keys k
 on conflict (id) do update
 set match_id = excluded.match_id,
     match_game_id = excluded.match_game_id,
@@ -1212,13 +1279,14 @@ insert into public.match_import_events (
 )
 select
   pg_temp.demo_uuid('match-import-event:' || game_key || ':ready'),
-  pg_temp.demo_uuid('match-import:' || game_key),
-  'ready'::public.dotaops_import_status,
+  pg_temp.demo_uuid(k.import_prefix || game_key),
+  k.ready_status,
   'Match import normalized successfully for the mock dataset.',
-  jsonb_build_object('demo', true, 'dotaMatchId', dota_match_id),
-  pg_temp.demo_uuid('profile:organizer'),
-  started_at + interval '5 minutes'
+  jsonb_build_object('demo', true, k.match_id_field, dota_match_id),
+  k.organizer_id,
+  started_at + k.normalization_delay
 from demo_game_seed
+cross join demo_keys k
 on conflict (id) do update
 set match_import_id = excluded.match_import_id,
     status = excluded.status,
@@ -1263,11 +1331,11 @@ insert into public.match_players (
 )
 select
   pg_temp.demo_uuid('match-player:' || g.game_key || ':' || p.profile_key),
-  pg_temp.demo_uuid('match-import:' || g.game_key),
-  pg_temp.demo_uuid('match:' || g.match_key),
-  pg_temp.demo_uuid('match-game:' || g.game_key),
-  pg_temp.demo_uuid('team:' || p.team_key),
-  pg_temp.demo_uuid('profile:' || p.profile_key),
+  pg_temp.demo_uuid(k.import_prefix || g.game_key),
+  pg_temp.demo_uuid(k.match_prefix || g.match_key),
+  pg_temp.demo_uuid(k.game_prefix || g.game_key),
+  pg_temp.demo_uuid(k.team_prefix || p.team_key),
+  pg_temp.demo_uuid(k.profile_prefix || p.profile_key),
   h.id,
   h.dota_hero_id,
   p.dota_account_id::text,
@@ -1277,20 +1345,20 @@ select
   case when p.team_key = g.radiant_team_key then 'RADIANT' else 'DIRE' end,
   p.team_key = g.winner_team_key,
   case
-    when p.profile_key = 'player-01' and p.team_key = g.winner_team_key then 18 + g.game_number
+    when p.profile_key = k.wolves_captain and p.team_key = g.winner_team_key then 18 + g.game_number
     when p.team_key = g.winner_team_key and p.slot_order = 1 then 11 + g.game_number
     when p.team_key = g.winner_team_key then 6 + p.slot_order + g.game_number
-    when p.profile_key = 'player-07' then 2 + g.game_number
+    when p.profile_key = k.ravens_mid then 2 + g.game_number
     else 2 + p.slot_order
   end,
   case
-    when p.profile_key = 'player-01' and p.team_key = g.winner_team_key then 1
-    when p.profile_key = 'player-07' then 12
+    when p.profile_key = k.wolves_captain and p.team_key = g.winner_team_key then 1
+    when p.profile_key = k.ravens_mid then 12
     when p.team_key = g.winner_team_key then 1 + (p.slot_order % 2)
     else 5 + p.slot_order
   end,
   case
-    when p.profile_key = 'player-01' and p.team_key = g.winner_team_key then 14 + g.game_number
+    when p.profile_key = k.wolves_captain and p.team_key = g.winner_team_key then 14 + g.game_number
     when p.team_key = g.winner_team_key then 10 + p.slot_order + g.game_number
     else 5 + p.slot_order
   end,
@@ -1312,6 +1380,7 @@ select
   jsonb_build_object('demo', true, 'laneEfficiency', case when p.team_key = g.winner_team_key then 'high' else 'contested' end),
   jsonb_build_object('demo', true, 'profileKey', p.profile_key, 'gameKey', g.game_key)
 from demo_game_seed g
+cross join demo_keys k
 join demo_profile_seed p
   on p.team_key in (g.radiant_team_key, g.dire_team_key)
 join public.heroes h
@@ -1377,7 +1446,7 @@ values
     pg_temp.demo_uuid('profile:player-01'),
     pg_temp.demo_uuid('profile:player-30'),
     'demo.player30@dotaops.local',
-    'support'::public.dotaops_team_member_role,
+    (select support_role from demo_keys)::public.dotaops_team_member_role,
     (select pending from demo_keys)::public.dotaops_invitation_status,
     null,
     -- Relative to the day of the seed: a fixed date in the past breaks team_invitations_expiry_after_create.

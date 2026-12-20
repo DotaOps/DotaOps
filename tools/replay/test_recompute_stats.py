@@ -107,6 +107,18 @@ class ApiFailureTest(unittest.TestCase):
 
 
 class ValueRules(unittest.TestCase):
+    def test_scoped_season_keeps_catalogs_and_does_not_change_the_source(self):
+        season = three_games()
+        subset = season.games[1:]
+        view = season.with_games(subset)
+        self.assertIsInstance(view, rs.Season)
+        self.assertIsNot(view, season)
+        self.assertEqual(view.games, subset)
+        self.assertEqual(len(season.games), 3)
+        for key, value in vars(season).items():
+            if key != "games":
+                self.assertIs(getattr(view, key), value, key)
+
     def test_rounding_is_half_away_from_zero(self):
         self.assertEqual(rs.round2(Decimal("0.625")), Decimal("0.63"))
         self.assertEqual(rs.round2(Decimal("-0.625")), Decimal("-0.63"))
