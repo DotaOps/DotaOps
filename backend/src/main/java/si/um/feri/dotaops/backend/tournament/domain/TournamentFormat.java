@@ -8,8 +8,7 @@ import com.fasterxml.jackson.annotation.JsonValue;
 public enum TournamentFormat {
     SINGLE_ELIMINATION("single_elimination"),
     GROUPS_PLAYOFF("groups_playoff"),
-    ROUND_ROBIN("round_robin"),
-    BEST_OF_THREE_PLAYOFF("best_of_three_playoff");
+    ROUND_ROBIN("round_robin");
 
     private final String databaseValue;
 
@@ -29,6 +28,10 @@ public enum TournamentFormat {
         }
 
         String normalized = value.trim().toLowerCase(Locale.ROOT);
+        // Older tournaments keep their configured series length.
+        if ("best_of_three_playoff".equals(normalized)) {
+            return SINGLE_ELIMINATION;
+        }
         for (TournamentFormat format : values()) {
             if (format.databaseValue.equals(normalized)) {
                 return format;

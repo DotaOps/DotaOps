@@ -277,7 +277,8 @@ public class TeamRosterService {
                     teamId,
                     normalizeRequired(request.displayName(), "Manual player display name is required."),
                     normalizeOptional(request.nickname()),
-                    normalizeOptional(request.note()))));
+                    normalizeOptional(request.note()),
+                    request.role())));
         } catch (DataIntegrityViolationException exception) {
             throw manualPlayerConstraintException(exception);
         }
@@ -311,7 +312,8 @@ public class TeamRosterService {
                                     request.hasNickname(),
                                     request.hasNickname() ? normalizeOptional(request.nickname()) : null,
                                     request.hasNote(),
-                                    request.hasNote() ? normalizeOptional(request.note()) : null))
+                                    request.hasNote() ? normalizeOptional(request.note()) : null,
+                                    request.role()))
                     .map(TeamManualPlayerResponse::from)
                     .orElseThrow(() -> new ResourceNotFoundException("Manual player", "id", manualPlayerId));
         } catch (DataIntegrityViolationException exception) {

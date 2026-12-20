@@ -271,6 +271,33 @@ class RegistrationReviewConcurrencyIntegrationTest extends PostgresIntegrationTe
         assertThat(statusOf(a)).isEqualTo("approved");
     }
 
+    @Test
+    void allPlayersNeedDistinctPositionsAndInvalidRequestsDoNotConsumeAnAttempt() throws Exception {
+        UUID captain = UUID.randomUUID();
+        UUID team = createSoloTeam(captain);
+        jdbcTemplate.update("update public.tournaments set settings = jsonb_build_object('teamSize', 5) where id = ?",
+                tournamentId);
+        jdbcTemplate.update("""
+                insert into public.team_manual_players(team_id, display_name, member_role)
+                select ?, pos, pos::public.dotaops_team_member_role
+                from unnest(array['carry','mid','offlane','roamer']) pos
+                """, team);
+        // The captain is support. Roamer plays the same position.
+        mockMvc.perform(application(team, captain)).andExpect(status().isBadRequest());
+        jdbcTemplate.update("update public.team_manual_players set member_role = null where team_id = ? and display_name = 'roamer'", team);
+        mockMvc.perform(application(team, captain)).andExpect(status().isBadRequest());
+        assertThat(jdbcTemplate.queryForObject("""
+                select count(*) from public.tournament_registrations where tournament_id = ? and team_id = ?
+                """, Integer.class, tournamentId, team)).isZero();
+        jdbcTemplate.update("""
+                update public.team_manual_players set member_role = 'hard_support'
+                where team_id = ? and display_name = 'roamer'
+                """, team);
+        mockMvc.perform(application(team, captain)).andExpect(status().isCreated())
+                .andExpect(jsonPath("$.data.attempt").value(1))
+                .andExpect(jsonPath("$.data.members.length()").value(5));
+    }
+
     private UUID createSoloTeam(UUID captain) {
         UUID profile = upsertProfile(captain, "player");
         String suffix = uniqueSuffix();

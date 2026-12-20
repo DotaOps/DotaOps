@@ -19,7 +19,8 @@ Other conditions:
 - The format request accepts `bestOf` of 1, 3 or 5 before the series has a score or linked game. It changes only that match.
 - Start needs both teams and a scheduled time that has passed (or none).
 - Finish needs a valid result already stored.
-- No action is allowed once the tournament is `finished` or `archived`.
+- Every match action and attached game change requires a `live` tournament. The organizer can generate brackets and see upcoming matches before selecting **Start tournament**. The match editor no longer asks for dates.
+- Both teams must qualify before the organizer can cancel a bracket match.
 - A refused action answers 409 `CONFLICT` and changes nothing.
 
 ## Registration reviews

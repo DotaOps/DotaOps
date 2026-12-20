@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 
 import { apiProblem } from "@/components/organizer/organizer-shared";
-import { StandingsView } from "@/components/tournaments/tournament-views";
+import { BracketView, GroupPlaces, StandingsView } from "@/components/tournaments/tournament-views";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { useTournamentLiveRefresh } from "@/hooks/use-tournament-live-refresh";
 import {
@@ -17,7 +17,7 @@ interface Props {
   approved: TournamentRegistration[];
   children: ReactNode;
   onChanged: () => void;
-  onMatches: () => void;
+  onMatches: (id?: string) => void;
   tournament: OrganizerTournament;
 }
 
@@ -91,8 +91,9 @@ function StageEditor({ approved, children, onChanged, onMatches, onSave, reload,
   const missing = tournament.settings.checkInEnabled ? approved.filter((team) => !team.checkedInAt).length : 0;
   const issue = !robin && groups.length < 2 ? "Create a second group before generating matches."
     : stageProblem(groups, ids, minimum, missing);
-  const expected = fixtureCount(groups);
-  const complete = stage.matches > 0 && stage.finished === stage.matches && stage.matches === fixtureCount(saved)
+  const knockout = !robin && (stage.matches === 0 || stage.brackets.length > 0);
+  const expected = fixtureCount(groups, knockout);
+  const complete = stage.matches > 0 && stage.finished === stage.matches && stage.matches === fixtureCount(saved, knockout)
     && stage.groups.every((group) => group.hasMatches) && (robin || stage.groups.length >= 2);
   const maxGroups = Math.min(64, Math.max(2, Math.floor(tournament.maxTeams / 2)));
 
@@ -117,7 +118,8 @@ function StageEditor({ approved, children, onChanged, onMatches, onSave, reload,
       onSave(updated);
       setDraft(null);
       setNotice(clear ? "Schedule cleared. You can now update registrations and groups."
-        : generateMatches ? "Schedule ready. Open Matches to set times and enter results." : "Groups saved.");
+        : !generateMatches ? "Groups saved." : tournament.status === "live"
+          ? "Matches ready. Open Matches to enter results." : "Matches ready. Select Start tournament to enter results.");
       onChanged();
     } catch (caught) {
       setError(apiProblem(caught, "The group stage couldn't be saved.").message);
@@ -167,6 +169,7 @@ function StageEditor({ approved, children, onChanged, onMatches, onSave, reload,
         </div>
         <p className="ui-muted">
           {robin ? "Every team plays every opponent once. First place wins the tournament."
+            : knockout ? "The upper winner qualifies first. The upper finalist plays the lower winner for second place. In a two-team group, one match decides both places."
             : "Every team plays its group once. The top two in each group advance to opposite halves of the playoffs."}
           {stage.matches > 0 ? ` ${stage.finished} of ${stage.matches} matches completed.` : null}
         </p>
@@ -276,7 +279,7 @@ function StageEditor({ approved, children, onChanged, onMatches, onSave, reload,
               ) : null}
               <button type="button" className="ui-button ui-button-primary" disabled={Boolean(issue)}
                 onClick={() => void save(true)}>
-                {busy ? "Saving…" : partial ? "Generate missing matches" : "Generate schedule"}
+                {busy ? "Saving…" : partial ? "Generate missing matches" : knockout ? "Generate group brackets" : "Generate schedule"}
               </button>
               {draft ? <span className="ui-muted">Unsaved changes</span> : null}
             </div>
@@ -287,21 +290,34 @@ function StageEditor({ approved, children, onChanged, onMatches, onSave, reload,
             {complete && robin && tournament.status === "live" ? (
               <p className="ui-alert">All results are in. Review the standings and select Finish tournament.</p>
             ) : null}
-            <StandingsView
+            {knockout ? stage.groups.map((group) => {
+              const bracket = stage.brackets.find((item) => item.matches[0]?.groupId === group.id);
+              if (!bracket) return null;
+              return (
+                <section key={group.id} className="ui-section">
+                  <div className="ui-section-head">
+                    <h3 className="ui-section-title">{group.name}</h3>
+                    <GroupPlaces matches={bracket.matches} />
+                  </div>
+                  <BracketView bracket={bracket} label={group.name}
+                    onMatch={tournament.status === "live" ? onMatches : undefined} />
+                </section>
+              );
+            }) : <StandingsView
               advanceCount={complete ? robin ? 1 : 2 : 0}
               groups={stage.groups.map((group) => ({
                 groupName: group.name, groupId: group.id, displayOrder: group.sortOrder,
                 tournamentId: group.tournamentId, format: "round_robin", teams: [], stageName: "Group stage"
               }))}
               standings={stage.standings}
-            />
+            />}
             <div className="ui-row org-stage-tools">
               <button className="ui-button ui-button-quiet ui-button-sm" onClick={() => void reload()} type="button">
-                Refresh standings
+                {knockout ? "Refresh brackets" : "Refresh standings"}
               </button>
               {canEdit && !stage.locked ? (
                 <button type="button" className="ui-button ui-button-ghost ui-button-sm" onClick={() => setConfirmClear(true)}>
-                  Edit teams and schedule
+                  {knockout ? "Edit teams and brackets" : "Edit teams and schedule"}
                 </button>
               ) : null}
             </div>
@@ -313,16 +329,16 @@ function StageEditor({ approved, children, onChanged, onMatches, onSave, reload,
 
       {confirmClear ? (
         <ConfirmDialog
-          title="Clear the unplayed schedule?"
-          confirmLabel="Clear schedule"
+          title={knockout ? "Clear the unplayed group brackets?" : "Clear the unplayed schedule?"}
+          confirmLabel={knockout ? "Clear brackets" : "Clear schedule"}
           danger
           isWorking={busy}
           onCancel={() => setConfirmClear(false)}
           onConfirm={() => void save(false, true)}
         >
           <p className="ui-muted">
-            Your groups will be kept. All {stage.matches} fixtures, their times and individual series settings will be removed.
-            You can move teams and generate a new schedule.
+            Your groups will be kept. All {stage.matches} fixtures and individual series settings will be removed.
+            You can move teams and generate {knockout ? "new brackets" : "a new schedule"}.
           </p>
         </ConfirmDialog>
       ) : null}

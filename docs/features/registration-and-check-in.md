@@ -7,7 +7,7 @@ How a team enters a tournament, and how the organizer decides who plays.
 ## In short
 
 - The captain registers the team. The organizer approves, rejects or waitlists it.
-- A registration stores a **snapshot of the roster**. Later changes to the team do not change it.
+- A registration keeps a **snapshot of the roster**. Captains can correct the positions of those players until the organizer starts the tournament. Changing team membership does not replace the registered players.
 - Check-in is optional. When enabled, the organizer must confirm attendance for every approved team before starting the tournament.
 
 ## The flow
@@ -44,7 +44,8 @@ Confirming attendance sets `checked_in_at` and keeps the registration approved.
 - The tournament is public and its registration window is open.
 - Only approved teams occupy slots. A tournament with 17 applications and two approvals shows **2/16** when it has 16 slots.
 - Once the last slot is filled, new applications and resubmissions stop. Existing applications stay in their current queues. If a slot becomes available before registration closes, captains can apply again within their attempt limit.
-- The team has enough active roster members for the tournament's team size, and not too many.
+- The roster size must match the tournament. Give every player a different position, including players added without an account. For 5v5 use Carry, Mid, Offlane, Soft support and Hard support. Roamer also counts as position 4. In 1v1 and 3v3 any distinct subset works.
+- A warning links the captain to the roster if positions need changing. The server checks positions at registration and again at start. An invalid lineup costs no registration attempt.
 - Each team gets at most two submissions per tournament. Only a rejected first application can be resubmitted.
 
 **To review:**

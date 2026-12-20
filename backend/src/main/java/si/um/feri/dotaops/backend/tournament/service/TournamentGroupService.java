@@ -24,6 +24,7 @@ import si.um.feri.dotaops.backend.common.error.ResourceNotFoundException;
 import si.um.feri.dotaops.backend.common.security.DatabaseActorContext;
 import si.um.feri.dotaops.backend.team.domain.Team;
 import si.um.feri.dotaops.backend.team.repository.TeamRepository;
+import si.um.feri.dotaops.backend.tournament.domain.BracketParticipant;
 import si.um.feri.dotaops.backend.tournament.domain.GroupMatchPairing;
 import si.um.feri.dotaops.backend.tournament.domain.Tournament;
 import si.um.feri.dotaops.backend.tournament.domain.TournamentFormat;
@@ -45,6 +46,7 @@ import si.um.feri.dotaops.backend.tournament.repository.TournamentRepository;
 @Service
 public class TournamentGroupService {
 
+    private final TournamentBracketService bracketService;
     private final TournamentGroupRepository groupRepository;
     private final TournamentRepository tournamentRepository;
     private final TeamRepository teamRepository;
@@ -52,12 +54,14 @@ public class TournamentGroupService {
     private final DatabaseActorContext databaseActorContext;
 
     public TournamentGroupService(
+            TournamentBracketService bracketService,
             TournamentGroupRepository groupRepository,
             TournamentRepository tournamentRepository,
             TeamRepository teamRepository,
             CurrentUserProvider currentUserProvider,
             DatabaseActorContext databaseActorContext
     ) {
+        this.bracketService = bracketService;
         this.groupRepository = groupRepository;
         this.tournamentRepository = tournamentRepository;
         this.teamRepository = teamRepository;
@@ -109,10 +113,13 @@ public class TournamentGroupService {
 
     private GroupStageResponse stage(UUID tournamentId) {
         var progress = groupRepository.progress(tournamentId);
+        var brackets = bracketService.groupBrackets(tournamentId);
         return new GroupStageResponse(progress.revision(),
                 groupRepository.findByTournamentId(tournamentId).stream().map(TournamentGroupResponse::from).toList(),
                 groupRepository.findAssignments(tournamentId).stream().map(TournamentGroupTeamResponse::from).toList(),
-                groupRepository.findOrganizerStandingsByTournamentId(tournamentId).stream().map(GroupStandingResponse::from).toList(),
+                brackets.isEmpty() ? groupRepository.findOrganizerStandingsByTournamentId(tournamentId).stream()
+                        .map(GroupStandingResponse::from).toList() : List.of(),
+                brackets,
                 progress.matches(), progress.finished(), progress.locked(), groupRepository.hasPlayoffMatches(tournamentId));
     }
 
@@ -141,6 +148,10 @@ public class TournamentGroupService {
             } else {
                 groupRepository.clearStage(tournamentId);
             }
+            boolean knockout = request.generateMatches() && tournament.format() == TournamentFormat.GROUPS_PLAYOFF
+                    && !groupRepository.hasLeagueFixtures(tournamentId);
+            Map<UUID, BracketParticipant> participants = knockout
+                    ? bracketService.approvedParticipants(tournamentId) : Map.of();
             Set<Integer> used = new HashSet<>();
             retained.values().forEach(group -> used.add(group.sortOrder()));
             int position = 0;
@@ -157,7 +168,9 @@ public class TournamentGroupService {
                     groupRepository.addTeam(new AddTournamentGroupTeamCommand(
                             group.id(), teamId, registrations.get(teamId), seed++));
                 }
-                if (request.generateMatches()) {
+                if (knockout) {
+                    bracketService.generateGroupBracket(tournament, group, plan.teamIds(), participants, actor.profileId());
+                } else if (request.generateMatches()) {
                     groupRepository.createRoundRobinMatches(group, tournament.settings().bestOf(),
                             GroupMatchPairing.roundRobin(plan.teamIds()));
                 }
@@ -342,8 +355,12 @@ public class TournamentGroupService {
             throw new ConflictException("Add at least two eligible teams before generating group matches.");
         }
 
-        List<GroupMatchPairing> pairings = GroupMatchPairing.roundRobin(teams);
         databaseActorContext.apply(actor);
+        if (tournament.format() == TournamentFormat.GROUPS_PLAYOFF && !groupRepository.hasLeagueFixtures(tournament.id())) {
+            return bracketService.generateGroupBracket(tournament, group, teams,
+                    bracketService.approvedParticipants(tournament.id()), actor.profileId());
+        }
+        List<GroupMatchPairing> pairings = GroupMatchPairing.roundRobin(teams);
         groupRepository.createRoundRobinMatches(group, tournament.settings().bestOf(), pairings);
         return pairings.size();
     }

@@ -304,8 +304,7 @@
 }
 
 .org-stage-tools .ui-input,
-.org-groups .ui-input,
-.org-schedule .ui-input {
+.org-groups .ui-input {
   min-height: 34px;
   padding: 5px 10px;
   font-size: 0.875rem;
@@ -458,8 +457,7 @@
   cursor: pointer;
 }
 
-.org-match-panel .ui-row,
-.org-schedule {
+.org-match-panel .ui-row {
   flex-wrap: wrap;
 }
 
@@ -474,10 +472,6 @@
   border-color: var(--ops-secondary);
 }
 
-.org-schedule {
-  display: flex;
-  gap: 8px;
-}
 
 .org-match-buttons {
   gap: 8px;

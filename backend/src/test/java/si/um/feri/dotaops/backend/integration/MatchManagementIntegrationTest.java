@@ -226,7 +226,7 @@ class MatchManagementIntegrationTest extends PostgresIntegrationTestSupport {
                 values (
                   ?,
                   ?,
-                  'published'::public.dotaops_tournament_status,
+                  'live'::public.dotaops_tournament_status,
                   'single_elimination'::public.dotaops_tournament_format,
                   ?,
                   now() + interval '14 days',

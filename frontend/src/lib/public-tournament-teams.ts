@@ -93,6 +93,7 @@ const ROLE_LABELS: Record<string, string> = {
   coach: "Coach",
   mid: "Mid",
   offlane: "Offlane",
+  hard_support: "Hard support",
   roamer: "Roamer",
   substitute: "Substitute",
   support: "Support"

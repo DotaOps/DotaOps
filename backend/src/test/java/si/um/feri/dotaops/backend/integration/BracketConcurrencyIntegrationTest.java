@@ -76,7 +76,7 @@ class BracketConcurrencyIntegrationTest extends PostgresIntegrationTestSupport {
                   max_teams
                 )
                 values (
-                  ?, ?, 'published'::public.dotaops_tournament_status,
+                  ?, ?, 'live'::public.dotaops_tournament_status,
                   'single_elimination'::public.dotaops_tournament_format, ?, now() + interval '14 days',
                   now() + interval '7 days', true, 8
                 )

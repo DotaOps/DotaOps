@@ -86,6 +86,24 @@ class MatchManagementServiceTest {
     }
 
     @Test
+    void preparingABracketDoesNotUnlockMatchWrites() {
+        Tournament tournament = mock(Tournament.class);
+        when(tournament.status()).thenReturn(TournamentStatus.PUBLISHED);
+        when(tournamentRepository.findById(TOURNAMENT_ID)).thenReturn(Optional.of(tournament));
+        when(matchRepository.findById(MATCH_ID)).thenReturn(Optional.of(match(MatchStatus.SCHEDULED, 3, 0, 0, null)));
+
+        assertThatThrownBy(() -> service.scheduleMatch(MATCH_ID, new ScheduleMatchRequest(SCHEDULED_AT, null)))
+                .isInstanceOf(ConflictException.class).hasMessageContaining("Start the tournament");
+        assertThatThrownBy(() -> service.changeFormat(MATCH_ID, new ChangeMatchFormatRequest(1, null)))
+                .isInstanceOf(ConflictException.class).hasMessageContaining("Start the tournament");
+        assertThatThrownBy(() -> service.startMatch(MATCH_ID, null))
+                .isInstanceOf(ConflictException.class).hasMessageContaining("Start the tournament");
+        assertThatThrownBy(() -> service.submitResult(MATCH_ID, new SubmitMatchResultRequest(2, 0, TEAM_A_ID, null)))
+                .isInstanceOf(ConflictException.class).hasMessageContaining("Start the tournament");
+        verify(databaseActorContext, never()).apply(any());
+    }
+
+    @Test
     void canChangeOneLiveSeriesBeforeAnyGameIsRecorded() {
         when(matchRepository.findById(MATCH_ID)).thenReturn(Optional.of(match(MatchStatus.LIVE, 3, 0, 0, null)));
         when(matchRepository.changeFormat(MATCH_ID, 1)).thenReturn(Optional.of(match(MatchStatus.LIVE, 1, 0, 0, null)));

@@ -32,8 +32,7 @@ export function OrganizerForm({
   const minimumCapacity = Math.max(form.format === "groups_playoff" ? 4 : 2, approvedTeams);
   const formatHint = {
     round_robin: "Every team plays every opponent once. The standings decide the winner.",
-    groups_playoff: "Create at least two groups. The top two in each advance to single elimination.",
-    best_of_three_playoff: "Start directly in the knockout stage. Best of 3 is selected by default.",
+    groups_playoff: "Each group has its own bracket. The upper winner takes first place and the lower bracket decides second. Both qualify for the playoffs.",
     single_elimination: "One loss eliminates a team. Top seeds advance automatically when needed."
   }[form.format];
 
@@ -67,7 +66,6 @@ export function OrganizerForm({
               onChange={(event) => {
                 const format = event.target.value as OrganizerTournamentFormat;
                 onChange("format", format);
-                if (format === "best_of_three_playoff") onChange("bestOf", "3");
                 if (format === "groups_playoff" && Number(form.maxTeams) < 4) onChange("maxTeams", "4");
                 if (format === "groups_playoff" && Number(form.minTeams) < 4) onChange("minTeams", "4");
               }}

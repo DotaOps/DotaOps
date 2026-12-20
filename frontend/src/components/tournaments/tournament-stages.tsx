@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 
 import { rowNavigation } from "@/components/ui/row-navigation";
-import { BracketMatchCard, BracketView, StandingsView } from "@/components/tournaments/tournament-views";
+import { BracketMatchCard, BracketView, GroupPlaces, StandingsView } from "@/components/tournaments/tournament-views";
 import { getPublicTournamentBracket, type BracketMatch, type TournamentBracket } from "@/lib/tournament-bracket-data";
 import type { GroupStanding, PublicTournamentGroup } from "@/lib/tournament-group-data";
 import {
@@ -154,7 +154,10 @@ function StageContent({
         ))}
       </div>
     ) : (
-      <BracketView bracket={{ matches }} label={`${label} bracket`} />
+      <div className="ui-stack">
+        {matches.some((match) => match.groupId) ? <GroupPlaces matches={matches} /> : null}
+        <BracketView bracket={{ matches }} label={`${label} bracket`} />
+      </div>
     );
   }
 

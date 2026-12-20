@@ -138,6 +138,7 @@ class TournamentBracketControllerTest {
                         MATCH_ID,
                         TOURNAMENT_ID,
                         null,
+                        null,
                         1,
                         1,
                         "Playoffs",

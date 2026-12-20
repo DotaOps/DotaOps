@@ -16,7 +16,7 @@ Every status and role type of the database, with its values. Part of the [databa
 | --- | --- | --- |
 | `dotaops_user_role` | `profiles.role` | `visitor`, `player`, `captain`, `organizer`, `admin` |
 | `dotaops_external_account_provider` | `profile_external_accounts.provider` | `steam`, `opendota`, `discord`, `email` |
-| `dotaops_team_member_role` | `team_members.member_role`, `team_invitations.proposed_role`, `tournament_registration_members.member_role` | `carry`, `mid`, `offlane`, `support`, `roamer`, `coach`, `substitute` |
+| `dotaops_team_member_role` | `team_members.member_role`, `team_manual_players.member_role`, `team_invitations.proposed_role`, `tournament_registration_members.member_role` | `carry`, `mid`, `offlane`, `support`, `roamer`, `coach`, `substitute`, `hard_support` |
 | `dotaops_invitation_status` | `team_invitations.status` | `pending`, `accepted`, `declined`, `cancelled`, `expired` |
 | `dotaops_team_join_request_status` | `team_join_requests.status` | `pending`, `accepted`, `declined`, `cancelled` |
 
@@ -28,7 +28,7 @@ without a profile and is never stored; captaincy is `teams.captain_profile_id`.
 | Type | Used by | Values |
 | --- | --- | --- |
 | `dotaops_tournament_status` | `tournaments.status` | `draft`, `registration`, `published`, `live`, `finished`, `archived` |
-| `dotaops_tournament_format` | `tournaments.format` | `single_elimination`, `groups_playoff`, `round_robin`, `best_of_three_playoff` |
+| `dotaops_tournament_format` | `tournaments.format` | `single_elimination`, `groups_playoff`, `round_robin`, `best_of_three_playoff` (legacy alias of `single_elimination`) |
 | `dotaops_tournament_staff_role` | `tournament_staff.staff_role` | `owner`, `organizer`, `referee`, `analyst` |
 | `dotaops_registration_status` | `tournament_registrations.status` | `pending`, `approved`, `rejected`, `waitlisted` |
 

@@ -65,11 +65,6 @@ export interface MatchResultPayload {
   expectedUpdatedAt?: string;
 }
 
-export interface MatchSchedulePayload {
-  scheduledAt: string;
-  expectedUpdatedAt?: string;
-}
-
 export interface MatchCancelPayload {
   reason?: string;
   expectedUpdatedAt?: string;
@@ -319,15 +314,6 @@ export async function getOrganizerTournamentMatches(tournamentId: string) {
 export async function changeOrganizerMatchFormat(matchId: string, bestOf: number, expectedUpdatedAt?: string) {
   return mapTournamentMatch(
     await patchApiAuthenticated<unknown>(`/organizer/matches/${matchId}/format`, { bestOf, expectedUpdatedAt })
-  );
-}
-
-export async function scheduleOrganizerMatch(
-  matchId: string,
-  payload: MatchSchedulePayload
-) {
-  return mapTournamentMatch(
-    await patchApiAuthenticated<unknown>(`/organizer/matches/${matchId}/schedule`, payload)
   );
 }
 

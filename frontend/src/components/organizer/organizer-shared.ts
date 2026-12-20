@@ -7,7 +7,7 @@ import type {
   OrganizerTournamentPayload,
   OrganizerTournamentStatus
 } from "@/lib/organizer-tournament-data";
-import { acceptsRegistrationChanges, formatTournamentFormat, isTournamentFull } from "@/lib/tournament-phase";
+import { acceptsRegistrationChanges, isTournamentFull } from "@/lib/tournament-phase";
 
 /** Keep the native keyboard editor when the browser cannot open the date picker programmatically. */
 export function openDateTimePicker(event: { currentTarget: HTMLInputElement }) {
@@ -45,7 +45,6 @@ export interface TournamentFormState {
 
 export const formatOptions: Array<{ label: string; value: OrganizerTournamentFormat }> = [
   { label: "Single elimination", value: "single_elimination" },
-  { label: formatTournamentFormat("best_of_three_playoff"), value: "best_of_three_playoff" },
   { label: "Round robin", value: "round_robin" },
   { label: "Groups + playoff", value: "groups_playoff" }
 ];

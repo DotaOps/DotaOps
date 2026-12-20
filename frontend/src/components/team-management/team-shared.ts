@@ -5,8 +5,9 @@ export const roleOptions: Array<{ label: string; value: TeamMemberRole }> = [
   { label: "Carry (Pos 1)", value: "carry" },
   { label: "Mid (Pos 2)", value: "mid" },
   { label: "Offlane (Pos 3)", value: "offlane" },
-  { label: "Support (Pos 4)", value: "support" },
-  { label: "Roamer", value: "roamer" },
+  { label: "Soft support (Pos 4)", value: "support" },
+  { label: "Hard support (Pos 5)", value: "hard_support" },
+  { label: "Roamer (Pos 4)", value: "roamer" },
   { label: "Coach", value: "coach" },
   { label: "Substitute", value: "substitute" }
 ];

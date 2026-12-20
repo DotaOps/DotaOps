@@ -3,6 +3,12 @@ import test from "node:test";
 
 import { distributeTeams, fillGroups, fixtureCount, moveTeam, orderedTeams, stageProblem, swapSeeds } from "./group-stage.ts";
 
+test("group playoffs include a lower decider when at least three teams play", () => {
+  for (const [size, matches] of [[2, 1], [3, 3], [4, 5], [5, 7], [8, 13]]) {
+    assert.equal(fixtureCount(distributeTeams(Array.from({ length: size }, (_, i) => String(i)), 1), true), matches);
+  }
+});
+
 test("round robin uses one match per pair with no dummy team in odd fields", () => {
   for (const [size, matches] of [[2, 1], [3, 3], [5, 10], [16, 120], [128, 8128]]) {
     const ids = Array.from({ length: size }, (_, i) => String(i));

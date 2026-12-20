@@ -56,7 +56,9 @@ export function fillGroups(groups: GroupPlan[], remaining: string[], fixed: bool
   return next;
 }
 
-export function fixtureCount(groups: GroupPlan[]) {
+export function fixtureCount(groups: GroupPlan[], knockout = false) {
+  // n-1 upper matches and n-2 lower matches, excluding automatic advances.
+  if (knockout) return groups.reduce((sum, group) => sum + Math.max(0, 2 * group.teamIds.length - 3), 0);
   return groups.reduce((sum, group) => sum + group.teamIds.length * (group.teamIds.length - 1) / 2, 0);
 }
 

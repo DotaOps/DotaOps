@@ -160,8 +160,10 @@ public class MatchManagementService {
                 matchId,
                 MatchAction.CANCEL,
                 request == null ? null : request.expectedUpdatedAt());
+        if (match.bracketPosition() != null && (match.teamAId() == null || match.teamBId() == null)) {
+            throw new ConflictException("Wait for both teams to qualify before cancelling a bracket match.");
+        }
         databaseActorContext.apply(actor);
-
         return matchRepository.cancel(match.id(), normalizeReason(request == null ? null : request.reason()), now())
                 .map(MatchResponse::from)
                 .orElseThrow(() -> new ResourceNotFoundException("Match", "id", matchId));
@@ -249,6 +251,9 @@ public class MatchManagementService {
                 .orElseThrow(() -> new ResourceNotFoundException("Tournament", "id", tournamentId));
         if (tournament.status() == TournamentStatus.FINISHED || tournament.status() == TournamentStatus.ARCHIVED) {
             throw new ConflictException("Matches cannot be changed after the tournament closes.");
+        }
+        if (tournament.status() != TournamentStatus.LIVE) {
+            throw new ConflictException("Start the tournament before managing matches.");
         }
         if (tournament.format() != TournamentFormat.GROUPS_PLAYOFF
                 && tournamentRepository.bracketRosterChanged(tournamentId)) {

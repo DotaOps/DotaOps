@@ -23,7 +23,7 @@ export function useMatchFilters(matches: TournamentMatch[] | null, onReset?: () 
     const names = new Map<string, string>();
     for (const match of matches ?? []) {
       const name = match.groupId
-        ? match.groupName ?? match.roundName?.replace(/ · Round \d+$/, "") ?? "Group stage"
+        ? match.groupName ?? (match.bracketPosition ? match.stageName : null) ?? match.roundName?.replace(/ · Round \d+$/, "") ?? "Group stage"
         : match.stageName ?? "Playoffs";
       names.set(poolKey(match), name);
     }

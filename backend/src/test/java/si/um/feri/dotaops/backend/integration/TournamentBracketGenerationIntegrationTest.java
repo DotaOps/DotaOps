@@ -190,6 +190,28 @@ class TournamentBracketGenerationIntegrationTest extends PostgresIntegrationTest
 
     private final ObjectMapper json = new ObjectMapper();
 
+    @Test
+    void captainCanFixDuplicatePositionsBeforeStartWithoutChangingRegistrations() throws Exception {
+        String suffix = uniqueSuffix();
+        UUID tournament = insertTournament(suffix);
+        prepareStart(tournament, "single_elimination");
+        for (int i = 1; i <= 2; i++) {
+            UUID team = insertTeam("Roster " + i + " " + suffix, "roster-" + i + "-" + suffix);
+            insertRegistration(tournament, team, "approved", i);
+        }
+        var player = jdbcTemplate.queryForObject("""
+                select mp.id from public.team_manual_players mp
+                join public.tournament_registrations r on r.team_id = mp.team_id
+                where r.tournament_id = ? and mp.member_role = 'hard_support' limit 1
+                """, UUID.class, tournament);
+        jdbcTemplate.update("update public.team_manual_players set member_role = 'support' where id = ?", player);
+        mockMvc.perform(post("/api/organizer/tournaments/" + tournament + "/start")
+                .header("Authorization", bearerToken())).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.message").value(org.hamcrest.Matchers.containsString("Roster ")));
+        jdbcTemplate.update("update public.team_manual_players set member_role = 'hard_support' where id = ?", player);
+        action(tournament, "start");
+    }
+
     private void prepareStart(UUID id, String format) {
         jdbcTemplate.update("""
                 update public.tournaments set format = ?::public.dotaops_tournament_format,
@@ -214,21 +236,24 @@ class TournamentBracketGenerationIntegrationTest extends PostgresIntegrationTest
     }
 
     private void play(UUID matchId) throws Exception {
-        var match = jdbcTemplate.queryForMap("select team_a_id, team_b_id, best_of from public.matches where id = ?", matchId);
+        var match = jdbcTemplate.queryForMap("select team_a_id, team_b_id, best_of, round_name from public.matches where id = ?", matchId);
+        boolean lowerWins = "2nd place".equals(match.get("round_name"));
+        int wins = (int) match.get("best_of") / 2 + 1;
         assertThat(match.get("team_b_id")).isNotNull().isNotEqualTo(match.get("team_a_id"));
         mockMvc.perform(patch("/api/organizer/matches/" + matchId + "/result").header("Authorization", bearerToken())
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(json.writeValueAsString(Map.of("scoreA", (int) match.get("best_of") / 2 + 1,
-                                "scoreB", 0, "winnerTeamId", match.get("team_a_id")))))
+                        .content(json.writeValueAsString(Map.of("scoreA", lowerWins ? 0 : wins,
+                                "scoreB", lowerWins ? wins : 0, "winnerTeamId", match.get(lowerWins ? "team_b_id" : "team_a_id")))))
                 .andExpect(status().isOk());
     }
 
     @ParameterizedTest
-    @CsvSource({"round_robin,5,1,10", "groups_playoff,5,2,4", "groups_playoff,7,3,5"})
+    @CsvSource({"round_robin,5,1,10", "groups_playoff,5,2,4", "groups_playoff,7,3,5", "groups_playoff,8,2,10", "groups_playoff,13,2,20", "groups_playoff,19,2,32"})
     void groupScheduleThroughResultsAndDeletion(String format, int size, int count, int matches) throws Exception {
         String suffix = uniqueSuffix();
         UUID id = insertTournament(suffix);
         prepareStart(id, format);
+        jdbcTemplate.update("update public.tournaments set max_teams = ? where id = ?", size, id);
         String url = "/api/organizer/tournaments/" + id;
         String stage = url + "/group-stage";
         String bracket = url + "/bracket/generate";
@@ -253,7 +278,8 @@ class TournamentBracketGenerationIntegrationTest extends PostgresIntegrationTest
                 .andExpect(status().isConflict());
 
         java.util.Collections.swap(teams, 0, size - 1);
-        if (count == 2) {
+        boolean partial = count == 2 && size == 5;
+        if (partial) {
             // Recover an older tournament where the organizer generated and played just one pool.
             mockMvc.perform(post(stage).header("Authorization", bearerToken()).contentType(MediaType.APPLICATION_JSON)
                             .content(plan(snapshot(stage), groups, false, false))).andExpect(status().isOk());
@@ -261,6 +287,7 @@ class TournamentBracketGenerationIntegrationTest extends PostgresIntegrationTest
             mockMvc.perform(post("/api/organizer/tournament-groups/" + firstPool + "/matches")
                             .header("Authorization", bearerToken())).andExpect(status().isOk());
             UUID existing = jdbcTemplate.queryForObject("select id from public.matches where tournament_id = ?", UUID.class, id);
+            action(id, "start");
             play(existing);
             mockMvc.perform(post(stage).header("Authorization", bearerToken()).contentType(MediaType.APPLICATION_JSON)
                             .content(plan(snapshot(stage), groups, true, false)))
@@ -273,30 +300,56 @@ class TournamentBracketGenerationIntegrationTest extends PostgresIntegrationTest
                     .andExpect(status().isOk()).andExpect(jsonPath("$.data.matches").value(matches))
                     .andExpect(jsonPath("$.data.teams.length()").value(size));
         }
-        action(id, "start");
+        if (!partial) {
+            var match = jdbcTemplate.queryForMap("""
+                    select id, team_a_id from public.matches where tournament_id = ? and team_a_id is not null
+                      and team_b_id is not null limit 1
+                    """, id);
+            String path = "/api/organizer/matches/" + match.get("id");
+            mockMvc.perform(post(path + "/cancel").header("Authorization", bearerToken())).andExpect(status().isConflict());
+            mockMvc.perform(post(path + "/start").header("Authorization", bearerToken())).andExpect(status().isConflict());
+            mockMvc.perform(patch(path + "/format").header("Authorization", bearerToken())
+                    .contentType(MediaType.APPLICATION_JSON).content("{\"bestOf\":1}")).andExpect(status().isConflict());
+            mockMvc.perform(patch(path + "/result").header("Authorization", bearerToken())
+                    .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(Map.of(
+                            "scoreA", 2, "scoreB", 0, "winnerTeamId", match.get("team_a_id")))))
+                    .andExpect(status().isConflict());
+            action(id, "start");
+        }
         mockMvc.perform(post(bracket).header("Authorization", bearerToken())).andExpect(status().isConflict());
         List<UUID> fixtures = jdbcTemplate.queryForList("""
                 select id from public.matches where tournament_id = ? and status <> 'finished' order by round_number
                 """, UUID.class, id);
-        assertThat(fixtures).hasSize(matches - (count == 2 ? 1 : 0));
-        String first = "/api/organizer/matches/" + fixtures.getFirst();
-        mockMvc.perform(post(first + "/cancel").header("Authorization", bearerToken())).andExpect(status().isOk());
-        for (UUID fixture : fixtures.subList(1, fixtures.size())) play(fixture);
+        assertThat(fixtures).hasSize(matches - (partial ? 1 : 0));
+        String decider = "/api/organizer/matches/" + fixtures.getLast();
+        if (count > 1) {
+            mockMvc.perform(post(decider + "/cancel").header("Authorization", bearerToken())).andExpect(status().isConflict());
+        }
+        for (UUID fixture : fixtures.subList(0, fixtures.size() - 1)) play(fixture);
+        mockMvc.perform(post(decider + "/cancel").header("Authorization", bearerToken())).andExpect(status().isOk());
         mockMvc.perform(post(count == 1 ? url + "/finish" : bracket).header("Authorization", bearerToken()))
                 .andExpect(status().isConflict());
-        mockMvc.perform(post(first + "/restore").header("Authorization", bearerToken())
+        mockMvc.perform(post(decider + "/restore").header("Authorization", bearerToken())
                         .contentType(MediaType.APPLICATION_JSON).content("{}")).andExpect(status().isOk());
-        play(fixtures.getFirst());
+        play(fixtures.getLast());
         JsonNode completed = snapshot(stage);
         assertThat(completed.get("finished").asInt()).isEqualTo(matches);
-        assertThat(completed.get("standings").size()).isEqualTo(size);
+        int standings = count == 1 ? size : 0;
+        assertThat(completed.get("standings").size()).isEqualTo(standings);
+        assertThat(completed.get("brackets").size()).isEqualTo(count == 1 ? 0 : count);
         var publicResults = mockMvc.perform(get("/api/public/tournaments/" + id + "/standings"))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.data.length()").value(size))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.length()").value(standings))
                 .andReturn().getResponse().getContentAsString();
         assertThat(json.readTree(publicResults).get("data")).isEqualTo(completed.get("standings"));
         mockMvc.perform(post(stage).header("Authorization", bearerToken()).contentType(MediaType.APPLICATION_JSON)
                         .content(plan(completed, groups, true, true))).andExpect(status().isConflict());
         if (count > 1) {
+            var group = completed.get("brackets").get(0);
+            mockMvc.perform(get("/api/public/tournaments/" + id + "/groups"))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.data[0].format").value("knockout"));
+            mockMvc.perform(get("/api/public/tournaments/" + id + "/bracket")
+                            .param("stageName", group.get("stageName").asText()))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.data.rounds[0].matches[0].groupId").isNotEmpty());
             mockMvc.perform(post(url + "/finish").header("Authorization", bearerToken())).andExpect(status().isConflict());
             mockMvc.perform(post(bracket).header("Authorization", bearerToken())).andExpect(status().isOk());
             assertThat(jdbcTemplate.queryForObject("""
@@ -304,6 +357,12 @@ class TournamentBracketGenerationIntegrationTest extends PostgresIntegrationTest
                     join public.tournament_group_teams a on a.team_id = m.team_a_id
                     join public.tournament_group_teams b on b.team_id = m.team_b_id and b.group_id = a.group_id
                     where m.tournament_id = ? and m.group_id is null and m.round_number = 1
+                    """, Integer.class, id)).isZero();
+            assertThat(jdbcTemplate.queryForObject("""
+                    select count(*) from public.matches g where g.tournament_id = ?
+                      and g.round_name in ('1st place','2nd place') and not exists (
+                        select 1 from public.matches p join public.match_slots s on s.match_id = p.id
+                        where p.tournament_id = g.tournament_id and p.group_id is null and s.team_id = g.winner_team_id)
                     """, Integer.class, id)).isZero();
             List<UUID> knockout = jdbcTemplate.queryForList("""
                     select id from public.matches where tournament_id = ? and group_id is null
@@ -362,7 +421,7 @@ class TournamentBracketGenerationIntegrationTest extends PostgresIntegrationTest
                             .content(plan(snapshot(stage), groups, true, false))).andExpect(status().isOk());
             if (format.equals("groups_playoff")) {
                 for (UUID fixture : jdbcTemplate.queryForList(
-                        "select id from public.matches where tournament_id = ?", UUID.class, id)) {
+                        "select id from public.matches where tournament_id = ? and status <> 'finished' order by round_number", UUID.class, id)) {
                     play(fixture);
                 }
             }
@@ -497,7 +556,7 @@ class TournamentBracketGenerationIntegrationTest extends PostgresIntegrationTest
     }
 
     private UUID insertRegistration(UUID tournamentId, UUID teamId, String status, int seedNumber) {
-        return jdbcTemplate.queryForObject(
+        UUID registration = jdbcTemplate.queryForObject(
                 """
                 insert into public.tournament_registrations (tournament_id, team_id, status, seed_number)
                 values (?, ?, ?::public.dotaops_registration_status, ?)
@@ -508,6 +567,18 @@ class TournamentBracketGenerationIntegrationTest extends PostgresIntegrationTest
                 teamId,
                 status,
                 seedNumber);
+        jdbcTemplate.update("""
+                with players as (
+                  insert into public.team_manual_players (team_id, display_name, member_role)
+                  select ?, pos, pos::public.dotaops_team_member_role
+                  from unnest(array['carry','mid','offlane','support','hard_support']) pos
+                  returning id, display_name, member_role
+                )
+                insert into public.tournament_registration_members
+                  (registration_id, manual_player_id, manual_display_name, member_role, is_starter)
+                select ?, id, display_name, member_role, true from players
+                """, teamId, registration);
+        return registration;
     }
 
     private static String bearerToken() throws Exception {

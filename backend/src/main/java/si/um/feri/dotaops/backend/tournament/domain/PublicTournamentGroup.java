@@ -8,7 +8,7 @@ import java.util.UUID;
  *
  * @param stageName the stage the group belongs to, from {@code settings.stage}; null for a group without one
  * @param format    how the group is played, from {@code settings.format}: {@code round_robin}, {@code gsl} or
- *                  {@code swiss}; null when the group does not say (an organizer's group is a round robin)
+ *                  {@code swiss} or {@code knockout}. Unspecified groups default to round robin.
  */
 public record PublicTournamentGroup(
         UUID id,
@@ -21,7 +21,7 @@ public record PublicTournamentGroup(
 ) {
 
     /** The formats a group can name; any other value is ignored. */
-    public static final List<String> FORMATS = List.of("round_robin", "gsl", "swiss");
+    public static final List<String> FORMATS = List.of("round_robin", "gsl", "swiss", "knockout");
 
     /** The format when it is one of {@link #FORMATS}, otherwise null (a group's settings are free-form JSON). */
     public static String knownFormat(String format) {
