@@ -538,7 +538,7 @@ function OrganizerTournamentDrilldown({
   );
 }
 
-export function AssignedTournamentAnalytics({ tournamentId }: { tournamentId: string }) {
+export function AssignedTournamentAnalytics({ tournamentId }: Readonly<{ tournamentId: string }>) {
   const data = useAnalyticsResource({
     enabled: true,
     errorMessage: analyticsErrorMessage,

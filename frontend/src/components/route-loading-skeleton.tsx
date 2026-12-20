@@ -7,8 +7,8 @@ export function RouteLoadingSkeleton() {
       aria-busy="true"
       aria-label="Loading page"
       className="route-loading-skeleton"
-      role="status"
     >
+      <output className="ui-sr-only">Loading page</output>
       <div aria-hidden="true" className="route-skeleton-hero ops-panel">
         <span className="route-skeleton-item route-skeleton-kicker" />
         <span className="route-skeleton-item route-skeleton-title" />

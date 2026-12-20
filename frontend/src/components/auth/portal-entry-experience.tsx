@@ -34,7 +34,7 @@ function finalStatusForRole(role: ProfileRole | null) {
   return "Workspace synchronized";
 }
 
-export function PortalEntryExperience({ nextPath }: { nextPath?: string }) {
+export function PortalEntryExperience({ nextPath }: Readonly<{ nextPath?: string }>) {
   const destination = useMemo(() => safeLocalRedirectPath(nextPath, "/dashboard"), [nextPath]);
   const [isReducedMotion, setIsReducedMotion] = useState(false);
   const [portalState, setPortalState] = useState<PortalState>("checking");
@@ -65,7 +65,7 @@ export function PortalEntryExperience({ nextPath }: { nextPath?: string }) {
       return;
     }
 
-    const targetProgress = targetStage === 1 ? 0 : targetStage === 2 ? 0.48 : 1;
+    const targetProgress = { 1: 0, 2: 0.48, 3: 1 }[targetStage];
     const scrollDistance = root.offsetHeight - window.innerHeight;
 
     window.scrollTo({
@@ -158,16 +158,16 @@ export function PortalEntryExperience({ nextPath }: { nextPath?: string }) {
 
       const scrollDistance = Math.max(root.offsetHeight - window.innerHeight, 1);
       const nextProgress = Math.min(Math.max((window.scrollY - root.offsetTop) / scrollDistance, 0), 1);
-      const nextStage: PortalStage = nextProgress < 0.28 ? 1 : nextProgress < 0.78 ? 2 : 3;
+      let nextStage: PortalStage = 1;
+      if (nextProgress >= 0.28) nextStage = 2;
+      if (nextProgress >= 0.78) nextStage = 3;
 
       setProgress(nextProgress);
       setStage(nextStage);
     }
 
     function requestScrollUpdate() {
-      if (animationFrame === null) {
-        animationFrame = window.requestAnimationFrame(paintScrollProgress);
-      }
+      animationFrame ??= window.requestAnimationFrame(paintScrollProgress);
     }
 
     paintScrollProgress();
@@ -214,6 +214,10 @@ export function PortalEntryExperience({ nextPath }: { nextPath?: string }) {
   const radarOpacity = stage === 3 ? Math.max(exitOpacity, 0.35) : 1;
   const exitPortalScale = portalScale + (isExiting ? 6 : 0);
   const progressPercent = Math.round(visualProgress * 100);
+
+  let statusText: string = PORTAL_STEPS[Math.min(stage - 1, PORTAL_STEPS.length - 1)];
+  if (portalState === "checking") statusText = "Verifying session";
+  if (portalState === "error") statusText = "Fallback channel ready";
 
   return (
     <main
@@ -320,11 +324,7 @@ export function PortalEntryExperience({ nextPath }: { nextPath?: string }) {
         <footer className="portal-entry-footer">
           <span className={`portal-entry-session portal-entry-session-${portalState}`}>
             <ShieldCheck size={15} />
-            {portalState === "checking"
-              ? "Verifying session"
-              : portalState === "error"
-                ? "Fallback channel ready"
-                : PORTAL_STEPS[Math.min(stage - 1, PORTAL_STEPS.length - 1)]}
+            {statusText}
           </span>
           <span>{isReducedMotion ? "Reduced motion mode" : "Scroll to traverse portal"}</span>
         </footer>

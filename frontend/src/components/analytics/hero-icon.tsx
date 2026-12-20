@@ -15,7 +15,7 @@ function iconSources(name: string | null, iconUrl: string | null) {
   // Only heroes with a bundled file: asking for a missing one costs a 404 before the iconUrl.
   const local =
     localName && LOCAL_HERO_ICON_NAMES.has(localName)
-      ? `/dota2_hero_icons/${encodeURIComponent(`${localName} icon dota2 gameasset.png`)}`
+      ? `/dota2_hero_icons/${encodeURIComponent(localName + " icon dota2 gameasset.png")}`
       : null;
 
   return [local, iconUrl].filter((source): source is string => Boolean(source));

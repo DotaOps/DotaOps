@@ -29,7 +29,7 @@ export function SeriesGameLinks({ games }: Readonly<{ games: readonly SeriesGame
   }
 
   return (
-    <span aria-label="Games of this series" className="td-game-links" role="group">
+    <nav aria-label="Games of this series" className="td-game-links">
       {games.map((game) => (
         <Link
           aria-label={game.title}
@@ -46,6 +46,6 @@ export function SeriesGameLinks({ games }: Readonly<{ games: readonly SeriesGame
           {game.label}
         </Link>
       ))}
-    </span>
+    </nav>
   );
 }

@@ -153,13 +153,12 @@ export function PlayerIdentity({
         ) : (
           <span className={classNames("gm-player-name", !player.player && "is-unlinked")}>{playerName}</span>
         )}
-        {sub !== "hero" ? null : heroHref ? (
+        {sub === "hero" && heroHref ? (
           <Link className="gm-hero-name gm-entity-link" data-row-link={playerHref ? undefined : ""} href={heroHref} prefetch={false}>
             {heroName}
           </Link>
-        ) : (
-          <span className="gm-hero-name">{heroName}</span>
-        )}
+        ) : null}
+        {sub === "hero" && !heroHref ? <span className="gm-hero-name">{heroName}</span> : null}
       </span>
     </span>
   );

@@ -7,11 +7,12 @@ export type DashboardLoadingRole = "captain" | "organizer" | "player";
 /** Mirrors the dashboard layout (header, next step, card row) so nothing jumps on load. */
 export function DashboardLoadingSkeleton({
   role = "player"
-}: {
+}: Readonly<{
   role?: DashboardLoadingRole;
-}) {
+}>) {
   return (
-    <section aria-busy="true" aria-label="Loading dashboard" className="dash" role="status">
+    <section aria-busy="true" aria-label="Loading dashboard" className="dash">
+      <output className="ui-sr-only">Loading dashboard</output>
       <div aria-hidden="true" className="dash-inner">
         <div className="dash-header">
           <span className="ui-bone dash-bone-h1" />

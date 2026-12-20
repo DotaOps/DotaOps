@@ -118,13 +118,14 @@ function quickPick(
   isSelf: boolean,
   avatarUrl: string | null = null
 ): QuickPick {
+  const fallbackLabel = isSelf ? "You" : "Teammate";
   return {
     analyticsGamesCount: games,
     avatarUrl,
     displayName,
     hasAnalyticsData: games > 0,
     isSelf,
-    label: games > 0 ? `${games.toLocaleString("en-US")} analytics games` : isSelf ? "You" : "Teammate",
+    label: games > 0 ? `${games.toLocaleString("en-US")} analytics games` : fallbackLabel,
     nickname,
     profileId,
     teamId: team.teamId,
@@ -162,7 +163,7 @@ function PlayerSlot({
         selectedCandidate={selected}
       />
       {picks.length > 0 ? (
-        <div aria-label={`Quick picks for ${label}`} className="cmp-quick-picks" role="group">
+        <fieldset aria-label={`Quick picks for ${label}`} className="cmp-quick-picks">
           {picks.map((pick) => (
             <button
               aria-pressed={selected?.profileId === pick.profileId}
@@ -174,7 +175,7 @@ function PlayerSlot({
               {pick.isSelf ? `${pick.displayName} (you)` : pick.displayName}
             </button>
           ))}
-        </div>
+        </fieldset>
       ) : null}
     </div>
   );
@@ -347,9 +348,9 @@ export function PlayerComparisonPanel({
         </p>
       ) : null}
       {status === "loading" ? (
-        <p aria-live="polite" className="ui-muted" role="status">
+        <output aria-live="polite" className="ui-muted">
           Comparing players…
-        </p>
+        </output>
       ) : null}
       {error ? (
         <p className="ui-alert ui-alert-error" role="alert">

@@ -29,12 +29,12 @@ export function OrganizerBracket({
   onMatches,
   registrations,
   tournament
-}: {
+}: Readonly<{
   onChanged: () => void;
   onMatches: (id?: string) => void;
   registrations: TournamentRegistration[];
   tournament: OrganizerTournament;
-}) {
+}>) {
   const approved = registrations.filter((registration) => registration.status === "approved");
   const props = { approved, onChanged, onMatches, tournament };
   if (tournament.format === "groups_playoff" || tournament.format === "round_robin") {
@@ -56,25 +56,50 @@ function bracketPreview(approvedCount: number, format: OrganizerTournament["form
   return `${approvedCount} approved teams. ${advance} automatically to round 2.`;
 }
 
+function seedingProblem(tournament: OrganizerTournament, approved: TournamentRegistration[]) {
+  const minimum = Math.max(2, tournament.settings.minTeams);
+  if (approved.length < minimum) return `Approve at least ${minimum} teams first.`;
+  if (tournament.settings.checkInEnabled && approved.some((team) => !team.checkedInAt)) {
+    return "Confirm attendance for all teams in Registrations first.";
+  }
+  return null;
+}
+
+function seedingPlan(bracket: TournamentBracket | null, approved: TournamentRegistration[], tournament: OrganizerTournament, customOrder: string[] | null) {
+  const hasBracket = Boolean(bracket && bracket.matches.length > 0);
+  const seeded = new Set(bracket?.matches
+    .filter((match) => match.roundNumber === 1)
+    .flatMap((match) => match.slots.map((slot) => slot.teamId).filter(Boolean)));
+  const rosterChanged = hasBracket && tournament.format !== "groups_playoff" &&
+    (seeded.size !== approved.length || approved.some((team) => !seeded.has(team.teamId)));
+  const teams = orderedTeams(approved);
+  const currentOrder = bracket?.matches.filter((match) => match.roundNumber === 1)
+    .flatMap((match) => match.slots)
+    .sort((a, b) => (a.seedNumber ?? Infinity) - (b.seedNumber ?? Infinity))
+    .flatMap((slot) => slot.teamId ? [slot.teamId] : []);
+  const initial = hasBracket && !rosterChanged && currentOrder ? currentOrder : teams.map((team) => team.teamId);
+  const order = customOrder && customOrder.length === initial.length && initial.every((id) => customOrder.includes(id))
+    ? customOrder : initial;
+  const reseeded = order.some((id, i) => initial[i] !== id);
+  return { hasBracket, order, reseeded, rosterChanged, seeded, teams };
+}
+
 function BracketSection({
   approved,
   onChanged,
   onMatches,
   tournament
-}: {
+}: Readonly<{
   approved: TournamentRegistration[];
   onChanged: () => void;
   onMatches: (id?: string) => void;
   tournament: OrganizerTournament;
-}) {
+}>) {
   const tournamentId = tournament.id;
   const approvedCount = approved.length;
   const [customOrder, setCustomOrder] = useState<string[] | null>(null);
   const [confirmRebuild, setConfirmRebuild] = useState(false);
-  const missing = tournament.settings.checkInEnabled && approved.some((team) => !team.checkedInAt);
-  const minimum = Math.max(2, tournament.settings.minTeams);
-  const issue = approvedCount < minimum ? `Approve at least ${minimum} teams first.`
-    : missing ? "Confirm attendance for all teams in Registrations first." : null;
+  const issue = seedingProblem(tournament, approved);
   const canGenerate = tournament.status !== "finished" && tournament.status !== "archived";
   const [state, setState] = useState<Load<TournamentBracket | null>>({ status: "loading" });
   const [error, setError] = useState<string | null>(null);
@@ -83,14 +108,14 @@ function BracketSection({
   const load = useCallback(async () => {
     try {
       setState({ data: await getOrganizerTournamentBracket(tournamentId), status: "ready" });
-    } catch (caught) {
+    } catch (error_) {
       // No bracket yet is a normal state, not an error.
-      if (caught instanceof ApiRequestError && caught.status === 404) {
+      if (error_ instanceof ApiRequestError && error_.status === 404) {
         setState({ data: null, status: "ready" });
         return;
       }
 
-      setState({ message: apiProblem(caught, "The bracket couldn't be loaded.").message, status: "error" });
+      setState({ message: apiProblem(error_, "The bracket couldn't be loaded.").message, status: "error" });
     }
   }, [tournamentId]);
 
@@ -110,8 +135,8 @@ function BracketSection({
       setState({ data, status: "ready" });
       setCustomOrder(null);
       onChanged();
-    } catch (caught) {
-      setError(apiProblem(caught, "The bracket couldn't be generated.").message);
+    } catch (error_) {
+      setError(apiProblem(error_, "The bracket couldn't be generated.").message);
     } finally {
       setIsGenerating(false);
       setConfirmRebuild(false);
@@ -119,21 +144,7 @@ function BracketSection({
   }
 
   const bracket = state.status === "ready" ? state.data : null;
-  const hasBracket = Boolean(bracket && bracket.matches.length > 0);
-  const seeded = new Set(bracket?.matches
-    .filter((match) => match.roundNumber === 1)
-    .flatMap((match) => match.slots.map((slot) => slot.teamId).filter(Boolean)));
-  const rosterChanged = hasBracket && tournament.format !== "groups_playoff" &&
-    (seeded.size !== approvedCount || approved.some((team) => !seeded.has(team.teamId)));
-  const teams = orderedTeams(approved);
-  const currentOrder = bracket?.matches.filter((match) => match.roundNumber === 1)
-    .flatMap((match) => match.slots)
-    .sort((a, b) => (a.seedNumber ?? Infinity) - (b.seedNumber ?? Infinity))
-    .flatMap((slot) => slot.teamId ? [slot.teamId] : []);
-  const initial = hasBracket && !rosterChanged && currentOrder ? currentOrder : teams.map((team) => team.teamId);
-  const order = customOrder && customOrder.length === initial.length && initial.every((id) => customOrder.includes(id))
-    ? customOrder : initial;
-  const reseeded = order.some((id, i) => initial[i] !== id);
+  const { hasBracket, order, reseeded, rosterChanged, seeded, teams } = seedingPlan(bracket, approved, tournament, customOrder);
   const replaceable = canGenerate && bracket?.matches.every((match) =>
     ["scheduled", "ready"].includes(match.status) ||
     (match.status === "finished" && match.slots.some((slot) => slot.isBye))
@@ -143,32 +154,32 @@ function BracketSection({
     <section className="ui-section">
       <div className="ui-section-head">
         <h2 className="ui-section-title">{tournament.format === "groups_playoff" ? "Playoffs" : "Bracket"}</h2>
-        {hasBracket ? (
+        {hasBracket && (
           <button type="button" className="ui-button ui-button-ghost ui-button-sm" onClick={() => onMatches()}>
             View matches
           </button>
-        ) : null}
+        )}
       </div>
 
-      {error ? <p className="ui-alert ui-alert-error" role="alert">{error}</p> : null}
+      {error && <p className="ui-alert ui-alert-error" role="alert">{error}</p>}
 
-      {state.status === "loading" ? <span aria-hidden="true" className="ui-bone org-block-bone" /> : null}
-      {state.status === "error" ? <p className="ui-alert ui-alert-error">{state.message}</p> : null}
+      {state.status === "loading" && <span aria-hidden="true" className="ui-bone org-block-bone" />}
+      {state.status === "error" && <p className="ui-alert ui-alert-error">{state.message}</p>}
 
-      {hasBracket && canGenerate ? <p className="ui-muted">{tournament.status === "live"
+      {hasBracket && canGenerate && <p className="ui-muted">{tournament.status === "live"
         ? "Enter results in Matches. Winners advance automatically."
-        : "Select Start tournament to unlock match controls and results."}</p> : null}
-      {rosterChanged && canGenerate ? (
+        : "Select Start tournament to unlock match controls and results."}</p>}
+      {rosterChanged && canGenerate && (
         <p className="ui-alert">The approved teams have changed. Rebuild this bracket before entering results. {issue}</p>
-      ) : null}
-      {state.status === "ready" && tournament.format !== "groups_playoff" && canGenerate &&
-        approvedCount >= 2 && (!hasBracket || replaceable) ? (
+      )}
+      {(state.status === "ready" && tournament.format !== "groups_playoff" && canGenerate &&
+        approvedCount >= 2 && (!hasBracket || replaceable)) && (
         <details className="ui-card org-seeding">
           <summary>Seed order · {approvedCount} teams</summary>
           <p className="ui-muted">Choose a team to swap two seeds. The highest seeds receive any automatic advances.</p>
           <div className="org-groups">
             {order.map((id, i) => (
-              <label className="ui-row" key={i}>
+              <label className="ui-row" key={id}>
                 <span className="ui-num">#{i + 1}</span>
                 <select
                   aria-label={`Seed ${i + 1}`}
@@ -179,21 +190,21 @@ function BracketSection({
                 >
                   {teams.map((team) => <option key={team.teamId} value={team.teamId}>{team.teamName}</option>)}
                 </select>
-                {i < bracketByes(approvedCount) ? <span className="ui-label">Bye</span> : null}
+                {i < bracketByes(approvedCount) && <span className="ui-label">Bye</span>}
               </label>
             ))}
           </div>
-          {reseeded ? <button className="ui-button ui-button-quiet ui-button-sm" type="button"
-            onClick={() => setCustomOrder(null)}>Reset seeds</button> : null}
+          {reseeded && <button className="ui-button ui-button-quiet ui-button-sm" type="button"
+            onClick={() => setCustomOrder(null)}>Reset seeds</button>}
         </details>
-      ) : null}
-      {hasBracket && (rosterChanged || reseeded) && replaceable ? (
+      )}
+      {(hasBracket && (rosterChanged || reseeded) && replaceable) && (
         <div>
           <button type="button" className="ui-button ui-button-ghost ui-button-sm" disabled={Boolean(issue)}
             onClick={() => setConfirmRebuild(true)}>Rebuild bracket</button>
         </div>
-      ) : null}
-      {confirmRebuild && replaceable ? (
+      )}
+      {confirmRebuild && replaceable && (
         <ConfirmDialog
           confirmLabel="Rebuild bracket"
           danger
@@ -207,11 +218,11 @@ function BracketSection({
             A bracket with live matches, results or imports cannot be replaced.
           </p>
         </ConfirmDialog>
-      ) : null}
+      )}
 
-      {state.status === "ready" && hasBracket && bracket ? <BracketView bracket={bracket} onMatch={tournament.status === "live" ? onMatches : undefined} /> : null}
+      {state.status === "ready" && hasBracket && bracket && <BracketView bracket={bracket} onMatch={onMatches} />}
 
-      {state.status === "ready" && !hasBracket ? (
+      {state.status === "ready" && !hasBracket && (
         <EmptyState
           action={
             canGenerate ? <button
@@ -226,7 +237,7 @@ function BracketSection({
           detail={canGenerate ? issue ?? bracketPreview(approvedCount, tournament.format) : undefined}
           title={tournament.format === "groups_playoff" ? "Group results confirmed" : "Seed the bracket"}
         />
-      ) : null}
+      )}
     </section>
   );
 }

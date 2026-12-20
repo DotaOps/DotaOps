@@ -100,19 +100,21 @@ def expected_timeline(p: dict) -> dict:
             "purchase_times": times, "purchase_item_keys": keys, "ability_upgrade_ids": ability_ids}
 
 
+def player_kills(player: dict):
+    slot, log = player.get("player_slot"), player.get("kills_log")
+    if whole(slot, 0, 255) is None or not isinstance(log, list):
+        return
+    for index, entry in enumerate(log):
+        if not isinstance(entry, dict):
+            continue
+        time, victim = game_time(entry.get("time")), entry.get("key")
+        if time is not None and isinstance(victim, str) and HERO_UNIT.fullmatch(victim):
+            yield time, slot, index, victim
+
+
 def expected_kills(players: list[dict], hero_ids_by_name: dict[str, int]) -> list[tuple]:
     """(time, killer slot, victim slot) in seq order; the victim is the game's player on the killed hero."""
-    found = []
-    for p in players:
-        slot, log = p.get("player_slot"), p.get("kills_log")
-        if whole(slot, 0, 255) is None or not isinstance(log, list):
-            continue
-        for index, entry in enumerate(log):
-            time = game_time(entry.get("time")) if isinstance(entry, dict) else None
-            victim = entry.get("key") if isinstance(entry, dict) else None
-            if time is not None and isinstance(victim, str) and HERO_UNIT.fullmatch(victim):
-                found.append((time, slot, index, victim))
-    found.sort(key=lambda kill: kill[:3])
+    found = sorted((kill for player in players for kill in player_kills(player)), key=lambda kill: kill[:3])
     kills = []
     for time, killer, _, victim in found[:32768]:
         hero_id = hero_ids_by_name.get(victim)
@@ -120,6 +122,20 @@ def expected_kills(players: list[dict], hero_ids_by_name: dict[str, int]) -> lis
                  and whole(q.get("player_slot"), 0, 255) is not None]
         kills.append((time, killer, min(slots) if slots else None))
     return kills
+
+
+def fight_totals(players, field, radiant_by_index):
+    if not isinstance(players, list) or not players or len(players) != len(radiant_by_index):
+        return None, None
+    sums = {True: 0, False: 0}
+    for player, radiant in zip(players, radiant_by_index):
+        value = whole(player.get(field), INT_MIN, INT_MAX) if isinstance(player, dict) else None
+        if value is None or radiant is None:
+            return None, None
+        sums[radiant] += value
+    if any(not INT_MIN <= total <= INT_MAX for total in sums.values()):
+        return None, None
+    return sums[True], sums[False]
 
 
 def expected_teamfights(payload: dict) -> list[tuple]:
@@ -132,19 +148,6 @@ def expected_teamfights(payload: dict) -> list[tuple]:
         slot = whole(p.get("player_slot"), 0, 255) if isinstance(p, dict) else None
         radiant_by_index.append(None if slot is None else slot < 128)
 
-    def side_sums(players, field):
-        if not isinstance(players, list) or not players or len(players) != len(radiant_by_index):
-            return None, None
-        sums = {True: 0, False: 0}
-        for player, radiant in zip(players, radiant_by_index):
-            value = whole(player.get(field), INT_MIN, INT_MAX) if isinstance(player, dict) else None
-            if value is None or radiant is None:
-                return None, None
-            sums[radiant] += value
-        if any(not INT_MIN <= total <= INT_MAX for total in sums.values()):
-            return None, None
-        return sums[True], sums[False]
-
     result = []
     for fight in fights:
         if not isinstance(fight, dict):
@@ -152,27 +155,23 @@ def expected_teamfights(payload: dict) -> list[tuple]:
         start, end, deaths = game_time(fight.get("start")), game_time(fight.get("end")), whole(fight.get("deaths"))
         if start is None or end is None or deaths is None or end < start or len(result) > 32767:
             continue
-        gold, xp = side_sums(fight.get("players"), "gold_delta"), side_sums(fight.get("players"), "xp_delta")
+        gold = fight_totals(fight.get("players"), "gold_delta", radiant_by_index)
+        xp = fight_totals(fight.get("players"), "xp_delta", radiant_by_index)
         result.append((start, end, game_time(fight.get("last_death")), deaths, *gold, *xp))
     return result
 
 
-def team_positions(players: list[dict]) -> dict[int, tuple[int, str]]:
-    """Plan section 5, written from the rules' text: lanes first, then roamers, then a farm-order fallback."""
-    if len(players) != 5 or any(whole(p.get("lane_role"), 1, 4) is None for p in players):
-        return {}
+def farm_key(p):
+    net = p.get("net_worth") if isinstance(p.get("net_worth"), int) else -1
+    hits = p.get("last_hits") if isinstance(p.get("last_hits"), int) else -1
+    return (-net, -hits, p["player_slot"])
 
-    def farm_key(p):
-        net = p.get("net_worth") if isinstance(p.get("net_worth"), int) else -1
-        hits = p.get("last_hits") if isinstance(p.get("last_hits"), int) else -1
-        return (-net, -hits, p["player_slot"])
 
-    def tied(group):
-        return len(group) > 1 and farm_key(group[0])[0] == farm_key(group[1])[0]
+def tied(group):
+    return len(group) > 1 and farm_key(group[0])[0] == farm_key(group[1])[0]
 
-    roam = sorted((p for p in players if p.get("is_roaming") is True or p["lane_role"] == 4), key=farm_key)
-    lanes = {role: sorted((p for p in players if p not in roam and p["lane_role"] == role), key=farm_key)
-             for role in (1, 2, 3)}
+
+def lane_positions(roam, lanes):
     wanted: dict[int, int] = {}
     for p in lanes[2]:
         wanted[p["player_slot"]] = 2
@@ -181,13 +180,10 @@ def team_positions(players: list[dict]) -> dict[int, tuple[int, str]]:
             wanted[p["player_slot"]] = core if rank == 0 else rest
     for p in roam:
         wanted[p["player_slot"]] = 5 if 4 in wanted.values() else 4
-    ties = tied(lanes[1]) or tied(lanes[3]) or tied(roam)
+    return wanted
 
-    if sorted(wanted.values()) == [1, 2, 3, 4, 5]:
-        textbook = [len(lanes[1]), len(lanes[2]), len(lanes[3]), len(roam)] == [2, 1, 2, 0]
-        confidence = "high" if textbook and not ties else "medium"
-        return {slot: (pos, confidence) for slot, pos in wanted.items()}
 
+def fallback_positions(players, wanted):
     result, holders, waiting = {}, set(), []
     for p in sorted(players, key=farm_key):
         pos = wanted[p["player_slot"]]
@@ -200,6 +196,114 @@ def team_positions(players: list[dict]) -> dict[int, tuple[int, str]]:
     for p, pos in zip(waiting, free):
         result[p["player_slot"]] = (pos, "low")
     return result
+
+
+def team_positions(players: list[dict]) -> dict[int, tuple[int, str]]:
+    """Plan section 5, written from the rules' text: lanes first, then roamers, then a farm-order fallback."""
+    if len(players) != 5 or any(whole(p.get("lane_role"), 1, 4) is None for p in players):
+        return {}
+
+    roam = sorted((p for p in players if p.get("is_roaming") is True or p["lane_role"] == 4), key=farm_key)
+    lanes = {role: sorted((p for p in players if p not in roam and p["lane_role"] == role), key=farm_key)
+             for role in (1, 2, 3)}
+    wanted = lane_positions(roam, lanes)
+    ties = tied(lanes[1]) or tied(lanes[3]) or tied(roam)
+
+    if sorted(wanted.values()) == [1, 2, 3, 4, 5]:
+        textbook = [len(lanes[1]), len(lanes[2]), len(lanes[3]), len(roam)] == [2, 1, 2, 0]
+        confidence = "high" if textbook and not ties else "medium"
+        return {slot: (pos, confidence) for slot, pos in wanted.items()}
+    return fallback_positions(players, wanted)
+
+
+def building_kill(key: str):
+    """Match the destroyed building and award the objective to the opposing side."""
+    if "tower" in key:
+        building = "tower"
+    elif "rax" in key:
+        building = "barracks"
+    elif "fort" in key:
+        building = "ancient"
+    else:
+        return None
+    if "goodguys" in key:
+        return building, "DIRE"
+    if "badguys" in key:
+        return building, "RADIANT"
+    return None
+
+
+TEAM_OBJECTIVES = {"CHAT_MESSAGE_ROSHAN_KILL": "roshan", "CHAT_MESSAGE_MINIBOSS_KILL": "tormentor"}
+SLOT_OBJECTIVES = {"CHAT_MESSAGE_AEGIS": "aegis", "CHAT_MESSAGE_FIRSTBLOOD": "first_blood"}
+
+
+def valid_event(entry) -> bool:
+    return isinstance(entry, dict) and type(entry.get("time")) is int and isinstance(entry.get("type"), str)
+
+
+def slot_side(slot):
+    return "RADIANT" if slot < 128 else "DIRE"
+
+
+def objective_rows(entries):
+    """Parsed objectives in payload order, before the stored sequence limit."""
+    if not isinstance(entries, list):
+        return
+    for entry in entries:
+        if not valid_event(entry):
+            continue
+        time, kind = entry["time"], entry["type"]
+        slot = whole(entry.get("player_slot"), 0, 255)
+        if kind == "building_kill":
+            key = str(entry.get("key") or "")
+            building = building_kill(key)
+            if building:
+                yield time, *building, slot, key[:80]
+        elif kind in TEAM_OBJECTIVES:
+            side = {2: "RADIANT", 3: "DIRE"}.get(whole(entry.get("team"), 2, 3))
+            yield time, TEAM_OBJECTIVES[kind], side, slot, None
+        elif kind in SLOT_OBJECTIVES:
+            side = None if slot is None else slot_side(slot)
+            yield time, SLOT_OBJECTIVES[kind], side, slot, None
+
+
+def expected_player(p, pos):
+    role = whole(p.get("lane_role"), 1, 4)
+    fb = p.get("firstblood_claimed")
+    first_blood = fb if isinstance(fb, bool) else whole(fb, 0, 1)
+    return {
+        "position": pos[0] if pos else None,
+        "position_confidence": pos[1] if pos else None,
+        "lane": whole(p.get("lane"), 1, 5),
+        "lane_role": LANE_ROLE_NAMES.get(role),
+        "is_roaming": p.get("is_roaming") if isinstance(p.get("is_roaming"), bool) else None,
+        "last_hits_10": minute_ten(p.get("lh_t")),
+        "denies_10": minute_ten(p.get("dn_t")),
+        "gold_10": minute_ten(p.get("gold_t")),
+        "xp_10": minute_ten(p.get("xp_t")),
+        "lane_efficiency_pct": whole(p.get("lane_efficiency_pct")),
+        "observers_placed": whole(p.get("obs_placed")),
+        "sentries_placed": whole(p.get("sen_placed")),
+        "observers_killed": whole(p.get("observer_kills")),
+        "sentries_killed": whole(p.get("sentry_kills")),
+        "camps_stacked": whole(p.get("camps_stacked")),
+        "stun_seconds": fixed(p.get("stuns"), 2, Decimal(0), Decimal("999999.99")),
+        "teamfight_participation": fixed(p.get("teamfight_participation"), 4, Decimal(0), Decimal(1)),
+        "tower_kills": whole(p.get("tower_kills")),
+        "roshan_kills": whole(p.get("roshan_kills")),
+        "firstblood_claimed": bool(first_blood) if first_blood is not None else None,
+    }
+
+
+def draft_entries(payload: dict):
+    draft, seen_orders = [], set()
+    for entry in payload.get("picks_bans") or []:
+        order, hero, team = whole(entry.get("order"), 0, 32767), whole(entry.get("hero_id"), 1), whole(entry.get("team"), 0, 1)
+        if None in (order, hero, team) or not isinstance(entry.get("is_pick"), bool) or order in seen_orders:
+            continue
+        seen_orders.add(order)
+        draft.append((order, entry["is_pick"], "RADIANT" if team == 0 else "DIRE", hero))
+    return draft
 
 
 def expected_game(payload: dict, hero_ids_by_name: dict[str, int] | None = None) -> dict:
@@ -215,64 +319,11 @@ def expected_game(payload: dict, hero_ids_by_name: dict[str, int] | None = None)
     for side in (lambda s: s < 128, lambda s: s >= 128):
         positions.update(team_positions([p for p in players if side(p["player_slot"])]))
 
-    expected_players = {}
-    for p in players:
-        role = whole(p.get("lane_role"), 1, 4)
-        fb = p.get("firstblood_claimed")
-        pos = positions.get(p["player_slot"])
-        expected_players[p["player_slot"]] = {
-            "position": pos[0] if pos else None,
-            "position_confidence": pos[1] if pos else None,
-            "lane": whole(p.get("lane"), 1, 5),
-            "lane_role": LANE_ROLE_NAMES.get(role),
-            "is_roaming": p.get("is_roaming") if isinstance(p.get("is_roaming"), bool) else None,
-            "last_hits_10": minute_ten(p.get("lh_t")),
-            "denies_10": minute_ten(p.get("dn_t")),
-            "gold_10": minute_ten(p.get("gold_t")),
-            "xp_10": minute_ten(p.get("xp_t")),
-            "lane_efficiency_pct": whole(p.get("lane_efficiency_pct")),
-            "observers_placed": whole(p.get("obs_placed")),
-            "sentries_placed": whole(p.get("sen_placed")),
-            "observers_killed": whole(p.get("observer_kills")),
-            "sentries_killed": whole(p.get("sentry_kills")),
-            "camps_stacked": whole(p.get("camps_stacked")),
-            "stun_seconds": fixed(p.get("stuns"), 2, Decimal(0), Decimal("999999.99")),
-            "teamfight_participation": fixed(p.get("teamfight_participation"), 4, Decimal(0), Decimal(1)),
-            "tower_kills": whole(p.get("tower_kills")),
-            "roshan_kills": whole(p.get("roshan_kills")),
-            "firstblood_claimed": (fb == 1) if whole(fb, 0, 1) is not None else (fb if isinstance(fb, bool) else None),
-        }
+    expected_players = {p["player_slot"]: expected_player(p, positions.get(p["player_slot"])) for p in players}
 
-    draft, seen_orders = [], set()
-    for entry in payload.get("picks_bans") or []:
-        order, hero, team = whole(entry.get("order"), 0, 32767), whole(entry.get("hero_id"), 1), whole(entry.get("team"), 0, 1)
-        if None in (order, hero, team) or not isinstance(entry.get("is_pick"), bool) or order in seen_orders:
-            continue
-        seen_orders.add(order)
-        draft.append((order, entry["is_pick"], "RADIANT" if team == 0 else "DIRE", hero))
+    draft = draft_entries(payload)
 
-    objectives = Counter()
-    for entry in payload.get("objectives") or []:
-        if not isinstance(entry.get("time"), int) or isinstance(entry.get("time"), bool):
-            continue
-        slot = whole(entry.get("player_slot"), 0, 255)
-        slot_side = None if slot is None else ("RADIANT" if slot < 128 else "DIRE")
-        team = whole(entry.get("team"), 2, 3)
-        team_side = None if team is None else ("RADIANT" if team == 2 else "DIRE")
-        kind, key = entry.get("type"), str(entry.get("key") or "")
-        if kind == "building_kill":
-            what = "tower" if "tower" in key else "barracks" if "rax" in key else "ancient" if "fort" in key else None
-            owner = "RADIANT" if "goodguys" in key else "DIRE" if "badguys" in key else None
-            if what and owner:
-                objectives[(what, entry["time"], "DIRE" if owner == "RADIANT" else "RADIANT")] += 1
-        elif kind == "CHAT_MESSAGE_ROSHAN_KILL":
-            objectives[("roshan", entry["time"], team_side)] += 1
-        elif kind == "CHAT_MESSAGE_MINIBOSS_KILL":
-            objectives[("tormentor", entry["time"], team_side)] += 1
-        elif kind == "CHAT_MESSAGE_AEGIS":
-            objectives[("aegis", entry["time"], slot_side)] += 1
-        elif kind == "CHAT_MESSAGE_FIRSTBLOOD":
-            objectives[("first_blood", entry["time"], slot_side)] += 1
+    objectives = Counter((kind, time, side) for time, kind, side, _, _ in objective_rows(payload.get("objectives")))
 
     return {"parse_version": version, "first_blood": whole(payload.get("first_blood_time")), "patch": patch,
             "draft": sorted(draft), "objectives": objectives, "players": expected_players,
@@ -348,6 +399,19 @@ def load_database(conn, match_ids: list[int]) -> dict:
     return games
 
 
+def compare_timelines(expected, actual, check):
+    extra = sorted(set(actual) - set(expected))
+    if extra:
+        check("timeline rows", sorted(expected), sorted(actual))
+    for slot, want in expected.items():
+        got = actual.get(slot)
+        if got is None:
+            check(f"timeline {slot}", "present", None)
+            continue
+        for column in TIMELINE_COLUMNS:
+            check(f"timeline {slot} {column}", want[column], got[column])
+
+
 def compare(match_id: int, expected: dict, actual: dict | None, mismatches: list, counts: Counter) -> None:
     def check(what, want, got):
         counts["values"] += 1
@@ -370,16 +434,7 @@ def compare(match_id: int, expected: dict, actual: dict | None, mismatches: list
     counts["kills"] += len(expected["kills"])
     counts["kills without victim"] += sum(1 for kill in expected["kills"] if kill[2] is None)
     counts["teamfights"] += len(expected["teamfights"])
-    extra = sorted(set(actual["timelines"]) - set(expected["timelines"]))
-    if extra:
-        check("timeline rows", sorted(expected["timelines"]), sorted(actual["timelines"]))
-    for slot, want in expected["timelines"].items():
-        got = actual["timelines"].get(slot)
-        if got is None:
-            check(f"timeline {slot}", "present", None)
-            continue
-        for column in TIMELINE_COLUMNS:
-            check(f"timeline {slot} {column}", want[column], got[column])
+    compare_timelines(expected["timelines"], actual["timelines"], check)
     for slot, want in expected["players"].items():
         got = actual["players"].get(slot)
         if got is None:

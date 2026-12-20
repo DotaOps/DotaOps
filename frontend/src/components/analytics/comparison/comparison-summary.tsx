@@ -98,9 +98,9 @@ export function ComparisonSummaryBlock({ summary }: Readonly<{ summary: Comparis
         <EmptyState detail="Both sides need games in the same scope to be compared." title={summary.message} />
       ) : null}
       {summary.status === "INSUFFICIENT_DATA" ? (
-        <div className="ui-card an-note" data-testid="comparison-insufficient" role="status">
+        <div className="ui-card an-note" data-testid="comparison-insufficient">
           <strong>Small sample</strong>
-          <p className="ui-muted">{summary.message} The numbers are shown, but read them with care.</p>
+          <p className="ui-muted"><output>{summary.message} The numbers are shown, but read them with care.</output></p>
         </div>
       ) : null}
     </div>

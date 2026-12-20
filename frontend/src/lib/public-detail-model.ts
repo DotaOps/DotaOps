@@ -346,7 +346,7 @@ export function detailScopeText(scope: DetailScope, names: { patch?: string | nu
 
 /** The count line of the scope bar; the player page has none, because its scope counts every player's games. */
 export function detailScopeCountText(kind: DetailKind, counts: DetailScopeCounts) {
-  const games = counts.games === null ? null : `${formatCount(counts.games)} ${counts.games === 1 ? "game" : "games"}`;
+  const games = gamesPhrase(counts.games);
 
   switch (kind) {
     case "hero":
@@ -400,8 +400,10 @@ export function detailGameRow(item: PublicGameListItem, focus: DetailGameFocus, 
   const direFocus = focusIndexes(item.dire, focus);
   const onRadiant = sideHasFocus(item.radiant, focus, radiantFocus);
   const onDire = sideHasFocus(item.dire, focus, direFocus);
-  const focusSide = onRadiant && !onDire ? "radiant" : onDire && !onRadiant ? "dire" : null;
-  const winner = item.winnerSide === "RADIANT" ? "radiant" : item.winnerSide === "DIRE" ? "dire" : null;
+  let focusSide: DetailGameRow["focusSide"] = null;
+  if (onRadiant !== onDire) focusSide = onRadiant ? "radiant" : "dire";
+  let result: DetailGameRow["result"] = null;
+  if (focusSide && item.winnerSide) result = focusSide === item.winnerSide.toLowerCase() ? "won" : "lost";
 
   return {
     base: publicGameRow(item),
@@ -410,12 +412,18 @@ export function detailGameRow(item: PublicGameListItem, focus: DetailGameFocus, 
     focusSide,
     radiantFocus,
     radiantHref: teamPagePath(item.radiant.team?.slug, scope),
-    result: focusSide && winner ? (focusSide === winner ? "won" : "lost") : null
+    result
   };
 }
 
+export function heroCountLabel(count: number) {
+  if (!count) return null;
+  return count === 1 ? "1 hero" : `${formatCount(count)} heroes`;
+}
+
 function gamesPhrase(games: number | null) {
-  return games === null ? null : `${formatCount(games)} ${games === 1 ? "game" : "games"}`;
+  if (games === null) return null;
+  return `${formatCount(games)} ${games === 1 ? "game" : "games"}`;
 }
 
 /** `Anti-Mage · Hero stats · DotaOps`. */

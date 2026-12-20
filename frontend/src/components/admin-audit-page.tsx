@@ -11,7 +11,7 @@ import {
   ShieldAlert,
   ShieldCheck
 } from "lucide-react";
-import { FormEvent, useEffect, useMemo, useState } from "react";
+import { SubmitEvent, useEffect, useMemo, useState } from "react";
 
 import { ApiRequestError } from "@/lib/api";
 import {
@@ -76,16 +76,16 @@ function apiFilters(filters: AuditFilterForm, page: number, size: number): Admin
   };
 }
 
-function errorDetails(caught: unknown): AuditError {
-  if (caught instanceof ApiRequestError) {
+function errorDetails(error_: unknown): AuditError {
+  if (error_ instanceof ApiRequestError) {
     return {
-      message: caught.message,
-      status: caught.status
+      message: error_.message,
+      status: error_.status
     };
   }
 
   return {
-    message: caught instanceof Error ? caught.message : "Audit logs could not be loaded.",
+    message: error_ instanceof Error ? error_.message : "Audit logs could not be loaded.",
     status: null
   };
 }
@@ -133,9 +133,9 @@ export function AdminAuditPage() {
           setResult(nextResult);
           setError(null);
         }
-      } catch (caught) {
+      } catch (error_) {
         if (isMounted) {
-          setError(errorDetails(caught));
+          setError(errorDetails(error_));
         }
       } finally {
         if (isMounted) {
@@ -156,7 +156,7 @@ export function AdminAuditPage() {
     [appliedFilters]
   );
 
-  function applyFilters(event: FormEvent<HTMLFormElement>) {
+  function applyFilters(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
     setPage(0);
     setAppliedFilters(normalizedFilters(draftFilters));
@@ -331,16 +331,16 @@ function AuditHero() {
 function AuditTable({
   isLoading,
   result
-}: {
+}: Readonly<{
   isLoading: boolean;
   result: AdminAuditPage | null;
-}) {
+}>) {
   if (isLoading) {
     return (
-      <section aria-live="polite" className="admin-audit-state ops-panel" role="status">
+      <section aria-live="polite" className="admin-audit-state ops-panel" aria-busy="true">
         <RefreshCw className="admin-audit-spin" size={22} />
         <div>
-          <p className="ops-label">Loading records</p>
+          <p className="ops-label"><output>Loading records</output></p>
           <h2>Reading sanitized audit logs</h2>
         </div>
       </section>
@@ -393,7 +393,7 @@ function AuditTable({
   );
 }
 
-function AuditRow({ item }: { item: AdminAuditLogItem }) {
+function AuditRow({ item }: Readonly<{ item: AdminAuditLogItem }>) {
   const visibleChangedFields = item.changedFields.slice(0, 4);
   const hiddenChangedFieldsCount = item.changedFields.length - visibleChangedFields.length;
 
@@ -438,14 +438,14 @@ function AuditPagination({
   onSizeChange,
   pageSize,
   result
-}: {
+}: Readonly<{
   isLoading: boolean;
   onNext: () => void;
   onPrevious: () => void;
   onSizeChange: (value: number) => void;
   pageSize: number;
   result: AdminAuditPage | null;
-}) {
+}>) {
   return (
     <section className="admin-audit-pagination ops-panel">
       <button

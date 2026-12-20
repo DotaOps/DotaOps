@@ -262,7 +262,10 @@ function period(raw: Json): ProgressPeriod | null {
   const results = score(raw);
   const from = text(raw.from);
   const to = text(raw.to);
-  if (!results || !from || !to || !(Date.parse(from) <= Date.parse(to))) {
+  if (!results || !from || !to) return null;
+  const start = Date.parse(from);
+  const end = Date.parse(to);
+  if (!Number.isFinite(start) || !Number.isFinite(end) || start > end) {
     return null;
   }
   const read = (sample: unknown) => progressSample(sample, results.games);

@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { FormEvent } from "react";
+import type { SubmitEvent } from "react";
 
 import { formatWhen } from "@/components/organizer/organizer-shared";
 import { useTournamentLiveRefresh } from "@/hooks/use-tournament-live-refresh";
@@ -53,10 +53,10 @@ function teamName(match: TournamentMatch, teamId: string | null) {
  * OpenDota games of one series: link them one at a time or all at once, follow each import, settle the sides
  * when DotaOps can't, retry and unlink. Imports run in the backend worker, so the list polls while one is active.
  */
-export function OrganizerMatchGames({ match, onRecordedChange }: {
+export function OrganizerMatchGames({ match, onRecordedChange }: Readonly<{
   match: TournamentMatch;
   onRecordedChange?: (recorded: boolean) => void;
-}) {
+}>) {
   const [games, setGames] = useState<LinkedMatchGame[] | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
@@ -71,10 +71,10 @@ export function OrganizerMatchGames({ match, onRecordedChange }: {
       setGames(current);
       onRecordedChange?.(current.length > 0);
       setLoadError(null);
-    } catch (caught) {
+    } catch (error_) {
       if (version !== loadVersion.current) return;
-      setLoadError(linkedGameActionError(caught, "The games of this series couldn't be loaded."));
-      throw caught;
+      setLoadError(linkedGameActionError(error_, "The games of this series couldn't be loaded."));
+      throw error_;
     }
   }, [match.id, onRecordedChange]);
 
@@ -102,8 +102,8 @@ export function OrganizerMatchGames({ match, onRecordedChange }: {
     try {
       await action();
       return true;
-    } catch (caught) {
-      setActionError(linkedGameActionError(caught, fallback));
+    } catch (error_) {
+      setActionError(linkedGameActionError(error_, fallback));
       return false;
     } finally {
       await load().catch(() => undefined);
@@ -178,14 +178,14 @@ function GameRow({
   onPick,
   onRetry,
   onUnlink
-}: {
+}: Readonly<{
   busy: string | null;
   game: LinkedMatchGame;
   match: TournamentMatch;
   onPick: (teamId: string) => Promise<boolean>;
   onRetry: (importId: string) => Promise<boolean>;
   onUnlink: () => Promise<boolean>;
-}) {
+}>) {
   const [confirmUnlink, setConfirmUnlink] = useState(false);
   const state = game.matchImport;
   const status = state?.status ?? null;
@@ -210,7 +210,7 @@ function GameRow({
           <span className="ui-pill">Not imported</span>
         )}
         <span className="org-game-actions">
-          {status === "error" && state?.id ? (
+          {status === "error" && state?.id && (
             <button
               className="ui-button ui-button-ghost ui-button-sm"
               disabled={isBusy}
@@ -219,8 +219,8 @@ function GameRow({
             >
               {busy === `retry-${game.gameNumber}` ? "Retrying…" : "Retry"}
             </button>
-          ) : null}
-          {!confirmUnlink ? (
+          )}
+          {!confirmUnlink && (
             <button
               className="ui-button ui-button-quiet ui-button-sm org-danger-text"
               disabled={isBusy || isProcessing}
@@ -230,37 +230,37 @@ function GameRow({
             >
               Unlink
             </button>
-          ) : null}
+          )}
         </span>
       </div>
 
-      {radiant || dire || winner || duration ? (
+      {(radiant || dire || winner || duration) && (
         <p className="org-game-detail ui-muted">
-          {radiant && dire ? (
+          {radiant && dire && (
             <>
               <span className="org-side org-side-radiant">Radiant</span> {radiant} ·{" "}
               <span className="org-side org-side-dire">Dire</span> {dire}
               {source ? ` (${source})` : ""}
             </>
-          ) : null}
-          {winner ? <> · {winner} won</> : null}
-          {duration ? <> · {duration}</> : null}
+          )}
+          {winner && <> · {winner} won</>}
+          {duration && <> · {duration}</>}
         </p>
-      ) : null}
+      )}
 
-      {status === "queued" && waiting ? <p className="org-game-detail ui-muted">{waiting}</p> : null}
-      {status === "queued" && !waiting ? (
+      {status === "queued" && waiting && <p className="org-game-detail ui-muted">{waiting}</p>}
+      {status === "queued" && !waiting && (
         <p className="org-game-detail ui-muted">Waiting for the import worker{state?.updatedAt ? ` since ${formatWhen(state.updatedAt)}` : ""}.</p>
-      ) : null}
+      )}
 
-      {status === "error" ? (
-        <p className="org-game-error" role="status">
+      {status === "error" && (
+        <output className="org-game-error">
           {importErrorText(state?.errorCode ?? null)}
-        </p>
-      ) : null}
+        </output>
+      )}
 
-      {needsSidePick(game) && pickTeams.length === 2 ? (
-        <div className="org-game-sides" role="group" aria-label={`Which team played Radiant in game ${game.gameNumber}?`}>
+      {needsSidePick(game) && pickTeams.length === 2 && (
+        <fieldset className="org-game-sides" aria-label={`Which team played Radiant in game ${game.gameNumber}?`}>
           <span>Which team played Radiant?</span>
           {pickTeams.map((team) => (
             <button
@@ -273,11 +273,11 @@ function GameRow({
               {team.name}
             </button>
           ))}
-        </div>
-      ) : null}
+        </fieldset>
+      )}
 
-      {confirmUnlink ? (
-        <div className="org-game-confirm" role="group" aria-label={`Unlink game ${game.gameNumber}`}>
+      {confirmUnlink && (
+        <fieldset className="org-game-confirm" aria-label={`Unlink game ${game.gameNumber}`}>
           <span>Unlink game {game.gameNumber}? Its imported player stats are removed too.</span>
           <button className="ui-button ui-button-quiet ui-button-sm" onClick={() => setConfirmUnlink(false)} type="button">
             Keep
@@ -294,10 +294,16 @@ function GameRow({
           >
             {busy === `unlink-${game.gameNumber}` ? "Unlinking…" : "Unlink game"}
           </button>
-        </div>
-      ) : null}
+        </fieldset>
+      )}
     </li>
   );
+}
+
+function seriesLabels(count: number, freeGames: number[]) {
+  const seriesAction = count > 1 ? `Link ${count} games` : "Link games";
+  const slots = count === 1 ? `game ${freeGames[0]}` : `games ${freeGames.slice(0, count).join(", ")}`;
+  return { seriesAction, slots };
 }
 
 function LinkForm({
@@ -306,13 +312,13 @@ function LinkForm({
   match,
   onLinkGame,
   onLinkSeries
-}: {
+}: Readonly<{
   busy: boolean;
   freeGames: number[];
   match: TournamentMatch;
   onLinkGame: (input: { dotaMatchId: string; gameNumber: number; radiantTeamId?: string }) => Promise<boolean>;
   onLinkSeries: (ids: string[]) => Promise<boolean>;
-}) {
+}>) {
   const [mode, setMode] = useState<LinkMode>("game");
   const [dotaMatchId, setDotaMatchId] = useState("");
   const [gameNumber, setGameNumber] = useState("");
@@ -321,11 +327,12 @@ function LinkForm({
   const idProblem = dotaMatchIdProblem(dotaMatchId);
   const series = parseSeriesMatchIds(seriesText, freeGames.length);
   const canLinkSeries = freeGames.length >= 2;
+  const { seriesAction, slots } = seriesLabels(series.ids.length, freeGames);
   const formId = `org-link-${match.id}`;
   // A picked number that got linked meanwhile falls back to the first free game.
   const chosenNumber = gameNumber && freeGames.includes(Number(gameNumber)) ? Number(gameNumber) : freeGames[0];
 
-  async function submitGame(event: FormEvent<HTMLFormElement>) {
+  async function submitGame(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
 
     if (!dotaMatchId.trim() || idProblem) return;
@@ -343,7 +350,7 @@ function LinkForm({
     }
   }
 
-  async function submitSeries(event: FormEvent<HTMLFormElement>) {
+  async function submitSeries(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
 
     if (series.ids.length === 0 || series.error) return;
@@ -426,11 +433,11 @@ function LinkForm({
           <button className="ui-button ui-button-primary ui-button-sm" disabled={busy || !dotaMatchId.trim() || Boolean(idProblem)} type="submit">
             {busy ? "Linking…" : "Link game"}
           </button>
-          {idProblem ? (
+          {idProblem && (
             <p className="org-field-error org-games-hint" id={`${formId}-hint`}>
               {idProblem}
             </p>
-          ) : null}
+          )}
         </form>
       ) : (
         <form className="org-games-form org-games-form-series" id={`${formId}-panel`} onSubmit={submitSeries} role="tabpanel">
@@ -449,7 +456,7 @@ function LinkForm({
             <span className={series.error ? "org-field-error" : "ui-field-hint"} id={`${formId}-series-hint`}>
               {series.error ??
                 (series.ids.length > 0
-                  ? `Becomes ${series.ids.length === 1 ? `game ${freeGames[0]}` : `games ${freeGames.slice(0, series.ids.length).join(", ")}`}; sides are detected automatically.`
+                  ? `Becomes ${slots}. Sides are detected automatically.`
                   : `They become games ${freeGames.join(", ")} in that order. Sides are detected automatically.`)}
             </span>
             <button
@@ -457,7 +464,7 @@ function LinkForm({
               disabled={busy || series.ids.length === 0 || Boolean(series.error)}
               type="submit"
             >
-              {busy ? "Linking…" : series.ids.length > 1 ? `Link ${series.ids.length} games` : "Link games"}
+              {busy ? "Linking…" : seriesAction}
             </button>
           </div>
         </form>

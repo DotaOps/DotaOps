@@ -19,7 +19,7 @@ function teamLine(registration: TournamentRegistration) {
     .join(" · ");
 }
 
-function TeamCell({ registration }: { registration: TournamentRegistration }) {
+function TeamCell({ registration }: Readonly<{ registration: TournamentRegistration }>) {
   return (
     <div className="org-reg-team">
       <span className="org-reg-name">
@@ -45,13 +45,13 @@ export function OrganizerRegistrations({
   onReview,
   registrations,
   tournament
-}: {
+}: Readonly<{
   checkInPhase: ReturnType<typeof organizerCheckInPhase>;
   isMutating: boolean;
   onReview: (registration: TournamentRegistration, action: ReviewAction) => void;
   registrations: TournamentRegistration[];
   tournament: OrganizerTournament;
-}) {
+}>) {
   const pending = registrations.filter((registration) => registration.status === "pending");
   const accepted = registrations
     .filter((registration) => registration.status === "approved")

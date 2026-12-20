@@ -2,10 +2,10 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import type { FormEvent } from "react";
+import type { SubmitEvent } from "react";
 
 import { dashboardPathForRole, getCurrentUserProfile, loginWithEmailPassword } from "@/lib/auth";
-import { safeLocalRedirectPath } from "@/lib/route-access";
+import { authFormHref, safeLocalRedirectPath } from "@/lib/route-access";
 import { STEAM_API_PATH } from "@/lib/steam-session";
 
 const steamLoginErrors = new Map([
@@ -20,13 +20,15 @@ const emailConfirmationErrors = new Map([
 
 export function LoginForm({
   emailConfirmation,
+  nextPath,
   steamLogin,
   steamLogout
-}: {
+}: Readonly<{
   emailConfirmation?: string;
+  nextPath?: string;
   steamLogin?: string;
   steamLogout?: string;
-}) {
+}>) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [remember, setRemember] = useState(false);
@@ -46,7 +48,7 @@ export function LoginForm({
           return;
         }
 
-        const target = getRedirectTarget(dashboardPathForRole(profile.role));
+        const target = safeLocalRedirectPath(nextPath, dashboardPathForRole(profile.role));
         window.location.replace(target);
       })
       .catch(() => {
@@ -56,9 +58,9 @@ export function LoginForm({
     return () => {
       isMounted = false;
     };
-  }, []);
+  }, [nextPath]);
 
-  async function onSubmit(event: FormEvent<HTMLFormElement>) {
+  async function onSubmit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
     setError(null);
     setNotice(null);
@@ -69,9 +71,9 @@ export function LoginForm({
       setNotice(result.message ?? "Logged in.");
       // Leave straight away; the short handoff below only covers the page load and never delays it (issue #209).
       setIsEntering(true);
-      window.location.replace(getRedirectTarget(result.dashboardPath));
-    } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Login failed.");
+      window.location.replace(safeLocalRedirectPath(nextPath, result.dashboardPath));
+    } catch (error_) {
+      setError(error_ instanceof Error ? error_.message : "Login failed.");
       setIsEntering(false);
       setIsLoading(false);
     }
@@ -135,7 +137,7 @@ export function LoginForm({
             Sign in with Steam
           </a>
           <p className="au-aside">
-            No account yet? <Link href="/register">Create account</Link>
+            No account yet? <Link href={authFormHref("register", nextPath)}>Create account</Link>
           </p>
           <p className="au-aside">
             Tournaments and stats are open without an account: <Link href="/turnirji">view tournaments</Link>.
@@ -144,29 +146,14 @@ export function LoginForm({
       </section>
 
       {isEntering ? (
-        <div aria-live="polite" className="au-handoff" data-testid="login-handoff" role="status">
+        <div aria-live="polite" className="au-handoff" data-testid="login-handoff">
           <div className="au-handoff-card">
             <span aria-hidden="true" className="pb-rule" />
             <p className="au-handoff-label">Signed in</p>
-            <p className="au-handoff-title">Opening your workspace</p>
+            <p className="au-handoff-title"><output>Opening your workspace</output></p>
           </div>
         </div>
       ) : null}
     </main>
   );
 }
-function getRedirectTarget(defaultPath: string): string {
-  try {
-    if (typeof window === "undefined") {
-      return defaultPath;
-    }
-
-    const params = new URLSearchParams(window.location.search);
-    return safeLocalRedirectPath(params.get("next"), defaultPath);
-  } catch {
-    // Ignore and fall back to default
-  }
-
-  return defaultPath;
-}
-

@@ -5,10 +5,15 @@ import { listOrganizerTournaments } from "@/lib/organizer-tournament-data";
 import { isOrganizerRole } from "@/lib/route-access";
 import { getServerProfile } from "@/lib/server-session";
 
-export default async function OrganizerRoute() {
+export default async function OrganizerRoute({
+  searchParams
+}: Readonly<{ searchParams: Promise<{ tournamentId?: string; slug?: string; new?: string }> }>) {
+  const query = await searchParams;
+  // Deep links have their own detail request. Never block them on an unrelated paginated list.
+  const showList = !query.tournamentId && !query.slug && query.new !== "1";
   return (
     <Suspense fallback={<OrganizerLoading />}>
-      <OrganizerPage initialTournaments={await loadInitialTournaments()} />
+      <OrganizerPage initialTournaments={showList ? await loadInitialTournaments() : undefined} />
     </Suspense>
   );
 }

@@ -1,3 +1,4 @@
+import { organizerHref } from "./organizer-links.ts";
 import type { InboxNotification, NotificationKind, NotificationPage } from "./notification-data";
 
 export const INBOX_PAGE_SIZE = 20;
@@ -36,9 +37,9 @@ export function notificationLink(notification: Pick<InboxNotification, "target" 
 
   switch (notification.type) {
     case "team_application_submitted":
-      return tournamentId && tournamentSlug
+      return tournamentId || tournamentSlug
         ? {
-            href: `/organizator?tournamentId=${encodeURIComponent(tournamentId)}&slug=${encodeURIComponent(tournamentSlug)}&view=registrations`,
+            href: organizerHref({ id: tournamentId, slug: tournamentSlug }, "registrations"),
             label: "Review applications"
           }
         : null;

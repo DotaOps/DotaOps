@@ -105,7 +105,8 @@ export function formatCompactSigned(value: number) {
   }
 
   const abs = Math.abs(value);
-  const body = abs >= 1000 ? `${Number((abs / 1000).toFixed(abs >= 10000 ? 0 : 1))}k` : String(Math.round(abs));
+  const precision = abs >= 10000 ? 0 : 1;
+  const body = abs >= 1000 ? `${Number((abs / 1000).toFixed(precision))}k` : String(Math.round(abs));
   return `${value > 0 ? "+" : MINUS}${body}`;
 }
 
@@ -306,16 +307,19 @@ export function gamePageTitle(game: Pick<PublicGame, "dire" | "dotaMatchId" | "g
 /** The page description: tournament, score and winner, for link previews. */
 export function gamePageDescription(game: PublicGame) {
   const duration = game.durationSeconds !== null ? formatGameClock(game.durationSeconds) : null;
-  const winner = game.winnerSide
-    ? teamLabel(game[game.winnerSide === "RADIANT" ? "radiant" : "dire"].team, game.winnerSide)
-    : null;
+  let result = duration ? `Duration ${duration}` : null;
+  if (game.winnerSide) {
+    const team = game.winnerSide === "RADIANT" ? game.radiant.team : game.dire.team;
+    const winner = teamLabel(team, game.winnerSide);
+    result = duration ? `${winner} won in ${duration}` : `${winner} won`;
+  }
   const parts = [
     game.tournament?.title ?? null,
     gameOfSeriesLabel(game),
     game.radiant.score !== null && game.dire.score !== null
       ? `Kill score ${game.radiant.score}–${game.dire.score}`
       : null,
-    winner ? `${winner} won${duration ? ` in ${duration}` : ""}` : duration ? `Duration ${duration}` : null
+    result
   ].filter((part): part is string => Boolean(part));
 
   return parts.length > 0 ? `${parts.join(" · ")}.` : `Dota 2 game ${game.dotaMatchId}.`;

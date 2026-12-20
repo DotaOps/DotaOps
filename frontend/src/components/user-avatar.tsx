@@ -8,7 +8,7 @@ interface UserAvatarProps {
   size?: number;
 }
 
-export function UserAvatar({ avatarUrl, className, size = 18 }: UserAvatarProps) {
+export function UserAvatar({ avatarUrl, className, size = 18 }: Readonly<UserAvatarProps>) {
   return (
     <span aria-hidden="true" className={classNames("user-avatar", className)}>
       {avatarUrl ? (

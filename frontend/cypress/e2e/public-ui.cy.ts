@@ -64,7 +64,7 @@ describe("public draft and stats controls", () => {
     cy.get('[aria-label="Search heroes"]')
       .should("have.attr", "aria-describedby", "draft-hero-coverage")
       .type("no-such-dota-hero");
-    cy.contains('[role="status"]', "No hero matches").should("be.visible");
+    cy.contains("output", "No hero matches").should("be.visible");
 
     cy.contains('[aria-label="Draft"] button', "Team B").click().should("have.attr", "aria-pressed", "true");
     cy.get('[aria-label="Search heroes"]').clear().type("Axe");

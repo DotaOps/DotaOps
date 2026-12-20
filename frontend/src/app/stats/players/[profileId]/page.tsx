@@ -47,7 +47,7 @@ export async function generateMetadata({ params, searchParams }: PlayerRouteProp
  * public games (or an unknown or malformed id) is a real 404, so a private profile is never revealed; any other failure
  * is loaded again in the browser. No loading.tsx here (see the hero page).
  */
-export default async function PlayerRoute({ params, searchParams }: PlayerRouteProps) {
+export default async function PlayerRoute({ params, searchParams }: Readonly<PlayerRouteProps>) {
   const profileId = (await params).profileId.toLowerCase();
   const state = detailStateOf(await searchParams);
   const filter = isDetailKey("player", profileId) ? { profileId } : null;

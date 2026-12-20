@@ -115,6 +115,9 @@
 /* Detail tabs */
 .org-tabs {
   margin-top: 4px;
+  scroll-margin-top: 100px;
+  max-width: 100%;
+  min-width: 0;
 }
 
 .org-tab-badge {

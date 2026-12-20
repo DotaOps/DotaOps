@@ -64,7 +64,7 @@ async function readResponseMessage(response: Response, fallback: string) {
 }
 
 /** `initialData` is rendered on the server; without it (or on retry) the page asks the API. */
-export function DraftSimulationPage({ initialData }: { initialData?: DraftHeroesResponse | null }) {
+export function DraftSimulationPage({ initialData }: Readonly<{ initialData?: DraftHeroesResponse | null }>) {
   const [activeTeam, setActiveTeam] = useState<DraftTeam>("teamA");
   const [heroesState, setHeroesState] = useState<HeroesState>(() =>
     initialData ? { ...initialData, status: "ready" } : { status: "loading" }
@@ -94,10 +94,10 @@ export function DraftSimulationPage({ initialData }: { initialData?: DraftHeroes
         const payload = (await response.json()) as DraftHeroesResponse;
         setHeroesState({ ...payload, status: "ready" });
       })
-      .catch((caught: unknown) => {
+      .catch((error_: unknown) => {
         if (!controller.signal.aborted) {
           setHeroesState({
-            message: caught instanceof Error ? caught.message : "Heroes couldn't be loaded.",
+            message: error_ instanceof Error ? error_.message : "Heroes couldn't be loaded.",
             status: "error"
           });
         }
@@ -141,9 +141,9 @@ export function DraftSimulationPage({ initialData }: { initialData?: DraftHeroes
 
         setOutcome({ key: draftKey, prediction: (await response.json()) as DraftPredictionResult });
       })
-      .catch((caught: unknown) => {
+      .catch((error_: unknown) => {
         if (!controller.signal.aborted) {
-          setOutcome({ error: caught instanceof Error ? caught.message : "The prediction failed.", key: draftKey });
+          setOutcome({ error: error_ instanceof Error ? error_.message : "The prediction failed.", key: draftKey });
         }
       });
 
@@ -163,7 +163,7 @@ export function DraftSimulationPage({ initialData }: { initialData?: DraftHeroes
     return normalized ? heroes.filter((hero) => hero.normalizedName.includes(normalized)) : heroes;
   }, [heroes, query]);
 
-  const current = outcome && outcome.key === draftKey ? outcome : null;
+  const current = draftKey && outcome?.key === draftKey ? outcome : null;
   const isPredicting = draftKey !== null && current === null;
   const picksLeft = TEAM_SIZE * 2 - teamA.length - teamB.length;
   const isDraftEmpty = teamA.length === 0 && teamB.length === 0;
@@ -176,9 +176,9 @@ export function DraftSimulationPage({ initialData }: { initialData?: DraftHeroes
     const other: DraftTeam = activeTeam === "teamA" ? "teamB" : "teamA";
     const sizes = { teamA: teamA.length, teamB: teamB.length };
     // Fill the targeted team; if it's already full, the pick goes to the other one.
-    const target = sizes[activeTeam] < TEAM_SIZE ? activeTeam : sizes[other] < TEAM_SIZE ? other : null;
+    const target = sizes[activeTeam] < TEAM_SIZE ? activeTeam : other;
 
-    if (!target) {
+    if (sizes[target] >= TEAM_SIZE) {
       return;
     }
 
@@ -241,7 +241,7 @@ export function DraftSimulationPage({ initialData }: { initialData?: DraftHeroes
         />
 
         <div className="ds-result" aria-live="polite">
-          <div aria-label="Team A side" className="ui-segmented" role="group">
+          <fieldset aria-label="Team A side" className="ui-segmented">
             {sideOptions.map((option) => (
               <button
                 aria-pressed={teamASide === option.id}
@@ -254,7 +254,7 @@ export function DraftSimulationPage({ initialData }: { initialData?: DraftHeroes
                 {option.label}
               </button>
             ))}
-          </div>
+          </fieldset>
 
           <PredictionResult
             isPredicting={isPredicting}
@@ -283,9 +283,9 @@ export function DraftSimulationPage({ initialData }: { initialData?: DraftHeroes
         <div className="ds-pool-head">
           <h2 className="ui-section-title">
             Heroes
-            {picksLeft > 0 ? (
+            {picksLeft > 0 && (
               <span className="ds-pool-target"> · picking for {teamLabel[activeTeam]}</span>
-            ) : null}
+            )}
           </h2>
           <div className="ds-search-group">
             <label className="ds-search">
@@ -300,25 +300,25 @@ export function DraftSimulationPage({ initialData }: { initialData?: DraftHeroes
                 value={query}
               />
             </label>
-            {model ? (
+            {model && (
               <p className="ui-muted ds-search-hint" id="draft-hero-coverage">
                 {catalogAvailable
                   ? `This model version supports ${supportedHeroCount} of ${heroes.length} heroes for predictions.`
                   : `Full hero catalog unavailable. Showing ${supportedHeroCount} model-supported heroes.`}
               </p>
-            ) : null}
+            )}
           </div>
         </div>
 
-        {heroesState.status === "loading" ? (
+        {heroesState.status === "loading" && (
           <div aria-hidden="true" className="ds-grid">
             {Array.from({ length: 24 }, (_, index) => (
               <span className="ui-bone ds-tile-bone" key={index} />
             ))}
           </div>
-        ) : null}
+        )}
 
-        {heroesState.status === "error" ? (
+        {heroesState.status === "error" && (
           <div className="ui-alert ui-alert-error ds-alert" role="alert">
             <span>{heroesState.message}</span>
             <button className="ui-button ui-button-ghost ui-button-sm" onClick={() => {
@@ -328,13 +328,13 @@ export function DraftSimulationPage({ initialData }: { initialData?: DraftHeroes
               Try again
             </button>
           </div>
-        ) : null}
+        )}
 
-        {heroesState.status === "ready" && filteredHeroes.length === 0 ? (
-          <p className="ui-muted" role="status">No hero matches &ldquo;{query}&rdquo;.</p>
-        ) : null}
+        {heroesState.status === "ready" && filteredHeroes.length === 0 && (
+          <output className="ui-muted">No hero matches &ldquo;{query}&rdquo;.</output>
+        )}
 
-        {filteredHeroes.length > 0 ? (
+        {filteredHeroes.length > 0 && (
           <div className="ds-grid">
             {filteredHeroes.map((hero, index) => {
               const pickedBy = teamOf.get(hero.id);
@@ -353,12 +353,12 @@ export function DraftSimulationPage({ initialData }: { initialData?: DraftHeroes
                     <span className="ds-tile-name">{hero.name}</span>
                     {hero.supportsPrediction ? null : <span className="ds-tile-model">No prediction</span>}
                   </span>
-                  {pickedBy ? <span className="ds-tile-team">{pickedBy === "teamA" ? "A" : "B"}</span> : null}
+                  {pickedBy && <span className="ds-tile-team">{pickedBy === "teamA" ? "A" : "B"}</span>}
                 </button>
               );
             })}
           </div>
-        ) : null}
+        )}
       </section>
     </div>
   );
@@ -372,7 +372,7 @@ function TeamDraft({
   onRemove,
   side,
   team
-}: {
+}: Readonly<{
   heroById: Map<number, DraftHero>;
   ids: number[];
   isActive: boolean;
@@ -380,7 +380,7 @@ function TeamDraft({
   onRemove: (heroId: number) => void;
   side: DraftTeamSide;
   team: DraftTeam;
-}) {
+}>) {
   const sideName = sideLabel(side);
 
   return (
@@ -428,7 +428,7 @@ function TeamDraft({
   );
 }
 
-function HeroIcon({ eager = false, hero }: { eager?: boolean; hero: DraftHero }) {
+function HeroIcon({ eager = false, hero }: Readonly<{ eager?: boolean; hero: DraftHero }>) {
   const [failedUrl, setFailedUrl] = useState<string | null>(null);
   return (
     <span className="ds-icon">
@@ -450,6 +450,16 @@ function HeroIcon({ eager = false, hero }: { eager?: boolean; hero: DraftHero })
   );
 }
 
+function predictionSummary(outcome: PredictionOutcome | null) {
+  const prediction = outcome?.prediction ?? null;
+  const a = prediction ? Math.round(prediction.teamAWinProbability * 1000) / 10 : null;
+  const b = prediction ? Math.round(prediction.teamBWinProbability * 1000) / 10 : null;
+  let favored: DraftTeam | null = null;
+  if (a !== null && b !== null && a !== b) favored = a > b ? "teamA" : "teamB";
+  const outcomeLabel = favored ? `${teamLabel[favored]} favored` : "Even draft";
+  return { a, b, favored, outcomeLabel, prediction };
+}
+
 function PredictionResult({
   isPredicting,
   onRetry,
@@ -458,7 +468,7 @@ function PredictionResult({
   teamASide,
   teamBSide,
   unsupportedPicks
-}: {
+}: Readonly<{
   isPredicting: boolean;
   onRetry: () => void;
   outcome: PredictionOutcome | null;
@@ -466,7 +476,7 @@ function PredictionResult({
   teamASide: DraftTeamSide;
   teamBSide: DraftTeamSide;
   unsupportedPicks: string[];
-}) {
+}>) {
   if (unsupportedPicks.length > 0) {
     return (
       <div className="ds-result-body">
@@ -487,10 +497,8 @@ function PredictionResult({
     );
   }
 
-  const prediction = outcome?.prediction ?? null;
-  const a = prediction ? Math.round(prediction.teamAWinProbability * 1000) / 10 : null;
-  const b = prediction ? Math.round(prediction.teamBWinProbability * 1000) / 10 : null;
-  const favored = a !== null && b !== null ? (a === b ? null : a > b ? "teamA" : "teamB") : null;
+  const { a, b, favored, outcomeLabel, prediction } = predictionSummary(outcome);
+  const remainingLabel = picksLeft === 1 ? "1 pick left" : `${picksLeft} picks left`;
 
   return (
     <div className={classNames("ds-result-body", isPredicting && "is-pending")}>
@@ -514,11 +522,7 @@ function PredictionResult({
       </div>
 
       <p className="ds-result-note">
-        {prediction
-          ? favored
-            ? `${teamLabel[favored]} favored`
-            : "Even draft"
-          : `${picksLeft} ${picksLeft === 1 ? "pick" : "picks"} left`}
+        {prediction ? outcomeLabel : remainingLabel}
       </p>
     </div>
   );

@@ -28,14 +28,6 @@ export type OrganizerTournamentFormat =
   | "groups_playoff"
   | "round_robin";
 
-export type TournamentRegistrationStatus =
-  | "pending"
-  | "approved"
-  | "rejected"
-  | "waitlisted"
-  | "checked_in"
-  | string;
-
 export interface OrganizerTournamentSettings {
   allowSubstitutes: boolean;
   bestOf: number;
@@ -87,7 +79,7 @@ export interface OrganizerTournamentRegistration {
   reviewedAt: string | null;
   reviewedByNickname: string | null;
   seedNumber: number | null;
-  status: TournamentRegistrationStatus;
+  status: string;
   teamId: string;
   teamName: string;
   teamSlug: string | null;
@@ -180,29 +172,29 @@ interface OrganizerTournamentRegistrationDto {
   updatedAt?: string | null;
 }
 
-const statuses: OrganizerTournamentStatus[] = [
+const statuses = new Set<OrganizerTournamentStatus>([
   "draft",
   "registration",
   "published",
   "live",
   "finished",
   "archived"
-];
+]);
 
-const formats: OrganizerTournamentFormat[] = [
+const formats = new Set<OrganizerTournamentFormat>([
   "single_elimination",
   "groups_playoff",
   "round_robin"
-];
+]);
 
 function normalizeStatus(value?: string | null): OrganizerTournamentStatus {
-  return statuses.includes(value as OrganizerTournamentStatus)
+  return statuses.has(value as OrganizerTournamentStatus)
     ? (value as OrganizerTournamentStatus)
     : "draft";
 }
 
 function normalizeFormat(value?: string | null): OrganizerTournamentFormat {
-  return formats.includes(value as OrganizerTournamentFormat)
+  return formats.has(value as OrganizerTournamentFormat)
     ? (value as OrganizerTournamentFormat)
     : "single_elimination";
 }
@@ -240,7 +232,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 function asTournament(value: unknown): OrganizerTournament {
   if (!isRecord(value) || typeof value.id !== "string") {
-    throw new Error("Organizer tournament API returned an unexpected tournament shape.");
+    throw new TypeError("Organizer tournament API returned an unexpected tournament shape.");
   }
 
   const dto = value as unknown as OrganizerTournamentDto;
@@ -281,7 +273,7 @@ function asTournament(value: unknown): OrganizerTournament {
 
 function asTournamentList(value: unknown): OrganizerTournament[] {
   if (!Array.isArray(value)) {
-    throw new Error("Organizer tournament API returned an unexpected list shape.");
+    throw new TypeError("Organizer tournament API returned an unexpected list shape.");
   }
 
   return value.map(asTournament);
@@ -316,7 +308,7 @@ function asRegistration(value: unknown): OrganizerTournamentRegistration {
 
 function asRegistrationList(value: unknown): OrganizerTournamentRegistration[] {
   if (!Array.isArray(value)) {
-    throw new Error("Organizer registrations API returned an unexpected list shape.");
+    throw new TypeError("Organizer registrations API returned an unexpected list shape.");
   }
 
   return value.map(asRegistration);

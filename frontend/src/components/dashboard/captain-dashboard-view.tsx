@@ -11,6 +11,11 @@ import {
 } from "@/components/dashboard/role-dashboard-primitives";
 import { captainDashboardData as data } from "@/lib/role-dashboard-data";
 
+function matchTone(status: string) {
+  if (status === "ready") return "cyan";
+  return status === "queued" ? "gold" : "muted";
+}
+
 export function CaptainDashboardView() {
   return (
     <div className="role-dashboard role-dashboard-captain">
@@ -83,7 +88,7 @@ export function CaptainDashboardView() {
                         </td>
                         <td>{match.time}</td>
                         <td>
-                          <StatusChip tone={match.status === "ready" ? "cyan" : match.status === "queued" ? "gold" : "muted"}>
+                          <StatusChip tone={matchTone(match.status)}>
                             {match.status}
                           </StatusChip>
                         </td>

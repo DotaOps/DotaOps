@@ -7,7 +7,7 @@ interface HeaderProfileLinkProps {
   displayName: string;
 }
 
-export function HeaderProfileLink({ avatarUrl, displayName }: HeaderProfileLinkProps) {
+export function HeaderProfileLink({ avatarUrl, displayName }: Readonly<HeaderProfileLinkProps>) {
   return (
     <Link
       aria-label={`User profile: ${displayName}`}

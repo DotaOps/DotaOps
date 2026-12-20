@@ -1,5 +1,6 @@
 "use client";
 
+import { useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 
 import { rowNavigation } from "@/components/ui/row-navigation";
@@ -54,7 +55,13 @@ export function StagesView({
   teamSlugs?: ReadonlyMap<string, string | null>;
   tournamentId: string;
 }>) {
-  const [chosen, setChosen] = useState<string | null>(null);
+  const chosen = useSearchParams().get("stage");
+  function setChosen(name: string) {
+    const url = new URL(window.location.href);
+    url.searchParams.set("stage", name);
+    url.searchParams.set("view", "bracket");
+    window.history.replaceState(null, "", url);
+  }
   const active = stages.find((stage) => stage.name === chosen) ?? defaultStage(stages);
   const fromPage = active && bracket?.stageName === active.name && bracket.matches.length > 0 ? bracket : null;
   const activeName = active?.name ?? null;
@@ -92,7 +99,7 @@ export function StagesView({
   let stageBracket: StageBracket = { status: "loading" };
   if (fromPage) {
     stageBracket = { bracket: fromPage, status: "ready" };
-  } else if (loaded?.key === loadKey) {
+  } else if (loadKey && loaded?.key === loadKey) {
     stageBracket = loaded.value;
   } else if (loaded?.key.startsWith(`${active.name}|`) && loaded.value.status === "ready") {
     // A refresh is loading; keep showing the stage as it was.

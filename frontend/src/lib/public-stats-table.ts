@@ -40,9 +40,10 @@ function column<Row>(
   options: { better?: "higher" | "lower" | null; description?: string; sortable?: boolean } = {}
 ): StatsColumn<Row> {
   const numeric = kind !== "text" && kind !== "position";
+  const defaultBetter = numeric ? "higher" : null;
 
   return {
-    better: options.better === undefined ? (numeric ? "higher" : null) : options.better,
+    better: options.better === undefined ? defaultBetter : options.better,
     ...(options.description ? { description: options.description } : {}),
     key,
     kind,
@@ -344,11 +345,9 @@ export const DRAFT_RATE_KEYS: ReadonlySet<string> = new Set(["banRate", "contest
 export function cellValue<Row>(row: Row, column: StatsColumn<Row>): StatsCellValue {
   const value: unknown = row[column.key];
 
-  if (typeof value === "number") {
-    return Number.isFinite(value) ? value : null;
-  }
-
-  return typeof value === "string" && value.trim() !== "" ? value : null;
+  const finiteNumber = typeof value === "number" && Number.isFinite(value);
+  const nonEmptyText = typeof value === "string" && value.trim() !== "";
+  return finiteNumber || nonEmptyText ? value : null;
 }
 
 /** Seconds as m:ss, rounded to the second (minutes keep counting past an hour). */
@@ -517,7 +516,7 @@ export function statsDelimited<Row>(
 
 /** For example `dotaops-hero-stats-2026-12-06.csv`. */
 export function statsCsvFileName(tab: StatsTableTab, now: Date) {
-  const noun = tab === "heroes" ? "hero" : tab === "players" ? "player" : "team";
+  const noun = { heroes: "hero", players: "player", teams: "team" }[tab];
   return `dotaops-${noun}-stats-${now.toISOString().slice(0, 10)}.csv`;
 }
 

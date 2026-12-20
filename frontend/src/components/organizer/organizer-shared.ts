@@ -19,7 +19,6 @@ export function openDateTimePicker(event: { currentTarget: HTMLInputElement }) {
   }
 }
 
-export type DetailTab = "registrations" | "bracket" | "matches" | "analytics" | "settings";
 
 export interface TournamentFormState {
   allowSubstitutes: boolean;
@@ -89,35 +88,26 @@ export function canArchive(status: OrganizerTournamentStatus) {
   return status !== "archived";
 }
 
+export const tournamentSetup = {
+  round_robin: {
+    title: "Schedule & standings",
+    description: "Ready to schedule every pair of teams.",
+    action: "Review schedule"
+  },
+  groups_playoff: {
+    title: "Groups & bracket",
+    description: "Ready to assign the approved teams to groups.",
+    action: "Review groups"
+  },
+  single_elimination: {
+    title: "Bracket",
+    description: "Ready to review seeds and generate the bracket.",
+    action: "Review bracket"
+  }
+};
+
 export function isActiveStatus(status: OrganizerTournamentStatus) {
   return status !== "finished" && status !== "archived";
-}
-
-/** Detail tab from the URL; old values from bookmarks and dashboard links map onto the new tabs. */
-export function tabFromParam(value?: string | null): DetailTab | null {
-  switch (value) {
-    case "registrations":
-    case "overview":
-    case "match-controls":
-      return "registrations";
-    case "bracket":
-    case "groups":
-      return "bracket";
-    case "matches":
-    case "import":
-      return "matches";
-    case "settings":
-    case "staff":
-      return "settings";
-    case "analytics":
-      return "analytics";
-    default:
-      return null;
-  }
-}
-
-export function organizerHref(tournament: Pick<OrganizerTournament, "id" | "slug">, tab: DetailTab) {
-  return `/organizator?tournamentId=${encodeURIComponent(tournament.id)}&slug=${encodeURIComponent(tournament.slug)}&view=${tab}`;
 }
 
 const subscribeToTimeZone = () => () => undefined;
@@ -219,7 +209,7 @@ export function formFromTournament(tournament: OrganizerTournament): TournamentF
 
 function nullableText(value: string) {
   const trimmed = value.trim();
-  return trimmed ? trimmed : null;
+  return trimmed || null;
 }
 
 function optionalNumber(value: string) {
@@ -268,14 +258,12 @@ export interface ApiProblem {
 
 export function apiProblem(error: unknown, fallback: string): ApiProblem {
   if (error instanceof ApiRequestError) {
-    const message =
-      error.status === 401
-        ? "Your session expired. Sign in again."
-        : error.status === 403
-          ? "You don't have permission to do that for this tournament."
-          : error.status === 404
-            ? "That record no longer exists."
-            : error.message || fallback;
+    const messages: Record<number, string> = {
+      401: "Your session expired. Sign in again.",
+      403: "You don't have permission to do that for this tournament.",
+      404: "That record no longer exists."
+    };
+    const message = messages[error.status] ?? (error.message || fallback);
 
     return { fieldErrors: error.errors, message };
   }

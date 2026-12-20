@@ -1,5 +1,6 @@
 "use client";
 
+import { replacePageQuery } from "@/lib/route-access";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
@@ -46,14 +47,14 @@ export function useDetailUrl(): DetailUrl {
     (next: DetailUrlState) => {
       const query = detailUrlQuery(next);
       setRangeDropped(false);
-      window.history.replaceState(null, "", `${pathname}${query ? `?${query}` : ""}`);
+      replacePageQuery(pathname, query);
     },
     [pathname]
   );
 
   useEffect(() => {
     if (canonicalQuery !== searchKey) {
-      window.history.replaceState(null, "", `${pathname}${canonicalQuery ? `?${canonicalQuery}` : ""}`);
+      replacePageQuery(pathname, canonicalQuery);
     }
   }, [canonicalQuery, pathname, searchKey]);
 

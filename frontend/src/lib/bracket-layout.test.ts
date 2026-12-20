@@ -114,7 +114,7 @@ describe("layoutBracket", () => {
     const labels = layout.headers.map((header) => header.label);
 
     assert.deepEqual(
-      labels.sort(),
+      labels.toSorted((left, right) => left.localeCompare(right)),
       [
         "Grand final",
         "Lower bracket final",

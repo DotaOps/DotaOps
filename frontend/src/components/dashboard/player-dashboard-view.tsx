@@ -88,10 +88,10 @@ function teamRoleLabel(capabilities: MeDashboardCapabilities) {
 export function PlayerDashboardView({
   capabilities,
   dashboard
-}: {
+}: Readonly<{
   capabilities: MeDashboardCapabilities;
   dashboard: MePlayerDashboard;
-}) {
+}>) {
   const nextStep = playerNextStep(dashboard, capabilities);
 
   return (
@@ -121,10 +121,10 @@ export function PlayerDashboardView({
 function TeamCard({
   capabilities,
   currentTeam
-}: {
+}: Readonly<{
   capabilities: MeDashboardCapabilities;
   currentTeam: MeDashboardCurrentTeam;
-}) {
+}>) {
   const team = currentTeam.team;
 
   if (!team) {

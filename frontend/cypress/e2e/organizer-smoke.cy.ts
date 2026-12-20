@@ -34,4 +34,34 @@ describe("organizer auth smoke", () => {
     cy.contains("Analytics are for player accounts.", { timeout: 20_000 }).should("be.visible");
     cy.contains("a", "Open organizer").should("have.attr", "href", "/organizator");
   });
+  it("opens the right organizer from public Analytics, even without a cached list", () => {
+    login(demoOrganizerEmail);
+    const slug = "ljubljana-summer-circuit-2026";
+    const path = "/turnirji/" + slug;
+    const timeout = 30_000;
+
+    cy.visit(path);
+    cy.contains('[role="tab"]', /^Analytics$/, { timeout }).click();
+    cy.location("search").should("include", "view=analytics");
+    cy.intercept("GET", "**/api/organizer/tournaments?*", { body: { data: { items: [] } } });
+    cy.contains("a", /^Manage tournament$/, { timeout }).then(($link) => {
+      const expected = new URL(($link[0] as HTMLAnchorElement).href);
+      const id = expected.searchParams.get("tournamentId");
+      expect(id).to.match(/^[a-f0-9-]{36}$/i);
+      cy.wrap($link).click();
+      cy.location("pathname", { timeout }).should("eq", "/organizator");
+      cy.location("search").should("include", "tournamentId=" + id);
+      cy.contains("h1", "Ljubljana Summer Circuit 2026", { timeout }).should("be.visible");
+      cy.contains('[role="tab"]', /^Matches$/).should("have.attr", "aria-selected", "true");
+    });
+
+    cy.go("back");
+    cy.location("pathname", { timeout }).should("eq", path);
+    cy.contains('[role="tab"]', /^Analytics$/, { timeout }).should("have.attr", "aria-selected", "true");
+    cy.go("forward");
+    cy.contains('[role="tab"]', /^Groups & bracket$/, { timeout }).click();
+    cy.location("search").should("include", "view=bracket");
+    cy.reload();
+    cy.contains('[role="tab"]', /^Groups & bracket$/, { timeout }).should("have.attr", "aria-selected", "true");
+  });
 });

@@ -3,7 +3,7 @@
 import { AlertTriangle } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
-import type { FormEvent } from "react";
+import type { SubmitEvent } from "react";
 
 import type { TournamentRegistrationState } from "@/components/tournaments/use-tournament-registration";
 import type { RegistrationStatus } from "@/lib/tournament-registration-data";
@@ -34,20 +34,34 @@ export function registrationStatusPill(status: RegistrationStatus) {
   return statusPill[status];
 }
 
+function registrationFacts(tournament: Tournament, registration: NonNullable<TournamentRegistrationState["registration"]>) {
+  const facts: Array<[string, string]> = [
+    ["Submitted", registration.createdAt ? formatDateTime(registration.createdAt) : "—"],
+    ["Reviewed", registration.reviewedAt ? formatDateTime(registration.reviewedAt) : "Not yet"],
+    ["Seed", registration.seedNumber ? `#${registration.seedNumber}` : "Not assigned"]
+  ];
+  if (tournament.checkInEnabled && registration.status === "approved") {
+    facts.push(["Attendance", registration.checkedInAt
+      ? `Confirmed · ${formatDateTime(registration.checkedInAt)}`
+      : "Not confirmed by the organizer"]);
+  }
+  return facts;
+}
+
 /** Register form for captains, or the team's registration status once submitted. */
 export function TournamentRegistration({
   onClose,
   registration: reg,
   tournament
-}: {
+}: Readonly<{
   onClose: () => void;
   registration: TournamentRegistrationState;
   tournament: Tournament;
-}) {
+}>) {
   const [contactEmail, setContactEmail] = useState("");
   const [message, setMessage] = useState("");
 
-  async function onSubmit(event: FormEvent<HTMLFormElement>) {
+  async function onSubmit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
 
     if (await reg.submit({ contactEmail, message })) {
@@ -59,23 +73,14 @@ export function TournamentRegistration({
   const submitLabel = reg.canReapply ? "Send final application" : "Send registration";
   const feedback = (
     <>
-      {reg.error ? <p className="ui-alert ui-alert-error" role="alert">{reg.error}</p> : null}
-      {reg.notice ? <p className="ui-alert ui-alert-success" role="status">{reg.notice}</p> : null}
+      {reg.error && <p className="ui-alert ui-alert-error" role="alert">{reg.error}</p>}
+      {reg.notice && <output className="ui-alert ui-alert-success">{reg.notice}</output>}
     </>
   );
 
   if (reg.registration && !reg.canReapply) {
     const registration = reg.registration;
-    const facts: Array<[string, string]> = [
-      ["Submitted", registration.createdAt ? formatDateTime(registration.createdAt) : "—"],
-      ["Reviewed", registration.reviewedAt ? formatDateTime(registration.reviewedAt) : "Not yet"],
-      ["Seed", registration.seedNumber ? `#${registration.seedNumber}` : "Not assigned"]
-    ];
-    if (tournament.checkInEnabled && registration.status === "approved") {
-      facts.push(["Attendance", registration.checkedInAt
-        ? `Confirmed · ${formatDateTime(registration.checkedInAt)}`
-        : "Not confirmed by the organizer"]);
-    }
+    const facts = registrationFacts(tournament, registration);
 
     return (
       <section aria-label="Your registration" className="ui-card td-panel">
@@ -86,16 +91,16 @@ export function TournamentRegistration({
           </div>
           <span className={statusPill[registration.displayStatus]}>{statusText[registration.displayStatus]}</span>
         </div>
-        {registration.status === "pending" || registration.status === "waitlisted" ? (
+        {(registration.status === "pending" || registration.status === "waitlisted") && (
           <p className="ui-section-desc">Your team gets a slot when the organizer approves your application.</p>
-        ) : null}
-        {registration.status === "rejected" ? (
+        )}
+        {registration.status === "rejected" && (
           <p className="ui-section-desc">
             {registration.attempt >= 2
               ? "Both applications were rejected. Your team has no attempts left for this tournament."
               : "The captain can reapply once while registration is open and a slot is available."}
           </p>
-        ) : null}
+        )}
         <dl className="td-facts">
           {facts.map(([label, value]) => (
             <div key={label}>
@@ -126,25 +131,25 @@ export function TournamentRegistration({
         </div>
       </div>
 
-      {reg.canReapply ? (
+      {reg.canReapply && (
         <p className="ui-alert">Your first application was rejected. Check your roster before sending the final application.</p>
-      ) : null}
+      )}
 
-      {reg.warnings.length > 0 ? (
+      {reg.warnings.length > 0 && (
         <ul className="td-warnings">
           {reg.warnings.map((warning) => (
             <li key={warning.text}>
               <AlertTriangle aria-hidden="true" size={16} />
               <span>{warning.text}</span>
-              {warning.fix ? (
+              {warning.fix && (
                 <Link className="ui-link" href={warning.fix.href}>
                   {warning.fix.label}
                 </Link>
-              ) : null}
+              )}
             </li>
           ))}
         </ul>
-      ) : null}
+      )}
 
       <div className="ui-form-grid">
         <label className="ui-field">

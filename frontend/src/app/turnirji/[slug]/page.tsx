@@ -3,7 +3,7 @@ import { Suspense } from "react";
 
 import { TournamentDetail } from "@/components/tournaments/tournament-detail";
 import { TournamentsLoadingSkeleton } from "@/components/tournaments-loading-skeleton";
-import { getPublicTournamentPageBySlug, type PublicTournamentPage } from "@/lib/tournament-data";
+import { getPublicTournamentPage, type PublicTournamentPage } from "@/lib/tournament-data";
 import { getPublicTournamentAnalytics, type TournamentAnalyticsMetric } from "@/lib/analytics-data";
 import { getPublicTournamentStandings, type PublicGroupsStandingsData } from "@/lib/tournament-group-data";
 import { getPublicTournamentBracket, type TournamentBracket } from "@/lib/tournament-bracket-data";
@@ -19,9 +19,9 @@ interface TournamentDetailPageProps {
 
 export const dynamic = "force-dynamic";
 
-export default async function TournamentDetailPage({ params }: TournamentDetailPageProps) {
+export default async function TournamentDetailPage({ params }: Readonly<TournamentDetailPageProps>) {
   const { slug } = await params;
-  const page = await getPublicTournamentPageBySlug(slug);
+  const page = await getPublicTournamentPage(slug);
 
   if (!page) {
     notFound();

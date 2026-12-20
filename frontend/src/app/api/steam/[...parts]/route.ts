@@ -176,6 +176,50 @@ async function completeSteam(request: NextRequest) {
   return response;
 }
 
+async function steamSession(request: NextRequest, cookie?: string) {
+  const upstream = cookie ? await backendRequest(request, "/me/profile", { cookie }) : null;
+  if (!upstream || upstream.status === 401) {
+    const response = NextResponse.json({ data: null }, { headers: { "Cache-Control": "no-store" } });
+    if (upstream) copySessionCookies(upstream, response, request);
+    return response;
+  }
+  return backendResponse(upstream, request);
+}
+
+async function steamAction(request: NextRequest, action: string, cookie?: string) {
+  switch (`${request.method} ${action}`) {
+    case "GET login":
+      return startSteam(request, "login");
+    case "POST link":
+      return startSteam(request, "link");
+    case "GET callback":
+      return completeSteam(request);
+    case "GET session":
+      return steamSession(request, cookie);
+    case "POST logout":
+      return signOutSteam(request, (token, signal) =>
+        backendRequest(request, "/auth/steam/logout", { cookie: token, signal })
+      );
+    default:
+      return failure("Not found.", 404);
+  }
+}
+
+async function forwardSteamRequest(request: NextRequest, path: string[], cookie?: string) {
+  if (
+    !BACKEND_RESOURCES.has(path[0]) ||
+    path.some((part) => part === "." || part === ".." || /[/\\]/.test(part))
+  ) {
+    return failure("Not found.", 404);
+  }
+  if (!cookie) {
+    return failure("Login required.", 401);
+  }
+
+  const backendPath = "/" + path.map(encodeURIComponent).join("/") + request.nextUrl.search;
+  return backendResponse(await backendRequest(request, backendPath, { cookie }), request);
+}
+
 async function steamRequest(request: NextRequest, { params }: RouteContext) {
   const { parts } = await params;
   const [action, ...path] = parts;
@@ -185,38 +229,9 @@ async function steamRequest(request: NextRequest, { params }: RouteContext) {
   }
 
   try {
-    if (path.length === 0) {
-      if (action === "login" && request.method === "GET") return await startSteam(request, "login");
-      if (action === "link" && request.method === "POST") return await startSteam(request, "link");
-      if (action === "callback" && request.method === "GET") return await completeSteam(request);
-      if (action === "session" && request.method === "GET") {
-        const upstream = cookie ? await backendRequest(request, "/me/profile", { cookie }) : null;
-        if (!upstream || upstream.status === 401) {
-          const response = NextResponse.json({ data: null }, { headers: { "Cache-Control": "no-store" } });
-          if (upstream) copySessionCookies(upstream, response, request);
-          return response;
-        }
-        return backendResponse(upstream, request);
-      }
-      if (action === "logout" && request.method === "POST") {
-        return await signOutSteam(request, (cookie, signal) =>
-          backendRequest(request, "/auth/steam/logout", { cookie, signal })
-        );
-      }
-    }
-
-    if (
-      action !== "backend" || !BACKEND_RESOURCES.has(path[0]) ||
-      path.some((part) => part === "." || part === ".." || /[/\\]/.test(part))
-    ) {
-      return failure("Not found.", 404);
-    }
-    if (!cookie) {
-      return failure("Login required.", 401);
-    }
-
-    const backendPath = "/" + path.map(encodeURIComponent).join("/") + request.nextUrl.search;
-    return backendResponse(await backendRequest(request, backendPath, { cookie }), request);
+    if (!path.length) return await steamAction(request, action, cookie);
+    if (action !== "backend") return failure("Not found.", 404);
+    return await forwardSteamRequest(request, path, cookie);
   } catch {
     if (action === "login" || action === "callback") {
       const flow = request.cookies.get(STEAM_FLOW_COOKIE)?.value.startsWith("link:") ? "link" : "login";

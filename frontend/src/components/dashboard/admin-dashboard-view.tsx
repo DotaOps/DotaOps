@@ -10,7 +10,7 @@ import {
 import type { MeAdminDashboard } from "@/lib/me-dashboard-data";
 import type { DashboardAction, DashboardKpi } from "@/lib/role-dashboard-data";
 
-export function AdminDashboardView({ dashboard }: { dashboard: MeAdminDashboard }) {
+export function AdminDashboardView({ dashboard }: Readonly<{ dashboard: MeAdminDashboard }>) {
   const kpis: DashboardKpi[] = [
     { detail: "Persisted DotaOps profiles", icon: UserRound, label: "Profiles", tone: "cyan", value: String(dashboard.profiles) },
     { detail: "Tournaments in system", icon: Trophy, label: "Tournaments", tone: "red", value: String(dashboard.tournaments) },

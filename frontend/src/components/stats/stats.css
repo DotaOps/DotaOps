@@ -130,6 +130,7 @@
 }
 
 .st-results {
+  container: stats-results / inline-size;
   display: grid;
   min-width: 0;
   gap: 16px;
@@ -152,10 +153,6 @@
 
 /* The table never scrolls sideways: a view shows at most nine columns, and columns marked st-hide-md and
    st-hide-sm drop out when the results area (a size container) gets narrow. */
-.st-results {
-  container: stats-results / inline-size;
-}
-
 .st-viewbar {
   display: flex;
   flex-wrap: wrap;

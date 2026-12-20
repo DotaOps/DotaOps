@@ -36,7 +36,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))  # python -I leaves the
 
 import pgwire  # noqa: E402
 from cache import RawCache  # noqa: E402
-from recompute import Api, Comparison, replay_id  # noqa: E402
+from recompute import Api, ApiError, Comparison, replay_id  # noqa: E402
 
 HERE = Path(__file__).resolve().parent
 API_LIMIT = 100
@@ -60,6 +60,16 @@ def expected_event(event: dict, cache: RawCache, index: dict) -> dict:
     return {"team_heroes": team_heroes, "player_heroes": player_heroes, "drafts": drafts, "missing": missing}
 
 
+def add_draft(payload, radiant, dire, drafts):
+    for entry in payload.get("picks_bans") or []:
+        side = entry.get("team")
+        if side not in (0, 1):
+            continue
+        team = radiant if side == 0 else dire
+        if team is not None and entry.get("hero_id"):
+            drafts[(team, entry["hero_id"], bool(entry.get("is_pick")))] += 1
+
+
 def add_game(payload: dict, team_heroes, player_heroes, drafts: Counter) -> None:
     radiant, dire = payload.get("radiant_team_id"), payload.get("dire_team_id")
     radiant_win = bool(payload.get("radiant_win"))
@@ -76,10 +86,7 @@ def add_game(payload: dict, team_heroes, player_heroes, drafts: Counter) -> None
         if player.get("account_id") is not None:
             player_heroes[player["account_id"]][hero][0] += 1
             player_heroes[player["account_id"]][hero][1] += won
-    for entry in payload.get("picks_bans") or []:
-        team = radiant if entry.get("team") == 0 else dire if entry.get("team") == 1 else None
-        if team is not None and entry.get("hero_id"):
-            drafts[(team, entry["hero_id"], bool(entry.get("is_pick")))] += 1
+    add_draft(payload, radiant, dire, drafts)
 
 
 def compare_heroes(result: Comparison, scope: str, expected: dict, rows: list[dict]) -> None:
@@ -231,4 +238,7 @@ def main() -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    try:
+        sys.exit(main())
+    except ApiError as error:
+        sys.exit(str(error))

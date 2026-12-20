@@ -246,7 +246,8 @@ function NotificationRow({
 
 function InboxSkeleton() {
   return (
-    <section aria-label="Loading notifications" aria-live="polite" className="ui-card ui-card-flush" role="status">
+    <section aria-label="Loading notifications" className="ui-card ui-card-flush">
+      <output className="ui-sr-only">Loading notifications</output>
       <ul className="ui-list notif-list">
         {[0, 1, 2].map((index) => (
           <li className="notif-item" key={index}>

@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useState } from "react";
-import type { FormEvent } from "react";
+import type { SubmitEvent } from "react";
 
 import { apiProblem, formatWhen } from "@/components/organizer/organizer-shared";
 import { useTournamentLiveRefresh } from "@/hooks/use-tournament-live-refresh";
@@ -33,7 +33,7 @@ function validate(value: string) {
   const trimmed = value.trim();
 
   if (!trimmed) return null;
-  if (!/^[0-9]+$/.test(trimmed)) return "Match IDs are digits only.";
+  if (!/^\d+$/.test(trimmed)) return "Match IDs are digits only.";
   if (trimmed.length > 20 || Number(trimmed) <= 0) return "That isn't a valid match ID.";
   return null;
 }
@@ -68,7 +68,7 @@ export function OrganizerImport() {
     onRefresh: refresh
   });
 
-  async function submit(event: FormEvent<HTMLFormElement>) {
+  async function submit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
     const trimmed = matchId.trim();
 
@@ -82,8 +82,8 @@ export function OrganizerImport() {
       const events = created.id ? await getMatchImportEvents(created.id) : created.events;
       setJob({ ...created, events: events.length > 0 ? events : created.events });
       setMatchId("");
-    } catch (caught) {
-      const problem = apiProblem(caught, "The import couldn't be started.");
+    } catch (error_) {
+      const problem = apiProblem(error_, "The import couldn't be started.");
       setError([problem.message, ...problem.fieldErrors.map((item) => item.message)].filter(Boolean).join(" "));
     } finally {
       setIsSubmitting(false);
@@ -100,8 +100,8 @@ export function OrganizerImport() {
       const retried = await retryMatchImportJob(job.id);
       const events = await getMatchImportEvents(retried.id);
       setJob({ ...retried, events: events.length > 0 ? events : retried.events });
-    } catch (caught) {
-      setError(apiProblem(caught, "The retry couldn't be started.").message);
+    } catch (error_) {
+      setError(apiProblem(error_, "The retry couldn't be started.").message);
     } finally {
       setIsSubmitting(false);
     }

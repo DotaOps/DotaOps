@@ -17,6 +17,33 @@ def player(slot, role, net, hits=0, roaming=False, **extra):
     return {"player_slot": slot, "lane_role": role, "net_worth": net, "last_hits": hits, "is_roaming": roaming, **extra}
 
 
+class ObjectiveRowsTest(unittest.TestCase):
+    def test_buildings_credit_opponents_and_use_stored_key_limit(self):
+        tower = "npc_dota_goodguys_tower" + "1" * 90
+        rax = "npc_dota_badguys_melee_rax"
+        entries = [
+            {"time": 20, "type": "building_kill", "key": tower},
+            {"time": 10, "type": "building_kill", "key": rax, "player_slot": 4},
+        ]
+        self.assertEqual(list(ra.objective_rows(entries)), [
+            (20, "tower", "DIRE", None, tower[:80]),
+            (10, "barracks", "RADIANT", 4, rax),
+        ])
+
+    def test_skip_invalid_events_and_keep_team_and_slot_objectives(self):
+        entries = [
+            None, {"time": True, "type": "CHAT_MESSAGE_AEGIS"}, {"time": 1, "type": []},
+            {"time": 1, "type": "building_kill", "key": "tower"},
+            {"time": 2, "type": "CHAT_MESSAGE_ROSHAN_KILL", "team": 2},
+            {"time": 3, "type": "CHAT_MESSAGE_AEGIS", "player_slot": 128},
+        ]
+        self.assertEqual(list(ra.objective_rows(None)), [])
+        self.assertEqual(list(ra.objective_rows(entries)), [
+            (2, "roshan", "RADIANT", None, None),
+            (3, "aegis", "DIRE", 128, None),
+        ])
+
+
 class TeamPositionsTest(unittest.TestCase):
     def test_standard_split_is_high(self):
         team = [player(0, 1, 20000), player(1, 1, 6000), player(2, 2, 17000), player(3, 3, 14000), player(4, 3, 8000)]

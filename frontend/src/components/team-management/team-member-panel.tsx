@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 
 import { HeroIcon } from "@/components/analytics/hero-icon";
 import { formatJoined, readableError, roleLabel } from "@/components/team-management/team-shared";
+import { Modal } from "@/components/ui/modal";
 import { initials } from "@/components/ui/ui";
 import { getTeamRosterProfile, type TeamMember, type TeamRosterProfile } from "@/lib/team-data";
 
@@ -23,12 +24,12 @@ export function TeamMemberPanel({
   member,
   onClose,
   teamId
-}: {
+}: Readonly<{
   isOwner: boolean;
   member: TeamMember;
   onClose: () => void;
   teamId: string;
-}) {
+}>) {
   const [state, setState] = useState<PanelState>({ status: "loading" });
 
   useEffect(() => {
@@ -38,23 +39,14 @@ export function TeamMemberPanel({
       .then((profile) => {
         if (!cancelled) setState({ profile, status: "ready" });
       })
-      .catch((caught: unknown) => {
-        if (!cancelled) setState({ message: readableError(caught, "Player details couldn't be loaded."), status: "error" });
+      .catch((error_: unknown) => {
+        if (!cancelled) setState({ message: readableError(error_, "Player details couldn't be loaded."), status: "error" });
       });
 
     return () => {
       cancelled = true;
     };
   }, [member.profileId, teamId]);
-
-  useEffect(() => {
-    function onKey(event: KeyboardEvent) {
-      if (event.key === "Escape") onClose();
-    }
-
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
 
   const profile = state.status === "ready" ? state.profile : null;
   const name = profile?.displayName || member.displayName || member.nickname;
@@ -63,12 +55,8 @@ export function TeamMemberPanel({
   const heroes = (profile?.mostPlayedHeroes ?? []).slice(0, 5);
 
   return (
-    <div
-      className="mt-backdrop"
-      onClick={(event) => event.target === event.currentTarget && onClose()}
-      role="presentation"
-    >
-      <aside aria-labelledby="mt-panel-title" aria-modal="true" className="mt-panel" role="dialog">
+    <Modal className="mt-backdrop" labelledBy="mt-panel-title" onDismiss={onClose}>
+      <div className="mt-panel">
         <header className="mt-panel-head">
           <span
             aria-hidden="true"
@@ -135,10 +123,10 @@ export function TeamMemberPanel({
           </>
         ) : null}
 
-        {stats && stats.gamesPlayed === 0 ? (
+        {stats?.gamesPlayed === 0 ? (
           <p className="ui-muted">No match stats available yet.</p>
         ) : null}
-      </aside>
-    </div>
+      </div>
+    </Modal>
   );
 }

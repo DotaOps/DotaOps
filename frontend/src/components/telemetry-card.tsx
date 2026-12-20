@@ -14,7 +14,7 @@ export function TelemetryCard({
   value,
   delta,
   tone = "cyan"
-}: TelemetryCardProps) {
+}: Readonly<TelemetryCardProps>) {
   return (
     <article className={`telemetry-card telemetry-${tone} ops-card`}>
       <div>

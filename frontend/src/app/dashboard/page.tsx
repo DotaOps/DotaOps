@@ -10,7 +10,7 @@ interface DashboardPageProps {
   }>;
 }
 
-export default async function DashboardPage({ searchParams }: DashboardPageProps) {
+export default async function DashboardPage({ searchParams }: Readonly<DashboardPageProps>) {
   const params = await searchParams;
   const role = params?.role ? normalizeDashboardRoleHint(params.role) : undefined;
 

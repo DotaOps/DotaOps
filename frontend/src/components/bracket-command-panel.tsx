@@ -6,7 +6,7 @@ interface BracketCommandPanelProps {
   matches: Match[];
 }
 
-export function BracketCommandPanel({ matches }: BracketCommandPanelProps) {
+export function BracketCommandPanel({ matches }: Readonly<BracketCommandPanelProps>) {
   return (
     <section className="bracket-command-panel ops-panel">
       <SectionHeader

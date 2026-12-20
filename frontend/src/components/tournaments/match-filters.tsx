@@ -9,8 +9,8 @@ function poolKey(match: TournamentMatch) {
 
 /** Keep organizer and spectator searches on the same groups and round numbers. */
 export function useMatchFilters(matches: TournamentMatch[] | null, onReset?: () => void) {
-  const [selectedPool, setPool] = useState("");
-  const [selectedRound, setRound] = useState("");
+  const [selectedPool, setSelectedPool] = useState("");
+  const [selectedRound, setSelectedRound] = useState("");
   const [search, setSearch] = useState("");
   const [limit, setLimit] = useState(40);
 
@@ -22,8 +22,9 @@ export function useMatchFilters(matches: TournamentMatch[] | null, onReset?: () 
   const pools = useMemo(() => {
     const names = new Map<string, string>();
     for (const match of matches ?? []) {
+      const bracketName = match.bracketPosition ? match.stageName : null;
       const name = match.groupId
-        ? match.groupName ?? (match.bracketPosition ? match.stageName : null) ?? match.roundName?.replace(/ · Round \d+$/, "") ?? "Group stage"
+        ? match.groupName ?? bracketName ?? match.roundName?.replace(/ · Round \d+$/, "") ?? "Group stage"
         : match.stageName ?? "Playoffs";
       names.set(poolKey(match), name);
     }
@@ -53,20 +54,20 @@ export function useMatchFilters(matches: TournamentMatch[] | null, onReset?: () 
       />
       {pools.size > 1 ? (
         <select aria-label="Group or stage" className="ui-input" value={pool}
-          onChange={(event) => { setPool(event.target.value); setRound(""); resetList(); }}>
+          onChange={(event) => { setSelectedPool(event.target.value); setSelectedRound(""); resetList(); }}>
           <option value="">All groups & stages</option>
           {[...pools].sort((a, b) => a[1].localeCompare(b[1])).map(([key, name]) =>
             <option key={key} value={key}>{name}</option>)}
         </select>
       ) : null}
       <select className="ui-input" aria-label="Round" value={round}
-        onChange={(event) => { setRound(event.target.value); resetList(); }}>
+        onChange={(event) => { setSelectedRound(event.target.value); resetList(); }}>
         <option value="">All rounds</option>
         {rounds.map((number) => <option key={number} value={number}>Round {number}</option>)}
       </select>
       {pool || round || search ? (
         <button className="ui-button ui-button-quiet ui-button-sm" type="button"
-          onClick={() => { setRound(""); setPool(""); setSearch(""); resetList(); }}>Clear filters</button>
+          onClick={() => { setSelectedRound(""); setSelectedPool(""); setSearch(""); resetList(); }}>Clear filters</button>
       ) : null}
     </div>
   );

@@ -82,10 +82,10 @@ export function winProbabilityPaths(points: readonly WinProbabilityPoint[], midY
     })
     .join(" ");
   const areaPath = runs
-    .map(
-      (entries) =>
-        `M${entries[0].x} ${midY} ${entries.map((point) => `L${point.x} ${point.y}`).join(" ")} L${entries[entries.length - 1].x} ${midY} Z`
-    )
+    .map((entries) => {
+      const line = entries.map((point) => `L${point.x} ${point.y}`).join(" ");
+      return `M${entries[0].x} ${midY} ${line} L${entries.at(-1)!.x} ${midY} Z`;
+    })
     .join(" ");
 
   return { areaPath, linePath };
@@ -205,14 +205,12 @@ export function winProbabilitySummary(line: GameWinProbability) {
   parts.push(
     high.value > 50
       ? `Radiant's highest: ${formatWinChance(high.value)}% at ${formatGameClock(high.minute * 60)}.`
-      : "Radiant was never favored."
-  );
-  parts.push(
+      : "Radiant was never favored.",
     low.value < 50
       ? `Dire's highest: ${formatWinChance(100 - round1(low.value))}% at ${formatGameClock(low.minute * 60)}.`
       : "Dire was never favored."
   );
-  const last = entries[entries.length - 1];
+  const last = entries.at(-1)!;
   parts.push(`At ${formatGameClock(last.minute * 60)}: ${winChanceText(last.value)}.`);
 
   return parts.join(" ");

@@ -49,6 +49,18 @@ test("fill assigns new entries without disturbing a scheduled group or a manual 
   assert.deepEqual(groups[2].teamIds, []);
 });
 
+test("manual and automatic assignments preserve the editor key even during duplicate name edits", () => {
+  const groups = [
+    { key: "saved-a", name: "Group A", teamIds: ["a", "b"] },
+    { key: "draft-1", name: "Group A", teamIds: ["c"] }
+  ];
+  const moved = moveTeam(groups, "b", 1);
+  const filled = fillGroups(moved, ["d"], [false, false]);
+  assert.deepEqual(filled.map((group) => group.key), ["saved-a", "draft-1"]);
+  assert.deepEqual(filled.map((group) => group.teamIds), [["a", "d"], ["c", "b"]]);
+  assert.deepEqual(groups[0].teamIds, ["a", "b"]);
+});
+
 test("fixtures need unique group names, complete check-in and at least two teams per group", () => {
   const ids = ["a", "b", "c", "d"];
   const groups = distributeTeams(ids, 2);

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { publicTournamentHref } from "@/lib/organizer-links";
 
 import { rowNavigation } from "@/components/ui/row-navigation";
 import { SrOnly } from "@/components/stats/game/game-parts";
@@ -129,37 +130,36 @@ function SeriesStrip({ game }: Readonly<{ game: PublicGame }>) {
  * Title, teams and kill score, the facts of the game, and the series strip. On the player's own game page (`own`), a
  * game without a tournament is marked as theirs, with a link back to their analytics.
  */
+function GameOrigin({ game, own }: Readonly<{ game: PublicGame; own: boolean }>) {
+  const tournament = game.tournament;
+  if (tournament?.title) {
+    const target = tournament.slug || tournament.id;
+    if (!target) return <span>{tournament.title}</span>;
+    return <Link className="gm-eyebrow-link" href={publicTournamentHref(target)}>{tournament.title}</Link>;
+  }
+  if (!own) return <span>Public game</span>;
+  return (
+    <>
+      <Link className="gm-eyebrow-link" href="/analitika">Your analytics</Link>
+      <span>Your game</span>
+    </>
+  );
+}
+
 export function GameHeader({ game, own = false }: Readonly<{ game: PublicGame; own?: boolean }>) {
   const radiantName = teamLabel(game.radiant.team, "RADIANT");
   const direName = teamLabel(game.dire.team, "DIRE");
   const stage = stageLabel(game.series);
   const round = roundLabel(game.series);
   const context = [stage, round].filter((part): part is string => Boolean(part));
-  const winnerName =
-    game.winnerSide === "RADIANT" ? radiantName : game.winnerSide === "DIRE" ? direName : null;
+  const names = { RADIANT: radiantName, DIRE: direName };
+  const winnerName = game.winnerSide ? names[game.winnerSide] : null;
 
   return (
     <header className="gm-header">
       <div className="gm-header-top">
         <p className="gm-eyebrow">
-          {game.tournament?.title ? (
-            game.tournament.slug ? (
-              <Link className="gm-eyebrow-link" href={`/turnirji/${encodeURIComponent(game.tournament.slug)}`}>
-                {game.tournament.title}
-              </Link>
-            ) : (
-              <span>{game.tournament.title}</span>
-            )
-          ) : own ? (
-            <>
-              <Link className="gm-eyebrow-link" href="/analitika">
-                Your analytics
-              </Link>
-              <span>Your game</span>
-            </>
-          ) : (
-            <span>Public game</span>
-          )}
+          <GameOrigin game={game} own={own} />
           {context.map((part) => (
             <span key={part}>{part}</span>
           ))}

@@ -1,10 +1,12 @@
 "use client";
 
 import { ArrowLeft, RefreshCw } from "lucide-react";
-import Link from "next/link";
-import { useRouter } from "next/navigation";
+import Link, { useLinkStatus } from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
+import { manageTournamentHref, publicTournamentHref } from "@/lib/organizer-links";
+import { loginHref } from "@/lib/route-access";
 import { useCurrentUserProfile } from "@/components/current-user-profile-context";
 import { useMatchFilters } from "@/components/tournaments/match-filters";
 import { usePublicSeriesGames } from "@/components/tournaments/series-game-links";
@@ -34,7 +36,7 @@ import {
 import { getPublicTournamentBracket, type TournamentBracket } from "@/lib/tournament-bracket-data";
 import type { TournamentMatch } from "@/lib/tournament-match-data";
 import { bracketTabStages, tournamentStages } from "@/lib/tournament-stages";
-import { getPublicTournamentPageBySlug } from "@/lib/tournament-data";
+import { getPublicTournamentPage } from "@/lib/tournament-data";
 import { publicGamesQuery } from "@/lib/public-games-data";
 import { teamSlugsById, type PublicTournamentTeam } from "@/lib/public-tournament-teams";
 import {
@@ -65,6 +67,42 @@ interface TournamentDetailProps {
   tournament: Tournament;
 }
 
+function tournamentView(
+  tournament: Tournament,
+  tabs: ReadonlyArray<{ id: DetailTab }>,
+  stages: ReturnType<typeof bracketTabStages>,
+  phase: ReturnType<typeof tournamentPhase>,
+  chosenTab: string | null
+) {
+  const isClosed = phase === "finished";
+  const robin = tournament.format === "round_robin";
+  let preferred: DetailTab = "matches";
+  if ((isClosed || phase === "live") && stages.length) preferred = "bracket";
+  if (isClosed && robin) preferred = "standings";
+  const defaultTab = tabs.find((tab) => tab.id === preferred)?.id ?? tabs[0]?.id ?? null;
+  const playoffReady = tournament.format === "groups_playoff" && stages.some((stage) => stage.kind === "bracket");
+  let qualifiers = playoffReady ? 2 : 0;
+  if (isClosed && robin) qualifiers = 1;
+  const activeTab = chosenTab && tabs.some((tab) => tab.id === chosenTab) ? chosenTab : defaultTab;
+  return { activeTab, qualifiers };
+}
+
+function tournamentSummary(tournament: Tournament, phase: ReturnType<typeof tournamentPhase>) {
+  let phaseClass = "ui-pill";
+  if (phase === "live") phaseClass += " ui-pill-accent";
+  if (phase === "registration") phaseClass += " ui-pill-ok";
+  const facts = [
+    formatTournamentFormat(tournament.format),
+    tournament.teamSize ? `${tournament.teamSize}v${tournament.teamSize}` : null,
+    tournament.startsAt ? `Starts ${formatDateTime(tournament.startsAt)}` : "Start date TBD",
+    tournament.teamsCount > 0
+      ? `${tournament.registrationsCount} / ${tournament.teamsCount} teams`
+      : `${tournament.registrationsCount} teams`,
+    hasAnnouncedPrize(tournament.prizePool) ? tournament.prizePool : null
+  ].filter(Boolean);
+  return { facts, phaseClass };
+}
+
 export function TournamentDetail({
   analytics,
   initialBracket,
@@ -75,7 +113,7 @@ export function TournamentDetail({
   loadErrors,
   referenceTime,
   tournament: initialTournament
-}: TournamentDetailProps) {
+}: Readonly<TournamentDetailProps>) {
   const shellProfile = useCurrentUserProfile();
   const [latestTournament, setLatestTournament] = useState<{ baseline: Tournament; value: Tournament | null } | null>(null);
   const [lastRefreshAt, setLastRefreshAt] = useState(0);
@@ -94,7 +132,14 @@ export function TournamentDetail({
   const router = useRouter();
   const [positionsOpen, setPositionsOpen] = useState(false);
   const [panelOpen, setPanelOpen] = useState(false);
-  const [chosenTab, setChosenTab] = useState<DetailTab | null>(null);
+  const searchParams = useSearchParams();
+  const chosenTab = searchParams.get("view");
+
+  function selectTab(tab: DetailTab) {
+    const url = new URL(window.location.href);
+    url.searchParams.set("view", tab);
+    window.history.replaceState(null, "", url);
+  }
   // Links to the game pages; loaded in the browser and left out when the request fails.
   const [gamesRefresh, setGamesRefresh] = useState(0);
   const gamesBySeries = usePublicSeriesGames(publicGamesQuery({ tournamentId: tournament.id }), gamesRefresh);
@@ -107,7 +152,7 @@ export function TournamentDetail({
 
   const refresh = useCallback(async () => {
     // One detail request carries the tournament, its groups and its schedule (#168).
-    const page = await getPublicTournamentPageBySlug(initialTournament.slug);
+    const page = await getPublicTournamentPage(initialTournament.id);
     const currentTournament = page?.tournament ?? null;
     setLatestTournament({ baseline: initialTournament, value: currentTournament });
     if (!page || (page.tournament.status === "finished" && isClosed)) {
@@ -155,21 +200,9 @@ export function TournamentDetail({
     { count: teams.length, id: "teams" as const, label: "Teams" },
     { count: matches.length, id: "analytics" as const, label: "Analytics" }
   ].filter((tab) => tab.count > 0);
-  const robin = tournament.format === "round_robin";
-  const preferred = isClosed && robin ? "standings" : (isClosed || phase === "live") && stages.length ? "bracket" : "matches";
-  const defaultTab = tabs.find((tab) => tab.id === preferred)?.id ?? tabs[0]?.id ?? null;
-  const qualifiers = isClosed && robin ? 1 : tournament.format === "groups_playoff" && stages.some((stage) => stage.kind === "bracket") ? 2 : 0;
-  const activeTab = chosenTab && tabs.some((tab) => tab.id === chosenTab) ? chosenTab : defaultTab;
+  const { activeTab, qualifiers } = tournamentView(tournament, tabs, stages, phase, chosenTab);
 
-  const facts = [
-    formatTournamentFormat(tournament.format),
-    tournament.teamSize ? `${tournament.teamSize}v${tournament.teamSize}` : null,
-    tournament.startsAt ? `Starts ${formatDateTime(tournament.startsAt)}` : "Start date TBD",
-    tournament.teamsCount > 0
-      ? `${tournament.registrationsCount} / ${tournament.teamsCount} teams`
-      : `${tournament.registrationsCount} teams`,
-    hasAnnouncedPrize(tournament.prizePool) ? tournament.prizePool : null
-  ].filter(Boolean);
+  const { facts, phaseClass } = tournamentSummary(tournament, phase);
 
   return (
     <div className="ui-page td">
@@ -182,16 +215,17 @@ export function TournamentDetail({
         <div className="td-header-main">
           <div className="ui-row">
             <h1 className="ui-page-title">{tournament.title}</h1>
-            <span className={phase === "live" ? "ui-pill ui-pill-accent" : phase === "registration" ? "ui-pill ui-pill-ok" : "ui-pill"}>
+            <span className={phaseClass}>
               {tournamentPhaseLabel(tournament, now)}
             </span>
           </div>
           <p className="td-facts-line">{facts.join(" · ")}</p>
-          {tournament.description && tournament.description !== PLACEHOLDER_DESCRIPTION ? (
+          {tournament.description && tournament.description !== PLACEHOLDER_DESCRIPTION && (
             <p className="td-description">{tournament.description}</p>
-          ) : null}
+          )}
         </div>
         <HeaderAction
+          activeTab={activeTab}
           onOpen={() => registration.positionProblem ? setPositionsOpen(true) : setPanelOpen(true)}
           panelOpen={panelOpen}
           registration={registration}
@@ -199,7 +233,7 @@ export function TournamentDetail({
         />
       </header>
 
-      {positionsOpen && registration.positionProblem ? (
+      {positionsOpen && registration.positionProblem && (
         <ConfirmDialog title="Set your team’s positions" confirmLabel="Set positions" isWorking={false}
           onCancel={() => setPositionsOpen(false)} onConfirm={() => {
             setPositionsOpen(false);
@@ -207,14 +241,14 @@ export function TournamentDetail({
           }}>
           <p>{registration.positionProblem}</p>
         </ConfirmDialog>
-      ) : null}
-      {panelOpen ? (
+      )}
+      {panelOpen && (
         <TournamentRegistration onClose={() => setPanelOpen(false)} registration={registration} tournament={tournament} />
-      ) : null}
+      )}
 
-      {loadErrors.length > 0 ? (
+      {loadErrors.length > 0 && (
         <p className="ui-alert ui-alert-error">Some tournament data couldn&apos;t be loaded: {loadErrors.join(" ")}</p>
-      ) : null}
+      )}
 
       {tabs.length > 0 && activeTab ? (
         <section className="ui-section">
@@ -225,7 +259,7 @@ export function TournamentDetail({
                   aria-selected={activeTab === tab.id}
                   className={classNames("tl-filter", activeTab === tab.id && "is-active")}
                   key={tab.id}
-                  onClick={() => setChosenTab(tab.id)}
+                  onClick={() => selectTab(tab.id)}
                   role="tab"
                   type="button"
                 >
@@ -233,10 +267,10 @@ export function TournamentDetail({
                 </button>
               ))}
             </div>
-            {!isClosed ? <LiveStatus live={live} /> : null}
+            {!isClosed && <LiveStatus live={live} />}
           </div>
           <div role="tabpanel">
-            {activeTab === "matches" ? (
+            {activeTab === "matches" && (
               <div className="ui-stack">
                 {matches.length > 8 || filtered.length < matches.length ? controls : null}
                 {filtered.length ? (
@@ -244,9 +278,9 @@ export function TournamentDetail({
                 ) : <p className="ui-muted">No matches found for these filters.</p>}
                 {more(filtered.length)}
               </div>
-            ) : null}
-            {activeTab === "standings" ? <StandingsView advanceCount={qualifiers} groups={groups.groups} standings={groups.standings} teamSlugs={teamSlugs} /> : null}
-            {activeTab === "bracket" ? (
+            )}
+            {activeTab === "standings" && <StandingsView advanceCount={qualifiers} groups={groups.groups} standings={groups.standings} teamSlugs={teamSlugs} />}
+            {activeTab === "bracket" && (
               <StagesView
                 bracket={bracket}
                 refreshKey={lastRefreshAt}
@@ -255,9 +289,9 @@ export function TournamentDetail({
                 teamSlugs={teamSlugs}
                 tournamentId={tournament.id}
               />
-            ) : null}
-            {activeTab === "teams" ? <TeamsView teams={teams} /> : null}
-            {activeTab === "analytics" ? <TournamentAnalyticsView tournamentId={tournament.id} /> : null}
+            )}
+            {activeTab === "teams" && <TeamsView teams={teams} />}
+            {activeTab === "analytics" && <TournamentAnalyticsView tournamentId={tournament.id} />}
           </div>
         </section>
       ) : (
@@ -267,50 +301,66 @@ export function TournamentDetail({
         />
       )}
 
-      {analytics && analytics.gamesPlayed > 0 ? <StatsSection analytics={analytics} tournamentId={tournament.id} /> : null}
+      {analytics && analytics.gamesPlayed > 0 && <StatsSection analytics={analytics} tournamentId={tournament.id} />}
     </div>
   );
 }
 
+function ApplicationAction({ registration, canReapply, onOpen, panelOpen }: Readonly<{
+  registration: NonNullable<TournamentRegistrationState["registration"]>;
+  canReapply: boolean;
+  onOpen: () => void;
+  panelOpen: boolean;
+}>) {
+  const status = registration.displayStatus;
+  return (
+    <div className="td-cta">
+      <span className={registrationStatusPill(status)}>
+        {registration.status === "approved" ? "Registered" : "Application"} · {registrationStatusLabel(status)}
+      </span>
+      {!panelOpen ? (
+        <button className={canReapply ? "ui-button ui-button-primary" : "ui-button ui-button-ghost"} onClick={onOpen} type="button">
+          {canReapply ? "Reapply" : "View registration"}
+        </button>
+      ) : null}
+    </div>
+  );
+}
+
+function ManageTournamentLabel() {
+  const { pending } = useLinkStatus();
+  return <span aria-live="polite">{pending ? "Opening tournament…" : "Manage tournament"}</span>;
+}
+
 function HeaderAction({
+  activeTab,
   onOpen,
   panelOpen,
   registration: reg,
   tournament
-}: {
+}: Readonly<{
+  activeTab: string | null;
   onOpen: () => void;
   panelOpen: boolean;
   registration: TournamentRegistrationState;
   tournament: Tournament;
-}) {
+}>) {
+  const stage = useSearchParams().get("stage");
   if (reg.state === "loading") {
     return <span aria-hidden="true" className="ui-bone td-cta-bone" />;
   }
 
   if (reg.manageableTournamentId) {
+    const href = manageTournamentHref(reg.manageableTournamentId, tournament.slug, activeTab, stage);
     return (
-      <Link className="ui-button ui-button-primary" href={reg.organizerHref}>
-        Manage tournament
+      <Link className="ui-button ui-button-primary" href={href}>
+        <ManageTournamentLabel />
       </Link>
     );
   }
 
   if (reg.registration) {
-    const status = reg.registration.displayStatus;
-    const applicationAction = reg.canReapply ? "Reapply" : "View registration";
-
-    return (
-      <div className="td-cta">
-        <span className={registrationStatusPill(status)}>
-          {reg.registration.status === "approved" ? "Registered" : "Application"} · {registrationStatusLabel(status)}
-        </span>
-        {!panelOpen ? (
-          <button className={reg.canReapply ? "ui-button ui-button-primary" : "ui-button ui-button-ghost"} onClick={onOpen} type="button">
-            {applicationAction}
-          </button>
-        ) : null}
-      </div>
-    );
+    return <ApplicationAction onOpen={onOpen} panelOpen={panelOpen} registration={reg.registration} canReapply={reg.canReapply} />;
   }
 
   if (!reg.acceptsRegistrations || reg.full) {
@@ -319,7 +369,7 @@ function HeaderAction({
 
   if (reg.state === "anonymous") {
     return (
-      <Link className="ui-button ui-button-primary" href={`/login?next=${encodeURIComponent(`/turnirji/${tournament.slug}`)}`}>
+      <Link className="ui-button ui-button-primary" href={loginHref(publicTournamentHref(tournament.slug, activeTab))}>
         Sign in to register
       </Link>
     );
@@ -348,7 +398,7 @@ function HeaderAction({
   );
 }
 
-function LiveStatus({ live }: { live: ReturnType<typeof useTournamentLiveRefresh> }) {
+function LiveStatus({ live }: Readonly<{ live: ReturnType<typeof useTournamentLiveRefresh> }>) {
   const [now, setNow] = useState(() => Date.now());
 
   useEffect(() => {
@@ -364,7 +414,9 @@ function LiveStatus({ live }: { live: ReturnType<typeof useTournamentLiveRefresh
     label = "Reconnecting…";
   } else if (live.lastUpdated) {
     const seconds = Math.max(0, Math.round((now - live.lastUpdated.getTime()) / 1000));
-    label = seconds < 10 ? "Updated just now" : seconds < 60 ? `Updated ${seconds}s ago` : `Updated ${Math.round(seconds / 60)}m ago`;
+    if (seconds < 10) label = "Updated just now";
+    else if (seconds < 60) label = `Updated ${seconds}s ago`;
+    else label = `Updated ${Math.round(seconds / 60)}m ago`;
   }
 
   return (
@@ -380,7 +432,7 @@ function LiveStatus({ live }: { live: ReturnType<typeof useTournamentLiveRefresh
   );
 }
 
-function StatsSection({ analytics, tournamentId }: { analytics: TournamentAnalyticsMetric; tournamentId: string }) {
+function StatsSection({ analytics, tournamentId }: Readonly<{ analytics: TournamentAnalyticsMetric; tournamentId: string }>) {
   const duration = analytics.avgDurationSeconds && analytics.avgDurationSeconds > 0
     ? `${Math.floor(analytics.avgDurationSeconds / 60)}:${String(Math.round(analytics.avgDurationSeconds % 60)).padStart(2, "0")}`
     : "—";

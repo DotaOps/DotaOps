@@ -21,7 +21,7 @@ interface StatsRouteProps {
  * URL's tab (a table, or the games on the Matches tab) so a shared link renders with its data; a part that fails here
  * (backend down, rate limit) is loaded again in the browser, which also shows the error.
  */
-export default async function StatsRoute({ searchParams }: StatsRouteProps) {
+export default async function StatsRoute({ searchParams }: Readonly<StatsRouteProps>) {
   const state = parseStatsUrl(readerOf((await searchParams) ?? {}));
   const [filters, table] = await Promise.all([
     getPublicStatsFilters().catch(() => null),
@@ -44,7 +44,8 @@ function readerOf(params: SearchParams): StatsSearchParamReader {
   return {
     get: (name) => {
       const value = params[name];
-      return typeof value === "string" ? value : Array.isArray(value) ? (value[0] ?? null) : null;
+      if (typeof value === "string") return value;
+      return Array.isArray(value) ? (value[0] ?? null) : null;
     }
   };
 }

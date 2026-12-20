@@ -28,6 +28,7 @@ import {
 import {
   detailDate,
   formatCount,
+  heroCountLabel,
   formatDecimal,
   formatRate,
   positionLabel,
@@ -179,7 +180,7 @@ function TeamBody({ detail, scope }: Readonly<{ detail: TeamDetail; scope: Detai
 
       <div className="dt-grid">
         <DetailSection
-          count={detail.heroes.length > 0 ? `${formatCount(detail.heroes.length)} ${detail.heroes.length === 1 ? "hero" : "heroes"}` : null}
+          count={heroCountLabel(detail.heroes.length)}
           description="Every hero the team played, most games first. Rows under 5 games are dimmed."
           id="heroes"
           title="Hero pool"
@@ -250,10 +251,10 @@ export function TeamDetailPage({ initial, slug }: Readonly<{ initial: DetailInit
 
   return (
     <DetailFrame
-      body={(detail) => <TeamBody detail={detail} scope={url.scope} />}
+      renderBody={(detail) => <TeamBody detail={detail} scope={url.scope} />}
       counts={(detail) => detail.scope}
       filters={filters}
-      games={(detail) => (
+      renderGames={(detail) => (
         <DetailGames
           filter={detail.team.id ? { teamId: detail.team.id } : null}
           initial={initial.games}
@@ -263,7 +264,7 @@ export function TeamDetailPage({ initial, slug }: Readonly<{ initial: DetailInit
           state={url.state}
         />
       )}
-      header={(detail) => <TeamHeader scope={url.scope} team={detail.team} />}
+      renderHeader={(detail) => <TeamHeader scope={url.scope} team={detail.team} />}
       kind="team"
       resource={resource}
       url={url}

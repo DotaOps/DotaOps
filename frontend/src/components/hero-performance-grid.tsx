@@ -5,7 +5,7 @@ interface HeroPerformanceGridProps {
   heroes: HeroMetric[];
 }
 
-export function HeroPerformanceGrid({ heroes }: HeroPerformanceGridProps) {
+export function HeroPerformanceGrid({ heroes }: Readonly<HeroPerformanceGridProps>) {
   return (
     <div className="hero-performance-grid">
       {heroes.map((hero, index) => (

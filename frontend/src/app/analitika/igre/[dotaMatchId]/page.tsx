@@ -51,7 +51,7 @@ export async function generateMetadata({ params }: OwnGameRouteProps): Promise<M
  * there; a game they did not play in is a 404, the same as a missing one; any other failure is loaded again in the
  * browser, which also shows the error.
  */
-export default async function OwnGameRoute({ params }: OwnGameRouteProps) {
+export default async function OwnGameRoute({ params }: Readonly<OwnGameRouteProps>) {
   const { dotaMatchId } = await params;
   const loaded = await loadGame(dotaMatchId);
 

@@ -1,5 +1,6 @@
 "use client";
 
+import { replacePageQuery } from "@/lib/route-access";
 import { usePathname, useSearchParams } from "next/navigation";
 import { type KeyboardEvent, useCallback, useEffect, useMemo, useState } from "react";
 
@@ -98,7 +99,7 @@ export function PublicStatsPage({ initial }: Readonly<{ initial: PublicStatsInit
     (next: StatsUrlState) => {
       const query = statsUrlQuery(next);
       // The history API keeps useSearchParams in step without rendering the page on the server again.
-      window.history.replaceState(null, "", `${pathname}${query ? `?${query}` : ""}`);
+      replacePageQuery(pathname, query);
     },
     [pathname]
   );
@@ -106,7 +107,7 @@ export function PublicStatsPage({ initial }: Readonly<{ initial: PublicStatsInit
   // Hand-written or old links (bare dates, unknown values, defaults written out) are rewritten to the canonical form.
   useEffect(() => {
     if (canonicalQuery !== searchKey) {
-      window.history.replaceState(null, "", `${pathname}${canonicalQuery ? `?${canonicalQuery}` : ""}`);
+      replacePageQuery(pathname, canonicalQuery);
     }
   }, [canonicalQuery, pathname, searchKey]);
 
@@ -165,13 +166,11 @@ export function PublicStatsPage({ initial }: Readonly<{ initial: PublicStatsInit
     results = <StatsResults controls={controls} linkScope={linkScope} result={shownTable} />;
   } else {
     results = (
-      <div
+      <output
         aria-busy="true"
-        aria-label={state.tab === "matches" ? "Loading games" : `Loading ${TAB_LABELS[state.tab].toLowerCase()} stats`}
-        role="status"
-      >
+        aria-label={state.tab === "matches" ? "Loading games" : `Loading ${TAB_LABELS[state.tab].toLowerCase()} stats`}>
         <span aria-hidden="true" className="ui-bone st-bone-table" />
-      </div>
+      </output>
     );
   }
 

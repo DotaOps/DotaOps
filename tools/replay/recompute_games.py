@@ -120,10 +120,14 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))  # python -I leaves the
 import recompute_advanced as ra  # noqa: E402
 import recompute_stats as rs  # noqa: E402
 from cache import CONSTANTS, RawCache  # noqa: E402
-from recompute import Api, replay_id  # noqa: E402
+from recompute import Api, ApiError, replay_id  # noqa: E402
 
 HERE = Path(__file__).resolve().parent
 INT_MAX = 2**31 - 1
+LIST_FILTERS = "list filters"
+GAMES_PATH = "/api/public/games"
+GAMES_IN_ORDER = "games in order"
+PUBLIC_CACHE = "public, max-age=60"
 PAGE_SIZE = 200
 DEFAULT_LIST_SIZE = 25
 MAX_PAGES = 50
@@ -156,7 +160,7 @@ VISION = (("observersPlaced", "observers_placed"), ("sentriesPlaced", "sentries_
           ("teamfightParticipation", "teamfight_participation"), ("towerKills", "tower_kills"),
           ("roshanKills", "roshan_kills"), ("firstbloodClaimed", "firstblood_claimed"))
 AREAS = ("header", "series", "draft", "objectives", "scoreboard", "items", "vision", "player laning", "builds",
-         "timeline", "lane cards", WIN_AREA, "list", "list filters", "errors")
+         "timeline", "lane cards", WIN_AREA, "list", LIST_FILTERS, "errors")
 PAGE_AREAS = AREAS[:AREAS.index("list")]
 PLAYER_AREAS = {"items": "items", "vision": "vision", "laning": "player laning", "build": "builds"}
 GAME_AREAS = {"series": "series", "draft": "draft", "objectives": "objectives", "players": "scoreboard",
@@ -229,7 +233,7 @@ def is_uuid(value) -> bool:
 # Catalogs (CatalogSyncService's rules, read from the constants) ---------------------------------------------------
 
 def positive_id(text) -> int | None:
-    if not isinstance(text, str) or not re.fullmatch(r"[+-]?[0-9]+", text):
+    if not isinstance(text, str) or not re.fullmatch(r"[+-]?\d+", text, re.ASCII):
         return None
     number = int(text)
     return number if 0 < number <= INT_MAX else None
@@ -384,29 +388,7 @@ def expected_objectives(payload: dict) -> list[dict]:
     """match_game_objectives in seq order (rule 2); none for an unparsed game."""
     if ra.whole(payload.get("version"), 1) is None or not isinstance(payload.get("objectives"), list):
         return []
-    found = []
-    for entry in payload["objectives"]:
-        if not isinstance(entry, dict) or not rs.is_int(entry.get("time")):
-            continue
-        time_seconds, kind = entry["time"], entry.get("type")
-        slot = ra.whole(entry.get("player_slot"), 0, 255)
-        slot_side = None if slot is None else side_name(slot < 128)
-        team = ra.whole(entry.get("team"), 2, 3)
-        team_side = None if team is None else side_name(team == 2)
-        if kind == "building_kill":
-            key = str(entry.get("key") or "")
-            what = "tower" if "tower" in key else "barracks" if "rax" in key else "ancient" if "fort" in key else None
-            owner = "RADIANT" if "goodguys" in key else "DIRE" if "badguys" in key else None
-            if what and owner:
-                found.append((time_seconds, what, "DIRE" if owner == "RADIANT" else "RADIANT", slot, key[:80]))
-        elif kind == "CHAT_MESSAGE_ROSHAN_KILL":
-            found.append((time_seconds, "roshan", team_side, slot, None))
-        elif kind == "CHAT_MESSAGE_MINIBOSS_KILL":
-            found.append((time_seconds, "tormentor", team_side, slot, None))
-        elif kind == "CHAT_MESSAGE_AEGIS":
-            found.append((time_seconds, "aegis", slot_side, slot, None))
-        elif kind == "CHAT_MESSAGE_FIRSTBLOOD":
-            found.append((time_seconds, "first_blood", slot_side, slot, None))
+    found = list(ra.objective_rows(payload["objectives"]))
     found.sort(key=lambda objective: objective[0])  # stable: events of the same second keep the payload order
     return [{"timeSeconds": t, "objective": o, "side": s, "playerSlot": p, "building": b}
             for t, o, s, p, b in found[:32768]]
@@ -596,11 +578,37 @@ class Context:
         return self.abilities.get(ability_id) or unknown_ability(ability_id)
 
 
-def build_context(manifest: dict, season: rs.Season, read, constants: dict, heroes: list[dict],
-                  model: WinModel | None = None) -> Context:
-    """read(match id) returns a cached payload. Reads every season game once for the scores, the parse state and the
-    hero averages, and the games left out of the dataset for their series strip."""
-    games = {game.match_id: game for game in season.games}
+def collect_hero_values(game, payload, heroes, hero_values):
+    by_slot = {p["player_slot"]: p for p in payload.get("players") or [] if rs.is_int(p.get("player_slot"))}
+    for row in game.rows:
+        if row.hero not in heroes:
+            continue
+        player = by_slot[row.slot]
+        for column, series in (("gold_10", "gold_t"), ("last_hits_10", "lh_t")):
+            value = ra.minute_ten(player.get(series))
+            if value is not None:
+                hero_values[row.hero][column].append(value)
+
+
+def series_strip(series, league, games, read):
+    strip = []
+    for listed in series["games"]:
+        match_id = listed["match_id"]
+        if match_id in games:
+            strip.append((listed["game_number"], match_id, str(match_id),
+                          side_name(games[match_id].radiant_win)))
+            continue
+        payload = read(match_id)
+        reason = rs.build_game(payload, league, series)
+        if reason in ("no known winner", "no player rows"):
+            strip.append((listed["game_number"], match_id, None, stored_winner_side(payload)))
+        else:
+            skip = Skip(f"series strip: a game left out of the dataset ({reason})")
+            strip.append((listed["game_number"], match_id, skip, skip))
+    return sorted(strip, key=lambda entry: entry[0])
+
+
+def game_extras(manifest, season, read):
     extras, hero_values = {}, defaultdict(lambda: {"gold_10": [], "last_hits_10": []})
     numbers = {listed["match_id"]: listed["game_number"] for event in manifest["events"]
                for series in event["series"] for listed in series["games"]}
@@ -612,15 +620,16 @@ def build_context(manifest: dict, season: rs.Season, read, constants: dict, hero
                                  "dire_score": int_or_none(payload.get("dire_score"))}
         if not parsed:
             continue  # unparsed rows have no gold_10 and last_hits_10
-        by_slot = {p["player_slot"]: p for p in payload.get("players") or [] if rs.is_int(p.get("player_slot"))}
-        for row in game.rows:
-            if row.hero not in season.heroes:
-                continue
-            player = by_slot[row.slot]
-            for column, series in (("gold_10", "gold_t"), ("last_hits_10", "lh_t")):
-                value = ra.minute_ten(player.get(series))
-                if value is not None:
-                    hero_values[row.hero][column].append(value)
+        collect_hero_values(game, payload, season.heroes, hero_values)
+    return extras, hero_values
+
+
+def build_context(manifest: dict, season: rs.Season, read, constants: dict, heroes: list[dict],
+                  model: WinModel | None = None) -> Context:
+    """read(match id) returns a cached payload. Reads every season game once for the scores, the parse state and the
+    hero averages, and the games left out of the dataset for their series strip."""
+    games = {game.match_id: game for game in season.games}
+    extras, hero_values = game_extras(manifest, season, read)
 
     series_refs, strips = {}, {}
     for event in manifest["events"]:
@@ -636,21 +645,7 @@ def build_context(manifest: dict, season: rs.Season, read, constants: dict, hero
                                 "seriesNumber": number, "bestOf": series["best_of"]}
             if len(series["team_ids"]) != 2 or not all(team in season.teams for team in series["team_ids"]):
                 continue  # the replay skips the series: no games, no pages
-            strip = []
-            for listed in series["games"]:
-                match_id = listed["match_id"]
-                if match_id in games:
-                    strip.append((listed["game_number"], match_id, str(match_id),
-                                  side_name(games[match_id].radiant_win)))
-                    continue
-                payload = read(match_id)
-                reason = rs.build_game(payload, league, series)
-                if reason in ("no known winner", "no player rows"):
-                    strip.append((listed["game_number"], match_id, None, stored_winner_side(payload)))
-                else:
-                    skip = Skip(f"series strip: a game left out of the dataset ({reason})")
-                    strip.append((listed["game_number"], match_id, skip, skip))
-            strips[key] = sorted(strip, key=lambda entry: entry[0])
+            strips[key] = series_strip(series, league, games, read)
 
     items_by_id, items_by_key = item_catalog(constants.get("items"), constants.get("item_ids"))
     return Context(season=season, hero_ids_by_name={hero["name"]: hero["id"] for hero in heroes},
@@ -724,7 +719,6 @@ def build(ctx: Context, timeline: dict | None) -> dict | None:
 
 
 def expected_player(ctx: Context, row, raw: dict, advanced: dict, full: bool) -> dict:
-    parsed = advanced["parse_version"] is not None
     adv = advanced["players"].get(row.slot) or dict.fromkeys(ra.PLAYER_COLUMNS)
     timeline = advanced["timelines"].get(row.slot) if full else None
     gold_t = timeline["gold_t"] if timeline else None
@@ -760,6 +754,9 @@ def expected_page(ctx: Context, game, payload: dict) -> dict:
     objectives = expected_objectives(payload)
     gold_adv = advanced["gold_adv"] if advanced["gold_adv"] is not None else []
     xp_adv = advanced["xp_adv"] if advanced["xp_adv"] is not None else []
+    win_probability = Skip(NO_MODEL)
+    if full and ctx.model is not None:
+        win_probability = WinLine(expected_win_line(ctx.model, gold_adv, xp_adv, objectives))
     page = header(ctx, game)
     page["state"] = "FULL" if full else "PARTIAL"
     page["series"]["games"] = [{"gameNumber": number, "dotaMatchId": dota_match_id, "winnerSide": side,
@@ -782,8 +779,7 @@ def expected_page(ctx: Context, game, payload: dict) -> dict:
             "teamfights": [dict(zip(("startSeconds", "endSeconds", "lastDeathSeconds", "deaths", "radiantGoldDelta",
                                      "direGoldDelta", "radiantXpDelta", "direXpDelta"), fight))
                            for fight in advanced["teamfights"]],
-            "winProbability": Skip(NO_MODEL) if ctx.model is None else WinLine(
-                expected_win_line(ctx.model, gold_adv, xp_adv, objectives))},
+            "winProbability": win_probability},
         "laning": None if not parsed else lane_cards([
             {"slot": row.slot, "lane": advanced["players"][row.slot]["lane"],
              "is_roaming": advanced["players"][row.slot]["is_roaming"],
@@ -875,6 +871,39 @@ class Checker:
     def missing(self, area: str, scope: str, what: str) -> None:
         self.tallies[area].missing(scope, what)
 
+    def compare_object(self, scope, path, expected, actual, area, fields_checked):
+        where = area or area_of(path)
+        if not isinstance(actual, dict):
+            self.check(where, scope, path or "response", "an object",
+                       None if actual is None else type(actual).__name__)
+            return
+        own = {key for key, value in expected.items() if isinstance(value, WinLine)}  # compared in their area
+        if not fields_checked:
+            self.check(where, scope, f"{path} fields".strip(), sorted(set(expected) - own),
+                       sorted(set(actual) - own))
+        for key, value in expected.items():
+            name = f"{path}.{key}" if path else key
+            if key in own:
+                self.compare_win_line(scope, name, value.line, actual.get(key, NO_KEY))
+            else:
+                self.compare(scope, name, value, actual.get(key), area)
+
+    def compare_list(self, scope, path, expected, actual, area):
+        where = area or area_of(path)
+        if not isinstance(actual, list) or len(actual) != len(expected):
+            self.check(where, scope, f"{path} length", len(expected),
+                       len(actual) if isinstance(actual, list) else actual)
+            return
+        plain = [(want, got) for want, got in zip(expected, actual)
+                 if isinstance(want, dict) and not isinstance(want, Ref) and isinstance(got, dict)]
+        if plain:  # every object of the list has exactly the expected fields
+            wanted = sorted({key for want, _ in plain for key in want})
+            union = sorted({key for _, got in plain for key in got})
+            common = sorted(set.intersection(*(set(got) for _, got in plain)))
+            self.check(where, scope, f"{path}[] fields", [wanted, wanted], [union, common])
+        for index, (want, got) in enumerate(zip(expected, actual)):
+            self.compare(scope, f"{path}[{index}]", want, got, area, fields_checked=True)
+
     def compare(self, scope: str, path: str, expected, actual, area: str | None = None,
                 fields_checked: bool = False) -> None:
         """Every leaf of expected against actual; objects must have exactly the expected fields (checked once per
@@ -905,35 +934,10 @@ class Checker:
                     "actual": {m["field"]: m["actual"] for m in problems}})
             return
         if isinstance(expected, dict):
-            if not isinstance(actual, dict):
-                self.check(where, scope, path or "response", "an object",
-                           None if actual is None else type(actual).__name__)
-                return
-            own = {key for key, value in expected.items() if isinstance(value, WinLine)}  # compared in their area
-            if not fields_checked:
-                self.check(where, scope, f"{path} fields".strip(), sorted(set(expected) - own),
-                           sorted(set(actual) - own))
-            for key, value in expected.items():
-                name = f"{path}.{key}" if path else key
-                if key in own:
-                    self.compare_win_line(scope, name, value.line, actual.get(key, NO_KEY))
-                else:
-                    self.compare(scope, name, value, actual.get(key), area)
+            self.compare_object(scope, path, expected, actual, area, fields_checked)
             return
         if isinstance(expected, list) and any(is_structured(value) for value in expected):
-            if not isinstance(actual, list) or len(actual) != len(expected):
-                self.check(where, scope, f"{path} length", len(expected),
-                           len(actual) if isinstance(actual, list) else actual)
-                return
-            plain = [(want, got) for want, got in zip(expected, actual)
-                     if isinstance(want, dict) and not isinstance(want, Ref) and isinstance(got, dict)]
-            if plain:  # every object of the list has exactly the expected fields
-                wanted = sorted({key for want, _ in plain for key in want})
-                union = sorted({key for _, got in plain for key in got})
-                common = sorted(set.intersection(*(set(got) for _, got in plain)))
-                self.check(where, scope, f"{path}[] fields", [wanted, wanted], [union, common])
-            for index, (want, got) in enumerate(zip(expected, actual)):
-                self.compare(scope, f"{path}[{index}]", want, got, area, fields_checked=True)
+            self.compare_list(scope, path, expected, actual, area)
             return
         self.check(where, scope, path, expected, actual)
 
@@ -988,11 +992,11 @@ class Client:
                     time.sleep(wait)
                     continue
                 if error.code == 429:
-                    raise SystemExit(f"GET {path} is still rate limited after {api.RATE_LIMIT_RETRIES} waits") from None
+                    raise ApiError(f"GET {path} is still rate limited after {api.RATE_LIMIT_RETRIES} waits") from None
                 return error.code, parse_body(error.read()), error.headers
             except urllib.error.URLError as error:
-                raise SystemExit(f"Could not reach the API at {api.base}: {error.reason}") from None
-        raise SystemExit(f"GET {path} failed")  # not reached
+                raise ApiError(f"Could not reach the API at {api.base}: {error.reason}") from None
+        raise ApiError(f"GET {path} failed")  # not reached
 
 
 def parse_body(body: bytes):
@@ -1010,7 +1014,7 @@ def fetch_list(client: Client, checker: Checker, area: str, scope: str, params: 
     """Every page of the list at size 200; None (and a mismatch) when the API does not answer 200."""
     pages = []
     while len(pages) < MAX_PAGES:
-        status, body, _ = client.call("/api/public/games", {**params, "page": len(pages), "size": PAGE_SIZE})
+        status, body, _ = client.call(GAMES_PATH, {**params, "page": len(pages), "size": PAGE_SIZE})
         if status != 200 or not isinstance(data_of(body), dict):
             checker.check(area, scope, "HTTP status", 200, status)
             return None
@@ -1030,7 +1034,7 @@ def compare_ids(client: Client, checker: Checker, area: str, scope: str, params:
     if pages is None:
         return
     want = [str(game.match_id) for game in list_order(expected_games)]
-    checker.check(area, scope, "games in order", want, ids_of(pages))
+    checker.check(area, scope, GAMES_IN_ORDER, want, ids_of(pages))
     rs.check_pages(checker.tallies[area], scope, pages, len(want), PAGE_SIZE)
 
 
@@ -1043,7 +1047,7 @@ def compare_tournament_list(client: Client, checker: Checker, ctx: Context, leag
     if pages is None:
         return
     items = [item for data in pages for item in data.get("items") or []]
-    checker.check("list", scope, "games in order", [str(game.match_id) for game in games],
+    checker.check("list", scope, GAMES_IN_ORDER, [str(game.match_id) for game in games],
                   [item.get("dotaMatchId") for item in items])
     rs.check_pages(checker.tallies["list"], scope, pages, len(games), PAGE_SIZE)
     actual = {}
@@ -1061,13 +1065,15 @@ def compare_tournament_list(client: Client, checker: Checker, ctx: Context, leag
         checker.tallies["list"].extra(scope, f"game {match_id} is not in the season")
 
     want = [str(game.match_id) for game in games]
-    status, body, _ = client.call("/api/public/games", params)  # default size 25
+    status, body, _ = client.call(GAMES_PATH, params)  # default size 25
+    checker.check("list", scope + " | default size", "HTTP status", 200, status)
     data = data_of(body) or {}
     checker.check("list", scope + " | default size", "page.size", DEFAULT_LIST_SIZE,
                   (data.get("page") or {}).get("size"))
     checker.check("list", scope + " | default size", "games", want[:DEFAULT_LIST_SIZE],
                   [item.get("dotaMatchId") for item in data.get("items") or []])
-    status, body, _ = client.call("/api/public/games", {**params, "page": 1, "size": 20})
+    status, body, _ = client.call(GAMES_PATH, {**params, "page": 1, "size": 20})
+    checker.check("list", scope + " | page=1 size=20", "HTTP status", 200, status)
     data = data_of(body) or {}
     checker.check("list", scope + " | page=1 size=20", "games", want[20:40],
                   [item.get("dotaMatchId") for item in data.get("items") or []])
@@ -1140,7 +1146,7 @@ def compare_page(client: Client, checker: Checker, ctx: Context, game, payload: 
 def cache_control_ok(headers) -> str:
     value = headers.get("Cache-Control") if headers is not None else None
     directives = {part.strip().lower() for part in (value or "").split(",") if part.strip()}
-    return "public, max-age=60" if directives == {"public", "max-age=60"} else repr(value)
+    return PUBLIC_CACHE if directives == {"public", "max-age=60"} else repr(value)
 
 
 def compare_errors(client: Client, checker: Checker, sample_match_id: int | None) -> None:
@@ -1151,23 +1157,140 @@ def compare_errors(client: Client, checker: Checker, sample_match_id: int | None
         if want == 404:
             checker.check("errors", path, "code", "RESOURCE_NOT_FOUND",
                           body.get("code") if isinstance(body, dict) else None)
-    status, _, _ = client.call("/api/public/games", {"from": "2026-09-01T00:00:00Z", "to": "2026-08-01T00:00:00Z"})
+    status, _, _ = client.call(GAMES_PATH, {"from": "2026-09-01T00:00:00Z", "to": "2026-08-01T00:00:00Z"})
     checker.check("errors", "/api/public/games from after to", "status", 400, status)
-    status, body, headers = client.call("/api/public/games", {"tournamentId": replay_id("tournament:0")})
+    status, body, headers = client.call(GAMES_PATH, {"tournamentId": replay_id("tournament:0")})
     data = data_of(body) or {}
     checker.check("errors", "/api/public/games unknown tournamentId", "status", 200, status)
     checker.check("errors", "/api/public/games unknown tournamentId", "totalElements", 0,
                   (data.get("page") or {}).get("totalElements"))
-    checker.check("errors", "/api/public/games", "Cache-Control", "public, max-age=60", cache_control_ok(headers))
+    checker.check("errors", GAMES_PATH, "Cache-Control", PUBLIC_CACHE, cache_control_ok(headers))
     if sample_match_id is not None:
         _, _, headers = client.call(f"/api/public/games/{sample_match_id}")
-        checker.check("errors", f"/api/public/games/{sample_match_id}", "Cache-Control", "public, max-age=60",
+        checker.check("errors", f"/api/public/games/{sample_match_id}", "Cache-Control", PUBLIC_CACHE,
                       cache_control_ok(headers))
 
 
 # Main -------------------------------------------------------------------------------------------------------------
 
-def main() -> int:
+def check_public_scope(client, checker, ctx, force_unscoped):
+    season = ctx.season
+    status, body, _ = client.call("/api/public/stats/filters")
+    for hero in (data_of(body) or {}).get("heroes") or []:
+        if rs.is_int(hero.get("dotaHeroId")) and is_uuid(hero.get("id")):
+            ctx.hero_uuids.setdefault(hero["dotaHeroId"], hero["id"])
+    if not ctx.hero_uuids:
+        checker.notes.append(f"/api/public/stats/filters gave no hero ids (HTTP {status}); hero uuids are checked "
+                             "for consistency only")
+
+    season_ids = {str(game.match_id) for game in season.games}
+    unfiltered = fetch_list(client, checker, "list", "list | unfiltered", {})
+    items = [item for data in unfiltered or [] for item in data.get("items") or []]
+    outside = [item for item in items if item.get("dotaMatchId") not in season_ids]
+    outside_parsed = [item for item in outside if item.get("parsed") is not False]
+    unscoped = force_unscoped or (unfiltered is not None and not outside and len(items) == len(season_ids))
+    if outside:
+        print(f"the public games list has {len(outside)} game(s) outside the season "
+              f"({len(outside_parsed)} parsed)")
+    if not unscoped:
+        print("unscoped checks skipped: the database holds public games outside the season")
+    if outside_parsed and not force_unscoped:
+        ctx.hero_averages = "hero averages: the database has parsed public games outside the season"
+        print("hero averages skipped: " + ctx.hero_averages)
+    return unscoped, unfiltered
+
+
+def compare_selected_pages(client, checker, ctx, selected, cache, index):
+    pages_checked = 0
+    for number, game in enumerate(sorted(selected, key=lambda game: game.match_id), start=1):
+        if compare_page(client, checker, ctx, game, cache.read(game.match_id, index)):
+            pages_checked += 1
+        if number % 100 == 0:
+            print(f"  {number}/{len(selected)} game pages compared")
+    return pages_checked
+
+
+def compare_league_lists(client, checker, ctx, leagues):
+    season = ctx.season
+    for league in leagues:
+        compare_tournament_list(client, checker, ctx, league)
+        games = [game for game in season.games if game.league_id == league]
+        base = {"tournamentId": replay_id(f"tournament:{league}")}
+        prefix = f"list | {season.tournaments[league]['title']}"
+        for label, params, expected_games in filter_plan(ctx, games, prefix, base, with_series=True):
+            compare_ids(client, checker, LIST_FILTERS, label, params, expected_games)
+
+
+def compare_season_lists(client, checker, ctx, unfiltered):
+    season = ctx.season
+    items = [item for data in unfiltered or [] for item in data.get("items") or []]
+    scope = "list | unfiltered"
+    if unfiltered is not None:
+        checker.check("list", scope, GAMES_IN_ORDER, [str(g.match_id) for g in list_order(season.games)],
+                      [item.get("dotaMatchId") for item in items])
+        rs.check_pages(checker.tallies["list"], scope, unfiltered, len(season.games), PAGE_SIZE)
+    for label, params, expected_games in filter_plan(ctx, season.games, "list | season", {}, with_series=False):
+        compare_ids(client, checker, LIST_FILTERS, label, params, expected_games)
+
+
+def report_games(args, checker, client, manifest, ctx, pages_checked, unscoped) -> int:
+    season, model = ctx.season, ctx.model
+    win = checker.tallies[WIN_AREA]
+    if win.absent:
+        checker.notes.append(f"{win.absent} game page(s) have no timeline.winProbability key: the backend does not "
+                             "serve the win probability line (section 20) yet")
+    mismatches = [{"area": area, **mismatch} for area, tally in checker.tallies.items()
+                  for mismatch in tally.mismatches]
+    notes = checker.notes + [note for tally in checker.tallies.values() for note in tally.notes]
+    for note in notes:
+        print(f"note: {note}")
+    for mismatch in mismatches[:args.show]:
+        print(f"MISMATCH {mismatch['scope']}: {mismatch['field']}: expected {mismatch['expected']}, "
+              f"got {mismatch['actual']}")
+    if len(mismatches) > args.show:
+        print(f"... {len(mismatches) - args.show} more (see the report)")
+    for area, tally in checker.tallies.items():
+        if tally.compared:
+            print(f"{area}: {tally.compared - len(tally.mismatches)}/{tally.compared} values match; "
+                  f"{len(tally.mismatches)} mismatch(es)")
+    if win.values:
+        print(f"win probability line: {win.summary()}")
+    for reason, count in sorted(checker.not_checked.items()):
+        print(f"not checked: {count} value(s), {reason}")
+    compared = sum(tally.compared for tally in checker.tallies.values())
+    page_values = sum(checker.tallies[area].compared for area in PAGE_AREAS)
+    print(f"total: {compared - len(mismatches)}/{compared} values match; {len(mismatches)} mismatch(es); "
+          f"{pages_checked} game page(s), about {page_values // max(pages_checked, 1)} values each; "
+          f"{client.requests} API request(s)")
+
+    by_field = Counter((m["area"], re.sub(r"\[\d+\]", "[]", m["field"])) for m in mismatches)
+    report_path = args.json or HERE / "reports" / f"recompute-games-{args.season}.json"
+    report_path.parent.mkdir(parents=True, exist_ok=True)
+    with report_path.open("w", encoding="utf-8", newline="\n") as handle:
+        json.dump({"season_id": manifest["season_id"], "dataset": manifest["dataset"], "api": args.api,
+                   "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+                   "unscoped": unscoped, "game_pages_checked": pages_checked,
+                   "values_compared": compared, "values_matched": compared - len(mismatches),
+                   "areas": {area: {"values_compared": tally.compared,
+                                    "values_matched": tally.compared - len(tally.mismatches)}
+                             for area, tally in checker.tallies.items()},
+                   "win_probability": {"model_version": model.version, "model_file": str(args.model),
+                                       "tolerance": str(WIN_TOLERANCE), "values": win.values,
+                                       "within_tolerance": win.within, "exact": win.exact,
+                                       "pages_without_key": win.absent},
+                   "not_checked": dict(sorted(checker.not_checked.items())),
+                   "games_left_out": [{"match_id": m, "reason": r} for m, r in season.skipped],
+                   "notes": notes,
+                   "mismatches_by_field": [{"area": area, "field": name, "count": count}
+                                           for (area, name), count in by_field.most_common()],
+                   "mismatches": mismatches[:MAX_REPORTED_MISMATCHES]},
+                  handle, indent=2, ensure_ascii=False, default=str)
+        handle.write("\n")
+    print(f"report: {report_path}")
+    return 1 if mismatches else 0
+
+
+def parse_arguments():
     for stream in (sys.stdout, sys.stderr):
         if hasattr(stream, "reconfigure"):
             stream.reconfigure(errors="backslashreplace")  # player and team names on a non-UTF-8 console
@@ -1187,7 +1310,11 @@ def main() -> int:
     parser.add_argument("--json", type=Path,
                         help="write the report here instead of reports/recompute-games-<season>.json")
     parser.add_argument("--show", type=int, default=30, help="mismatches to print (default 30)")
-    args = parser.parse_args()
+    return parser.parse_args()
+
+
+def main() -> int:
+    args = parse_arguments()
 
     if urllib.parse.urlsplit(args.api).scheme not in ("http", "https"):
         print(f"--api must be an http or https URL, not {args.api!r}", file=sys.stderr)
@@ -1246,113 +1373,23 @@ def main() -> int:
 
     client = Client(Api(args.api, None))
     checker = Checker(ctx.hero_uuids)
-    pages_checked = 0
+
     try:
-        status, body, _ = client.call("/api/public/stats/filters")
-        for hero in (data_of(body) or {}).get("heroes") or []:
-            if rs.is_int(hero.get("dotaHeroId")) and is_uuid(hero.get("id")):
-                ctx.hero_uuids.setdefault(hero["dotaHeroId"], hero["id"])
-        if not ctx.hero_uuids:
-            checker.notes.append(f"/api/public/stats/filters gave no hero ids (HTTP {status}); hero uuids are checked "
-                                 "for consistency only")
+        unscoped, unfiltered = check_public_scope(client, checker, ctx, args.unscoped)
 
-        season_ids = {str(game.match_id) for game in season.games}
-        unfiltered = fetch_list(client, checker, "list", "list | unfiltered", {})
-        items = [item for data in unfiltered or [] for item in data.get("items") or []]
-        outside = [item for item in items if item.get("dotaMatchId") not in season_ids]
-        outside_parsed = [item for item in outside if item.get("parsed") is not False]
-        unscoped = args.unscoped or (unfiltered is not None and not outside and len(items) == len(season_ids))
-        if outside:
-            print(f"the public games list has {len(outside)} game(s) outside the season "
-                  f"({len(outside_parsed)} parsed)")
-        if not unscoped:
-            print("unscoped checks skipped: the database holds public games outside the season")
-        if outside_parsed and not args.unscoped:
-            ctx.hero_averages = "hero averages: the database has parsed public games outside the season"
-            print("hero averages skipped: " + ctx.hero_averages)
+        pages_checked = compare_selected_pages(client, checker, ctx, selected, cache, index)
 
-        for number, game in enumerate(sorted(selected, key=lambda game: game.match_id), start=1):
-            if compare_page(client, checker, ctx, game, cache.read(game.match_id, index)):
-                pages_checked += 1
-            if number % 100 == 0:
-                print(f"  {number}/{len(selected)} game pages compared")
-
-        for league in leagues:
-            compare_tournament_list(client, checker, ctx, league)
-            games = [game for game in season.games if game.league_id == league]
-            base = {"tournamentId": replay_id(f"tournament:{league}")}
-            prefix = f"list | {season.tournaments[league]['title']}"
-            for label, params, expected_games in filter_plan(ctx, games, prefix, base, with_series=True):
-                compare_ids(client, checker, "list filters", label, params, expected_games)
-
+        compare_league_lists(client, checker, ctx, leagues)
         if unscoped and not args.league:
-            scope = "list | unfiltered"
-            if unfiltered is not None:
-                checker.check("list", scope, "games in order", [str(g.match_id) for g in list_order(season.games)],
-                              [item.get("dotaMatchId") for item in items])
-                rs.check_pages(checker.tallies["list"], scope, unfiltered, len(season.games), PAGE_SIZE)
-            for label, params, expected_games in filter_plan(ctx, season.games, "list | season", {}, with_series=False):
-                compare_ids(client, checker, "list filters", label, params, expected_games)
+            compare_season_lists(client, checker, ctx, unfiltered)
 
         compare_errors(client, checker, selected[0].match_id if selected else None)
-    except SystemExit as error:  # the API cannot answer
+    except ApiError as error:
         print(error, file=sys.stderr)
         return 2
 
     checker.notes.extend(ctx.notes)
-    win = checker.tallies[WIN_AREA]
-    if win.absent:
-        checker.notes.append(f"{win.absent} game page(s) have no timeline.winProbability key: the backend does not "
-                             "serve the win probability line (section 20) yet")
-    mismatches = [{"area": area, **mismatch} for area, tally in checker.tallies.items()
-                  for mismatch in tally.mismatches]
-    notes = checker.notes + [note for tally in checker.tallies.values() for note in tally.notes]
-    for note in notes:
-        print(f"note: {note}")
-    for mismatch in mismatches[:args.show]:
-        print(f"MISMATCH {mismatch['scope']}: {mismatch['field']}: expected {mismatch['expected']}, "
-              f"got {mismatch['actual']}")
-    if len(mismatches) > args.show:
-        print(f"... {len(mismatches) - args.show} more (see the report)")
-    for area, tally in checker.tallies.items():
-        if tally.compared:
-            print(f"{area}: {tally.compared - len(tally.mismatches)}/{tally.compared} values match; "
-                  f"{len(tally.mismatches)} mismatch(es)")
-    if win.values:
-        print(f"win probability line: {win.summary()}")
-    for reason, count in sorted(checker.not_checked.items()):
-        print(f"not checked: {count} value(s), {reason}")
-    compared = sum(tally.compared for tally in checker.tallies.values())
-    page_values = sum(checker.tallies[area].compared for area in PAGE_AREAS)
-    print(f"total: {compared - len(mismatches)}/{compared} values match; {len(mismatches)} mismatch(es); "
-          f"{pages_checked} game page(s), about {page_values // max(pages_checked, 1)} values each; "
-          f"{client.requests} API request(s)")
-
-    by_field = Counter((m["area"], re.sub(r"\[\d+\]", "[]", m["field"])) for m in mismatches)
-    report_path = args.json or HERE / "reports" / f"recompute-games-{args.season}.json"
-    report_path.parent.mkdir(parents=True, exist_ok=True)
-    with report_path.open("w", encoding="utf-8", newline="\n") as handle:
-        json.dump({"season_id": manifest["season_id"], "dataset": manifest["dataset"], "api": args.api,
-                   "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
-                   "unscoped": unscoped, "game_pages_checked": pages_checked,
-                   "values_compared": compared, "values_matched": compared - len(mismatches),
-                   "areas": {area: {"values_compared": tally.compared,
-                                    "values_matched": tally.compared - len(tally.mismatches)}
-                             for area, tally in checker.tallies.items()},
-                   "win_probability": {"model_version": model.version, "model_file": str(args.model),
-                                       "tolerance": str(WIN_TOLERANCE), "values": win.values,
-                                       "within_tolerance": win.within, "exact": win.exact,
-                                       "pages_without_key": win.absent},
-                   "not_checked": dict(sorted(checker.not_checked.items())),
-                   "games_left_out": [{"match_id": m, "reason": r} for m, r in season.skipped],
-                   "notes": notes,
-                   "mismatches_by_field": [{"area": area, "field": name, "count": count}
-                                           for (area, name), count in by_field.most_common()],
-                   "mismatches": mismatches[:MAX_REPORTED_MISMATCHES]},
-                  handle, indent=2, ensure_ascii=False, default=str)
-        handle.write("\n")
-    print(f"report: {report_path}")
-    return 1 if mismatches else 0
+    return report_games(args, checker, client, manifest, ctx, pages_checked, unscoped)
 
 
 if __name__ == "__main__":

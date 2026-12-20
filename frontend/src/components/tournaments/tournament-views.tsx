@@ -47,7 +47,7 @@ function matchPill(status: string) {
  * A team's name in the matches list, with its logo on the side of the score; TBD and BYE get no logo. The name links
  * to the team page when the team has one (a disbanded team has no slug and stays text).
  */
-function MatchTeamName({ isWinner, side, team }: { isWinner: boolean; side: "a" | "b"; team: MatchTeam }) {
+function MatchTeamName({ isWinner, side, team }: Readonly<{ isWinner: boolean; side: "a" | "b"; team: MatchTeam }>) {
   if (!team.id) {
     return <span className={classNames("td-team", side === "a" && "td-team-a", isWinner && "is-winner")}>{team.name}</span>;
   }
@@ -75,14 +75,14 @@ function hasSeriesPage(match: { status: string }, teamIds: Array<string | null>)
 
 export function MatchesView({
   gamesBySeries,
-  limit,
-  matches
-}: {
+  matches,
+  limit = matches.length
+}: Readonly<{
   /** Links to the public games of each series; `null` while they load or when they couldn't be loaded. */
   gamesBySeries?: SeriesGamesById | null;
   limit?: number;
   matches: TournamentMatch[];
-}) {
+}>) {
   const ordered = [...matches].sort((left, right) => Number(right.status === "live") - Number(left.status === "live"));
 
   return (
@@ -93,11 +93,13 @@ export function MatchesView({
         const winnerB = isDecided && match.winnerTeamId === match.teamB.id;
         const bye = isDecided && (!match.teamA.id || !match.teamB.id);
         const hasScore = match.status === "finished" || match.status === "live";
+        const when = match.scheduledAt ? formatDateTime(match.scheduledAt) : null;
+        const score = hasScore ? `${match.scoreA} : ${match.scoreB}` : "vs";
 
         return (
           <li {...rowNavigation} className="td-match" key={match.id}>
-            <span className="td-match-when ui-muted">
-              {bye ? "Automatic advance" : match.scheduledAt ? formatDateTime(match.scheduledAt) : null}
+            <div className="td-match-when ui-muted">
+              {bye ? "Automatic advance" : when}
               {hasSeriesPage(match, [match.teamA.id, match.teamB.id]) ? (
                 <Link
                   className="td-series-link"
@@ -114,10 +116,10 @@ export function MatchesView({
                 </span>
               )}
               <SeriesGameLinks games={gamesBySeries?.get(match.id.toLowerCase())} />
-            </span>
+            </div>
             <span className="td-match-teams">
               <MatchTeamName isWinner={winnerA} side="a" team={match.teamA} />
-              <span className="td-score">{bye ? "BYE" : hasScore ? `${match.scoreA} : ${match.scoreB}` : "vs"}</span>
+              <span className="td-score">{bye ? "BYE" : score}</span>
               <MatchTeamName isWinner={winnerB} side="b" team={match.teamB} />
             </span>
             <span className={matchPill(match.status)}>{titleCase(match.status)}</span>
@@ -131,7 +133,7 @@ export function MatchesView({
 /* Standings */
 
 /** A team's name, linked to its page when it has a slug (a disbanded team has none). */
-function TeamNameLink({ name, slug }: { name: string; slug: string | null | undefined }) {
+function TeamNameLink({ name, slug }: Readonly<{ name: string; slug: string | null | undefined }>) {
   const href = teamPagePath(slug);
 
   return href ? (
@@ -332,7 +334,7 @@ export function TeamsView({ teams }: Readonly<{ teams: readonly PublicTournament
 /* Bracket */
 
 /** A bracket slot's team: logo and name, linked to the team's stats page when it has one. TBD, BYE and sources stay text. */
-function BracketTeam({ slot }: { slot: BracketSlot }) {
+function BracketTeam({ slot }: Readonly<{ slot: BracketSlot }>) {
   if (!slot.teamName) {
     return <span className="td-bteam-name">{slot.label}</span>;
   }
@@ -401,7 +403,8 @@ export function BracketMatchCard({ match, onMatch }: Readonly<{
             onClick={() => onMatch(match.matchId)}>
             Manage
           </button>
-        ) : hasSeriesPage(match, match.slots.slice(0, 2).map((slot) => slot.teamId)) && match.slots.length >= 2 ? (
+        ) : null}
+        {!onMatch && !bye && match.slots.length >= 2 && hasSeriesPage(match, match.slots.slice(0, 2).map((slot) => slot.teamId)) ? (
           <Link data-row-link className="td-bseries" href={publicSeriesPath(match.matchId)} prefetch={false}>
             Series
           </Link>
@@ -417,11 +420,12 @@ function bracketMatchLabel(match: BracketMatch) {
   return `${round}: ${teams}`;
 }
 
-export function GroupPlaces({ matches }: { matches: BracketMatch[] }) {
-  const upper = matches.filter((match) => match.bracketSection !== "lower").at(-1);
-  const lower = matches.filter((match) => match.bracketSection === "lower").at(-1);
-  const second = lower ? lower.winnerTeamName : upper?.winnerTeamId
+export function GroupPlaces({ matches }: Readonly<{ matches: BracketMatch[] }>) {
+  const upper = matches.findLast((match) => match.bracketSection !== "lower");
+  const lower = matches.findLast((match) => match.bracketSection === "lower");
+  const runnerUp = upper?.winnerTeamId
     ? upper.slots.find((slot) => slot.teamId !== upper.winnerTeamId)?.teamName : null;
+  const second = lower ? lower.winnerTeamName : runnerUp;
 
   return (
     <div className="ui-row ui-muted">

@@ -10,7 +10,8 @@ import { gameHeroHref, heroLabel, sideLabel, teamLabel } from "@/lib/public-game
 import { classNames } from "@/lib/utils";
 
 function entryName(entry: GameDraftEntry) {
-  return entry.hero ? heroLabel(entry.hero) : entry.dotaHeroId !== null ? `Unknown hero (id ${entry.dotaHeroId})` : "Unknown hero";
+  if (entry.hero) return heroLabel(entry.hero);
+  return entry.dotaHeroId !== null ? `Unknown hero (id ${entry.dotaHeroId})` : "Unknown hero";
 }
 
 /** The step number as people count it (the API's order starts at 0). */
@@ -30,7 +31,8 @@ function DraftRow({ entries, kind }: Readonly<{ entries: GameDraftEntry[]; kind:
         <ol aria-label={label} className="gm-draft-list">
           {entries.map((entry, index) => {
             const number = step(entry);
-            const title = `${number !== null ? `${number}. ` : ""}${kind === "pick" ? "Pick" : "Ban"}: ${entryName(entry)}`;
+            const prefix = number === null ? "" : `${number}. `;
+            const title = `${prefix}${kind === "pick" ? "Pick" : "Ban"}: ${entryName(entry)}`;
             const href = gameHeroHref(entry.hero);
             const content = (
               <>
@@ -63,7 +65,8 @@ function DraftRow({ entries, kind }: Readonly<{ entries: GameDraftEntry[]; kind:
 }
 
 function DraftSide({ entries, game, side }: Readonly<{ entries: GameDraftEntry[]; game: PublicGame; side: GameSide | null }>) {
-  const team = side === "RADIANT" ? game.radiant.team : side === "DIRE" ? game.dire.team : null;
+  const teams = { RADIANT: game.radiant.team, DIRE: game.dire.team };
+  const team = side ? teams[side] : null;
 
   return (
     <div className={classNames("gm-draft-side", side === "RADIANT" && "is-radiant", side === "DIRE" && "is-dire")}>

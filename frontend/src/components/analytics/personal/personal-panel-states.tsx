@@ -6,9 +6,9 @@ import type { PersonalAnalyticsState } from "@/lib/personal-analytics-data";
 
 export function PanelLoading({ className = "an-bone", label }: Readonly<{ className?: string; label: string }>) {
   return (
-    <div aria-busy="true" aria-label={label} role="status">
+    <output aria-busy="true" aria-label={label}>
       <span aria-hidden="true" className={`ui-bone ${className}`} />
-    </div>
+    </output>
   );
 }
 
@@ -32,6 +32,7 @@ export function StateBadge({ state }: Readonly<{ state: PersonalAnalyticsState }
 }
 
 export function PersonalEmptyState({ filtered, pendingImports }: Readonly<{ filtered: boolean; pendingImports: number | null }>) {
+  const imports = pendingImports === 1 ? "import is" : "imports are";
   return (
     <div data-testid="personal-empty">
       <EmptyState
@@ -40,7 +41,7 @@ export function PersonalEmptyState({ filtered, pendingImports }: Readonly<{ filt
             Use <strong>Import full history</strong> for personal stats across all public games or{" "}
             <strong>Import my recent matches</strong> for detailed stats on your latest 50.
             {pendingImports !== null && pendingImports > 0
-              ? ` ${pendingImports} ${pendingImports === 1 ? "import is" : "imports are"} still running; their games appear here when they finish.`
+              ? ` ${pendingImports} ${imports} still running. Games appear here when the imports finish.`
               : null}
           </>
         )}
@@ -62,7 +63,8 @@ export function StateNote({ children, title }: Readonly<{ children?: ReactNode; 
 
 export function insufficientTitle(games: number | null, minimumSample: number | null) {
   const needed = minimumSample ?? 5;
-  const played = games === null ? "Too few games" : `Only ${games} ${games === 1 ? "game" : "games"}`;
+  const unit = games === 1 ? "game" : "games";
+  const played = games === null ? "Too few games" : `Only ${games} ${unit}`;
 
   return `${played} so far. At least ${needed} are needed before DotaOps draws conclusions.`;
 }

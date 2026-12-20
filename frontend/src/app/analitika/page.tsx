@@ -18,7 +18,7 @@ interface AnalyticsRouteProps {
   searchParams?: Promise<SearchParams>;
 }
 
-export default async function AnalyticsRoute({ searchParams }: AnalyticsRouteProps) {
+export default async function AnalyticsRoute({ searchParams }: Readonly<AnalyticsRouteProps>) {
   const params = readerOf((await searchParams) ?? {});
   const profile = await getServerProfile();
   const initialMe = profile?.role === "player" && profile.profileId ? await loadInitialMe(params) : null;
@@ -42,7 +42,8 @@ function readerOf(params: SearchParams): SearchParamReader {
   return {
     get: (name) => {
       const value = params[name];
-      return typeof value === "string" ? value : Array.isArray(value) ? (value[0] ?? null) : null;
+      if (typeof value === "string") return value;
+      return Array.isArray(value) ? (value[0] ?? null) : null;
     }
   };
 }

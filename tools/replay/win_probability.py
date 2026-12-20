@@ -10,7 +10,7 @@ only the raw cache (RawCache.read, which verifies checksums) and the manifest; n
 
 Rows. One row per game per minute m = 0..n-1, n the shorter length of radiant_gold_adv and radiant_xp_adv; the
 target is radiant_win. The arrays are read as the importer stores them (every entry an integer, at most 600 entries,
-else no array and no line), and the objectives as match_game_objectives stores them (game_objectives is a copy of
+else no array and no line), and the objectives as match_game_objectives stores them (game_objectives is checked against
 tools/replay/recompute_games.expected_objectives), so the features are the ones the backend computes from the stored
 rows.
 
@@ -113,33 +113,42 @@ def side_name(radiant: bool) -> str:
     return "RADIANT" if radiant else "DIRE"
 
 
+def objective_event(entry: dict):
+    time_seconds, kind = entry["time"], entry.get("type")
+    slot = whole(entry.get("player_slot"), 0, 255)
+    slot_side = None if slot is None else side_name(slot < 128)
+    team = whole(entry.get("team"), 2, 3)
+    team_side = None if team is None else side_name(team == 2)
+    if kind == "building_kill":
+        key = str(entry.get("key") or "")
+        buildings = (("tower", "tower"), ("rax", "barracks"), ("fort", "ancient"))
+        what = next((name for token, name in buildings if token in key), None)
+        gaining_sides = (("goodguys", "DIRE"), ("badguys", "RADIANT"))
+        gainer = next((side for token, side in gaining_sides if token in key), None)
+        if what and gainer:
+            return time_seconds, what, gainer, slot, key[:80]
+    if kind == "CHAT_MESSAGE_ROSHAN_KILL":
+        return time_seconds, "roshan", team_side, slot, None
+    if kind == "CHAT_MESSAGE_MINIBOSS_KILL":
+        return time_seconds, "tormentor", team_side, slot, None
+    if kind == "CHAT_MESSAGE_AEGIS":
+        return time_seconds, "aegis", slot_side, slot, None
+    if kind == "CHAT_MESSAGE_FIRSTBLOOD":
+        return time_seconds, "first_blood", slot_side, slot, None
+    return None
+
+
 def game_objectives(payload: dict) -> list[dict]:
-    """The stored objectives in seq order; a copy of tools/replay/recompute_games.expected_objectives."""
+    """The stored objectives in sequence order, checked independently of the replay comparison."""
     if whole(payload.get("version"), 1) is None or not isinstance(payload.get("objectives"), list):
         return []
     found = []
     for entry in payload["objectives"]:
         if not isinstance(entry, dict) or isinstance(entry.get("time"), bool) or not isinstance(entry.get("time"), int):
             continue
-        time_seconds, kind = entry["time"], entry.get("type")
-        slot = whole(entry.get("player_slot"), 0, 255)
-        slot_side = None if slot is None else side_name(slot < 128)
-        team = whole(entry.get("team"), 2, 3)
-        team_side = None if team is None else side_name(team == 2)
-        if kind == "building_kill":
-            key = str(entry.get("key") or "")
-            what = "tower" if "tower" in key else "barracks" if "rax" in key else "ancient" if "fort" in key else None
-            owner = "RADIANT" if "goodguys" in key else "DIRE" if "badguys" in key else None
-            if what and owner:
-                found.append((time_seconds, what, "DIRE" if owner == "RADIANT" else "RADIANT", slot, key[:80]))
-        elif kind == "CHAT_MESSAGE_ROSHAN_KILL":
-            found.append((time_seconds, "roshan", team_side, slot, None))
-        elif kind == "CHAT_MESSAGE_MINIBOSS_KILL":
-            found.append((time_seconds, "tormentor", team_side, slot, None))
-        elif kind == "CHAT_MESSAGE_AEGIS":
-            found.append((time_seconds, "aegis", slot_side, slot, None))
-        elif kind == "CHAT_MESSAGE_FIRSTBLOOD":
-            found.append((time_seconds, "first_blood", slot_side, slot, None))
+        objective = objective_event(entry)
+        if objective is not None:
+            found.append(objective)
     found.sort(key=lambda objective: objective[0])  # stable: events of the same second keep the payload order
     return [{"timeSeconds": t, "objective": o, "side": s, "playerSlot": p, "building": b}
             for t, o, s, p, b in found[:32768]]
@@ -217,6 +226,28 @@ class Season:
     skipped: list[dict]
 
 
+def event_rows_from_cache(event: dict, cache: RawCache, index: dict, seen: set[int], skipped: list[dict]):
+    for series in event["series"]:
+        for listed in series["games"]:
+            match_id = int(listed["match_id"])
+            if match_id in seen:
+                skipped.append({"matchId": match_id, "reason": "listed twice"})
+                continue
+            seen.add(match_id)
+            if not cache.has(match_id, index):
+                skipped.append({"matchId": match_id, "reason": "not in the cache"})
+                continue
+            payload = cache.read(match_id, index)
+            if not isinstance(payload.get("radiant_win"), bool):
+                skipped.append({"matchId": match_id, "reason": "no radiant_win"})
+                continue
+            rows = game_rows(payload)
+            if rows is None:
+                skipped.append({"matchId": match_id, "reason": "no gold or XP curve"})
+                continue
+            yield match_id, payload["radiant_win"], rows
+
+
 def load_season(cache: RawCache, manifest_path: Path) -> Season:
     """Every game the manifest lists, from the raw cache; one with no result or no curve is skipped and listed."""
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
@@ -229,33 +260,16 @@ def load_season(cache: RawCache, manifest_path: Path) -> Season:
     for event in manifest["events"]:
         league = int(event["league_id"])
         event_games = event_rows = 0
-        for series in event["series"]:
-            for listed in series["games"]:
-                match_id = int(listed["match_id"])
-                if match_id in seen:
-                    skipped.append({"matchId": match_id, "reason": "listed twice"})
-                    continue
-                seen.add(match_id)
-                if not cache.has(match_id, index):
-                    skipped.append({"matchId": match_id, "reason": "not in the cache"})
-                    continue
-                payload = cache.read(match_id, index)
-                if not isinstance(payload.get("radiant_win"), bool):
-                    skipped.append({"matchId": match_id, "reason": "no radiant_win"})
-                    continue
-                rows = game_rows(payload)
-                if rows is None:
-                    skipped.append({"matchId": match_id, "reason": "no gold or XP curve"})
-                    continue
-                position = len(match_ids)
-                match_ids.append(match_id)
-                blocks.append(rows)
-                labels.append(np.full(len(rows), 1.0 if payload["radiant_win"] else 0.0))
-                minutes.append(np.arange(len(rows)))
-                games.append(np.full(len(rows), position))
-                leagues.append(np.full(len(rows), league))
-                event_games += 1
-                event_rows += len(rows)
+        for match_id, radiant_won, rows in event_rows_from_cache(event, cache, index, seen, skipped):
+            position = len(match_ids)
+            match_ids.append(match_id)
+            blocks.append(rows)
+            labels.append(np.full(len(rows), 1.0 if radiant_won else 0.0))
+            minutes.append(np.arange(len(rows)))
+            games.append(np.full(len(rows), position))
+            leagues.append(np.full(len(rows), league))
+            event_games += 1
+            event_rows += len(rows)
         events.append({"leagueId": league, "event": event["name"], "games": event_games, "rows": event_rows})
     return Season(
         season_id=str(manifest.get("season_id")),

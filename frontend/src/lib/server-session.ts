@@ -93,8 +93,7 @@ export async function getVisitorHeaders(): Promise<Record<string, string>> {
   const visitor = forwardedFor
     ?.split(",")
     .map((entry) => entry.trim())
-    .filter(Boolean)
-    .at(-1);
+    .findLast(Boolean);
 
   return visitor ? { "X-DotaOps-Client-IP": visitor, "X-DotaOps-Proxy-Key": proxyKey } : {};
 }

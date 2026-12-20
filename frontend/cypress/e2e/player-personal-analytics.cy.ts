@@ -260,13 +260,20 @@ function form(state: State, totalGames: number): Json {
     },
     state,
     totalGames,
-    windows: [5, 10, 20].map((size) => ({
-      comparable: many && size <= 10,
-      complete: many || totalGames >= size,
-      current: slice(many ? (size === 5 ? current5 : Array.from({ length: size }, (_, index) => (index % 3 ? "W" : "L"))) : current5),
-      previous: slice(many && size <= 10 ? (size === 5 ? ["L", "W", "L", "W", "L"] : Array.from({ length: size }, () => "L")) : []),
-      size
-    }))
+    windows: [5, 10, 20].map((size) => {
+      const comparable = many && size <= 10;
+      const current: ("W" | "L")[] = !many || size === 5
+        ? current5
+        : Array.from({ length: size }, (_, index) => (index % 3 ? "W" : "L"));
+      const previous: ("W" | "L")[] = size === 5 ? ["L", "W", "L", "W", "L"] : Array(size).fill("L");
+      return {
+        comparable,
+        complete: many || totalGames >= size,
+        current: slice(current),
+        previous: slice(comparable ? previous : []),
+        size
+      };
+    })
   };
 }
 
@@ -379,8 +386,7 @@ describe("player personal analytics", () => {
     cy.visit("/analitika?tab=team");
     cy.wait("@team", { timeout: 30_000 });
     cy.contains("No active team").should("be.visible");
-    // Give a stray request time to show up before counting.
-    cy.wait(1_000);
+    cy.contains(TABS, /^Team$/).should("have.attr", "aria-selected", "true");
     cy.get("@snapshot.all").should("have.length", 0);
     cy.get("@form.all").should("have.length", 0);
 
@@ -409,7 +415,7 @@ describe("player personal analytics", () => {
 
     openMeInBrowser();
     cy.wait("@form", { timeout: 30_000 });
-    cy.get('[data-testid="personal-snapshot"] [role="status"]').should("exist");
+    cy.get('[data-testid="personal-snapshot"] output[aria-busy="true"]').should("exist");
 
     // Change the filters while the first snapshot request is still open. A null state makes the Next router treat
     // this as an outside URL change and sync its search params.
@@ -418,7 +424,8 @@ describe("player personal analytics", () => {
     });
 
     cy.get(SUBTITLE, { timeout: 10_000 }).should("contain", "22 games");
-    cy.wait(3_000);
+    // Wait for both the new result and the delayed response before checking the final selection.
+    cy.wait(["@snapshot", "@snapshot"]);
     cy.get(SUBTITLE).should("contain", "22 games").and("not.contain", "11 games");
     cy.get("@snapshot.all").then((calls) => {
       const fromValues = (calls as unknown as { request: { url: string } }[])
@@ -506,7 +513,9 @@ describe("player personal analytics", () => {
     cy.visit("/analitika");
     cy.get('[data-testid="personal-snapshot"]', { timeout: 30_000 }).should("be.visible");
     cy.get('[data-testid="personal-form"]').should("be.visible");
-    cy.wait(1_000);
+    cy.contains(TABS, /^Me$/).should("have.attr", "aria-selected", "true");
+    cy.contains(TABS, /^Heroes$/).click();
+    cy.location("search").should("include", "tab=heroes");
     cy.then(() => expect(browserCalls, "browser snapshot/form requests").to.eq(0));
   });
 
@@ -544,7 +553,8 @@ describe("player personal analytics", () => {
     cy.contains(TABS, /^Me$/).click();
     cy.contains(TABS, /^Me$/).should("have.attr", "aria-selected", "true");
     cy.location("search").should("eq", `?tab=me&selectedHeroId=${heroId}`);
-    cy.wait(1_000);
+    cy.wait(["@snapshot", "@form"]);
+    cy.get(SUBTITLE).should("contain", "42 games");
     cy.contains(TABS, /^Me$/).should("have.attr", "aria-selected", "true");
 
     cy.contains(TABS, /^Heroes$/).click();
@@ -708,8 +718,7 @@ describe("player personal analytics", () => {
       cy.get('[data-testid="hero-empty"]').should("contain", "No games on this hero yet.");
       cy.get('[data-testid="hero-verdict"]').should("not.exist");
     });
-    // Checks that nothing happens: a selection reset after the empty detail would come within this time.
-    cy.wait(500); // NOSONAR: an absence has no event to wait for.
+    cy.get('[data-testid="hero-picker"]').find("option:selected").should("have.text", "Never Played");
     cy.location("search").should("eq", `?tab=heroes&selectedHeroId=${NEVER}`);
     cy.get("@heroes.all").should("have.length", 1);
   });

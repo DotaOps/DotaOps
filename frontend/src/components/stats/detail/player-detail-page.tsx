@@ -26,6 +26,7 @@ import {
   detailDate,
   detailPositionRows,
   formatCount,
+  heroCountLabel,
   formatDecimal,
   formatRate,
   playerStatGroups,
@@ -181,7 +182,7 @@ function PlayerBody({ detail, scope }: Readonly<{ detail: PlayerDetail; scope: D
       </div>
 
       <DetailSection
-        count={detail.heroes.length > 0 ? `${formatCount(detail.heroes.length)} ${detail.heroes.length === 1 ? "hero" : "heroes"}` : null}
+        count={heroCountLabel(detail.heroes.length)}
         description="Every hero the player played, most games first. Rows under 5 games are dimmed."
         id="heroes"
         title="Hero pool"
@@ -224,10 +225,10 @@ export function PlayerDetailPage({
 
   return (
     <DetailFrame
-      body={(detail) => <PlayerBody detail={detail} scope={url.scope} />}
+      renderBody={(detail) => <PlayerBody detail={detail} scope={url.scope} />}
       counts={(detail) => detail.scope}
       filters={filters}
-      games={() => (
+      renderGames={() => (
         <DetailGames
           filter={{ profileId }}
           initial={initial.games}
@@ -237,7 +238,7 @@ export function PlayerDetailPage({
           state={url.state}
         />
       )}
-      header={(detail) => <PlayerHeader detail={detail} scope={url.scope} />}
+      renderHeader={(detail) => <PlayerHeader detail={detail} scope={url.scope} />}
       kind="player"
       resource={resource}
       url={url}

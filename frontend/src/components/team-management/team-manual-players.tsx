@@ -2,7 +2,7 @@
 
 import { UserPlus } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import type { FormEvent } from "react";
+import type { SubmitEvent } from "react";
 
 import { roleLabel, roleOptions } from "@/components/team-management/team-shared";
 import { initials } from "@/components/ui/ui";
@@ -222,7 +222,7 @@ function ManualPlayerForm({
     setErrors((current) => ({ ...current, [field]: undefined }));
   }
 
-  async function submit(event: FormEvent<HTMLFormElement>) {
+  async function submit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
     const found = validateManualPlayer(input);
     setErrors(found);

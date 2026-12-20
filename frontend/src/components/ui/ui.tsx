@@ -7,11 +7,11 @@ export function PageHeader({
   actions,
   subtitle,
   title
-}: {
+}: Readonly<{
   actions?: ReactNode;
   subtitle?: ReactNode;
   title: ReactNode;
-}) {
+}>) {
   return (
     <header className="ui-page-header">
       <div>
@@ -29,13 +29,13 @@ export function Section({
   className,
   description,
   title
-}: {
+}: Readonly<{
   action?: ReactNode;
   children: ReactNode;
   className?: string;
   description?: ReactNode;
   title: ReactNode;
-}) {
+}>) {
   return (
     <section className={classNames("ui-section", className)}>
       <div className="ui-section-head">
@@ -50,7 +50,7 @@ export function Section({
   );
 }
 
-export function EmptyState({ action, detail, title }: { action?: ReactNode; detail?: ReactNode; title: ReactNode }) {
+export function EmptyState({ action, detail, title }: Readonly<{ action?: ReactNode; detail?: ReactNode; title: ReactNode }>) {
   return (
     <div className="ui-empty">
       <strong>{title}</strong>

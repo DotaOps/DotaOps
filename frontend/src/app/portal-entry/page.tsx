@@ -6,7 +6,7 @@ interface PortalEntryPageProps {
   }>;
 }
 
-export default async function PortalEntryPage({ searchParams }: PortalEntryPageProps) {
+export default async function PortalEntryPage({ searchParams }: Readonly<PortalEntryPageProps>) {
   const params = await searchParams;
   const nextPath = Array.isArray(params?.next) ? params.next[0] : params?.next;
 

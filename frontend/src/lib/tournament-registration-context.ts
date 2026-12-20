@@ -13,7 +13,7 @@ export interface TournamentRegistrationContext {
 
 function findRegistration(registrations: TournamentRegistration[], tournament: Pick<Tournament, "id" | "slug">) {
   return registrations.find(
-    (registration) => registration.tournamentId === tournament.id || registration.tournamentSlug === tournament.slug
+    (registration) => registration.tournamentId === tournament.id
   ) ?? null;
 }
 
@@ -39,7 +39,7 @@ export async function loadTournamentRegistrationContext(
     tournamentInput
   ]);
   const managed = managedList.find((item) => canManageOrganizerTournament(item)
-    && (item.id === tournament.id || item.slug === tournament.slug)) ?? null;
+    && item.id === tournament.id) ?? null;
 
   return {
     data,

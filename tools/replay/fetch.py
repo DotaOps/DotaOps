@@ -26,6 +26,26 @@ from opendota import OpenDota, OpenDotaError  # noqa: E402
 HERE = Path(__file__).resolve().parent
 
 
+def refresh_catalogs(args, cache, api):
+    heroes = cache.root / "heroes.json"
+    if args.refresh_heroes or not heroes.exists():
+        body = api.get_bytes("/heroes")
+        if not isinstance(json.loads(body), list):
+            raise SystemExit("OpenDota /heroes did not return a list.")
+        heroes.parent.mkdir(parents=True, exist_ok=True)
+        partial = heroes.with_suffix(".json.partial")
+        partial.write_bytes(body)
+        partial.replace(heroes)
+        print(f"Stored {len(json.loads(body))} heroes in {heroes.name}")
+    for name in CONSTANTS:
+        if args.refresh_constants or not cache.has_constant(name):
+            body = api.get_bytes(f"/constants/{name}")
+            if not isinstance(json.loads(body), (dict, list)):
+                raise SystemExit(f"OpenDota /constants/{name} did not return JSON data.")
+            entry = cache.put_constant(name, body)
+            print(f"Stored constants/{name}.json ({entry['bytes']:,} bytes)")
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--season", required=True)
@@ -52,23 +72,7 @@ def main() -> int:
         for game in series["games"]
         if not cache.has(game["match_id"], index)
     ]
-    heroes = cache.root / "heroes.json"
-    if args.refresh_heroes or not heroes.exists():
-        body = api.get_bytes("/heroes")
-        if not isinstance(json.loads(body), list):
-            raise SystemExit("OpenDota /heroes did not return a list.")
-        heroes.parent.mkdir(parents=True, exist_ok=True)
-        partial = heroes.with_suffix(".json.partial")
-        partial.write_bytes(body)
-        partial.replace(heroes)
-        print(f"Stored {len(json.loads(body))} heroes in {heroes.name}")
-    for name in CONSTANTS:
-        if args.refresh_constants or not cache.has_constant(name):
-            body = api.get_bytes(f"/constants/{name}")
-            if not isinstance(json.loads(body), (dict, list)):
-                raise SystemExit(f"OpenDota /constants/{name} did not return JSON data.")
-            entry = cache.put_constant(name, body)
-            print(f"Stored constants/{name}.json ({entry['bytes']:,} bytes)")
+    refresh_catalogs(args, cache, api)
 
     print(f"{len(todo)} game(s) to fetch into {cache.root}")
 

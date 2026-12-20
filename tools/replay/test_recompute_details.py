@@ -155,8 +155,7 @@ class ScopeTest(unittest.TestCase):
         labels = [label for label, _ in rd.sample_scopes(season, LEAGUE)]
         self.assertEqual(labels, ["Cup 1 | patchId=60", "Cup 1 | patchId=61",
                                   "Cup 1 | from 1970-01-01T00:33:20Z to 1970-01-01T01:06:40Z"])
-        d = details(season)
-        picks = rd.sample(d, rd.scope_data(season, rd.Scope(league=LEAGUE)))
+        picks = rd.sample(rd.scope_data(season, rd.Scope(league=LEAGUE)))
         self.assertEqual(picks, [("heroes", 1), ("heroes", 2), ("players", 100), ("players", 101), ("teams", A)])
 
 
@@ -368,6 +367,16 @@ class FakeApi:
             status, body = self.hook(path, params, status, copy.deepcopy(body))
         return status, body, {"Cache-Control": "public, max-age=60"} if status == 200 else {}
 
+    def games(self, params, scope, number, size):
+        games = self.d.season.games
+        for name, test in (("heroId", lambda g, v: any(hero_uuid(r.hero) == v for r in g.rows)),
+                           ("profileId", lambda g, v: any(replay_id(f"profile:{r.account}") == v for r in g.rows)),
+                           ("teamId", lambda g, v: any(replay_id(f"team:{r.team}") == v for r in g.rows))):
+            if name in params:
+                games = [game for game in games if test(game, params[name])]
+        items = [{"dotaMatchId": str(game.match_id)} for game in rg.list_order(g for g in games if scope.keeps(g))]
+        return 200, self.paged(items, number, size)
+
     def answer(self, path, params):
         d = self.d
         if path == "/api/public/stats/filters":
@@ -379,14 +388,7 @@ class FakeApi:
         data = rd.scope_data(d.season, scope)
         size, number = params.get("size", 50), params.get("page", 0)
         if path == "/api/public/games":
-            games = d.season.games
-            for name, test in (("heroId", lambda g, v: any(hero_uuid(r.hero) == v for r in g.rows)),
-                               ("profileId", lambda g, v: any(replay_id(f"profile:{r.account}") == v for r in g.rows)),
-                               ("teamId", lambda g, v: any(replay_id(f"team:{r.team}") == v for r in g.rows))):
-                if name in params:
-                    games = [game for game in games if test(game, params[name])]
-            items = [{"dotaMatchId": str(game.match_id)} for game in rg.list_order(g for g in games if scope.keeps(g))]
-            return 200, self.paged(items, number, size)
+            return self.games(params, scope, number, size)
         match = re.fullmatch(r"/api/public/stats/(heroes|players|teams)(?:/(.+))?", path)
         kind, key = match.groups()
         if key is None:
@@ -467,7 +469,7 @@ class ComparisonTest(unittest.TestCase):
         self.assertEqual(sorted(found["exit check"]), ["games totalElements", "row is the table item"])
 
     def test_a_wrong_key_does_not_open_the_page(self):
-        def hook(path, params, status, body):
+        def hook(path, _params, status, body):
             if path == "/api/public/stats/teams" and body:
                 for item in body["data"]["items"]:
                     if item["slug"] == "beta":
@@ -491,7 +493,7 @@ class ComparisonTest(unittest.TestCase):
         statuses, codes, per_key = 8 + len(untraced), 3 + len(untraced), 3  # from after to, status, Cache-Control
         self.assertEqual(checker.tallies["errors"].compared, statuses + codes + per_key * len(keys))
 
-        def lenient(path, params, status, body):
+        def lenient(path, _params, status, body):
             return (200, {"data": {}}) if path.endswith("/Bad_Slug") else (status, body)
 
         checker = rd.DetailChecker(d.hero_ids)
@@ -502,7 +504,7 @@ class ComparisonTest(unittest.TestCase):
         d = details(self.season)
         checker = rd.DetailChecker(d.hero_ids)
         api = FakeApi(d)
-        picks = rd.sample(d, rd.scope_data(d.season, rd.Scope(league=LEAGUE)))
+        picks = rd.sample(rd.scope_data(d.season, rd.Scope(league=LEAGUE)))
         rd.check_samples(api, checker, d, picks, rd.sample_scopes(d.season, LEAGUE) + [
             ("unknown tournament", rd.Scope(league=0))])
         self.assertEqual(mismatch_fields(checker), [])

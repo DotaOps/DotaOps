@@ -12,7 +12,7 @@ export function SectionHeader({
   title,
   description,
   action
-}: SectionHeaderProps) {
+}: Readonly<SectionHeaderProps>) {
   return (
     <div className="section-header">
       <div>

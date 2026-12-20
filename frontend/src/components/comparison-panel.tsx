@@ -5,7 +5,7 @@ interface ComparisonPanelProps {
   teams: Team[];
 }
 
-export function ComparisonPanel({ teams }: ComparisonPanelProps) {
+export function ComparisonPanel({ teams }: Readonly<ComparisonPanelProps>) {
   const rankedTeams = [...teams].sort((a, b) => b.winRate - a.winRate);
 
   return (

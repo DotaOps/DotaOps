@@ -193,7 +193,7 @@ function StatsGrid<Row extends { games: number | null }>({
   allColumns,
   columns,
   controls,
-  identityCell,
+  renderIdentityCell,
   rankOffset,
   rowKey,
   rows,
@@ -203,7 +203,7 @@ function StatsGrid<Row extends { games: number | null }>({
   columns: readonly ShownColumn<Row>[];
   controls: TableControls;
   /** Custom content of the name-like columns; `undefined` falls back to the formatted value. */
-  identityCell: (row: Row, column: StatsColumn<Row>) => ReactNode | undefined;
+  renderIdentityCell: (row: Row, column: StatsColumn<Row>) => ReactNode | undefined;
   rankOffset: number;
   rowKey: (row: Row, index: number) => string;
   rows: readonly Row[];
@@ -231,11 +231,12 @@ function StatsGrid<Row extends { games: number | null }>({
           </th>
           {columns.map(({ column, hide }, index) => {
             const active = controls.sort === column.key;
+            const order = controls.direction === "asc" ? "ascending" : "descending";
             const numeric = column.kind !== "text";
 
             return (
               <th
-                aria-sort={active ? (controls.direction === "asc" ? "ascending" : "descending") : undefined}
+                aria-sort={active ? order : undefined}
                 className={classNames(numeric && "ui-num", index === 0 && "st-identity", hideClass(hide))}
                 key={column.key}
                 data-tip={headerTip(column, scope)}
@@ -267,7 +268,7 @@ function StatsGrid<Row extends { games: number | null }>({
             <tr {...rowNavigation} className={classNames(small && "is-small-sample")} key={rowKey(row, rowIndex)}>
               <td className="st-rank ui-num">{rankOffset + rowIndex + 1}</td>
               {columns.map(({ column, hide }, index) => {
-                const custom = identityCell(row, column);
+                const custom = renderIdentityCell(row, column);
                 const charted = column.kind !== "text" && column.kind !== "position";
                 const tint = statsTint(shades[rowIndex]?.[column.key] ?? null);
 
@@ -351,9 +352,9 @@ function ExportActions<Row>({
 
   return (
     <div className="st-actions">
-      <span aria-live="polite" className="ui-muted st-notice" role="status">
+      <output aria-live="polite" className="ui-muted st-notice">
         {notice}
-      </span>
+      </output>
       <button className="ui-button ui-button-ghost ui-button-sm" disabled={rows.length === 0} onClick={copy} title="Copy the rows on this page as tab-separated text" type="button">
         <Copy aria-hidden="true" size={14} />
         Copy
@@ -387,12 +388,14 @@ function ViewBar<Row>({
   const active = statsViewOf(tab, controls.view);
   const sorted = columns.find((column) => column.key === controls.sort);
   const sortedEntry = shown.find((entry) => entry.column.key === controls.sort);
-  const noteClass = !sortedEntry ? "" : sortedEntry.hide ? `st-show-${sortedEntry.hide}` : null;
+  const hiddenAt = sortedEntry?.hide;
+  let noteClass: string | null = sortedEntry ? null : "";
+  if (hiddenAt) noteClass = `st-show-${hiddenAt}`;
 
   return (
     <div className="st-viewbar">
       <div className="st-viewbar-start">
-        <div aria-label="Columns" className="ui-segmented st-views" role="group">
+        <fieldset aria-label="Columns" className="ui-segmented st-views">
           {views.map((view) => (
             <button
               aria-pressed={view.id === active.id}
@@ -408,7 +411,7 @@ function ViewBar<Row>({
               {view.label}
             </button>
           ))}
-        </div>
+        </fieldset>
         {sorted && noteClass !== null ? (
           <span className={classNames("ui-muted st-sort-note", noteClass)}>
             Sorted by {sorted.title} ({controls.direction === "asc" ? "lowest" : "highest"} first)
@@ -515,7 +518,7 @@ export function useStatsScrollArea(resetKey: string, hasRows: boolean) {
 function TableSection<Row extends { games: number | null }>({
   columns,
   controls,
-  identityCell,
+  renderIdentityCell,
   result,
   rowKey,
   rows,
@@ -523,7 +526,7 @@ function TableSection<Row extends { games: number | null }>({
 }: Readonly<{
   columns: readonly StatsColumn<Row>[];
   controls: TableControls;
-  identityCell: (row: Row, column: StatsColumn<Row>) => ReactNode | undefined;
+  renderIdentityCell: (row: Row, column: StatsColumn<Row>) => ReactNode | undefined;
   result: StatsTableResult;
   rowKey: (row: Row, index: number) => string;
   rows: readonly Row[];
@@ -537,35 +540,35 @@ function TableSection<Row extends { games: number | null }>({
 
   return (
     <section aria-busy={controls.busy} className="st-results" aria-label={`${NOUNS[tab].one} stats`}>
-      {rows.length === 0 ? (
-        pastTheEnd ? (
-          <EmptyState
-            action={
-              <button className="ui-button ui-button-ghost ui-button-sm" onClick={controls.onFirstPage} type="button">
-                Go to the first page
+      {rows.length === 0 && pastTheEnd && (
+        <EmptyState
+          action={
+            <button className="ui-button ui-button-ghost ui-button-sm" onClick={controls.onFirstPage} type="button">
+              Go to the first page
+            </button>
+          }
+          detail={`The table has ${statsPlural(page.totalElements, tab)}; this page is past its end.`}
+          title="Nothing on this page."
+        />
+      )}
+      {rows.length === 0 && !pastTheEnd && (
+        <EmptyState
+          action={
+            controls.hasFilters ? (
+              <button className="ui-button ui-button-ghost ui-button-sm" onClick={controls.onReset} type="button">
+                Reset filters
               </button>
-            }
-            detail={`The table has ${statsPlural(page.totalElements, tab)}; this page is past its end.`}
-            title="Nothing on this page."
-          />
-        ) : (
-          <EmptyState
-            action={
-              controls.hasFilters ? (
-                <button className="ui-button ui-button-ghost ui-button-sm" onClick={controls.onReset} type="button">
-                  Reset filters
-                </button>
-              ) : undefined
-            }
-            detail={
-              scope.games === 0
-                ? "No public tournament games match these filters. Try another tournament, patch or date range."
-                : "No rows match these filters. Try a shorter search or a lower minimum of games."
-            }
-            title={`No ${NOUNS[tab].many} to show.`}
-          />
-        )
-      ) : (
+            ) : undefined
+          }
+          detail={
+            scope.games === 0
+              ? "No public tournament games match these filters. Try another tournament, patch or date range."
+              : "No rows match these filters. Try a shorter search or a lower minimum of games."
+          }
+          title={`No ${NOUNS[tab].many} to show.`}
+        />
+      )}
+      {rows.length > 0 && (
         <>
           <ViewBar
             actions={<ExportActions columns={columns} rows={rows} tab={tab} />}
@@ -579,7 +582,7 @@ function TableSection<Row extends { games: number | null }>({
               allColumns={columns}
               columns={shown}
               controls={controls}
-              identityCell={identityCell}
+              renderIdentityCell={renderIdentityCell}
               rankOffset={page.page * page.size}
               rowKey={rowKey}
               rows={rows}
@@ -608,7 +611,7 @@ export function StatsResults({
         <TableSection
           columns={HERO_STATS_COLUMNS}
           controls={controls}
-          identityCell={(row, column) =>
+          renderIdentityCell={(row, column) =>
             column.key === "name" ? (
               <NameCell
                 href={heroRowHref(row, linkScope)}
@@ -629,7 +632,7 @@ export function StatsResults({
         <TableSection
           columns={PLAYER_STATS_COLUMNS}
           controls={controls}
-          identityCell={(row, column) => {
+          renderIdentityCell={(row, column) => {
             if (column.key === "name") {
               return <NameCell href={playerRowHrefs(row, linkScope).player}>{row.name ?? "Unknown player"}</NameCell>;
             }
@@ -658,7 +661,7 @@ export function StatsResults({
         <TableSection
           columns={TEAM_STATS_COLUMNS}
           controls={controls}
-          identityCell={(row, column) =>
+          renderIdentityCell={(row, column) =>
             column.key === "name" ? (
               <NameCell
                 href={teamRowHref(row, linkScope)}

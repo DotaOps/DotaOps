@@ -46,7 +46,7 @@ export async function generateMetadata({ params }: GameRouteProps): Promise<Meta
  * A public game, no login needed. A game that is missing or not public is a 404 (the API does not tell them apart); any
  * other failure is loaded again in the browser, which also shows the error.
  */
-export default async function GameRoute({ params }: GameRouteProps) {
+export default async function GameRoute({ params }: Readonly<GameRouteProps>) {
   const { dotaMatchId } = await params;
   const loaded = await loadGame(dotaMatchId);
 

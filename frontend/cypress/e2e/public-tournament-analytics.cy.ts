@@ -8,7 +8,8 @@
  * `--env API_URL=<backend>/api` (default: the README's http://localhost:8080/api).
  */
 
-const DEFAULT_API_URL = "http://localhost:8080/api";
+import { apiUrl } from "./public-api";
+
 /** The Next.js dev server compiles a route on its first visit. */
 const FIRST_LOAD = 120_000;
 const LOAD = 30_000;
@@ -25,53 +26,56 @@ interface Pick {
   tournamentSlug: string;
 }
 
-function apiUrl(): Cypress.Chainable<string> {
-  return cy.env(["API_URL"]).then((env) => String(env.API_URL || DEFAULT_API_URL).replace(/\/+$/, ""));
+function analyticsPick(
+  tournamentId: string,
+  tournamentSlug: string,
+  body: { coverage: Coverage; options: { teams: Array<{ id: string | null; name: string | null }> } }
+): Pick {
+  const team = body.options.teams.find((entry) => entry.id && entry.name);
+  return {
+    coverage: body.coverage,
+    team: team?.id && team.name ? { id: team.id, name: team.name } : null,
+    tournamentId,
+    tournamentSlug
+  };
 }
 
 /** The first public tournament with matches and an imported game, else the first one with matches. */
 function pickTournament(): Cypress.Chainable<Pick> {
-  return apiUrl().then((api) =>
-    cy.request(`${api}/public/tournaments?size=100`).then((list) => {
-      const items: Array<{ slug: string }> = list.body.data.items;
-      let fallback: Pick | null = null;
-      const find = (index: number): Cypress.Chainable<Pick> | Pick => {
-        if (index >= items.length) {
-          if (fallback) {
-            return fallback;
-          }
-          throw new Error("No public tournament has matches; seed the demo data first.");
+  return apiUrl().then(pickFromApi);
+}
+
+function pickFromApi(api: string): Cypress.Chainable<Pick> {
+  return cy.request(`${api}/public/tournaments?size=100`).then((list) => {
+    const items: Array<{ slug: string }> = list.body.data.items;
+    let fallback: Pick | null = null;
+    const find = (index: number): Cypress.Chainable<Pick> => {
+      if (index >= items.length) {
+        if (fallback) {
+          return cy.wrap(fallback);
+        }
+        throw new Error("No public tournament has matches; seed the demo data first.");
+      }
+
+      return cy.request(`${api}/public/tournaments/${items[index].slug}`).then((detail) => {
+        const data = detail.body.data;
+        if (!(data.matches ?? []).length) {
+          return find(index + 1);
         }
 
-        return cy.request(`${api}/public/tournaments/${items[index].slug}`).then((detail) => {
-          const data = detail.body.data;
-          if (!(data.matches ?? []).length) {
-            return find(index + 1);
+        return cy.request(`${api}/public/tournaments/${data.id}/analytics`).then((analytics) => {
+          const pick = analyticsPick(data.id, data.slug, analytics.body.data);
+          if (pick.coverage.gamesImported > 0) {
+            return cy.wrap(pick);
           }
-
-          return cy.request(`${api}/public/tournaments/${data.id}/analytics`).then((analytics) => {
-            const body = analytics.body.data;
-            const team = (body.options.teams as Array<{ id: string | null; name: string | null }>).find(
-              (entry) => entry.id && entry.name
-            );
-            const pick: Pick = {
-              coverage: body.coverage,
-              team: team ? { id: team.id as string, name: team.name as string } : null,
-              tournamentId: data.id,
-              tournamentSlug: data.slug
-            };
-            if (body.coverage.gamesImported > 0) {
-              return pick;
-            }
-            fallback ??= pick;
-            return find(index + 1);
-          });
+          fallback ??= pick;
+          return find(index + 1);
         });
-      };
+      });
+    };
 
-      return find(0);
-    })
-  );
+    return find(0);
+  });
 }
 
 /**

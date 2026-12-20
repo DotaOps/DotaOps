@@ -3,7 +3,7 @@
 import { Camera, ExternalLink, UserRound } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import type { FormEvent } from "react";
+import type { SubmitEvent } from "react";
 
 import { useCurrentUserProfile, useRefreshCurrentUserProfile } from "@/components/current-user-profile-context";
 import { DiscordConnection } from "@/components/profile/discord-connection";
@@ -84,7 +84,7 @@ export function ProfilePage() {
   return <ProfileEditor initialProfile={shellProfile} key={shellProfile.profileId ?? shellProfile.nickname} />;
 }
 
-function ProfileEditor({ initialProfile }: { initialProfile: CurrentUserProfile }) {
+function ProfileEditor({ initialProfile }: Readonly<{ initialProfile: CurrentUserProfile }>) {
   const refreshShellProfile = useRefreshCurrentUserProfile();
   const [profile, setProfile] = useState<CurrentUserProfile>(initialProfile);
   const [form, setForm] = useState<ProfileFormState>(() => formStateFromProfile(initialProfile));
@@ -122,7 +122,7 @@ function ProfileEditor({ initialProfile }: { initialProfile: CurrentUserProfile 
     setForm((current) => ({ ...current, [field]: value }));
   }
 
-  async function onSubmit(event: FormEvent<HTMLFormElement>) {
+  async function onSubmit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
     setError(null);
     setNotice(null);
@@ -140,8 +140,8 @@ function ProfileEditor({ initialProfile }: { initialProfile: CurrentUserProfile 
       }
 
       setNotice(result.message ?? "Profile saved.");
-    } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Profile update failed.");
+    } catch (error_) {
+      setError(error_ instanceof Error ? error_.message : "Profile update failed.");
     } finally {
       setIsSaving(false);
     }
@@ -162,8 +162,8 @@ function ProfileEditor({ initialProfile }: { initialProfile: CurrentUserProfile 
     try {
       const { steamRevocationConfirmed } = await signOutCurrentUser();
       window.location.replace(steamRevocationConfirmed ? "/login" : "/login?steamLogout=unconfirmed");
-    } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Sign out failed.");
+    } catch (error_) {
+      setError(error_ instanceof Error ? error_.message : "Sign out failed.");
       setIsSigningOut(false);
     }
   }
@@ -175,8 +175,8 @@ function ProfileEditor({ initialProfile }: { initialProfile: CurrentUserProfile 
 
     try {
       window.location.assign(await startSteamProfileLink());
-    } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Steam connection could not be started.");
+    } catch (error_) {
+      setError(error_ instanceof Error ? error_.message : "Steam connection could not be started.");
       setIsLinkingSteam(false);
     }
   }
@@ -203,8 +203,8 @@ function ProfileEditor({ initialProfile }: { initialProfile: CurrentUserProfile 
       setProfile((current) => ({ ...current, avatarUrl }));
       void refreshShellProfile?.();
       setNotice("Avatar updated.");
-    } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Avatar upload failed.");
+    } catch (error_) {
+      setError(error_ instanceof Error ? error_.message : "Avatar upload failed.");
     } finally {
       setAvatarPreviewUrl(null);
       setIsUploadingAvatar(false);
@@ -214,6 +214,13 @@ function ProfileEditor({ initialProfile }: { initialProfile: CurrentUserProfile 
 
   const avatarUrl = avatarPreviewUrl ?? profile.avatarUrl;
   const steamConnected = Boolean(profile.steamId);
+  const connectLabel = steamConnected ? "Reconnect" : "Connect Steam";
+  let syncLabel = "Links automatically once Steam is connected.";
+  if (profile.opendotaProfileSyncedAt) {
+    syncLabel = `Account ${profile.opendotaAccountId ?? ""} · synced ${formatDate(profile.opendotaProfileSyncedAt)}`;
+  } else if (profile.opendotaAccountId) {
+    syncLabel = `Account ${profile.opendotaAccountId} · waiting for first sync`;
+  }
 
   return (
     <div className="ui-page profile">
@@ -256,20 +263,20 @@ function ProfileEditor({ initialProfile }: { initialProfile: CurrentUserProfile 
         <div>
           <h1 className="ui-page-title">{profile.displayName || profile.nickname}</h1>
           <div className="profile-identity-meta">
-            {profile.displayName && profile.displayName !== profile.nickname ? (
+            {profile.displayName && profile.displayName !== profile.nickname && (
               <span className="ui-muted">@{profile.nickname}</span>
-            ) : null}
+            )}
             <span className="ui-pill">{roleLabel(profile.role)}</span>
-            {profile.role === "player" ? (
+            {profile.role === "player" && (
               <Link className="ui-link" href="/analitika?tab=insights">My Insights</Link>
-            ) : null}
-            {isUploadingAvatar ? <span className="ui-muted">Uploading avatar…</span> : null}
+            )}
+            {isUploadingAvatar && <span className="ui-muted">Uploading avatar…</span>}
           </div>
         </div>
       </header>
 
-      {error ? <p className="ui-alert ui-alert-error" role="alert">{error}</p> : null}
-      {notice && !isDirty ? <p className="ui-alert ui-alert-success" role="status">{notice}</p> : null}
+      {error && <p className="ui-alert ui-alert-error" role="alert">{error}</p>}
+      {notice && !isDirty && <output className="ui-alert ui-alert-success">{notice}</output>}
 
       <form className="ui-section" onSubmit={onSubmit}>
         <div className="ui-section-head">
@@ -327,7 +334,7 @@ function ProfileEditor({ initialProfile }: { initialProfile: CurrentUserProfile 
           </p>
         </div>
 
-        {isDirty || isSaving ? (
+        {(isDirty || isSaving) && (
           <div className="ui-savebar">
             <span className="ui-muted">Unsaved changes</span>
             <div className="ui-row">
@@ -339,7 +346,7 @@ function ProfileEditor({ initialProfile }: { initialProfile: CurrentUserProfile 
               </button>
             </div>
           </div>
-        ) : null}
+        )}
       </form>
 
       <Section title="Connections">
@@ -364,27 +371,23 @@ function ProfileEditor({ initialProfile }: { initialProfile: CurrentUserProfile 
               <span className={steamConnected ? "ui-pill ui-pill-ok" : "ui-pill"}>
                 {steamConnected ? "Connected" : "Not connected"}
               </span>
-              {(!steamConnected || profile.email) ? (
+              {((!steamConnected || profile.email)) && (
                 <button
                   className={steamConnected ? "ui-button ui-button-ghost ui-button-sm" : "ui-button ui-button-primary ui-button-sm"}
                   disabled={isLinkingSteam}
                   onClick={connectSteam}
                   type="button"
                 >
-                  {isLinkingSteam ? "Redirecting…" : steamConnected ? "Reconnect" : "Connect Steam"}
+                  {isLinkingSteam ? "Redirecting…" : connectLabel}
                 </button>
-              ) : null}
+              )}
             </div>
           </li>
           <li>
             <div className="profile-connection">
               <strong>OpenDota</strong>
               <span className="ui-muted">
-                {profile.opendotaProfileSyncedAt
-                  ? `Account ${profile.opendotaAccountId ?? ""} · synced ${formatDate(profile.opendotaProfileSyncedAt)}`
-                  : profile.opendotaAccountId
-                    ? `Account ${profile.opendotaAccountId} · waiting for first sync`
-                    : "Links automatically once Steam is connected."}
+                {syncLabel}
               </span>
             </div>
             <span className={profile.opendotaProfileSyncedAt ? "ui-pill ui-pill-ok" : "ui-pill"}>
@@ -392,7 +395,7 @@ function ProfileEditor({ initialProfile }: { initialProfile: CurrentUserProfile 
             </span>
           </li>
           <DiscordConnection onError={setError} onNotice={setNotice} />
-          {profile.role === "admin" ? <TestNotification onError={setError} onNotice={setNotice} /> : null}
+          {profile.role === "admin" && <TestNotification onError={setError} onNotice={setNotice} />}
         </ul>
       </Section>
 

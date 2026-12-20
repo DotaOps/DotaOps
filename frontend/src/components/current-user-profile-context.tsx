@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext } from "react";
+import { createContext, useContext, useMemo } from "react";
 import type { ReactNode } from "react";
 
 import type { CurrentUserProfile } from "@/lib/auth";
@@ -16,9 +16,10 @@ export function CurrentUserProfileProvider({
   children,
   profile,
   refreshProfile
-}: CurrentUserProfileState & { children: ReactNode }) {
+}: Readonly<CurrentUserProfileState & { children: ReactNode }>) {
+  const value = useMemo(() => ({ profile, refreshProfile }), [profile, refreshProfile]);
   return (
-    <CurrentUserProfileContext.Provider value={{ profile, refreshProfile }}>
+    <CurrentUserProfileContext.Provider value={value}>
       {children}
     </CurrentUserProfileContext.Provider>
   );

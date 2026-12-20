@@ -117,7 +117,7 @@ function normalizeBackendStatus(value?: string | null): TournamentRegistration["
 function normalizeOptionalText(value?: string | null) {
   const trimmed = value?.trim();
 
-  return trimmed ? trimmed : null;
+  return trimmed || null;
 }
 
 function mapMember(value: TournamentRegistrationMemberDto): TournamentRegistrationMember {
@@ -181,7 +181,7 @@ export function mapTournamentRegistration(value: unknown): TournamentRegistratio
 
 function mapRegistrationList(value: unknown): TournamentRegistration[] {
   if (!Array.isArray(value)) {
-    throw new Error("Tournament registration API returned an unexpected list shape.");
+    throw new TypeError("Tournament registration API returned an unexpected list shape.");
   }
 
   return value.map(mapTournamentRegistration);

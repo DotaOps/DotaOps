@@ -70,22 +70,24 @@ function tipFromTitle(value: string): TipContent {
 }
 
 /** The tip of one element, or `null`. A native title moves to data-tip, so the browser's own tooltip stays away. */
+function setTitleTip(element: HTMLElement, title: string) {
+  const parsed = tipFromTitle(title);
+  element.dataset.tip = parsed.text ?? "";
+  if (parsed.title && element.dataset.tipTitle === undefined) {
+    element.dataset.tipTitle = parsed.title;
+  }
+}
+
 function tipOf(element: HTMLElement): TipContent | null {
   const title = element.getAttribute("title");
 
   if (title) {
     element.removeAttribute("title");
-    if (!element.hasAttribute("data-tip")) {
-      const parsed = tipFromTitle(title);
-      element.setAttribute("data-tip", parsed.text ?? "");
-      if (parsed.title && !element.hasAttribute("data-tip-title")) {
-        element.setAttribute("data-tip-title", parsed.title);
-      }
-    }
+    if (element.dataset.tip === undefined) setTitleTip(element, title);
   }
 
-  const text = element.getAttribute("data-tip") ?? undefined;
-  const heading = element.getAttribute("data-tip-title") ?? undefined;
+  const text = element.dataset.tip;
+  const heading = element.dataset.tipTitle;
 
   if (text || heading) {
     if (!text && heading) {
@@ -107,7 +109,7 @@ function tipOf(element: HTMLElement): TipContent | null {
 function findTip(start: EventTarget | null): { content: TipContent; element: HTMLElement } | null {
   let node = start instanceof Element ? start.closest<HTMLElement>(CANDIDATE) : null;
 
-  while (node && node.closest(SCOPE)) {
+  while (node?.closest(SCOPE)) {
     if (node.closest(OWNER) && !node.matches("th, th *")) {
       return null;
     }

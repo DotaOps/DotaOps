@@ -3,13 +3,18 @@ import { LoginForm } from "@/components/auth/login-form";
 
 export default async function LoginPage({
   searchParams
-}: {
-  searchParams: Promise<{ emailConfirmation?: string; steamLogin?: string; steamLogout?: string }>;
-}) {
-  const { emailConfirmation, steamLogin, steamLogout } = await searchParams;
+}: Readonly<{
+  searchParams: Promise<{ emailConfirmation?: string; next?: string | string[]; steamLogin?: string; steamLogout?: string }>;
+}>) {
+  const { emailConfirmation, next, steamLogin, steamLogout } = await searchParams;
   return (
     <AuthLayout mode="login">
-      <LoginForm emailConfirmation={emailConfirmation} steamLogin={steamLogin} steamLogout={steamLogout} />
+      <LoginForm
+        emailConfirmation={emailConfirmation}
+        nextPath={Array.isArray(next) ? next[0] : next}
+        steamLogin={steamLogin}
+        steamLogout={steamLogout}
+      />
     </AuthLayout>
   );
 }
