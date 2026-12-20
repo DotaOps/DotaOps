@@ -78,7 +78,7 @@ function seedingPlan(bracket: TournamentBracket | null, approved: TournamentRegi
     .sort((a, b) => (a.seedNumber ?? Infinity) - (b.seedNumber ?? Infinity))
     .flatMap((slot) => slot.teamId ? [slot.teamId] : []);
   const initial = hasBracket && !rosterChanged && currentOrder ? currentOrder : teams.map((team) => team.teamId);
-  const order = customOrder && customOrder.length === initial.length && initial.every((id) => customOrder.includes(id))
+  const order = customOrder?.length === initial.length && initial.every((id) => customOrder.includes(id))
     ? customOrder : initial;
   const reseeded = order.some((id, i) => initial[i] !== id);
   return { hasBracket, order, reseeded, rosterChanged, seeded, teams };

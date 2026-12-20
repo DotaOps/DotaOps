@@ -5,7 +5,7 @@ import Link, { useLinkStatus } from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
-import { manageTournamentHref, publicTournamentHref } from "@/lib/organizer-links";
+import { manageTournamentHref, publicTournamentHref, replaceTournamentView } from "@/lib/organizer-links";
 import { loginHref } from "@/lib/route-access";
 import { useCurrentUserProfile } from "@/components/current-user-profile-context";
 import { useMatchFilters } from "@/components/tournaments/match-filters";
@@ -134,12 +134,6 @@ export function TournamentDetail({
   const [panelOpen, setPanelOpen] = useState(false);
   const searchParams = useSearchParams();
   const chosenTab = searchParams.get("view");
-
-  function selectTab(tab: DetailTab) {
-    const url = new URL(window.location.href);
-    url.searchParams.set("view", tab);
-    window.history.replaceState(null, "", url);
-  }
   // Links to the game pages; loaded in the browser and left out when the request fails.
   const [gamesRefresh, setGamesRefresh] = useState(0);
   const gamesBySeries = usePublicSeriesGames(publicGamesQuery({ tournamentId: tournament.id }), gamesRefresh);
@@ -259,7 +253,7 @@ export function TournamentDetail({
                   aria-selected={activeTab === tab.id}
                   className={classNames("tl-filter", activeTab === tab.id && "is-active")}
                   key={tab.id}
-                  onClick={() => selectTab(tab.id)}
+                  onClick={() => replaceTournamentView({ view: tab.id })}
                   role="tab"
                   type="button"
                 >

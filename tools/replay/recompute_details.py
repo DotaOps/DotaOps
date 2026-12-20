@@ -89,7 +89,7 @@ import re
 import sys
 import urllib.parse
 from collections import Counter, defaultdict
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -174,7 +174,7 @@ class ScopeData:
 
 
 def scope_data(season: rs.Season, scope: Scope) -> ScopeData:
-    view: rs.Season = replace(season, games=[game for game in season.games if scope.keeps(game)])
+    view = season.with_games([game for game in season.games if scope.keeps(game)])
     heroes, counts = rs.expected_heroes(view, rs.Filters())
     tables = {"heroes": heroes, "players": rs.expected_players(view, rs.Filters())[0],
               "teams": rs.expected_teams(view, rs.Filters())[0]}
@@ -732,6 +732,16 @@ def check_errors(client, checker: DetailChecker, d: Details, keys: dict, untrace
                       rg.cache_control_ok(headers))
 
 
+def seed_team_slugs(d: Details, teams: list) -> None:
+    for team in teams:
+        if not isinstance(team, dict):
+            continue
+        entity = d.team_ids.get(team.get("id"))
+        expected = d.season.teams[entity]["slug"] if entity is not None else None
+        if isinstance(expected, rs.OneOf) and team.get("slug") in expected.options:
+            d.team_slugs[entity] = team["slug"]
+
+
 def seed_from_filters(client, d: Details, checker: DetailChecker) -> None:
     """Hero uuids and team slugs as /filters lists them, so every response is held to the same ones."""
     status, body, _ = client.call("/api/public/stats/filters")
@@ -739,11 +749,7 @@ def seed_from_filters(client, d: Details, checker: DetailChecker) -> None:
     for hero in data.get("heroes") or []:
         if isinstance(hero, dict) and rs.is_int(hero.get("dotaHeroId")) and rg.is_uuid(hero.get("id")):
             d.hero_ids.setdefault(hero["dotaHeroId"], hero["id"])
-    for team in data.get("teams") or []:
-        entity = d.team_ids.get(team.get("id")) if isinstance(team, dict) else None
-        expected = d.season.teams[entity]["slug"] if entity is not None else None
-        if isinstance(expected, rs.OneOf) and team.get("slug") in expected.options:
-            d.team_slugs[entity] = team["slug"]
+    seed_team_slugs(d, data.get("teams") or [])
     if not d.hero_ids:
         checker.notes.append(f"/api/public/stats/filters gave no hero ids (HTTP {status}); hero uuids are checked for "
                              "consistency only")

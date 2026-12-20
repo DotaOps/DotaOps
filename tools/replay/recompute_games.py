@@ -148,6 +148,7 @@ WIN_FEATURES = ("gold_lead", "xp_lead", "minute", "gold_lead_x_minute", "xp_lead
 WIN_TOLERANCE = Decimal("0.01")
 AEGIS_SECONDS = 300
 WIN_AREA = "win probability"
+HTTP_STATUS = "HTTP status"
 NO_MODEL = "win probability: no model file given"
 
 SCOREBOARD = (("level", "level"), ("kills", "kills"), ("deaths", "deaths"), ("assists", "assists"),
@@ -1016,7 +1017,7 @@ def fetch_list(client: Client, checker: Checker, area: str, scope: str, params: 
     while len(pages) < MAX_PAGES:
         status, body, _ = client.call(GAMES_PATH, {**params, "page": len(pages), "size": PAGE_SIZE})
         if status != 200 or not isinstance(data_of(body), dict):
-            checker.check(area, scope, "HTTP status", 200, status)
+            checker.check(area, scope, HTTP_STATUS, 200, status)
             return None
         pages.append(data_of(body))
         if not (pages[-1].get("page") or {}).get("hasNext"):
@@ -1065,19 +1066,21 @@ def compare_tournament_list(client: Client, checker: Checker, ctx: Context, leag
         checker.tallies["list"].extra(scope, f"game {match_id} is not in the season")
 
     want = [str(game.match_id) for game in games]
+    default_scope = scope + " | default size"
     status, body, _ = client.call(GAMES_PATH, params)  # default size 25
-    checker.check("list", scope + " | default size", "HTTP status", 200, status)
+    checker.check("list", default_scope, HTTP_STATUS, 200, status)
     data = data_of(body) or {}
-    checker.check("list", scope + " | default size", "page.size", DEFAULT_LIST_SIZE,
+    checker.check("list", default_scope, "page.size", DEFAULT_LIST_SIZE,
                   (data.get("page") or {}).get("size"))
-    checker.check("list", scope + " | default size", "games", want[:DEFAULT_LIST_SIZE],
+    checker.check("list", default_scope, "games", want[:DEFAULT_LIST_SIZE],
                   [item.get("dotaMatchId") for item in data.get("items") or []])
+    second_page_scope = scope + " | page=1 size=20"
     status, body, _ = client.call(GAMES_PATH, {**params, "page": 1, "size": 20})
-    checker.check("list", scope + " | page=1 size=20", "HTTP status", 200, status)
+    checker.check("list", second_page_scope, HTTP_STATUS, 200, status)
     data = data_of(body) or {}
-    checker.check("list", scope + " | page=1 size=20", "games", want[20:40],
+    checker.check("list", second_page_scope, "games", want[20:40],
                   [item.get("dotaMatchId") for item in data.get("items") or []])
-    checker.check("list", scope + " | page=1 size=20", "totalElements", len(want),
+    checker.check("list", second_page_scope, "totalElements", len(want),
                   (data.get("page") or {}).get("totalElements"))
 
 
@@ -1137,7 +1140,7 @@ def compare_page(client: Client, checker: Checker, ctx: Context, game, payload: 
         checker.missing("header", scope, "game page (404)")
         return False
     if status != 200 or not isinstance(data_of(body), dict):
-        checker.check("header", scope, "HTTP status", 200, status)
+        checker.check("header", scope, HTTP_STATUS, 200, status)
         return False
     checker.compare(scope, "", expected_page(ctx, game, payload), data_of(body))
     return True

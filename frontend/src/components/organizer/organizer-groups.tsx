@@ -10,6 +10,7 @@ import { useTournamentLiveRefresh } from "@/hooks/use-tournament-live-refresh";
 import {
   distributeTeams, fillGroups, fixtureCount, groupName, moveTeam, orderedTeams, stageProblem, type GroupPlan
 } from "@/lib/group-stage";
+import { replaceTournamentView } from "@/lib/organizer-links";
 import type { OrganizerTournament } from "@/lib/organizer-tournament-data";
 import { getOrganizerGroupsData, saveGroupStage, type OrganizerGroupsData } from "@/lib/tournament-group-data";
 import type { TournamentRegistration } from "@/lib/tournament-registration-data";
@@ -85,23 +86,16 @@ function GroupBrackets({ stage, onMatches }: Readonly<{
   });
   const selected = chosen ? groups.find(({ bracket }) => bracket.stageName === chosen) : null;
 
-  function select(name?: string) {
-    const url = new URL(window.location.href);
-    if (name) url.searchParams.set("stage", name);
-    else url.searchParams.delete("stage");
-    window.history.replaceState(null, "", url);
-  }
-
   return (
     <>
       {groups.length > 1 ? (
         <fieldset aria-label="Group brackets" className="ui-segmented org-tabs">
           <button type="button" aria-pressed={!selected} className={selected ? "ui-segment" : "ui-segment is-active"}
-            onClick={() => select()}>All groups</button>
+            onClick={() => replaceTournamentView({ stage: null })}>All groups</button>
           {groups.map(({ group, bracket }) => (
             <button type="button" key={group.id} aria-pressed={selected?.group.id === group.id}
               className={selected?.group.id === group.id ? "ui-segment is-active" : "ui-segment"}
-              onClick={() => select(bracket.stageName)}>{group.name}</button>
+              onClick={() => replaceTournamentView({ stage: bracket.stageName })}>{group.name}</button>
           ))}
         </fieldset>
       ) : null}

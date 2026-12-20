@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import type { ReactNode, Ref } from "react";
 
 import { rowNavigation } from "@/components/ui/row-navigation";
@@ -250,53 +250,68 @@ export function DetailTable<Row>({
   scroll?: boolean;
   small?: (row: Row) => boolean;
 }>) {
-  const wrapRef = useHeadHeight(scroll);
+  const tableId = useId();
+  const [expanded, setExpanded] = useState(false);
+  const constrained = scroll && !expanded;
+  const wrapRef = useHeadHeight(constrained);
 
   return (
-    <section
-      aria-label={scroll ? caption : undefined}
-      className={classNames("dt-table-wrap", scroll && "is-scroll")}
-      ref={wrapRef}
-      // A scroll area must be reachable with the keyboard.
-      tabIndex={scroll ? 0 : undefined}
-    >
-      <table className="ui-table dt-table">
-        <caption className="dt-sr-only">{caption}</caption>
-        <thead>
-          <tr>
-            {columns.map((column) => (
-              <th className={cellClass(column)} key={column.key} scope="col" title={column.title}>
-                {column.label}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        {groups.map((group) => (
-          <tbody key={group.key}>
-            {group.title ? (
-              <tr className="dt-group-row">
-                <th colSpan={columns.length} scope="colgroup">
-                  {group.title}
+    <>
+      {scroll ? (
+        <button
+          aria-controls={tableId}
+          aria-expanded={expanded}
+          className="ui-button ui-button-ghost ui-button-sm dt-toggle-rows"
+          onClick={() => setExpanded((open) => !open)}
+          type="button"
+        >
+          {expanded ? "Collapse rows" : "Show all rows"}
+        </button>
+      ) : null}
+      <section
+        aria-label={scroll ? caption : undefined}
+        className={classNames("dt-table-wrap", constrained && "is-scroll")}
+        ref={wrapRef}
+        id={tableId}
+      >
+        <table className="ui-table dt-table">
+          <caption className="dt-sr-only">{caption}</caption>
+          <thead>
+            <tr>
+              {columns.map((column) => (
+                <th className={cellClass(column)} key={column.key} scope="col" title={column.title}>
+                  {column.label}
                 </th>
-              </tr>
-            ) : null}
-            {group.rows.map((row, index) => (
-              <tr {...rowNavigation} className={classNames(small?.(row) && "is-small-sample")} key={rowKey(row, index)}>
-                {columns.map((column, columnIndex) => (
-                  <td
-                    className={classNames(cellClass(column), column.dim?.(row) && "is-dim")}
-                    data-row-link={columnIndex === 0 ? "" : undefined}
-                    key={column.key}
-                  >
-                    {column.render(row)}
-                  </td>
-                ))}
-              </tr>
-            ))}
-          </tbody>
-        ))}
-      </table>
-    </section>
+              ))}
+            </tr>
+          </thead>
+          {groups.map((group) => (
+            <tbody key={group.key}>
+              {group.title ? (
+                <tr className="dt-group-row">
+                  <th colSpan={columns.length} scope="colgroup">
+                    {group.title}
+                  </th>
+                </tr>
+              ) : null}
+              {group.rows.map((row, index) => (
+                <tr {...rowNavigation} className={classNames(small?.(row) && "is-small-sample")} key={rowKey(row, index)}>
+                  {columns.map((column, columnIndex) => (
+                    <td
+                      className={classNames(cellClass(column), column.dim?.(row) && "is-dim")}
+                      data-row-link={columnIndex === 0 ? "" : undefined}
+                      key={column.key}
+                    >
+                      {column.render(row)}
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          ))}
+        </table>
+      </section>
+    </>
   );
 }
 

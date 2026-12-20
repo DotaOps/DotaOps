@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 
 import { rowNavigation } from "@/components/ui/row-navigation";
 import { BracketMatchCard, BracketView, GroupPlaces, StandingsView } from "@/components/tournaments/tournament-views";
+import { replaceTournamentView } from "@/lib/organizer-links";
 import { getPublicTournamentBracket, type BracketMatch, type TournamentBracket } from "@/lib/tournament-bracket-data";
 import type { GroupStanding, PublicTournamentGroup } from "@/lib/tournament-group-data";
 import {
@@ -56,12 +57,6 @@ export function StagesView({
   tournamentId: string;
 }>) {
   const chosen = useSearchParams().get("stage");
-  function setChosen(name: string) {
-    const url = new URL(window.location.href);
-    url.searchParams.set("stage", name);
-    url.searchParams.set("view", "bracket");
-    window.history.replaceState(null, "", url);
-  }
   const active = stages.find((stage) => stage.name === chosen) ?? defaultStage(stages);
   const fromPage = active && bracket?.stageName === active.name && bracket.matches.length > 0 ? bracket : null;
   const activeName = active?.name ?? null;
@@ -115,7 +110,7 @@ export function StagesView({
               aria-pressed={stage.name === active.name}
               className={classNames("tl-filter", stage.name === active.name && "is-active")}
               key={stage.name}
-              onClick={() => setChosen(stage.name)}
+              onClick={() => replaceTournamentView({ stage: stage.name, view: "bracket" })}
               type="button"
             >
               {stageLabel(stage.name)}

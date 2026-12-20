@@ -469,6 +469,10 @@ a.dt-game-team-name:hover {
 }
 
 /* Tables */
+.dt-toggle-rows {
+  justify-self: start;
+}
+
 .dt-table-wrap {
   min-width: 0;
   overflow: hidden;

@@ -328,13 +328,20 @@ def render(season: str, dataset: str, content: dict, player_bios: dict[int, str]
         "begin;",
         "",
     ]
-    for slug, event in content.items():
-        lines.append(
-            f"update public.tournaments set description = {sql_text(event['description'])},\n"
-            f"  prize_pool = {sql_text(event['prize_pool'])},\n"
-            f"  image_url = {sql_text(event['image_url'])}\n"
-            f"where slug = {sql_text(slug)} and settings->>'dataset' = {sql_text(dataset)};")
-    lines.append("")
+    if content:
+        rows = []
+        for slug, event in content.items():
+            fields = (slug, event["description"], event["prize_pool"], event["image_url"])
+            rows.append("  (" + ", ".join(map(sql_text, fields)) + ")")
+        lines.extend([
+            "update public.tournaments as t",
+            "set description = c.description, prize_pool = c.prize_pool, image_url = c.image_url",
+            "from (values",
+            ",\n".join(rows),
+            ") as c(slug, description, prize_pool, image_url)",
+            f"where t.slug = c.slug and t.settings->>'dataset' = {sql_text(dataset)};",
+            "",
+        ])
     for account in sorted(player_bios):
         lines.append(f"update public.profiles set bio = {sql_text(player_bios[account])} "
                      f"where opendota_account_id = {account};")

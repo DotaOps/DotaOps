@@ -3,38 +3,19 @@
 -- replayed games. scripts/hosted-demo.ps1 applies this file after the replay. Not part of the fingerprint.
 begin;
 
-update public.tournaments set description = 'Valve''s world championship, played in Shanghai from 13 to 23 August 2026. Sixteen teams went through a group stage and an elimination round into the playoffs, and TEAM VISION came through the groups unbeaten. Team Spirit won the grand final 3–2 and became the first organisation to lift the Aegis three times.',
-  prize_pool = 'Over US$3 million',
-  image_url = 'https://static.gosugamers.net/f9/94/88/ed63685b18bda23d9f3d7f114048400e62818192024c721e3db5cc4fd5.webp'
-where slug = 'the-international-2026' and settings->>'dataset' = 'replay:2026:v1';
-update public.tournaments set description = 'ESL''s DreamLeague Season 29, a stop on the ESL Pro Tour, from 13 to 24 May 2026. After two groups and a day of tiebreakers, PARIVISION (TEAM VISION in this bracket) beat Aurora Gaming 3–2 in the grand final for the organisation''s second DreamLeague title. Team Spirit finished third.',
-  prize_pool = 'US$1,000,000',
-  image_url = 'https://static.gosugamers.net/90/f9/da/845278f1bf7f990f521e51e5ef2396ce86165b6ee2b3950b713ba443ad.webp'
-where slug = 'dreamleague-season-29' and settings->>'dataset' = 'replay:2026:v1';
-update public.tournaments set description = 'The seventh BLAST Slam: twelve teams in an online group stage from 26 May, then the playoffs at BLAST Studios in Copenhagen, ending on 7 June 2026. Team Yandex beat LGD Gaming 3–1 in the grand final.',
-  prize_pool = 'US$1,000,000',
-  image_url = 'https://static.gosugamers.net/fd/20/d4/4ac422be91da2daa4ce7104c6e866c73ae1edea2b319c6c0f96ff85432.webp'
-where slug = 'blast-slam-vii' and settings->>'dataset' = 'replay:2026:v1';
-update public.tournaments set description = 'The Dota 2 event of the Esports World Cup 2026, held in Paris instead of Riyadh, from 7 to 19 July. Twenty-four teams went through groups and a survival stage into the playoffs. PARIVISION beat BetBoom Team 3–1 in the grand final, and Team Yandex finished third.',
-  prize_pool = 'US$2,000,000',
-  image_url = 'https://static.gosugamers.net/0c/32/ec/b04dca02fe1ea69ec980438f7ed653a688263239b243c8d8490b4e7d82.webp'
-where slug = 'esports-world-cup-2026' and settings->>'dataset' = 'replay:2026:v1';
-update public.tournaments set description = 'A ten-team invitational from 30 July to 5 August 2026, the last big event before The International. Team Liquid swept Team Falcons 3–0 in the grand final.',
-  prize_pool = 'US$200,000',
-  image_url = 'https://static.gosugamers.net/ff/58/1d/9556bbb337fc71ad32e642007352f9a6bf7c69169233b0a74768baa4f6.webp'
-where slug = '1win-essence-ii' and settings->>'dataset' = 'replay:2026:v1';
-update public.tournaments set description = 'BLAST Slam VIII ran from 29 September to 11 October 2026: an online stage, then the playoffs at BLAST''s studio in Malta, with the prize pool cut to US$750,000. Team Yandex beat Team Spirit 3–1 in the grand final for a second Slam title in a row.',
-  prize_pool = 'US$750,000',
-  image_url = 'https://insider-gaming.com/wp-content/uploads/2026/10/Yandex-BLAST-Slam.jpg'
-where slug = 'blast-slam-viii' and settings->>'dataset' = 'replay:2026:v1';
-update public.tournaments set description = 'FISSURE''s online invitational with PARI as title sponsor, from 22 October to 1 November 2026. Team Spirit came through the lower bracket and swept Team Yandex 3–0 in the grand final, ending Yandex''s run of eleven series wins in a row.',
-  prize_pool = 'US$250,000',
-  image_url = 'https://static.gosugamers.net/0d/ba/a4/aa06d458ffd1ee93fe6447cb9f7824ab4b7dfc44e128b52a62239146d2.webp'
-where slug = 'pari-universe-by-fissure' and settings->>'dataset' = 'replay:2026:v1';
-update public.tournaments set description = 'The last BLAST Slam of 2026, from 20 to 29 November, with sixteen teams. Team Liquid beat Team Yandex 3–2 in the grand final, Yandex''s third Slam final in a row.',
-  prize_pool = 'US$750,000',
-  image_url = 'https://static.gosugamers.net/4f/bc/6f/598a9b48c88a2e8678e8e62c5c3a933046e3123b61b05abbcf26a5e9b0.webp'
-where slug = 'blast-slam-ix' and settings->>'dataset' = 'replay:2026:v1';
+update public.tournaments as t
+set description = c.description, prize_pool = c.prize_pool, image_url = c.image_url
+from (values
+  ('the-international-2026', 'Valve''s world championship, played in Shanghai from 13 to 23 August 2026. Sixteen teams went through a group stage and an elimination round into the playoffs, and TEAM VISION came through the groups unbeaten. Team Spirit won the grand final 3–2 and became the first organisation to lift the Aegis three times.', 'Over US$3 million', 'https://static.gosugamers.net/f9/94/88/ed63685b18bda23d9f3d7f114048400e62818192024c721e3db5cc4fd5.webp'),
+  ('dreamleague-season-29', 'ESL''s DreamLeague Season 29, a stop on the ESL Pro Tour, from 13 to 24 May 2026. After two groups and a day of tiebreakers, PARIVISION (TEAM VISION in this bracket) beat Aurora Gaming 3–2 in the grand final for the organisation''s second DreamLeague title. Team Spirit finished third.', 'US$1,000,000', 'https://static.gosugamers.net/90/f9/da/845278f1bf7f990f521e51e5ef2396ce86165b6ee2b3950b713ba443ad.webp'),
+  ('blast-slam-vii', 'The seventh BLAST Slam: twelve teams in an online group stage from 26 May, then the playoffs at BLAST Studios in Copenhagen, ending on 7 June 2026. Team Yandex beat LGD Gaming 3–1 in the grand final.', 'US$1,000,000', 'https://static.gosugamers.net/fd/20/d4/4ac422be91da2daa4ce7104c6e866c73ae1edea2b319c6c0f96ff85432.webp'),
+  ('esports-world-cup-2026', 'The Dota 2 event of the Esports World Cup 2026, held in Paris instead of Riyadh, from 7 to 19 July. Twenty-four teams went through groups and a survival stage into the playoffs. PARIVISION beat BetBoom Team 3–1 in the grand final, and Team Yandex finished third.', 'US$2,000,000', 'https://static.gosugamers.net/0c/32/ec/b04dca02fe1ea69ec980438f7ed653a688263239b243c8d8490b4e7d82.webp'),
+  ('1win-essence-ii', 'A ten-team invitational from 30 July to 5 August 2026, the last big event before The International. Team Liquid swept Team Falcons 3–0 in the grand final.', 'US$200,000', 'https://static.gosugamers.net/ff/58/1d/9556bbb337fc71ad32e642007352f9a6bf7c69169233b0a74768baa4f6.webp'),
+  ('blast-slam-viii', 'BLAST Slam VIII ran from 29 September to 11 October 2026: an online stage, then the playoffs at BLAST''s studio in Malta, with the prize pool cut to US$750,000. Team Yandex beat Team Spirit 3–1 in the grand final for a second Slam title in a row.', 'US$750,000', 'https://insider-gaming.com/wp-content/uploads/2026/10/Yandex-BLAST-Slam.jpg'),
+  ('pari-universe-by-fissure', 'FISSURE''s online invitational with PARI as title sponsor, from 22 October to 1 November 2026. Team Spirit came through the lower bracket and swept Team Yandex 3–0 in the grand final, ending Yandex''s run of eleven series wins in a row.', 'US$250,000', 'https://static.gosugamers.net/0d/ba/a4/aa06d458ffd1ee93fe6447cb9f7824ab4b7dfc44e128b52a62239146d2.webp'),
+  ('blast-slam-ix', 'The last BLAST Slam of 2026, from 20 to 29 November, with sixteen teams. Team Liquid beat Team Yandex 3–2 in the grand final, Yandex''s third Slam final in a row.', 'US$750,000', 'https://static.gosugamers.net/4f/bc/6f/598a9b48c88a2e8678e8e62c5c3a933046e3123b61b05abbcf26a5e9b0.webp')
+) as c(slug, description, prize_pool, image_url)
+where t.slug = c.slug and t.settings->>'dataset' = 'replay:2026:v1';
 
 update public.profiles set bio = 'Soft support for MOUZ until Esports World Cup 2026 in July. Also stood in for PlayTime at BLAST SLAM IX. 17 games across 2 events in 2026, with a 29% win rate. Played Tusk most often, followed by Clockwerk and Grimstroke.' where opendota_account_id = 9403474;
 update public.profiles set bio = 'Hard support who started the 2026 season with Team Falcons and moved to LGD Gaming (15) in September. Played 117 games over 7 events of the 2026 season and won 59% of them. Reached the grand final of 1win Essence II. Played Lich most often, followed by Enchantress and Mirana.' where opendota_account_id = 10366616;

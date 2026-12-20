@@ -124,10 +124,10 @@ class ProtocolRows(unittest.TestCase):
 class ValueRules(unittest.TestCase):
     def test_replay_id_matches_java_name_based_uuid(self):
         # The id the replay command gave TI 2026 on the local stack.
-        self.assertEqual("9af5e94a-3b25-38c5-98fd-28da9d55db70", replay_id("tournament:19719"))
+        self.assertEqual(replay_id("tournament:19719"), "9af5e94a-3b25-38c5-98fd-28da9d55db70")
 
     def test_missing_value_makes_the_total_missing_not_zero(self):
-        self.assertEqual(7, total([3, 4], "kills"))
+        self.assertEqual(total([3, 4], "kills"), 7)
         result = total([3, None, 4], "kills")
         self.assertIsInstance(result, Missing)
         self.assertFalse(same(result, 7))
@@ -210,7 +210,7 @@ class AlteredRowsAreDetected(unittest.TestCase):
         return {mismatch["field"] for mismatch in mismatches}
 
     def test_0_unaltered_data_matches(self):
-        self.assertEqual([], self.recompute_with())
+        self.assertEqual(self.recompute_with(), [])
 
     def test_stale_view_after_a_changed_kill_count(self):
         mismatches = self.recompute_with(
@@ -243,7 +243,7 @@ class AlteredRowsAreDetected(unittest.TestCase):
         mismatches = self.recompute_with(
             f"update public.match_games set duration_seconds = null where id = '{self.game['id']}'", REFRESH)
         duration = [m for m in mismatches if m["field"] == "duration_seconds"]
-        self.assertEqual(1, len(duration), mismatches)
+        self.assertEqual(len(duration), 1, mismatches)
         self.assertIsNone(duration[0]["actual"])
 
     def test_swapped_game_winner_is_caught(self):
@@ -263,7 +263,7 @@ class AlteredRowsAreDetected(unittest.TestCase):
         self.assertIn("mv games_played (manifest roster)", fields)
 
     def test_rollback_left_the_data_unchanged(self):
-        self.assertEqual([], self.recompute_with())
+        self.assertEqual(self.recompute_with(), [])
 
 
 if __name__ == "__main__":
