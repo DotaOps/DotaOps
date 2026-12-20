@@ -15,6 +15,7 @@ import org.springframework.web.bind.annotation.RestController;
 import si.um.feri.dotaops.backend.common.api.ApiResponse;
 import si.um.feri.dotaops.backend.tournament.dto.BracketResponse;
 import si.um.feri.dotaops.backend.tournament.dto.GenerateBracketRequest;
+import si.um.feri.dotaops.backend.tournament.dto.ResetBracketRequest;
 import si.um.feri.dotaops.backend.tournament.service.TournamentBracketService;
 
 @RestController
@@ -33,6 +34,14 @@ public class TournamentBracketController {
             @Valid @RequestBody(required = false) GenerateBracketRequest request
     ) {
         return ApiResponse.of(bracketService.generateBracket(tournamentId, request));
+    }
+
+    @PostMapping("/organizer/tournaments/{tournamentId}/bracket/reset")
+    ApiResponse<Integer> resetBracket(
+            @PathVariable UUID tournamentId,
+            @Valid @RequestBody ResetBracketRequest request
+    ) {
+        return ApiResponse.of(bracketService.resetBracket(tournamentId, request.expectedMatchIds()));
     }
 
     @GetMapping("/tournaments/{tournamentId}/bracket")

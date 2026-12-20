@@ -92,6 +92,33 @@ export function defaultStage(stages: readonly TournamentStage[]) {
   return stages.find((stage) => stage.name === DEFAULT_STAGE_NAME) ?? stages.at(-1) ?? null;
 }
 
+/** Use the actual playoff field. Replayed events include qualifiers, tiebreakers and variable cutoffs. */
+export function playoffTeamIds(matches: readonly (StageMatch & {
+  teamA: { id: string | null };
+  teamB: { id: string | null };
+})[]) {
+  const ids = new Set<string>();
+  for (const match of matches) {
+    if (match.groupId || stageNameOf(match).toLowerCase() !== DEFAULT_STAGE_NAME.toLowerCase()) continue;
+    if (match.teamA.id) ids.add(match.teamA.id.toLowerCase());
+    if (match.teamB.id) ids.add(match.teamB.id.toLowerCase());
+  }
+  return ids;
+}
+
+/** Preserve the published running order within a stage and keep live series in the first page. */
+export function scheduleSections<T extends StageMatch & { status: string }>(matches: readonly T[], limit: number) {
+  const ordered = [...matches].sort((a, b) => Number(b.status === "live") - Number(a.status === "live"));
+  const sections = new Map<string, T[]>();
+  for (const match of ordered.slice(0, limit)) {
+    const name = stageNameOf(match);
+    const rows = sections.get(name);
+    if (rows) rows.push(match);
+    else sections.set(name, [match]);
+  }
+  return [...sections].map(([stage, rows]) => ({ stage, rows }));
+}
+
 /** The groups of a stage played in one format. */
 export function groupsInFormat(stage: TournamentStage, format: GroupFormat) {
   return stage.groups.filter((group) => group.format === format);

@@ -370,13 +370,18 @@ export async function getOrganizerTournamentBracket(
 
 export async function generateOrganizerTournamentBracket(
   tournamentId: string,
-  options: { stageName?: string; forceRegenerate?: boolean; teamOrder?: string[] } = {}
+  options: { stageName?: string; forceRegenerate?: boolean } = {}
 ) {
   return mapOrganizerBracket(
     await postApiAuthenticated<unknown>(`/organizer/tournaments/${tournamentId}/bracket/generate`, {
       forceRegenerate: options.forceRegenerate ?? false,
-      teamOrder: options.teamOrder,
       stageName: options.stageName ?? "Playoffs"
     })
   );
+}
+
+export function resetOrganizerBracket(tournamentId: string, matches: readonly BracketMatch[]) {
+  return postApiAuthenticated<number>(`/organizer/tournaments/${tournamentId}/bracket/reset`, {
+    expectedMatchIds: matches.map((match) => match.matchId)
+  });
 }

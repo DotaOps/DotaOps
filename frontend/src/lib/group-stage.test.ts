@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { distributeTeams, fillGroups, fixtureCount, moveTeam, orderedTeams, stageProblem, swapSeeds } from "./group-stage.ts";
+import { distributeTeams, fillGroups, fixtureCount, moveTeam, orderedTeams, stageProblem } from "./group-stage.ts";
 
 test("group playoffs include a lower decider when at least three teams play", () => {
   for (const [size, matches] of [[2, 1], [3, 3], [4, 5], [5, 7], [8, 13]]) {
@@ -70,13 +70,11 @@ test("fixtures need unique group names, complete check-in and at least two teams
   assert.match(stageProblem(distributeTeams(ids, 2, ["a", " A "]), ids, 4, 0)!, /unique/);
 });
 
-test("the seed picker swaps two teams while retaining a complete order", () => {
+test("automatic placement respects existing seeds and then registration time", () => {
   const seeds = orderedTeams([
     { teamId: "a", seedNumber: null, createdAt: "2026-01-02", teamName: "A" },
     { teamId: "b", seedNumber: 1, createdAt: "2026-01-03", teamName: "B" },
     { teamId: "c", seedNumber: null, createdAt: "2026-01-01", teamName: "C" }
   ]).map((team) => team.teamId);
   assert.deepEqual(seeds, ["b", "c", "a"]);
-  assert.deepEqual(swapSeeds(seeds, 0, "a"), ["a", "c", "b"]);
-  assert.deepEqual(swapSeeds(seeds, 0, "unknown"), seeds);
 })

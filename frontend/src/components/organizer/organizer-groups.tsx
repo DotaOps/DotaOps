@@ -3,6 +3,8 @@
 import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 
+import { TournamentTeamLink } from "@/components/tournaments/tournament-team-link";
+import { useOrganizerFeedback } from "@/hooks/use-organizer-feedback";
 import { apiProblem } from "@/components/organizer/organizer-shared";
 import { BracketView, GroupPlaces, StandingsView } from "@/components/tournaments/tournament-views";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
@@ -17,7 +19,7 @@ import type { TournamentRegistration } from "@/lib/tournament-registration-data"
 
 interface Props {
   approved: TournamentRegistration[];
-  children: ReactNode;
+  children: (reload: () => void) => ReactNode;
   onChanged: () => void;
   onMatches: (id?: string) => void;
   tournament: OrganizerTournament;
@@ -166,12 +168,12 @@ function fixtureActionLabel(busy: boolean, partial: boolean, knockout: boolean) 
 function fixtureLabels(knockout: boolean) {
   if (knockout) {
     return {
-      refresh: "Refresh brackets", edit: "Edit teams and brackets", title: "Clear the unplayed group brackets?",
+      refresh: "Refresh brackets", reset: "Reset group brackets", title: "Clear the unplayed group brackets?",
       confirm: "Clear brackets", replacement: "new brackets"
     };
   }
   return {
-    refresh: "Refresh standings", edit: "Edit teams and schedule", title: "Clear the unplayed schedule?",
+    refresh: "Refresh standings", reset: "Reset schedule", title: "Clear the unplayed schedule?",
     confirm: "Clear schedule", replacement: "a new schedule"
   };
 }
@@ -185,8 +187,8 @@ function StageEditor({ approved, children, onChanged, onMatches, onSave, reload,
   const [draft, setDraft] = useState<EditableGroup[] | null>(null);
   const [busy, setBusy] = useState(false);
   const [confirmClear, setConfirmClear] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
+  const [error, setError] = useOrganizerFeedback();
+  const [notice, setNotice] = useOrganizerFeedback("success");
   const plan = groupAssignments(approved, tournament, stage, draft);
   const { assigned, canEdit, editable, groups, ids, partial, robin, saved, teamNames, teams, waiting } = plan;
   const { complete, expected, issue, knockout } = groupProgress(approved, tournament, stage, plan);
@@ -239,7 +241,9 @@ function StageEditor({ approved, children, onChanged, onMatches, onSave, reload,
   function picker(teamId: string, index: number) {
     return (
       <li key={teamId}>
-        <span className="org-group-team" title={teamNames.get(teamId)}>{teamNames.get(teamId)}</span>
+        <span className="org-group-team" title={teamNames.get(teamId)}>
+          <TournamentTeamLink teamId={teamId}>{teamNames.get(teamId)}</TournamentTeamLink>
+        </span>
         {partial && stage.groups[index]?.hasMatches ? null : (
           <select
             className="ui-input"
@@ -264,18 +268,13 @@ function StageEditor({ approved, children, onChanged, onMatches, onSave, reload,
       <section className="ui-section">
         <div className="ui-section-head">
           <h2 className="ui-section-title">{robin ? "Round robin" : "Group stage"}</h2>
-          {stage.matches > 0 && (
-            <button type="button" className="ui-button ui-button-primary ui-button-sm" onClick={() => onMatches()}>
-              View matches
-            </button>
-          )}
         </div>
         <p className="ui-muted">
           {formatDescription(robin, knockout)}
           {stage.matches > 0 ? ` ${stage.finished} of ${stage.matches} matches completed.` : null}
         </p>
 
-        {notice && <output className="ui-muted">{notice}</output>}
+        {notice && <output className="ui-alert ui-alert-success">{notice}</output>}
         {error && (
           <p role="alert" className="ui-alert ui-alert-error">
             {error}{" "}
@@ -326,7 +325,7 @@ function StageEditor({ approved, children, onChanged, onMatches, onSave, reload,
                 </div>
                 <span className="ui-field-hint">
                   {partial ? "Scheduled groups are locked. Complete the remaining groups below."
-                    : "Changing the group count redistributes all teams by seed. Use the menu beside a team to move it."}
+                    : "Changing the group count redistributes all approved teams. Use the menu beside a team to move it."}
                 </span>
                 <div className="org-groups">
                   {waiting.length > 0 && (
@@ -403,9 +402,9 @@ function StageEditor({ approved, children, onChanged, onMatches, onSave, reload,
               <button className="ui-button ui-button-quiet ui-button-sm" onClick={() => void reload()} type="button">
                 {labels.refresh}
               </button>
-              {canEdit && !stage.locked && (
-                <button type="button" className="ui-button ui-button-ghost ui-button-sm" onClick={() => setConfirmClear(true)}>
-                  {labels.edit}
+              {stage.matches > 0 && canEdit && !stage.locked && (
+                <button type="button" className="ui-button ui-button-ghost ui-button-sm org-danger-text" disabled={busy} onClick={() => setConfirmClear(true)}>
+                  {labels.reset}
                 </button>
               )}
             </div>
@@ -413,7 +412,7 @@ function StageEditor({ approved, children, onChanged, onMatches, onSave, reload,
         )}
       </section>
 
-      {complete || stage.playoffs ? children : null}
+      {complete || stage.playoffs ? children(() => void reload()) : null}
 
       {confirmClear && (
         <ConfirmDialog

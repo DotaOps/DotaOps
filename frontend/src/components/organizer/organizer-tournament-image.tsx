@@ -1,9 +1,10 @@
 "use client";
 
 import { ImagePlus, Trash2 } from "lucide-react";
-import { useRef, useState } from "react";
+import { useRef } from "react";
 import type { ChangeEvent } from "react";
 
+import { useOrganizerFeedback } from "@/hooks/use-organizer-feedback";
 import { TournamentCover } from "@/components/tournaments/tournament-image";
 import { TOURNAMENT_IMAGE_TYPES, tournamentImageProblem } from "@/lib/tournament-image";
 
@@ -27,7 +28,7 @@ export function OrganizerTournamentImage({
   title: string;
 }>) {
   const inputRef = useRef<HTMLInputElement>(null);
-  const [fileProblem, setFileProblem] = useState<string | null>(null);
+  const [fileProblem, setFileProblem] = useOrganizerFeedback();
 
   async function pick(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];

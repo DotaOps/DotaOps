@@ -35,7 +35,7 @@ import {
 } from "@/lib/tournament-group-data";
 import { getPublicTournamentBracket, type TournamentBracket } from "@/lib/tournament-bracket-data";
 import type { TournamentMatch } from "@/lib/tournament-match-data";
-import { bracketTabStages, tournamentStages } from "@/lib/tournament-stages";
+import { bracketTabStages, playoffTeamIds, scheduleSections, stageLabel, tournamentStages } from "@/lib/tournament-stages";
 import { getPublicTournamentPage } from "@/lib/tournament-data";
 import { publicGamesQuery } from "@/lib/public-games-data";
 import { teamSlugsById, type PublicTournamentTeam } from "@/lib/public-tournament-teams";
@@ -80,9 +80,7 @@ function tournamentView(
   if ((isClosed || phase === "live") && stages.length) preferred = "bracket";
   if (isClosed && robin) preferred = "standings";
   const defaultTab = tabs.find((tab) => tab.id === preferred)?.id ?? tabs[0]?.id ?? null;
-  const playoffReady = tournament.format === "groups_playoff" && stages.some((stage) => stage.kind === "bracket");
-  let qualifiers = playoffReady ? 2 : 0;
-  if (isClosed && robin) qualifiers = 1;
+  const qualifiers = isClosed && robin ? 1 : 0;
   const activeTab = chosenTab && tabs.some((tab) => tab.id === chosenTab) ? chosenTab : defaultTab;
   return { activeTab, qualifiers };
 }
@@ -128,6 +126,9 @@ export function TournamentDetail({
   const { controls, filtered, limit, more } = useMatchFilters(matches);
   const [teams, setTeams] = useState(initialTeams);
   const teamSlugs = useMemo(() => teamSlugsById(teams), [teams]);
+  const playoffTeams = useMemo(() => tournament.format === "groups_playoff" ? playoffTeamIds(matches) : undefined,
+    [matches, tournament.format]);
+  const sections = useMemo(() => scheduleSections(filtered, limit), [filtered, limit]);
   const stages = useMemo(() => bracketTabStages(tournamentStages(matches, groups.groups)), [groups.groups, matches]);
   const router = useRouter();
   const [positionsOpen, setPositionsOpen] = useState(false);
@@ -187,9 +188,10 @@ export function TournamentDetail({
     return <TournamentNotFound />;
   }
 
+  const rankedGroups = groups.groups.filter((group) => group.format !== "knockout");
   const tabs: Array<{ count: number; id: DetailTab; label: string }> = [
     { count: matches.length, id: "matches" as const, label: "Matches" },
-    { count: groups.groups.filter((group) => group.format !== "knockout").length, id: "standings" as const, label: "Standings" },
+    { count: rankedGroups.length, id: "standings" as const, label: "Standings" },
     { count: stages.length, id: "bracket" as const, label: "Bracket" },
     { count: teams.length, id: "teams" as const, label: "Teams" },
     { count: matches.length, id: "analytics" as const, label: "Analytics" }
@@ -268,15 +270,29 @@ export function TournamentDetail({
               <div className="ui-stack">
                 {matches.length > 8 || filtered.length < matches.length ? controls : null}
                 {filtered.length ? (
-                  <MatchesView gamesBySeries={gamesBySeries} matches={filtered} limit={limit} />
+                  sections.map(({ stage, rows }) => (
+                    <section key={stage} className="ui-section">
+                      {sections.length > 1 && <h2 className="ui-section-title">{stageLabel(stage)}</h2>}
+                      <MatchesView gamesBySeries={gamesBySeries} matches={rows} />
+                    </section>
+                  ))
                 ) : <p className="ui-muted">No matches found for these filters.</p>}
                 {more(filtered.length)}
               </div>
             )}
-            {activeTab === "standings" && <StandingsView advanceCount={qualifiers} groups={groups.groups} standings={groups.standings} teamSlugs={teamSlugs} />}
+            {activeTab === "standings" && (
+              <StandingsView
+                advanceCount={qualifiers}
+                playoffTeams={playoffTeams}
+                groups={rankedGroups}
+                standings={groups.standings}
+                teamSlugs={teamSlugs}
+              />
+            )}
             {activeTab === "bracket" && (
               <StagesView
                 bracket={bracket}
+                matches={matches}
                 refreshKey={lastRefreshAt}
                 stages={stages}
                 standings={groups.standings}

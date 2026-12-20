@@ -105,6 +105,7 @@ class OpenApiDocumentTest {
             "GET /api/teams/{teamId}/tournament-registrations",
             "POST /api/organizer/tournaments",
             "POST /api/organizer/tournaments/{tournamentId}/bracket/generate",
+            "POST /api/organizer/tournaments/{tournamentId}/bracket/reset",
             "PATCH /api/organizer/matches/{matchId}/result",
             "POST /api/organizer/matches/{matchId}/games");
 

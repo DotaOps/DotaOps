@@ -157,11 +157,7 @@ class TournamentRegistrationControllerTest {
                         + "/registrations/" + REGISTRATION_ID + "/approve")
                         .header("Authorization", bearerToken())
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {
-                                  "seedNumber": 1
-                                }
-                                """))
+                        .content("{}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.status").value("approved"));
     }

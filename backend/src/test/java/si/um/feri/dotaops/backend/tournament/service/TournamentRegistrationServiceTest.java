@@ -311,18 +311,26 @@ class TournamentRegistrationServiceTest {
                 TOURNAMENT_ID,
                 TournamentRegistrationStatus.APPROVED,
                 ORGANIZER_PROFILE_ID,
-                1))
+                null))
                 .thenReturn(Optional.of(registration(TournamentRegistrationStatus.APPROVED)));
         when(registrationRepository.findMembers(REGISTRATION_ID)).thenReturn(List.of());
 
         var response = service.approveRegistration(
                 TOURNAMENT_ID,
                 REGISTRATION_ID,
-                new ReviewTournamentRegistrationRequest(1, null, null));
+                new ReviewTournamentRegistrationRequest(null, null, null));
 
         assertThat(response.status()).isEqualTo("approved");
         verify(databaseActorContext).apply(actor(ORGANIZER_PROFILE_ID, ProfileRole.ORGANIZER));
         verify(notificationOutboxService).createTeamApplicationApprovedNotification(any(TournamentRegistration.class));
+    }
+
+    @Test
+    void organizerCannotPickASeedOnApproval() {
+        mockOrganizerReview(TournamentRegistrationStatus.PENDING);
+        assertThatThrownBy(() -> service.approveRegistration(
+                TOURNAMENT_ID, REGISTRATION_ID, new ReviewTournamentRegistrationRequest(2, null, null)))
+                .isInstanceOf(BadRequestException.class).hasMessage("Team placement is automatic.");
     }
 
     @Test

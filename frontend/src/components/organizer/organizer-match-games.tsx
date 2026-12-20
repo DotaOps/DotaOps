@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { SubmitEvent } from "react";
 
+import { useOrganizerFeedback } from "@/hooks/use-organizer-feedback";
 import { formatWhen } from "@/components/organizer/organizer-shared";
 import { useTournamentLiveRefresh } from "@/hooks/use-tournament-live-refresh";
 import {
@@ -59,7 +60,7 @@ export function OrganizerMatchGames({ match, onRecordedChange }: Readonly<{
 }>) {
   const [games, setGames] = useState<LinkedMatchGame[] | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [actionError, setActionError] = useState<string | null>(null);
+  const [actionError, setActionError] = useOrganizerFeedback();
   const [busy, setBusy] = useState<string | null>(null);
   const loadVersion = useRef(0);
 

@@ -6,10 +6,12 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { defaultOrganizerTab, publicTournamentHref, type DetailTab } from "@/lib/organizer-links";
 
+import { useOrganizerFeedback, useOrganizerProblem } from "@/hooks/use-organizer-feedback";
 import { AssignedTournamentAnalytics } from "@/components/analytics/staff/staff-analytics";
 import { OrganizerBracket } from "@/components/organizer/organizer-bracket";
 import { OrganizerForm } from "@/components/organizer/organizer-form";
 import { OrganizerMatches } from "@/components/organizer/organizer-matches";
+import { OrganizerTeamDirectory } from "@/components/organizer/organizer-team-directory";
 import { OrganizerRegistrations, type ReviewAction } from "@/components/organizer/organizer-registrations";
 import { OrganizerStaff } from "@/components/organizer/organizer-staff";
 import { OrganizerTournamentImage } from "@/components/organizer/organizer-tournament-image";
@@ -135,15 +137,16 @@ export function OrganizerDetail({
   const timeZone = useOrganizerTimeZone();
   const [tournament, setTournament] = useState(initialTournament);
   const [registrations, setRegistrations] = useState<TournamentRegistration[] | null>(null);
-  const [problem, setProblem] = useState<ApiProblem | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
+  const { message, fieldErrors, setProblem } = useOrganizerProblem();
+  const [notice, setNotice] = useOrganizerFeedback("success");
   const [isMutating, setIsMutating] = useState(false);
   const [confirm, setConfirm] = useState<keyof typeof lifecycleActions | null>(null);
   const [resetVersion, setResetVersion] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
-  const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [deleteError, setDeleteError] = useOrganizerFeedback();
   const [rejecting, setRejecting] = useState<TournamentRegistration | null>(null);
   const [referenceTime, setReferenceTime] = useState(0);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const loadVersion = useRef(0);
 
   const reload = useCallback(async (fresh?: OrganizerTournament) => {
@@ -156,6 +159,7 @@ export function OrganizerDetail({
       ...nextTournament,
       registrationsCount: nextRegistrations.filter((team) => team.status === "approved").length
     } : nextTournament);
+    setLoadError(null);
     setRegistrations(nextRegistrations);
     setReferenceTime(Date.now());
   }, [initialTournament.id]);
@@ -163,7 +167,7 @@ export function OrganizerDetail({
   useEffect(() => {
     Promise.resolve()
       .then(() => reload(initialTournament))
-      .catch((error_: unknown) => setProblem(apiProblem(error_, "This tournament couldn't be loaded.")));
+      .catch((error_: unknown) => setLoadError(apiProblem(error_, "This tournament couldn't be loaded.").message));
   }, [initialTournament, reload]);
 
   useTournamentLiveRefresh({
@@ -269,10 +273,10 @@ export function OrganizerDetail({
 
   const when = formatWhen(tournament.startsAt, timeZone);
   const { facts, isPublic } = tournamentFacts(tournament, when);
-  const setup = tournamentSetup[tournament.format];
+  const setupLabel = tournamentSetup[tournament.format];
   const allTabs: Array<{ badge?: number; id: DetailTab; label: string }> = [
     { badge: pending, id: "registrations", label: "Registrations" },
-    { id: "bracket", label: setup.title },
+    { id: "bracket", label: setupLabel },
     { id: "matches", label: "Matches" },
     { id: "analytics", label: "Analytics" },
     { id: "settings", label: "Settings" }
@@ -347,7 +351,8 @@ export function OrganizerDetail({
           {pending > 0 && <span>{pending} pending {pending === 1 ? "application" : "applications"}.</span>}
         </div>
       )}
-      {problem && <p className="ui-alert ui-alert-error" role="alert">{problem.message}</p>}
+      {loadError && <p className="ui-alert ui-alert-error" role="alert">{loadError}</p>}
+      {message && <p className="ui-alert ui-alert-error" role="alert">{message}</p>}
       {notice && <output className="ui-alert ui-alert-success">{notice}</output>}
 
       <div id="org-sections" aria-label="Tournament sections" className="ui-segmented org-tabs" role="tablist">
@@ -367,71 +372,74 @@ export function OrganizerDetail({
       </div>
 
       <div role="tabpanel">
-        {canManage && activeTab === "registrations" && acceptsRegistrationChanges(tournament.status)
-          && !belowMinimum && !missingCheckIns && (
-          <div className="ui-section-head">
-            <p className="ui-muted">
-              {setup.description}
-            </p>
-            <button type="button" className="ui-button ui-button-ghost ui-button-sm" onClick={() => onTabChange("bracket")}>
-              {setup.action}
-            </button>
-          </div>
-        )}
-        {(canManage && (activeTab === "registrations" || activeTab === "bracket") && !registrations) && (
-          <span aria-hidden="true" className="ui-bone org-block-bone" />
-        )}
-        {canManage && activeTab === "registrations" && registrations && (
-          <OrganizerRegistrations
-            checkInPhase={checkInPhase}
-            isMutating={isMutating}
-            onReview={review}
-            registrations={registrations}
-            tournament={tournament}
-          />
-        )}
-        {canManage && activeTab === "bracket" && registrations && (
-          <OrganizerBracket
-            key={`${tournament.format}-${tournament.status}`}
-            onChanged={() => void reload().then(() => router.refresh())}
-            onMatches={(id) => onTabChange("matches", id)}
-            registrations={registrations}
-            tournament={tournament}
-          />
-        )}
-        {canOfficiate && activeTab === "matches" && (
-          <OrganizerMatches
-            key={`${tournament.status}-${selectedMatch ?? "all"}`}
-            selectedMatch={selectedMatch}
-            onShowAll={() => onTabChange("matches")}
-            onSetup={canManage ? () => onTabChange("bracket") : undefined}
-            canImportStandalone={isAdmin}
-            onChanged={() => void reload().then(() => router.refresh())}
-            tournament={tournament}
-          />
-        )}
-        {canViewAnalytics && activeTab === "analytics" && <AssignedTournamentAnalytics tournamentId={tournament.id} />}
-        {canManage && activeTab === "settings" && (
-          <SettingsTab
-            isMutating={isMutating}
-            key={tournament.updatedAt ?? tournament.id}
-            onArchive={() => setConfirm("archive")}
-            onReset={() => setResetVersion(tournament.updatedAt)}
-            onDelete={() => { setDeleteError(null); setDeleting(true); }}
-            onRemoveImage={() =>
-              run(() => removeOrganizerTournamentImage(tournament.id), "Photo removed.", "The photo couldn't be removed.")
-            }
-            onUploadImage={(file) =>
-              run(() => uploadOrganizerTournamentImage(tournament.id, file), "Photo updated.", "The photo couldn't be uploaded.")
-            }
-            onSave={(form) =>
-              run(() => updateOrganizerTournament(tournament.id, payloadFromForm(form)), "Changes saved.", "The changes couldn't be saved.")
-            }
-            problem={problem}
-            tournament={tournament}
-          />
-        )}
+        <OrganizerTeamDirectory registrations={registrations}>
+          {(canManage && (activeTab === "registrations" || activeTab === "bracket") && !registrations) && (
+            <span aria-hidden="true" className="ui-bone org-block-bone" />
+          )}
+          {canManage && activeTab === "registrations" && registrations && (
+            <OrganizerRegistrations
+              checkInPhase={checkInPhase}
+              isMutating={isMutating}
+              onReview={review}
+              registrations={registrations}
+              tournament={tournament}
+            />
+          )}
+          {canManage && activeTab === "bracket" && registrations && (
+            <OrganizerBracket
+              key={`${tournament.format}-${tournament.status}`}
+              onChanged={() => void reload().then(() => router.refresh())}
+              onMatches={(id) => onTabChange("matches", id)}
+              registrations={registrations}
+              tournament={tournament}
+            />
+          )}
+          {canOfficiate && activeTab === "matches" && (
+            <OrganizerMatches
+              key={`${tournament.status}-${selectedMatch ?? "all"}`}
+              selectedMatch={selectedMatch}
+              onShowAll={() => onTabChange("matches")}
+              canManage={canManage}
+              canImportStandalone={isAdmin}
+              onChanged={() => void reload().then(() => router.refresh())}
+              tournament={tournament}
+            />
+          )}
+          {canViewAnalytics && activeTab === "analytics" && <AssignedTournamentAnalytics tournamentId={tournament.id} />}
+          {canManage && activeTab === "settings" && (
+            <SettingsTab
+              isMutating={isMutating}
+              key={tournament.updatedAt ?? tournament.id}
+              onArchive={() => setConfirm("archive")}
+              onDelete={() => { setDeleteError(null); setDeleting(true); }}
+              onRemoveImage={() =>
+                run(() => removeOrganizerTournamentImage(tournament.id), "Photo removed.", "The photo couldn't be removed.")
+              }
+              onUploadImage={(file) =>
+                run(() => uploadOrganizerTournamentImage(tournament.id, file), "Photo updated.", "The photo couldn't be uploaded.")
+              }
+              onSave={(form) =>
+                run(() => updateOrganizerTournament(tournament.id, payloadFromForm(form)), "Changes saved.", "The changes couldn't be saved.")
+              }
+              fieldErrors={fieldErrors}
+              tournament={tournament}
+            />
+          )}
+        </OrganizerTeamDirectory>
       </div>
+
+            {canManage && activeTab === "bracket" && tournament.status === "live" ? (
+        <section className="org-danger">
+          <div>
+            <h2 className="ui-section-title">Start over with the same teams</h2>
+            <p className="ui-section-desc">Clear the schedule and results. Keep registrations and check-ins.</p>
+          </div>
+          <button className="ui-button ui-button-danger" disabled={isMutating || !tournament.updatedAt}
+            onClick={() => setResetVersion(tournament.updatedAt)} type="button">
+            Reset tournament
+          </button>
+        </section>
+      ) : null}
 
       {canManage && resetVersion && (
         <ConfirmDialog
@@ -518,21 +526,19 @@ function SettingsTab({
   isMutating,
   onArchive,
   onDelete,
-  onReset,
   onRemoveImage,
   onSave,
   onUploadImage,
-  problem,
+  fieldErrors,
   tournament
 }: Readonly<{
   isMutating: boolean;
   onArchive: () => void;
   onDelete: () => void;
-  onReset: () => void;
   onRemoveImage: () => Promise<boolean>;
   onSave: (form: TournamentFormState) => Promise<boolean>;
   onUploadImage: (file: File) => Promise<boolean>;
-  problem: ApiProblem | null;
+  fieldErrors: ApiProblem["fieldErrors"];
   tournament: OrganizerTournament;
 }>) {
   const [initial] = useState(() => formFromTournament(tournament));
@@ -568,24 +574,11 @@ function SettingsTab({
           </>
         }
         disabled={isArchived}
-        errors={problem?.fieldErrors ?? []}
+        errors={fieldErrors}
         form={form}
         onChange={(key, value) => setForm((current) => ({ ...current, [key]: value }))}
         onSubmit={() => void onSave(form)}
       />
-
-      {tournament.status === "live" ? (
-        <section className="org-danger">
-          <div>
-            <h2 className="ui-section-title">Start over with the same teams</h2>
-            <p className="ui-section-desc">Clear the schedule and results. Keep registrations and check-ins.</p>
-          </div>
-          <button className="ui-button ui-button-danger" disabled={isMutating || !tournament.updatedAt}
-            onClick={onReset} type="button">
-            Reset tournament
-          </button>
-        </section>
-      ) : null}
 
       {canArchive(tournament.status) ? (
         <section className="org-danger">

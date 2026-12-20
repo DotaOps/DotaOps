@@ -397,7 +397,7 @@ a.tl-row:focus-visible {
   text-decoration: none;
 }
 
-.td-team-link:hover,
+:is(a, button).td-team-link:hover,
 .td-series-link:hover,
 .td-bseries:hover,
 a.td-roster-name:hover,
@@ -1074,4 +1074,14 @@ a.td-bteam:focus-visible {
   max-width: 100%;
   min-height: 36px;
   padding: 6px 12px;
+}
+
+.td-pool-series > summary {
+  cursor: pointer;
+  font-weight: 600;
+  padding-block: 8px;
+}
+
+.td-pool-series[open] > summary {
+  margin-bottom: 8px;
 }

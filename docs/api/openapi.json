@@ -8008,6 +8008,21 @@
         },
         "type" : "object"
       },
+      "ResetBracketRequest" : {
+        "properties" : {
+          "expectedMatchIds" : {
+            "items" : {
+              "format" : "uuid",
+              "type" : "string"
+            },
+            "maxItems" : 127,
+            "minItems" : 1,
+            "type" : "array"
+          }
+        },
+        "required" : [ "expectedMatchIds" ],
+        "type" : "object"
+      },
       "ResetTournamentRequest" : {
         "properties" : {
           "expectedUpdatedAt" : {
@@ -15437,6 +15452,64 @@
               "*/*" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/ApiResponseBracketResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "$ref" : "#/components/responses/BadRequest"
+          },
+          "401" : {
+            "$ref" : "#/components/responses/Unauthorized"
+          },
+          "403" : {
+            "$ref" : "#/components/responses/Forbidden"
+          },
+          "404" : {
+            "$ref" : "#/components/responses/NotFound"
+          },
+          "409" : {
+            "$ref" : "#/components/responses/Conflict"
+          }
+        },
+        "security" : [ {
+          "supabaseBearer" : [ ]
+        }, {
+          "steamSessionCookie" : [ ]
+        } ],
+        "tags" : [ "organizer" ],
+        "x-dotaops-roles" : [ "organizer", "admin" ]
+      }
+    },
+    "/api/organizer/tournaments/{tournamentId}/bracket/reset" : {
+      "post" : {
+        "operationId" : "tournamentBracket_resetBracket",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "tournamentId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ResetBracketRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseInteger"
                 }
               }
             },

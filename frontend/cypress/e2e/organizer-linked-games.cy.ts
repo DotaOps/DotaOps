@@ -83,6 +83,10 @@ describe("organizer linked games", () => {
     cy.clearCookies();
     cy.clearLocalStorage();
 
+    cy.intercept("GET", "**/api/public/stats/filters", {
+      body: { data: { teams: [{ ...teamA, slug: "radiant-rascals" }], tournaments: [], patches: [], heroes: [] } }
+    });
+
     cy.intercept("GET", "**/api/organizer/tournaments/*/matches", (request) => {
       const tournamentId = request.url.split("/organizer/tournaments/")[1].split("/")[0];
       request.reply({
@@ -175,7 +179,9 @@ describe("organizer linked games", () => {
       });
 
     cy.wait("@matches");
-    cy.contains("button", teamA.name).click();
+    cy.contains('.org-match-summary a[target="_blank"]', teamA.name)
+      .should("have.attr", "href", "/stats/teams/radiant-rascals");
+    cy.contains(".org-match-summary", teamA.name).find(".org-match-toggle").click();
     cy.wait("@listGames");
     cy.contains("No games linked yet.").should("be.visible");
 

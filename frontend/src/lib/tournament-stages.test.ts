@@ -6,7 +6,9 @@ import {
   bracketTabStages,
   defaultStage,
   matchRoundLabel,
+  playoffTeamIds,
   roundNameInGroup,
+  scheduleSections,
   stageLabel,
   swissRounds,
   swissStandings,
@@ -208,5 +210,35 @@ describe("swissRounds", () => {
     const rounds = swissRounds([series("a", 1, "Spirit", "Yandex", null, [1, 1]), series("bb", 2, "Spirit", "Yandex", "Spirit")]);
 
     assert.deepEqual(rounds[1].pools[0].record, { losses: 0, wins: 0 });
+  });
+});
+
+describe("played tournament formats", () => {
+  it("uses the actual playoff field, even when six teams qualify per group or a team skips a round", () => {
+    const match = (stage: string, a: string, b: string | null, group: string | null = null) => ({
+      ...stageMatch(stage, null, group), teamA: { id: a }, teamB: { id: b }
+    });
+    const field = playoffTeamIds([
+      match("Group stage", "out", "a", "group-a"),
+      match("Tiebreakers", "other", "b"),
+      match("Playoffs", "in-group", "out", "group-b"),
+      match("Playoffs", "A", "B"),
+      match("Playoffs", "C", "D"),
+      match("Playoffs", "E", null),
+      match("Playoffs", "F", "a")
+    ]);
+    assert.deepEqual([...field], ["a", "b", "c", "d", "e", "f"]);
+    assert.equal(playoffTeamIds([match("Group stage", "a", "b")]).size, 0);
+  });
+
+  it("keeps all stages separate and limits the whole schedule, putting live matches first", () => {
+    const matches = ["Group stage", "Playoffs", "Tiebreakers", "Playoffs"].map((stage, index) => ({
+      ...stageMatch(stage, null), index, status: index === 3 ? "live" : "finished"
+    }));
+    const sections = scheduleSections(matches, 3);
+    assert.deepEqual(sections.map((part) => part.stage), ["Playoffs", "Group stage"]);
+    assert.deepEqual(sections.flatMap((part) => part.rows.map((match) => match.index)), [3, 1, 0]);
+    assert.deepEqual(scheduleSections(matches, 4).flatMap((part) => part.rows).map((match) => match.index).sort((a, b) => a - b),
+      [0, 1, 2, 3]);
   });
 });

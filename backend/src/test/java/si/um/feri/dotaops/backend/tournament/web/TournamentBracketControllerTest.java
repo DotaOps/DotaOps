@@ -86,6 +86,21 @@ class TournamentBracketControllerTest {
     }
 
     @Test
+    void resetRequiresAnAuthenticatedConfirmationOfTheDisplayedBracket() throws Exception {
+        String url = "/api/organizer/tournaments/" + TOURNAMENT_ID + "/bracket/reset";
+        String payload = "{\"expectedMatchIds\":[\"" + TOURNAMENT_ID + "\"]}";
+        mockMvc.perform(post(url).contentType(MediaType.APPLICATION_JSON).content(payload))
+                .andExpect(status().isUnauthorized());
+        mockMvc.perform(post(url).header("Authorization", bearerToken())
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"expectedMatchIds\":[]}"))
+                .andExpect(status().isBadRequest());
+        when(bracketService.resetBracket(TOURNAMENT_ID, List.of(TOURNAMENT_ID))).thenReturn(1);
+        mockMvc.perform(post(url).header("Authorization", bearerToken())
+                        .contentType(MediaType.APPLICATION_JSON).content(payload))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data").value(1));
+    }
+
+    @Test
     void organizerCanGenerateBracket() throws Exception {
         when(bracketService.generateBracket(eq(TOURNAMENT_ID), any(GenerateBracketRequest.class)))
                 .thenReturn(bracketResponse());

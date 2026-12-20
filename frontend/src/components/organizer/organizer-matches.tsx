@@ -4,6 +4,8 @@ import { ChevronDown } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { SubmitEvent } from "react";
 
+import { TournamentTeamLink } from "@/components/tournaments/tournament-team-link";
+import { useOrganizerFeedback } from "@/hooks/use-organizer-feedback";
 import { OrganizerImport } from "@/components/organizer/organizer-import";
 import { OrganizerMatchGames } from "@/components/organizer/organizer-match-games";
 import { apiProblem, tournamentSetup, formatWhen } from "@/components/organizer/organizer-shared";
@@ -66,10 +68,10 @@ function groupMatches(matches: TournamentMatch[]): Group[] {
 }
 
 /** Every match as a row; expanding a row gives exactly the actions its state allows. */
-export function OrganizerMatches({ canImportStandalone, onChanged, onSetup, onShowAll, selectedMatch, tournament }: Readonly<{
+export function OrganizerMatches({ canImportStandalone, canManage, onChanged, onShowAll, selectedMatch, tournament }: Readonly<{
   selectedMatch: string | null;
   onShowAll: () => void;
-  onSetup?: () => void;
+  canManage: boolean;
   canImportStandalone: boolean;
   onChanged: () => void;
   tournament: OrganizerTournament;
@@ -109,7 +111,7 @@ export function OrganizerMatches({ canImportStandalone, onChanged, onSetup, onSh
   const playable = matches?.filter((match) => statusOf(match) !== "finished" || hasBothTeams(match)) ?? [];
   const played = playable.filter((match) => statusOf(match) === "finished").length;
   const needsPlayoffs = tournament.format === "groups_playoff" && !matches?.some((match) => !match.groupId);
-  const setupLabel = tournamentSetup[tournament.format].title;
+  const setupLabel = tournamentSetup[tournament.format];
 
   async function afterChange() {
     await load();
@@ -124,10 +126,7 @@ export function OrganizerMatches({ canImportStandalone, onChanged, onSetup, onSh
 
       {matches !== null && matches.length === 0 && (
         <EmptyState
-          action={onSetup && canPrepare ? (
-            <button type="button" className="ui-button ui-button-primary" onClick={onSetup}>{setupLabel}</button>
-          ) : undefined}
-          detail={onSetup && canPrepare ? `Open ${setupLabel} to generate fixtures for approved teams.` : undefined}
+          detail={canManage && canPrepare ? `Open ${setupLabel} to generate fixtures for approved teams.` : undefined}
           title="No matches yet."
         />
       )}
@@ -136,17 +135,14 @@ export function OrganizerMatches({ canImportStandalone, onChanged, onSetup, onSh
         <section className="ui-section">
           <div className="ui-section-head">
             <h2 className="ui-section-title">{played} of {playable.length} matches finished</h2>
-            {onSetup && (
-              <button type="button" className="ui-button ui-button-ghost ui-button-sm" onClick={onSetup}>
-                {needsPlayoffs && played === playable.length && canEdit ? "Review qualifiers & create playoffs" : setupLabel}
-              </button>
-            )}
           </div>
           {canPrepare && !canEdit && (
             <p className="ui-alert">Select Start tournament to manage matches, enter results and link games.</p>
           )}
-          {canEdit && played === playable.length && !needsPlayoffs && onSetup && (
-            <p className="ui-muted">All matches are complete. Review the results before finishing the tournament.</p>
+          {canManage && canEdit && played === playable.length && (
+            <p className="ui-muted">{needsPlayoffs
+              ? "Group matches are complete. Review qualifiers and generate the playoffs in Groups & bracket."
+              : "All matches are complete. Review the results before finishing the tournament."}</p>
           )}
           {selectedMatch ? (
             <div className="ui-row">
@@ -199,10 +195,11 @@ function SeriesSummary({ match }: Readonly<{ match: TournamentMatch }>) {
     : <span className="ui-muted">vs</span>;
 
   function teamLabel(team: TournamentMatch["teamA"]) {
+    if (bye && !team.id) return <span className="org-match-team is-tbd">—</span>;
     const won = finished && match.winnerTeamId !== null && match.winnerTeamId === team.id;
     return (
       <span className={classNames("org-match-team", won && "is-winner", (team.isTbd || team.isBye) && "is-tbd")}>
-        {bye && !team.id ? "—" : team.name}
+        {team.id ? <TournamentTeamLink teamId={team.id} slug={team.slug}>{team.name}</TournamentTeamLink> : team.name}
       </span>
     );
   }
@@ -235,7 +232,7 @@ function MatchRow({
 
   return (
     <li className={classNames("org-match", isOpen && "is-open")}>
-      <button aria-expanded={isOpen} className="org-match-summary" onClick={onToggle} type="button">
+      <div className="org-match-summary">
         <span className="org-match-round ui-muted">{round}</span>
         <SeriesSummary match={match} />
         <span className="org-match-meta ui-muted">
@@ -243,8 +240,11 @@ function MatchRow({
           {status === "cancelled" ? "Cancelled" : when}
           <span className="ui-muted">BO{match.bestOf}</span>
         </span>
-        <ChevronDown aria-hidden="true" className="org-match-chevron" size={16} />
-      </button>
+        <button aria-expanded={isOpen} className="org-match-toggle" onClick={onToggle} type="button"
+          aria-label={`Manage ${match.teamA.name} vs ${match.teamB.name}`}>
+          <ChevronDown aria-hidden="true" className="org-match-chevron" size={16} />
+        </button>
+      </div>
 
       {isOpen ? <MatchActions canEdit={canEdit} key={match.updatedAt ?? match.id} match={match} onChanged={onChanged} /> : null}
     </li>
@@ -286,7 +286,7 @@ function MatchActions({ canEdit, match, onChanged }: Readonly<{
   const [scoreB, setScoreB] = useState(String(match.scoreB ?? 0));
   const [isCancelling, setIsCancelling] = useState(false);
   const [cancelReason, setCancelReason] = useState("");
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useOrganizerFeedback();
   const [isMutating, setIsMutating] = useState(false);
   const [hasGames, setHasGames] = useState(false);
   const [isCorrecting, setIsCorrecting] = useState(false);

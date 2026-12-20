@@ -232,17 +232,15 @@ export async function reviewTournamentRegistration(
     /** The status the organizer saw; the backend answers 409 STALE_STATE if it has changed since (#150). */
     expectedAttempt?: number;
     expectedStatus?: Exclude<RegistrationStatus, "checked-in">;
-    seedNumber?: number | null;
   } = {}
 ) {
-  const { expectedAttempt, expectedStatus, seedNumber } = options;
+  const { expectedAttempt, expectedStatus } = options;
   return mapTournamentRegistration(
     await postApiAuthenticated<unknown>(
       `/organizer/tournaments/${tournamentId}/registrations/${registrationId}/${action}`,
       {
         ...(expectedAttempt ? { expectedAttempt } : {}),
-        ...(expectedStatus ? { expectedStatus } : {}),
-        ...(action === "approve" && seedNumber ? { seedNumber } : {})
+        ...(expectedStatus ? { expectedStatus } : {})
       }
     )
   );
