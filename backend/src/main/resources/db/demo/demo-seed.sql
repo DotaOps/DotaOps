@@ -19,6 +19,21 @@ as $$
   )::uuid
 $$;
 
+-- One row of shared keys for this transaction only.
+create temporary table demo_keys on commit drop as
+select
+  'organizer'::text as organizer_role,
+  'player'::text as player_role,
+  'radiant-wolves'::text as wolves,
+  'dire-ravens'::text as ravens,
+  'ancient-titans'::text as titans,
+  'roshan-hunters'::text as hunters,
+  'midlane-mages'::text as mages,
+  'rune-raiders'::text as raiders,
+  'approved'::text as approved,
+  'pending'::text as pending,
+  'rejected'::text as rejected;
+
 create temporary table demo_profile_seed (
   profile_key text primary key,
   nickname text not null,
@@ -44,39 +59,42 @@ insert into demo_profile_seed (
   country_code,
   dota_account_id
 )
-values
+select entries.*
+from demo_keys k
+cross join lateral (values
   ('admin', 'nika_ops', 'Nika Horvat', 'admin', 'demo.admin@dotaops.local', null, null, null, 'SI', null),
-  ('organizer', 'matej_novak', 'Matej Novak', 'organizer', 'demo.organizer@dotaops.local', null, null, null, 'SI', null),
-  ('player-01', 'luka_aegis', 'Luka Kranjc', 'player', 'demo.player1@dotaops.local', 'radiant-wolves', 1, 'carry', 'SI', 900000001),
-  ('player-02', 'tina_mid', 'Tina Zupan', 'player', 'demo.player2@dotaops.local', 'radiant-wolves', 2, 'mid', 'SI', 900000002),
-  ('player-03', 'marko_anchor', 'Marko Kos', 'player', 'demo.player3@dotaops.local', 'radiant-wolves', 3, 'offlane', 'SI', 900000003),
-  ('player-04', 'sara_ward', 'Sara Vidmar', 'player', 'demo.player4@dotaops.local', 'radiant-wolves', 4, 'support', 'SI', 900000004),
-  ('player-05', 'nejc_smoke', 'Nejc Kolar', 'player', 'demo.player5@dotaops.local', 'radiant-wolves', 5, 'support', 'SI', 900000005),
-  ('player-06', 'ivan_edge', 'Ivan Petrovic', 'player', 'demo.player6@dotaops.local', 'dire-ravens', 1, 'carry', 'HR', 900000006),
-  ('player-07', 'mia_risk', 'Mia Horvat', 'player', 'demo.player7@dotaops.local', 'dire-ravens', 2, 'mid', 'HR', 900000007),
-  ('player-08', 'dario_lane', 'Dario Vukovic', 'player', 'demo.player8@dotaops.local', 'dire-ravens', 3, 'offlane', 'HR', 900000008),
-  ('player-09', 'lara_rune', 'Lara Kovac', 'player', 'demo.player9@dotaops.local', 'dire-ravens', 4, 'roamer', 'HR', 900000009),
-  ('player-10', 'petra_crow', 'Petra Maric', 'player', 'demo.player10@dotaops.local', 'dire-ravens', 5, 'support', 'HR', 900000010),
-  ('player-11', 'felix_titan', 'Felix Berger', 'player', 'demo.player11@dotaops.local', 'ancient-titans', 1, 'carry', 'AT', 900000011),
-  ('player-12', 'anna_tempo', 'Anna Gruber', 'player', 'demo.player12@dotaops.local', 'ancient-titans', 2, 'mid', 'AT', 900000012),
-  ('player-13', 'leo_wall', 'Leon Weiss', 'player', 'demo.player13@dotaops.local', 'ancient-titans', 3, 'offlane', 'AT', 900000013),
-  ('player-14', 'nora_roam', 'Nora Huber', 'player', 'demo.player14@dotaops.local', 'ancient-titans', 4, 'roamer', 'AT', 900000014),
-  ('player-15', 'max_ward', 'Max Steiner', 'player', 'demo.player15@dotaops.local', 'ancient-titans', 5, 'support', 'AT', 900000015),
-  ('player-16', 'jonas_core', 'Jonas Keller', 'player', 'demo.player16@dotaops.local', 'roshan-hunters', 1, 'carry', 'DE', 900000016),
-  ('player-17', 'emil_pit', 'Emil Schneider', 'player', 'demo.player17@dotaops.local', 'roshan-hunters', 2, 'mid', 'DE', 900000017),
-  ('player-18', 'klara_shard', 'Klara Fischer', 'player', 'demo.player18@dotaops.local', 'roshan-hunters', 3, 'offlane', 'DE', 900000018),
-  ('player-19', 'paul_aegis', 'Paul Wagner', 'player', 'demo.player19@dotaops.local', 'roshan-hunters', 4, 'support', 'DE', 900000019),
-  ('player-20', 'lena_guard', 'Lena Hoffmann', 'player', 'demo.player20@dotaops.local', 'roshan-hunters', 5, 'support', 'DE', 900000020),
-  ('player-21', 'marco_mage', 'Marco Rossi', 'player', 'demo.player21@dotaops.local', 'midlane-mages', 1, 'carry', 'IT', 900000021),
-  ('player-22', 'giulia_arcane', 'Giulia Bianchi', 'player', 'demo.player22@dotaops.local', 'midlane-mages', 2, 'mid', 'IT', 900000022),
-  ('player-23', 'andrea_glyph', 'Andrea Romano', 'player', 'demo.player23@dotaops.local', 'midlane-mages', 3, 'offlane', 'IT', 900000023),
-  ('player-24', 'sofia_scout', 'Sofia Conti', 'player', 'demo.player24@dotaops.local', 'midlane-mages', 4, 'roamer', 'IT', 900000024),
-  ('player-25', 'luca_scroll', 'Luca Ferri', 'player', 'demo.player25@dotaops.local', 'midlane-mages', 5, 'support', 'IT', 900000025),
-  ('player-26', 'balazs_rune', 'Balazs Nagy', 'player', 'demo.player26@dotaops.local', 'rune-raiders', 1, 'carry', 'HU', 900000026),
-  ('player-27', 'eszter_water', 'Eszter Kovacs', 'player', 'demo.player27@dotaops.local', 'rune-raiders', 2, 'mid', 'HU', 900000027),
-  ('player-28', 'mate_power', 'Mate Toth', 'player', 'demo.player28@dotaops.local', 'rune-raiders', 3, 'offlane', 'HU', 900000028),
-  ('player-29', 'reka_bounty', 'Reka Szabo', 'player', 'demo.player29@dotaops.local', 'rune-raiders', 4, 'roamer', 'HU', 900000029),
-  ('player-30', 'dora_lotus', 'Dora Varga', 'player', 'demo.player30@dotaops.local', 'rune-raiders', 5, 'support', 'HU', 900000030);
+  ('organizer', 'matej_novak', 'Matej Novak', k.organizer_role, 'demo.organizer@dotaops.local', null, null, null, 'SI', null),
+  ('player-01', 'luka_aegis', 'Luka Kranjc', k.player_role, 'demo.player1@dotaops.local', k.wolves, 1, 'carry', 'SI', 900000001),
+  ('player-02', 'tina_mid', 'Tina Zupan', k.player_role, 'demo.player2@dotaops.local', k.wolves, 2, 'mid', 'SI', 900000002),
+  ('player-03', 'marko_anchor', 'Marko Kos', k.player_role, 'demo.player3@dotaops.local', k.wolves, 3, 'offlane', 'SI', 900000003),
+  ('player-04', 'sara_ward', 'Sara Vidmar', k.player_role, 'demo.player4@dotaops.local', k.wolves, 4, 'support', 'SI', 900000004),
+  ('player-05', 'nejc_smoke', 'Nejc Kolar', k.player_role, 'demo.player5@dotaops.local', k.wolves, 5, 'support', 'SI', 900000005),
+  ('player-06', 'ivan_edge', 'Ivan Petrovic', k.player_role, 'demo.player6@dotaops.local', k.ravens, 1, 'carry', 'HR', 900000006),
+  ('player-07', 'mia_risk', 'Mia Horvat', k.player_role, 'demo.player7@dotaops.local', k.ravens, 2, 'mid', 'HR', 900000007),
+  ('player-08', 'dario_lane', 'Dario Vukovic', k.player_role, 'demo.player8@dotaops.local', k.ravens, 3, 'offlane', 'HR', 900000008),
+  ('player-09', 'lara_rune', 'Lara Kovac', k.player_role, 'demo.player9@dotaops.local', k.ravens, 4, 'roamer', 'HR', 900000009),
+  ('player-10', 'petra_crow', 'Petra Maric', k.player_role, 'demo.player10@dotaops.local', k.ravens, 5, 'support', 'HR', 900000010),
+  ('player-11', 'felix_titan', 'Felix Berger', k.player_role, 'demo.player11@dotaops.local', k.titans, 1, 'carry', 'AT', 900000011),
+  ('player-12', 'anna_tempo', 'Anna Gruber', k.player_role, 'demo.player12@dotaops.local', k.titans, 2, 'mid', 'AT', 900000012),
+  ('player-13', 'leo_wall', 'Leon Weiss', k.player_role, 'demo.player13@dotaops.local', k.titans, 3, 'offlane', 'AT', 900000013),
+  ('player-14', 'nora_roam', 'Nora Huber', k.player_role, 'demo.player14@dotaops.local', k.titans, 4, 'roamer', 'AT', 900000014),
+  ('player-15', 'max_ward', 'Max Steiner', k.player_role, 'demo.player15@dotaops.local', k.titans, 5, 'support', 'AT', 900000015),
+  ('player-16', 'jonas_core', 'Jonas Keller', k.player_role, 'demo.player16@dotaops.local', k.hunters, 1, 'carry', 'DE', 900000016),
+  ('player-17', 'emil_pit', 'Emil Schneider', k.player_role, 'demo.player17@dotaops.local', k.hunters, 2, 'mid', 'DE', 900000017),
+  ('player-18', 'klara_shard', 'Klara Fischer', k.player_role, 'demo.player18@dotaops.local', k.hunters, 3, 'offlane', 'DE', 900000018),
+  ('player-19', 'paul_aegis', 'Paul Wagner', k.player_role, 'demo.player19@dotaops.local', k.hunters, 4, 'support', 'DE', 900000019),
+  ('player-20', 'lena_guard', 'Lena Hoffmann', k.player_role, 'demo.player20@dotaops.local', k.hunters, 5, 'support', 'DE', 900000020),
+  ('player-21', 'marco_mage', 'Marco Rossi', k.player_role, 'demo.player21@dotaops.local', k.mages, 1, 'carry', 'IT', 900000021),
+  ('player-22', 'giulia_arcane', 'Giulia Bianchi', k.player_role, 'demo.player22@dotaops.local', k.mages, 2, 'mid', 'IT', 900000022),
+  ('player-23', 'andrea_glyph', 'Andrea Romano', k.player_role, 'demo.player23@dotaops.local', k.mages, 3, 'offlane', 'IT', 900000023),
+  ('player-24', 'sofia_scout', 'Sofia Conti', k.player_role, 'demo.player24@dotaops.local', k.mages, 4, 'roamer', 'IT', 900000024),
+  ('player-25', 'luca_scroll', 'Luca Ferri', k.player_role, 'demo.player25@dotaops.local', k.mages, 5, 'support', 'IT', 900000025),
+  ('player-26', 'balazs_rune', 'Balazs Nagy', k.player_role, 'demo.player26@dotaops.local', k.raiders, 1, 'carry', 'HU', 900000026),
+  ('player-27', 'eszter_water', 'Eszter Kovacs', k.player_role, 'demo.player27@dotaops.local', k.raiders, 2, 'mid', 'HU', 900000027),
+  ('player-28', 'mate_power', 'Mate Toth', k.player_role, 'demo.player28@dotaops.local', k.raiders, 3, 'offlane', 'HU', 900000028),
+  ('player-29', 'reka_bounty', 'Reka Szabo', k.player_role, 'demo.player29@dotaops.local', k.raiders, 4, 'roamer', 'HU', 900000029),
+  ('player-30', 'dora_lotus', 'Dora Varga', k.player_role, 'demo.player30@dotaops.local', k.raiders, 5, 'support', 'HU', 900000030)
+) as entries;
 
 insert into public.profiles (
   id,
@@ -156,7 +174,8 @@ select
     pg_temp.demo_uuid('auth-user:' || s.profile_key)
   ) as auth_user_id
 from demo_profile_seed s
-where s.role in ('organizer', 'player');
+cross join demo_keys k
+where s.role in (k.organizer_role, k.player_role);
 
 insert into auth.users (
   instance_id,
@@ -289,13 +308,16 @@ insert into demo_team_seed (
   registration_status,
   registration_message
 )
-values
-  ('radiant-wolves', 'Ljubljana Wardens', 'LJU', 'ljubljana-wardens', 'player-01', 'Slovenia', 1, 'approved', 'Roster confirmed; all five players checked in for group-stage play.'),
-  ('dire-ravens', 'Adriatic Ravens', 'ADR', 'adriatic-ravens', 'player-06', 'Adriatic', 4, 'approved', 'Captain submitted availability and confirmed the playoff schedule.'),
-  ('ancient-titans', 'Alpine Aegis', 'ALP', 'alpine-aegis', 'player-11', 'Alps', 2, 'approved', 'Experienced roster with complete profile and match-history coverage.'),
-  ('roshan-hunters', 'Roshan Hunters Club', 'RHC', 'roshan-hunters-club', 'player-16', 'DACH', 3, 'approved', 'Objective-focused roster seeded for standings, bracket, and analytics flows.'),
-  ('midlane-mages', 'Rome Midlane', 'ROM', 'rome-midlane', 'player-21', 'Italy', null, 'pending', 'Awaiting organizer review after a late roster confirmation.'),
-  ('rune-raiders', 'Danube Raiders', 'DNB', 'danube-raiders', 'player-26', 'Pannonia', null, 'rejected', 'Rejected because the roster missed the published check-in deadline.');
+select entries.*
+from demo_keys k
+cross join lateral (values
+  (k.wolves, 'Ljubljana Wardens', 'LJU', 'ljubljana-wardens', 'player-01', 'Slovenia', 1, k.approved, 'Roster confirmed; all five players checked in for group-stage play.'),
+  (k.ravens, 'Adriatic Ravens', 'ADR', 'adriatic-ravens', 'player-06', 'Adriatic', 4, k.approved, 'Captain submitted availability and confirmed the playoff schedule.'),
+  (k.titans, 'Alpine Aegis', 'ALP', 'alpine-aegis', 'player-11', 'Alps', 2, k.approved, 'Experienced roster with complete profile and match-history coverage.'),
+  (k.hunters, 'Roshan Hunters Club', 'RHC', 'roshan-hunters-club', 'player-16', 'DACH', 3, k.approved, 'Objective-focused roster seeded for standings, bracket, and analytics flows.'),
+  (k.mages, 'Rome Midlane', 'ROM', 'rome-midlane', 'player-21', 'Italy', null, k.pending, 'Awaiting organizer review after a late roster confirmation.'),
+  (k.raiders, 'Danube Raiders', 'DNB', 'danube-raiders', 'player-26', 'Pannonia', null, k.rejected, 'Rejected because the roster missed the published check-in deadline.')
+) as entries;
 
 insert into public.teams (
   id,
@@ -694,13 +716,14 @@ select
   pg_temp.demo_uuid('profile:' || captain_key),
   registration_status::public.dotaops_registration_status,
   registration_message,
-  case when registration_status in ('approved', 'rejected', 'waitlisted') then pg_temp.demo_uuid('profile:organizer') else null end,
-  case when registration_status in ('approved', 'rejected', 'waitlisted') then timestamptz '2026-05-26 11:00:00+00' else null end,
+  case when registration_status in (k.approved, k.rejected, 'waitlisted') then pg_temp.demo_uuid('profile:organizer') else null end,
+  case when registration_status in (k.approved, k.rejected, 'waitlisted') then timestamptz '2026-05-26 11:00:00+00' else null end,
   seed_number,
-  case when registration_status = 'approved' then timestamptz '2026-06-01 10:45:00+00' else null end,
+  case when registration_status = k.approved then timestamptz '2026-06-01 10:45:00+00' else null end,
   replace(team_key, '-', '.') || '@dotaops.local',
   jsonb_build_object('demo', true, 'source', 'BE/DB-27')
 from demo_team_seed
+cross join demo_keys k
 on conflict (tournament_id, team_id) do update
 set captain_profile_id = excluded.captain_profile_id,
     status = excluded.status,
@@ -728,7 +751,7 @@ select
   pg_temp.demo_uuid('tournament:open-qualifier'),
   pg_temp.demo_uuid('team:rune-raiders'),
   pg_temp.demo_uuid('profile:player-26'),
-  'pending'::public.dotaops_registration_status,
+  (select pending from demo_keys)::public.dotaops_registration_status,
   'Pending qualifier entry awaiting organizer review.',
   'rune.raiders@dotaops.local',
   jsonb_build_object('demo', true, 'source', 'BE/DB-27')
@@ -789,7 +812,8 @@ select
   p.member_role::public.dotaops_team_member_role,
   true
 from demo_profile_seed p
-where p.team_key = 'rune-raiders'
+cross join demo_keys k
+where p.team_key = k.raiders
 on conflict (id) do update
 set registration_id = excluded.registration_id,
     profile_id = excluded.profile_id,
@@ -837,7 +861,8 @@ select
   pg_temp.demo_uuid('registration:demo-cup:' || team_key),
   seed_number
 from demo_team_seed
-where registration_status = 'approved'
+cross join demo_keys k
+where registration_status = k.approved
 on conflict (group_id, team_id) do update
 set registration_id = excluded.registration_id,
     seed_number = excluded.seed_number,
@@ -880,14 +905,17 @@ insert into demo_match_seed (
   score_b,
   winner_team_key
 )
-values
-  ('group-wolves-ravens', 'Group Stage', 'a', 'Group Round 1', 1, 1, 'finished', timestamptz '2026-06-01 14:00:00+00', timestamptz '2026-06-01 14:05:00+00', timestamptz '2026-06-01 17:05:00+00', 3, 'radiant-wolves', 'dire-ravens', 2, 1, 'radiant-wolves'),
-  ('group-titans-hunters', 'Group Stage', 'a', 'Group Round 1', 1, 2, 'finished', timestamptz '2026-06-01 18:00:00+00', timestamptz '2026-06-01 18:04:00+00', timestamptz '2026-06-01 20:20:00+00', 3, 'ancient-titans', 'roshan-hunters', 2, 0, 'ancient-titans'),
-  ('group-wolves-titans', 'Group Stage', 'a', 'Group Round 2', 2, 1, 'finished', timestamptz '2026-06-02 14:00:00+00', timestamptz '2026-06-02 14:03:00+00', timestamptz '2026-06-02 16:10:00+00', 3, 'radiant-wolves', 'ancient-titans', 2, 0, 'radiant-wolves'),
-  ('group-ravens-hunters', 'Group Stage', 'a', 'Group Round 2', 2, 2, 'scheduled', timestamptz '2026-06-03 18:00:00+00', null, null, 3, 'dire-ravens', 'roshan-hunters', 0, 0, null),
-  ('semi-1', 'Playoffs', null, 'Semifinal', 1, 1, 'finished', timestamptz '2026-06-04 16:00:00+00', timestamptz '2026-06-04 16:03:00+00', timestamptz '2026-06-04 18:20:00+00', 3, 'radiant-wolves', 'roshan-hunters', 2, 0, 'radiant-wolves'),
-  ('semi-2', 'Playoffs', null, 'Semifinal', 1, 2, 'finished', timestamptz '2026-06-04 19:00:00+00', timestamptz '2026-06-04 19:03:00+00', timestamptz '2026-06-04 22:10:00+00', 3, 'ancient-titans', 'dire-ravens', 2, 1, 'ancient-titans'),
-  ('final', 'Playoffs', null, 'Final', 2, 1, 'scheduled', timestamptz '2026-06-06 18:00:00+00', null, null, 5, 'radiant-wolves', 'ancient-titans', 0, 0, null);
+select entries.*
+from demo_keys k
+cross join lateral (values
+  ('group-wolves-ravens', 'Group Stage', 'a', 'Group Round 1', 1, 1, 'finished', timestamptz '2026-06-01 14:00:00+00', timestamptz '2026-06-01 14:05:00+00', timestamptz '2026-06-01 17:05:00+00', 3, k.wolves, k.ravens, 2, 1, k.wolves),
+  ('group-titans-hunters', 'Group Stage', 'a', 'Group Round 1', 1, 2, 'finished', timestamptz '2026-06-01 18:00:00+00', timestamptz '2026-06-01 18:04:00+00', timestamptz '2026-06-01 20:20:00+00', 3, k.titans, k.hunters, 2, 0, k.titans),
+  ('group-wolves-titans', 'Group Stage', 'a', 'Group Round 2', 2, 1, 'finished', timestamptz '2026-06-02 14:00:00+00', timestamptz '2026-06-02 14:03:00+00', timestamptz '2026-06-02 16:10:00+00', 3, k.wolves, k.titans, 2, 0, k.wolves),
+  ('group-ravens-hunters', 'Group Stage', 'a', 'Group Round 2', 2, 2, 'scheduled', timestamptz '2026-06-03 18:00:00+00', null, null, 3, k.ravens, k.hunters, 0, 0, null),
+  ('semi-1', 'Playoffs', null, 'Semifinal', 1, 1, 'finished', timestamptz '2026-06-04 16:00:00+00', timestamptz '2026-06-04 16:03:00+00', timestamptz '2026-06-04 18:20:00+00', 3, k.wolves, k.hunters, 2, 0, k.wolves),
+  ('semi-2', 'Playoffs', null, 'Semifinal', 1, 2, 'finished', timestamptz '2026-06-04 19:00:00+00', timestamptz '2026-06-04 19:03:00+00', timestamptz '2026-06-04 22:10:00+00', 3, k.titans, k.ravens, 2, 1, k.titans),
+  ('final', 'Playoffs', null, 'Final', 2, 1, 'scheduled', timestamptz '2026-06-06 18:00:00+00', null, null, 5, k.wolves, k.titans, 0, 0, null)
+) as entries;
 
 insert into public.matches (
   id,
@@ -1038,19 +1066,22 @@ insert into demo_game_seed (
   duration_seconds,
   started_at
 )
-values
-  ('gwr-1', 'group-wolves-ravens', 1, 'radiant-wolves', 'dire-ravens', 'radiant-wolves', '9100000001', 2250, timestamptz '2026-06-01 14:05:00+00'),
-  ('gwr-2', 'group-wolves-ravens', 2, 'dire-ravens', 'radiant-wolves', 'dire-ravens', '9100000002', 2410, timestamptz '2026-06-01 15:05:00+00'),
-  ('gwr-3', 'group-wolves-ravens', 3, 'radiant-wolves', 'dire-ravens', 'radiant-wolves', '9100000003', 2110, timestamptz '2026-06-01 16:15:00+00'),
-  ('gth-1', 'group-titans-hunters', 1, 'ancient-titans', 'roshan-hunters', 'ancient-titans', '9100000004', 1980, timestamptz '2026-06-01 18:04:00+00'),
-  ('gth-2', 'group-titans-hunters', 2, 'roshan-hunters', 'ancient-titans', 'ancient-titans', '9100000005', 2160, timestamptz '2026-06-01 19:08:00+00'),
-  ('gwt-1', 'group-wolves-titans', 1, 'radiant-wolves', 'ancient-titans', 'radiant-wolves', '9100000006', 2050, timestamptz '2026-06-02 14:03:00+00'),
-  ('gwt-2', 'group-wolves-titans', 2, 'ancient-titans', 'radiant-wolves', 'radiant-wolves', '9100000007', 2250, timestamptz '2026-06-02 15:05:00+00'),
-  ('s1-1', 'semi-1', 1, 'radiant-wolves', 'roshan-hunters', 'radiant-wolves', '9100000008', 2320, timestamptz '2026-06-04 16:03:00+00'),
-  ('s1-2', 'semi-1', 2, 'roshan-hunters', 'radiant-wolves', 'radiant-wolves', '9100000009', 2460, timestamptz '2026-06-04 17:07:00+00'),
-  ('s2-1', 'semi-2', 1, 'ancient-titans', 'dire-ravens', 'dire-ravens', '9100000010', 2550, timestamptz '2026-06-04 19:03:00+00'),
-  ('s2-2', 'semi-2', 2, 'dire-ravens', 'ancient-titans', 'ancient-titans', '9100000011', 2370, timestamptz '2026-06-04 20:07:00+00'),
-  ('s2-3', 'semi-2', 3, 'ancient-titans', 'dire-ravens', 'ancient-titans', '9100000012', 2680, timestamptz '2026-06-04 21:04:00+00');
+select entries.*
+from demo_keys k
+cross join lateral (values
+  ('gwr-1', 'group-wolves-ravens', 1, k.wolves, k.ravens, k.wolves, '9100000001', 2250, timestamptz '2026-06-01 14:05:00+00'),
+  ('gwr-2', 'group-wolves-ravens', 2, k.ravens, k.wolves, k.ravens, '9100000002', 2410, timestamptz '2026-06-01 15:05:00+00'),
+  ('gwr-3', 'group-wolves-ravens', 3, k.wolves, k.ravens, k.wolves, '9100000003', 2110, timestamptz '2026-06-01 16:15:00+00'),
+  ('gth-1', 'group-titans-hunters', 1, k.titans, k.hunters, k.titans, '9100000004', 1980, timestamptz '2026-06-01 18:04:00+00'),
+  ('gth-2', 'group-titans-hunters', 2, k.hunters, k.titans, k.titans, '9100000005', 2160, timestamptz '2026-06-01 19:08:00+00'),
+  ('gwt-1', 'group-wolves-titans', 1, k.wolves, k.titans, k.wolves, '9100000006', 2050, timestamptz '2026-06-02 14:03:00+00'),
+  ('gwt-2', 'group-wolves-titans', 2, k.titans, k.wolves, k.wolves, '9100000007', 2250, timestamptz '2026-06-02 15:05:00+00'),
+  ('s1-1', 'semi-1', 1, k.wolves, k.hunters, k.wolves, '9100000008', 2320, timestamptz '2026-06-04 16:03:00+00'),
+  ('s1-2', 'semi-1', 2, k.hunters, k.wolves, k.wolves, '9100000009', 2460, timestamptz '2026-06-04 17:07:00+00'),
+  ('s2-1', 'semi-2', 1, k.titans, k.ravens, k.ravens, '9100000010', 2550, timestamptz '2026-06-04 19:03:00+00'),
+  ('s2-2', 'semi-2', 2, k.ravens, k.titans, k.titans, '9100000011', 2370, timestamptz '2026-06-04 20:07:00+00'),
+  ('s2-3', 'semi-2', 3, k.titans, k.ravens, k.titans, '9100000012', 2680, timestamptz '2026-06-04 21:04:00+00')
+) as entries;
 
 insert into public.match_games (
   id,
@@ -1347,7 +1378,7 @@ values
     pg_temp.demo_uuid('profile:player-30'),
     'demo.player30@dotaops.local',
     'support'::public.dotaops_team_member_role,
-    'pending'::public.dotaops_invitation_status,
+    (select pending from demo_keys)::public.dotaops_invitation_status,
     null,
     -- Relative to the day of the seed: a fixed date in the past breaks team_invitations_expiry_after_create.
     now() + interval '14 days'
@@ -1379,7 +1410,7 @@ values
     pg_temp.demo_uuid('team:midlane-mages'),
     pg_temp.demo_uuid('profile:player-05'),
     'I can cover hard support this weekend and have updated my availability.',
-    'pending'::public.dotaops_team_join_request_status,
+    (select pending from demo_keys)::public.dotaops_team_join_request_status,
     null,
     null
   )

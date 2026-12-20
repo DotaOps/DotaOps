@@ -11,7 +11,10 @@
 
 set timezone = 'UTC';
 
-with replay_tournaments as (
+with fingerprint_config as (
+  select 'refreshed_at'::text as refresh_column
+),
+replay_tournaments as (
   select id, slug from public.tournaments where settings->>'dataset' like 'replay:%'
 ),
 replay_matches as (
@@ -126,14 +129,19 @@ from public.patches p
 union all
 -- The views: every column except refreshed_at; heroes by their Dota id, because heroes.id is generated per database.
 select 'mv_team_metrics', count(*), md5(coalesce(string_agg(r, '|' order by r), ''))
-from (select (to_jsonb(v) - 'refreshed_at')::text as r from public.mv_team_metrics v) x
+from (select (to_jsonb(v) - cfg.refresh_column)::text as r
+      from public.mv_team_metrics v cross join fingerprint_config cfg) x
 union all
 select 'mv_player_metrics', count(*), md5(coalesce(string_agg(r, '|' order by r), ''))
-from (select (to_jsonb(v) - 'refreshed_at')::text as r from public.mv_player_metrics v) x
+from (select (to_jsonb(v) - cfg.refresh_column)::text as r
+      from public.mv_player_metrics v cross join fingerprint_config cfg) x
 union all
 select 'mv_tournament_metrics', count(*), md5(coalesce(string_agg(r, '|' order by r), ''))
-from (select (to_jsonb(v) - 'refreshed_at')::text as r from public.mv_tournament_metrics v) x
+from (select (to_jsonb(v) - cfg.refresh_column)::text as r
+      from public.mv_tournament_metrics v cross join fingerprint_config cfg) x
 union all
 select 'mv_hero_metrics', count(*), md5(coalesce(string_agg(r, '|' order by r), ''))
-from (select (to_jsonb(v) - 'refreshed_at' - 'hero_id' || jsonb_build_object('dota_hero_id', h.dota_hero_id))::text as r
-      from public.mv_hero_metrics v left join public.heroes h on h.id = v.hero_id) x;
+from (select (to_jsonb(v) - cfg.refresh_column - 'hero_id'
+              || jsonb_build_object('dota_hero_id', h.dota_hero_id))::text as r
+      from public.mv_hero_metrics v left join public.heroes h on h.id = v.hero_id
+      cross join fingerprint_config cfg) x;

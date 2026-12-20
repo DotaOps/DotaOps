@@ -214,7 +214,7 @@ class Connection:
 
 def _attributes(message: str) -> dict[str, str]:
     pairs = (part.split("=", 1) for part in message.split(","))
-    return {key: value for key, value in pairs}
+    return dict(pairs)
 
 
 class _Scram:

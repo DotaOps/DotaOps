@@ -62,9 +62,8 @@ export function StateNote({ children, title }: Readonly<{ children?: ReactNode; 
 }
 
 export function insufficientTitle(games: number | null, minimumSample: number | null) {
-  const needed = minimumSample ?? 5;
   const unit = games === 1 ? "game" : "games";
   const played = games === null ? "Too few games" : `Only ${games} ${unit}`;
 
-  return `${played} so far. At least ${needed} are needed before DotaOps draws conclusions.`;
+  return `${played} so far. At least ${minimumSample ?? 5} are needed before DotaOps draws conclusions.`;
 }

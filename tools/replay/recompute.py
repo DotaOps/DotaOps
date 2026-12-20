@@ -151,7 +151,7 @@ def expected_event(event: dict, cache: RawCache, index: dict) -> dict:
         "durations": durations,
         "heroes": heroes,
         "team_ids": set(teams),
-        "accounts": {account for account, _ in players},
+        "accounts": {key[0] for key in players},
         "series": series_rows,
         "missing": missing,
     }

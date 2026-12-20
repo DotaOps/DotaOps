@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useMemo } from "react";
 
-import { publicTournamentHref } from "@/lib/organizer-links";
+import { publicTournamentHref, replaceTournamentView } from "@/lib/organizer-links";
 import { TournamentThumb } from "@/components/tournaments/tournament-image";
 import { EmptyState } from "@/components/ui/ui";
 import { useTournamentLiveRefresh } from "@/hooks/use-tournament-live-refresh";
@@ -48,13 +48,6 @@ export function RetryTournaments() {
 export function TournamentList({ referenceTime, tournaments }: Readonly<{ referenceTime: number; tournaments: Tournament[] }>) {
   const search = useSearchParams();
   const filter = filters.find((option) => option.value === search.get("filter"))?.value ?? "all";
-
-  function setFilter(next: TournamentFilter) {
-    const url = new URL(window.location.href);
-    if (next === "all") url.searchParams.delete("filter");
-    else url.searchParams.set("filter", next);
-    window.history.replaceState(null, "", url);
-  }
   const router = useRouter();
 
   useTournamentLiveRefresh({
@@ -90,7 +83,7 @@ export function TournamentList({ referenceTime, tournaments }: Readonly<{ refere
             className={classNames("tl-filter", filter === option.value && "is-active")}
             disabled={option.value !== "all" && counts[option.value] === 0}
             key={option.value}
-            onClick={() => setFilter(option.value)}
+            onClick={() => replaceTournamentView({ filter: option.value === "all" ? null : option.value })}
             type="button"
           >
             {option.label}

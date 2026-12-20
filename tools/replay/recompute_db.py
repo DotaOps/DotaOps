@@ -480,7 +480,7 @@ def check_team_metrics(index, checks, db, totals, tallies):
     return all_teams
 
 
-def check_player_metrics(index, checks, db, event, tallies):
+def player_appearances(event, tallies):
     roster = defaultdict(dict)
     for team_key, members in (event.get("rosters") or {}).items():
         for member in members:
@@ -488,7 +488,11 @@ def check_player_metrics(index, checks, db, event, tallies):
     appearances = defaultdict(dict)
     for (profile, side), count in tallies.player_side_games.items():
         appearances[profile][side] = count
+    return roster, appearances
 
+
+def check_player_metrics(index, checks, db, event, tallies):
+    roster, appearances = player_appearances(event, tallies)
     mv_player = {row["profile_id"]: row for row in db["mv_player"] if row["tournament_id"] == index.tid}
     accounts_in_event = set(roster) | {
         index.profile_of[profile] for profile in tallies.player_tally if profile in index.profile_of}

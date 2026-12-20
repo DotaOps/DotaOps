@@ -3,11 +3,21 @@ import test from "node:test";
 
 import {
   defaultOrganizerTab, manageTournamentHref, NEW_TOURNAMENT_HREF, organizerHref,
-  publicTournamentHref, resolveOrganizerTournament, tabFromParam
+  publicTournamentHref, resolveOrganizerTournament, tabFromParam, tournamentViewUrl
 } from "./organizer-links.ts";
 
 const id = "11111111-1111-4111-8111-111111111111";
 const slug = "winter-cup";
+
+test("changing a group, tab or filter keeps the tournament identity and unrelated URL state", () => {
+  const href = "https://dotaops.invalid" + organizerHref({ id, slug }, "matches") + "#top";
+  const selected = tournamentViewUrl(href, { stage: "A & B", view: "bracket" });
+  assert.equal(selected.searchParams.get("stage"), "A & B");
+  const all = tournamentViewUrl(selected.href, { stage: null });
+  assert.equal(all.pathname + all.search + all.hash, organizerHref({ id, slug }, "bracket") + "#top");
+  const list = tournamentViewUrl("https://dotaops.invalid/turnirji?filter=live", { filter: null });
+  assert.equal(list.search, "");
+});
 
 test("Manage tournament resolves the ID even if the cached list was empty or a slug was reused", async () => {
   const fresh = { id, slug: "renamed" };

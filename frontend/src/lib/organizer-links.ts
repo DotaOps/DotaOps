@@ -43,6 +43,22 @@ export function organizerHref(tournament: { id?: string | null; slug?: string | 
   return `/organizator?${params}`;
 }
 
+type TournamentQuery = Partial<Record<"stage" | "view" | "filter", string | null>>;
+
+/** Change just the selected controls, preserving the tournament ID, slug and any fragment. */
+export function tournamentViewUrl(href: string, changes: TournamentQuery) {
+  const url = new URL(href);
+  for (const [key, value] of Object.entries(changes)) {
+    if (value) url.searchParams.set(key, value);
+    else url.searchParams.delete(key);
+  }
+  return url;
+}
+
+export function replaceTournamentView(changes: TournamentQuery) {
+  window.history.replaceState(null, "", tournamentViewUrl(window.location.href, changes));
+}
+
 export function publicTournamentHref(slug: string, view?: string | null, stage?: string | null) {
   const path = `/turnirji/${encodeURIComponent(slug)}`;
   if (view === "registrations") return path + "?view=teams";
